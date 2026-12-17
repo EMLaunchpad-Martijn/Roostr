@@ -5,6 +5,10 @@ set -e
 if [ -z "$BETTER_AUTH_URL" ] && [ -n "$RENDER_EXTERNAL_URL" ]; then
   export BETTER_AUTH_URL="$RENDER_EXTERNAL_URL"
 fi
+# Gratis rekendienst op Render: een web service met de naam die Render doorgeeft, op <naam>.onrender.com.
+if [ -z "$SOLVER_URL" ] && [ -n "$SOLVER_RENDER_HOST" ]; then
+  export SOLVER_URL="https://$SOLVER_RENDER_HOST.onrender.com"
+fi
 if [ -z "$SOLVER_URL" ] && [ -n "$SOLVER_HOSTPORT" ]; then
   export SOLVER_URL="http://$SOLVER_HOSTPORT"
 fi

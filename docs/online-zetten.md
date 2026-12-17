@@ -12,9 +12,11 @@
 
 1. Maak een account op render.com (aanmelden met GitHub is het eenvoudigst). Alles is gratis, zonder betaalkaart.
 2. Kies **New > Blueprint**, kies de repository en de branch uit `render.yaml`, en klik **Apply**.
-3. Render vraagt naar `ANTHROPIC_API_KEY` en `SOLVER_URL`. Laat ze leeg (zonder sleutel staat de AI-assistent uit).
-4. Kopieer na het aanmaken het adres van `roostr-rekendienst` (bv. `https://roostr-rekendienst.onrender.com`)
-   naar `SOLVER_URL` onder Environment van `roostr`, en bewaar: de webapp start opnieuw.
+3. Render vraagt naar `ANTHROPIC_API_KEY`. Leeg laten mag: dan staat de AI-assistent uit.
+
+De webapp vindt de rekendienst via `SOLVER_RENDER_HOST` (de naam die Render de rekendienst gaf):
+`web/start.sh` maakt daar `https://<naam>.onrender.com` van. Toont Roostr toch "De rekendienst is niet
+bereikbaar", kopieer dan het adres van `roostr-rekendienst` naar `SOLVER_URL` onder Environment van `roostr`.
 
 Render maakt de geheimen zelf aan (`BETTER_AUTH_SECRET`, `ROOSTR_SOLVER_TOKEN`) en geeft de database en het
 database door. `web/start.sh` zet `BETTER_AUTH_URL` op het adres van de webapp (`RENDER_EXTERNAL_URL`), voert de
