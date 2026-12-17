@@ -17,7 +17,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
     lessen, en een maximum aantal dagen per week voor deeltijdse leerkrachten.
   - Zachte regels met strafpunten: geen springuren voor klassen, klassen beginnen het 1ste uur, weinig springuren
     voor leerkrachten, een vak liefst niet twee keer op een dag (en zeker geen drie keer), wensen van
-    leerkrachten, en lessen in het eigen lokaal van de leerkracht of het vaste lokaal van de klas.
+    leerkrachten, en lessen in het eigen lokaal van de leerkracht of het vaste lokaal van de klas. Hoe zwaar
+    elke regel weegt, kiest de school zelf (`weights`); wat ze niet kiest, krijgt de standaardwaarde.
   - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan, ook welke regels samen botsen.
   - Opnieuw berekenen met zo weinig mogelijk wijzigingen: het bestaande rooster blijft staan waar het kan.
   - Grote scholen: de solver zoekt eerst de tijdstippen, kiest daarna de lokalen en verbetert dan alles samen.
@@ -70,6 +71,9 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   minder goed, kan niet) en legt uit waarom iets niet kan. Staat er al een les van dezelfde klas of leerkracht, dan
   wisselen ze van plaats. Een blok (twee, drie of vier lesuren na elkaar) verhuist in zijn geheel en blijft in één
   lokaal; wie alleen één lesuur wil verplaatsen, vinkt "Het hele blok" uit. Elke verplaatsing kan je ongedaan maken.
+- **Voorkeuren**: bij Gegevens kiest de school wat het zwaarst weegt: de strafpunten per regel, van 0 (telt niet
+  mee) tot 100. De rekendienst rekent ermee, Kwaliteit telt er meteen mee, en de assistent kan een ander gewicht
+  voorstellen als je zegt wat jullie belangrijk vinden.
 - **Kwaliteit**: per leerkracht, klas en lokaal zie je lesuren, springuren, late starts, wensen en bezetting. Past
   een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
 - **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), het hele rooster naar
@@ -132,6 +136,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
 | Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, een heel blok verplaatsen bij zelf plannen, de uitleg als het niet kan, en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
+| Voorkeuren in de browser: de strafpunten per regel kiezen, Kwaliteit die er meteen mee telt, een nieuw rooster waarin de wens van de leerkracht voorgaat, en de keuze die bewaard blijft | `cd web && node e2e/voorkeuren.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |

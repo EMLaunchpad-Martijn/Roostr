@@ -202,3 +202,33 @@ test("A- en B-weken: een voorstel zet een les in week A, en de assistent ziet de
   assert.equal(applyDataProposal(school, back).lessons.find((l) => l.id === first.lessonId)!.week, null);
   assert.match(propose(ctx, { soort: "les_week", uitleg: "", vak: "Muziek", klas: "1A" }, "w4").text, /ontbreekt: de week/);
 });
+
+test("wat weegt het zwaarst: de assistent ziet de strafpunten en stelt een ander gewicht voor", () => {
+  assert.match(overview(ctx), /Strafpunten per zachte regel: springuur_klas 10, klas_begint_later 8, springuur_leerkracht 3, .*Dat zijn de standaardwaarden/);
+  assert.ok(!overview(ctx).includes("verplaatsing_campus"), "de demoschool heeft één campus");
+
+  const first = propose(ctx, { soort: "regel_gewicht", uitleg: "Springuren voor leerkrachten wegen hier zwaar.", regel: "springuur_leerkracht", strafpunten: 10 }, "g1").proposal;
+  assert.ok(first && first.kind === "gewicht" && isDataProposal(first));
+  assert.equal(describeProposal(ctx.school, first), "Springuur voor een leerkracht kost voortaan 10 strafpunten in plaats van 3.");
+  const school = applyDataProposal(ctx.school, first);
+  assert.deepEqual(school.weights, { teacher_gap: 10 });
+  assert.ok(parseSchoolData(school).ok);
+  const own: AssistantContext = { ...ctx, school };
+  assert.match(overview(own), /springuur_leerkracht 10 \(standaard 3\).*De school koos één gewicht zelf/);
+
+  // Terug naar de standaard haalt de eigen keuze weg; op 0 telt de regel niet meer mee.
+  const back = propose(own, { soort: "regel_gewicht", uitleg: "", regel: "springuur_leerkracht", strafpunten: 3 }, "g2").proposal;
+  assert.ok(back);
+  assert.equal(describeProposal(school, back), "Springuur voor een leerkracht kost voortaan 3 strafpunten (de standaard) in plaats van 10.");
+  assert.equal(applyDataProposal(school, back).weights, undefined);
+  const off = propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "vak_twee_keer_per_dag", strafpunten: 0 }, "g3").proposal;
+  assert.ok(off);
+  assert.equal(describeProposal(ctx.school, off), "Vak twee keer op een dag telt niet meer mee (nu 2 strafpunten).");
+
+  // Wat niet kan, wordt uitgelegd in plaats van voorgesteld.
+  assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "springuur_klas", strafpunten: 10 }, "g4").text, /kost al 10 strafpunten/);
+  assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "springuur_klas", strafpunten: 500 }, "g5").text, /van 0 tot 100/);
+  assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "verplaatsing_campus", strafpunten: 9 }, "g6").text, /maar één campus/);
+  assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", strafpunten: 9 }, "g7").text, /ontbreekt: de regel/);
+  assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "springuur_klas" }, "g8").text, /ontbreekt: het aantal strafpunten/);
+});

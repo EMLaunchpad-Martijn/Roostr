@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { downloadBlob } from "@/lib/export";
 import type { SchoolData } from "@/lib/school-schema";
-import { applyWorkbook, exampleSheets, kindLabels, planWorkbook, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
+import { applyWorkbook, createdLabel, exampleSheets, kindLabels, planWorkbook, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
 import { readWorkbook, WorkbookError } from "@/lib/xlsx-read";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 
@@ -70,8 +70,7 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
               {result.parts.map((p, i) => (
                 <li key={i}>
                   {kindLabels[p.kind]}: {p.result.added} toegevoegd
-                  {p.result.created.leerkrachten > 0 && `, ${p.result.created.leerkrachten} nieuwe leerkrachten`}
-                  {p.result.created.klassen > 0 && `, ${p.result.created.klassen} nieuwe klassen`}
+                  {createdLabel(p.result.created)}
                   {p.result.skipped.some((s) => s.known) && `, ${p.result.skipped.filter((s) => s.known).length} stonden er al`}
                 </li>
               ))}

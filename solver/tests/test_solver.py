@@ -1109,3 +1109,30 @@ def test_block_of_three_counts_once_in_the_score():
     assert (score.spread, score.spread_heavy) == (2, 1)
     score = score_of(p, [place(0, 0), place(0, 1), place(0, 2, "w1"), place(1, 0)])
     assert (score.spread, score.spread_heavy) == (2, 1)
+
+
+def test_a_school_chooses_what_weighs_most():
+    """Met eigen gewichten kiest de solver een ander rooster: de wens gaat voor op vroeg beginnen."""
+    data = {
+        "grid": {"days": ["Ma"], "periods": ["1", "2"]},
+        "teachers": [{"id": "an", "name": "An", "wishes": [{"slot": {"day": 0, "period": 0}, "weight": 1}]}],
+        "classes": [{"id": "1a", "name": "1A", "size": 20}],
+        "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}],
+        "lessons": [{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1}],
+    }
+    # Standaard: de klas begint het 1ste uur, al gaat dat tegen de wens van An in.
+    usual = solve(Problem.model_validate(data))
+    assert usual.status == Status.OPTIMAL
+    assert [(p.day, p.period) for p in usual.placements] == [(0, 0)]
+    assert (usual.score.wishes_broken, usual.score.class_late_starts, usual.score.penalty) == (1, 0, 1)
+    # Deze school vindt wensen belangrijker dan vroeg beginnen.
+    own = solve(Problem.model_validate({**data, "weights": {"class_late_start": 2, "wish": 5}}))
+    assert own.status == Status.OPTIMAL
+    assert [(p.day, p.period) for p in own.placements] == [(0, 1)]
+    assert (own.score.wishes_broken, own.score.class_late_starts, own.score.penalty) == (0, 1, 2)
+    # Een regel op 0 telt niet meer mee.
+    off = solve(Problem.model_validate({**data, "weights": {"class_late_start": 0, "wish": 0}}))
+    assert off.score.penalty == 0
+    # Een gewicht onder nul of een onbekende waarde wordt geweigerd.
+    with pytest.raises(ValueError):
+        Problem.model_validate({**data, "weights": {"wish": -1}})

@@ -22,7 +22,8 @@ pull request.
    lesuren na elkaar, en verplaatsingen van leerkrachten kosten strafpunten).
    Een vak dat drie keer op één dag staat, weegt zwaarder dan twee keer. Blokken van drie en vier lesuren
    (bv. een halve dag praktijk), in te vullen als "2x4" of met een keuzelijst.
-   Nog te doen: de school zelf laten kiezen wat zwaarst weegt, en de solver meten op de echte gegevens van de testschool.
+   De school kiest zelf wat zwaarst weegt: de strafpunten per regel staan bij Gegevens, Voorkeuren.
+   Nog te doen: de solver meten op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken, en een heel blok in één keer verplaatsen of
    vastzetten. Daarbij: kwaliteitsrapport per leerkracht, klas en

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { blockLabel, blockSize } from "./blocks";
 import type { School } from "./types";
+import { maxWeight, weightRules, type WeightKey } from "./weights";
 
 export type SchoolData = Omit<School, "name">;
 
@@ -88,6 +89,11 @@ export const schoolDataSchema = z.object({
       }),
     )
     .max(6000),
+  // Strafpunten per zachte regel; wat ontbreekt, krijgt de standaard.
+  weights: z
+    .object(Object.fromEntries(weightRules.map((rule) => [rule.key, z.number().int().min(0).max(maxWeight)])) as Record<WeightKey, z.ZodNumber>)
+    .partial()
+    .nullish(),
 });
 
 export type ParseResult = { ok: true; data: SchoolData } | { ok: false; error: string };
@@ -98,6 +104,7 @@ const sectionLabels: Record<string, string> = {
   classes: "Klassen",
   rooms: "Lokalen",
   lessons: "Lesopdrachten",
+  weights: "Voorkeuren",
 };
 
 /** Controleert vorm én verwijzingen. De foutmelding is bedoeld voor de gebruiker. */

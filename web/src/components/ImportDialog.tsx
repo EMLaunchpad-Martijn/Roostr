@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { applyImport, guessMapping, importFields, parseTable, type ImportKind, type ImportResult, type Mapping } from "@/lib/import";
 import type { SchoolData } from "@/lib/school-schema";
-import { kindLabels } from "@/lib/workbook";
+import { countLabel, createdLabel, kindLabels } from "@/lib/workbook";
 import { fileKind, readWorkbook, WorkbookError, type WorkbookSheet } from "@/lib/xlsx-read";
 
 type Props = {
@@ -108,9 +108,7 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
         {result ? (
           <>
             <p className="rounded-md bg-good-bg px-4 py-3 text-sm text-good">
-              {result.added} {kindLabels[kind].toLowerCase()} toegevoegd
-              {result.created.leerkrachten > 0 && `, ${result.created.leerkrachten} nieuwe leerkrachten`}
-              {result.created.klassen > 0 && `, ${result.created.klassen} nieuwe klassen`}. Vergeet niet te bewaren.
+              {countLabel(kind, result.added)} toegevoegd{createdLabel(result.created)}. Vergeet niet te bewaren.
             </p>
             {result.warnings.length > 0 && (
               <div className="text-sm">

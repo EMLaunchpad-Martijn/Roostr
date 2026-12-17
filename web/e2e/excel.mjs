@@ -110,7 +110,7 @@ await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles({
   buffer: Buffer.from("\uFEFFLokaal;Soort;Plaatsen\r\nB201;klas;26\r\n", "utf8"),
 });
 await dialog.getByRole("button", { name: "1 rij importeren" }).click();
-await dialog.getByText("1 lokalen toegevoegd").waitFor();
+await dialog.getByText("1 lokaal toegevoegd").waitFor();
 await dialog.getByRole("button", { name: "Sluiten" }).click();
 
 // 3. Beschikbaarheid plakken bij de leerkrachten.
@@ -118,7 +118,7 @@ await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 await page.getByRole("button", { name: "Beschikbaarheid importeren" }).click();
 await dialog.getByLabel("Geplakte gegevens").fill("Leerkracht\tDag\tLesuur\tSoort\nWillems\tVrijdag\t7-8\tLiever niet\nPeeters\tDonderdag\t1\t");
 await dialog.getByRole("button", { name: "2 rijen importeren" }).click();
-await dialog.getByText("2 beschikbaarheid toegevoegd").waitFor();
+await dialog.getByText("2 rijen beschikbaarheid toegevoegd").waitFor();
 await dialog.getByRole("button", { name: "Sluiten" }).click();
 await save();
 

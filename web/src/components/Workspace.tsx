@@ -15,6 +15,7 @@ import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } 
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { blockOf, checkAllMoves, checkMove, findConflicts, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
+import { ownWeights } from "@/lib/weights";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
@@ -193,6 +194,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     classes: school.classes,
     rooms: school.rooms,
     lessons: school.lessons,
+    weights: school.weights ?? undefined,
     pins: [...pins.values()],
     previous: keepStable && placements ? placements : undefined,
     time_limit_s: saved ? thoroughness[depth].seconds : 20,
@@ -1044,7 +1046,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           </div>
         </div>
       ) : tab === "kwaliteit" ? (
-        <QualityView report={report} conflicts={conflicts} onOpen={openEntity} />
+        <QualityView report={report} conflicts={conflicts} own={ownWeights(school)} onOpen={openEntity} />
       ) : canEdit ? (
         <>
           {error && (

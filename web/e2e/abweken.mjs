@@ -59,7 +59,7 @@ const pasted = [
 ].join("\n");
 await page.getByLabel("Geplakte gegevens").fill(pasted);
 await page.getByRole("button", { name: "11 rijen importeren" }).click();
-await page.getByText("11 lesopdrachten toegevoegd, 11 nieuwe leerkrachten, 1 nieuwe klassen").waitFor();
+await page.getByText("11 lesopdrachten toegevoegd, 11 nieuwe leerkrachten, 1 nieuwe klas").waitFor();
 await page.getByRole("button", { name: "Sluiten" }).click();
 const weekOf = (subject) => page.locator("tbody tr", { has: page.locator(`input[value="${subject}"]`) }).getByLabel("Week", { exact: true });
 assert.equal(await weekOf("Aardrijkskunde").inputValue(), "A");
@@ -72,7 +72,7 @@ await page.getByRole("button", { name: /^Lokalen/ }).click();
 await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 await page.getByLabel("Geplakte gegevens").fill("A101;klas;28");
 await page.getByRole("button", { name: "1 rij importeren" }).click();
-await page.getByText("1 lokalen toegevoegd").waitFor();
+await page.getByText("1 lokaal toegevoegd").waitFor();
 await page.getByRole("button", { name: "Sluiten" }).click();
 
 // De klas heeft 37 uren aan lesopdrachten, maar in elke week 36: precies een volle week.

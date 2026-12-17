@@ -70,7 +70,7 @@ await page.getByRole("button", { name: /^Lokalen/ }).click();
 await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 await page.getByLabel("Geplakte gegevens").fill("A101;klas;28");
 await page.getByRole("button", { name: "1 rij importeren" }).click();
-await page.getByText("1 lokalen toegevoegd").waitFor();
+await page.getByText("1 lokaal toegevoegd").waitFor();
 await page.getByRole("button", { name: "Sluiten" }).click();
 
 // 1. De Vlaamse schoolvakanties in één keer invullen; nog eens klikken verdubbelt niets.
@@ -114,7 +114,7 @@ await page.getByLabel("Geplakte gegevens").fill(
   ["Naam\tVan\tTot en met", `Facultatieve verlofdag\t${belgian(dayOff)}\t`, `Zomer\t01/07/${year + 1}\t31/08/${year + 1}`, "Sportdag\tin mei\t"].join("\n"),
 );
 await page.getByRole("button", { name: "3 rijen importeren" }).click();
-await page.getByText("1 vrije dagen toegevoegd").waitFor();
+await page.getByText("1 vakantie of vrije dag toegevoegd").waitFor();
 await page.getByText(/is geen datum/).waitFor();
 await shot("vakanties-1-plakken");
 await page.getByRole("button", { name: "Sluiten" }).click();

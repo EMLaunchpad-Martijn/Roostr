@@ -4,6 +4,7 @@ import { blockLabel } from "../blocks";
 import { lessonLabel, slotName } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
 import type { Placement, Slot } from "../types";
+import { defaultWeights, weightRules, weightsOf, withWeight, type WeightKey } from "../weights";
 
 export type Proposal = { id: string; reason: string } & (
   | { kind: "niet_beschikbaar"; teacherId: string; slots: Slot[] }
@@ -16,6 +17,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "blokuren"; lessonId: string; count: number; size?: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
   | { kind: "les_week"; lessonId: string; week: "A" | "B" | null }
+  | { kind: "gewicht"; rule: WeightKey; value: number }
   | { kind: "verplaats"; source: Placement; to: Slot }
   | { kind: "zet_vast"; placement: Placement }
 );
@@ -74,6 +76,13 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
       return `${lesson(p.lessonId)}: ${p.max === null ? "geen maximum per dag meer" : `maximaal ${p.max} keer per dag`}.`;
     case "les_week":
       return `${lesson(p.lessonId)}: ${p.week ? `alleen in week ${p.week} (om de twee weken)` : "weer elke week"}.`;
+    case "gewicht": {
+      const name = weightRules.find((r) => r.key === p.rule)?.name ?? "Deze regel";
+      const now = weightsOf(school)[p.rule];
+      const usual = p.value === defaultWeights[p.rule] ? " (de standaard)" : "";
+      if (p.value === 0) return `${name} telt niet meer mee (nu ${now} strafpunten).`;
+      return `${name} kost voortaan ${p.value} ${p.value === 1 ? "strafpunt" : "strafpunten"}${usual} in plaats van ${now}.`;
+    }
     case "verplaats":
       return `${lesson(p.source.lesson_id)} verplaatsen van ${slotName(school.grid, p.source.day, p.source.period)} naar ${slotName(school.grid, p.to.day, p.to.period)}.`;
     case "zet_vast":
@@ -122,6 +131,8 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return lesson(p.lessonId, { max_per_day: p.max });
     case "les_week":
       return lesson(p.lessonId, { week: p.week });
+    case "gewicht":
+      return withWeight(data, p.rule, p.value);
     case "verplaats":
     case "zet_vast":
       return data;

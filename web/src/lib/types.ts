@@ -1,4 +1,5 @@
 // Dezelfde vorm als het gegevensmodel van de solver (solver/roostr_solver/models.py).
+import type { Weights } from "./weights";
 
 export type Slot = { day: number; period: number };
 export type Wish = { slot: Slot; weight: number };
@@ -77,6 +78,8 @@ export type School = {
   classes: SchoolClass[];
   rooms: Room[];
   lessons: Lesson[];
+  // Strafpunten per zachte regel, als de school ze zelf koos (zie weights.ts).
+  weights?: Partial<Weights> | null;
 };
 
 export type Problem = Omit<School, "name"> & {

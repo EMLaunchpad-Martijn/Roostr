@@ -5,12 +5,11 @@ import { blockLabel, blockSize, blockWord, looseUnits, sizeWord } from "./blocks
 import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
+import { weightsOf } from "./weights";
 import { inWeek, weekCount, weeksOf, weeksOverlap, type Week } from "./weeks";
 
 export type Conflict = { code: string; message: string };
 
-// Dezelfde gewichten als de standaard van de solver (models.py, Weights).
-const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, spread_heavy: 6, wish: 1, home_room: 1, campus_trip: 5 };
 
 const slotKey = (day: number, period: number) => `${day}-${period}`;
 
@@ -321,6 +320,8 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     campus_trips: sum(teachers, (t) => t.campusTrips),
     penalty: 0,
   };
+  // De gewichten die de school koos, anders de standaard van de solver.
+  const weights = weightsOf(school);
   score.penalty =
     weights.class_gap * score.class_gaps +
     weights.class_late_start * score.class_late_starts +

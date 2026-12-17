@@ -30,13 +30,14 @@ import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { Holiday, Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
 import { ImportDialog } from "./ImportDialog";
+import { WeightSettings } from "./WeightSettings";
 import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
 
 /** Past de gegevens aan via een functie, zodat rijen stabiel blijven en niet onnodig hertekenen. */
 export type Update = (fn: (data: SchoolData) => SchoolData) => void;
 
-type Section = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "dagindeling";
+type Section = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "dagindeling" | "voorkeuren";
 
 const sectionLabels: Record<Section, string> = {
   lesopdrachten: "Lesopdrachten",
@@ -44,6 +45,7 @@ const sectionLabels: Record<Section, string> = {
   klassen: "Klassen",
   lokalen: "Lokalen",
   dagindeling: "Dagindeling",
+  voorkeuren: "Voorkeuren",
 };
 
 const cell =
@@ -76,6 +78,7 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
     klassen: data.classes.length,
     lokalen: data.rooms.length,
     dagindeling: null,
+    voorkeuren: null,
   };
 
   return (
@@ -107,12 +110,14 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
             </button>
           ))}
   </nav>
-        <button type="button" onClick={() => setWorkbookOpen(true)} className="text-sm font-medium underline underline-offset-2">
-          Hele school inlezen uit Excel
-        </button>
-        <button type="button" onClick={downloadData} className="text-sm font-medium underline underline-offset-2">
-          Gegevens downloaden als Excel
-        </button>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <button type="button" onClick={() => setWorkbookOpen(true)} className="text-sm font-medium underline underline-offset-2">
+            Hele school inlezen uit Excel
+          </button>
+          <button type="button" onClick={downloadData} className="text-sm font-medium underline underline-offset-2">
+            Gegevens downloaden als Excel
+          </button>
+        </div>
       </div>
 
       <section className="rounded-xl bg-paper p-5">
@@ -128,6 +133,7 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
         {section === "klassen" && <Classes data={data} update={update} onImport={() => setImporting("klassen")} />}
         {section === "lokalen" && <Rooms data={data} update={update} onImport={() => setImporting("lokalen")} />}
         {section === "dagindeling" && <GridSettings data={data} update={update} onImportHolidays={() => setImporting("vrijedagen")} />}
+        {section === "voorkeuren" && <WeightSettings data={data} update={update} />}
       </section>
 
       {importing && (

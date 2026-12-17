@@ -4,6 +4,8 @@ import { blockLabel, blockSize } from "@/lib/blocks";
 import { busiestWeekHours } from "@/lib/weeks";
 import type { Issue, School } from "@/lib/types";
 import { subjectTone } from "@/lib/subjects";
+import { usesCampuses } from "@/lib/campuses";
+import { defaultWeights, weightRules, weightsOf, weightWord } from "@/lib/weights";
 
 const roomTypeLabel: Record<string, string> = {
   klas: "Klaslokaal",
@@ -130,6 +132,28 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
           </table>
         </Section>
       </div>
+
+      <Section title="Wat weegt het zwaarst?" note="Strafpunten per regel; hoe meer, hoe harder Roostr ze vermijdt">
+        <table className="w-full text-sm" data-weights>
+          <tbody>
+            {weightRules
+              .filter((rule) => !rule.campusOnly || usesCampuses(school))
+              .map((rule) => {
+                const value = weightsOf(school)[rule.key];
+                return (
+                  <tr key={rule.key} className="border-t border-rule first:border-t-0">
+                    <Td>{rule.name}</Td>
+                    <Td className="text-right font-semibold tabular-nums">{value}</Td>
+                    <Td className="text-ink-soft">
+                      {weightWord(rule.key, value)}
+                      {value !== defaultWeights[rule.key] && ` (standaard ${defaultWeights[rule.key]})`}
+                    </Td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+      </Section>
     </div>
   );
 }

@@ -2,16 +2,19 @@
 
 import type { Conflict, QualityReport } from "@/lib/schedule-check";
 import { roomTypeLabels } from "@/lib/school-edit";
+import type { ownWeights } from "@/lib/weights";
 import type { ViewKind } from "./TimetableGrid";
 
 type Props = {
   report: QualityReport | null;
   conflicts: Conflict[];
+  // Regels waarvoor de school zelf koos hoe zwaar ze wegen.
+  own?: ReturnType<typeof ownWeights>;
   // Opent het rooster van deze klas, leerkracht of dit lokaal.
   onOpen: (view: ViewKind, id: string) => void;
 };
 
-export function QualityView({ report, conflicts, onOpen }: Props) {
+export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
   if (!report) {
     return (
       <div className="mx-auto w-full max-w-6xl p-6">
@@ -35,6 +38,15 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
             " Deze school heeft A- en B-weken: de cijfers tellen de twee weken samen, en lesuren, dagen en de langste dag zijn die van de drukste week."}
           {report.campuses && " Een verplaatsing is een dag waarop een leerkracht naar een tweede campus moet."}
         </p>
+        {own.length > 0 && (
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft" data-own-weights>
+            De strafpunten tellen met de voorkeuren van de school:{" "}
+            {own
+              .map(({ rule, value, usual }) => `${rule.name.toLowerCase()} ${value === 0 ? "telt niet mee" : value} (standaard ${usual})`)
+              .join(", ")}
+            . Aanpassen kan bij Gegevens, Voorkeuren.
+          </p>
+        )}
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
           <Total label="Strafpunten" value={score.penalty} />
           <Total label="Springuren klassen" value={score.class_gaps} />

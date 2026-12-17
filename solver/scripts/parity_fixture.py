@@ -14,7 +14,7 @@ import json
 import random
 from pathlib import Path
 
-from roostr_solver.models import Problem, Slot, Status, Wish
+from roostr_solver.models import Problem, Slot, Status, Weights, Wish
 from roostr_solver.solve import solve
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -257,7 +257,22 @@ def scenarios() -> list[tuple[str, Problem]]:
             ],
         }),
     ))
+
+    # Een school die zelf kiest wat zwaarst weegt: springuren voor leerkrachten en wensen tellen
+    # zwaar, een klas die later begint weegt licht, en een vak twee keer op een dag weegt zwaarder.
+    own = next(problem for name, problem in out if name == "blokuren").model_copy(deep=True)
+    own.weights = Weights(class_late_start=3, teacher_gap=10, wish=5, spread=7)
+    out.append(("eigen gewichten", own))
     return out
+
+
+def school_of(problem: Problem) -> dict:
+    """De gegevens zoals de webapp ze bewaart; gewichten alleen als de school ze zelf koos."""
+    school = problem.model_dump(mode="json", exclude={"pins", "previous", "weights", "time_limit_s"})
+    weights = problem.weights.model_dump(exclude_defaults=True, exclude={"stability"})
+    if weights:
+        school["weights"] = weights
+    return school
 
 
 def main() -> None:
@@ -270,7 +285,7 @@ def main() -> None:
         print(f"{name}: {solution.score}")
         cases.append({
             "name": name,
-            "school": problem.model_dump(mode="json", exclude={"pins", "previous", "weights", "time_limit_s"}),
+            "school": school_of(problem),
             "placements": [pl.model_dump() for pl in solution.placements],
             "score": solution.score.model_dump(exclude={"changes"}),
         })

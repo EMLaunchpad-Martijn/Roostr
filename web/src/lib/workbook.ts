@@ -27,6 +27,29 @@ export const kindLabels: Record<ImportKind, string> = {
   vrijedagen: "Vrije dagen",
 };
 
+const kindCounts: Record<ImportKind, [string, string]> = {
+  lesopdrachten: ["lesopdracht", "lesopdrachten"],
+  leerkrachten: ["leerkracht", "leerkrachten"],
+  klassen: ["klas", "klassen"],
+  lokalen: ["lokaal", "lokalen"],
+  beschikbaarheid: ["rij beschikbaarheid", "rijen beschikbaarheid"],
+  vrijedagen: ["vakantie of vrije dag", "vakanties en vrije dagen"],
+};
+
+/** "1 lokaal", "3 lokalen", "2 rijen beschikbaarheid": een aantal met het juiste woord erbij. */
+export function countLabel(kind: ImportKind, n: number): string {
+  return `${n} ${kindCounts[kind][n === 1 ? 0 : 1]}`;
+}
+
+/** Wat er bij het inlezen vanzelf bijkwam, bv. ", 1 nieuwe leerkracht, 2 nieuwe klassen". */
+export function createdLabel(created: { leerkrachten: number; klassen: number }): string {
+  const parts = [
+    created.leerkrachten > 0 ? `${created.leerkrachten} nieuwe ${created.leerkrachten === 1 ? "leerkracht" : "leerkrachten"}` : "",
+    created.klassen > 0 ? `${created.klassen} nieuwe ${created.klassen === 1 ? "klas" : "klassen"}` : "",
+  ].filter(Boolean);
+  return parts.map((part) => `, ${part}`).join("");
+}
+
 /** "2026-11-02" -> "02/11/2026", zoals Excel in België een datum toont. */
 const belgianDate = (iso: string) => iso.split("-").reverse().join("/");
 

@@ -16,6 +16,7 @@ import {
 } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
 import type { Lesson, Pin, Placement, Slot } from "../types";
+import { defaultWeights, maxWeight, ownWeights, weightRules, weightsOf, type WeightKey } from "../weights";
 import { describeProposal, type Proposal } from "./proposals";
 
 export type AssistantContext = {
@@ -88,6 +89,20 @@ function findLesson(school: SchoolData, subject: string, className: string, teac
 const NO_ROSTER = "Er is nog geen rooster op het scherm. De roostermaker moet eerst op 'Rooster maken' klikken.";
 
 /** De stand van de school in een notendop; gaat bij elke vraag mee als context. */
+/** De strafpunten per zachte regel, met wat de school zelf koos. */
+function weightLine(school: SchoolData): string {
+  const current = weightsOf(school);
+  const names = Object.entries(ruleKeys) as [RuleName, WeightKey][];
+  const list = names
+    .filter(([, key]) => key !== "campus_trip" || usesCampuses(school))
+    .map(([name, key]) => `${name} ${current[key]}${current[key] === defaultWeights[key] ? "" : ` (standaard ${defaultWeights[key]})`}`)
+    .join(", ");
+  const own = ownWeights(school).length;
+  return `Strafpunten per zachte regel: ${list}. ${
+    own > 0 ? `De school koos ${own === 1 ? "één gewicht" : `${own} gewichten`} zelf (Gegevens, Voorkeuren).` : "Dat zijn de standaardwaarden; de school kan ze aanpassen bij Gegevens, Voorkeuren."
+  }`;
+}
+
 export function overview(ctx: AssistantContext): string {
   const { school, placements } = ctx;
   // Met A- en B-weken: de uren van de drukste week.
@@ -110,9 +125,10 @@ export function overview(ctx: AssistantContext): string {
             school.classes.filter((c) => c.campus).map((c) => `${c.name} op ${c.campus}`).join(", ") || "geen"
           }. Harde regel: een leerkracht of klas heeft geen twee lesuren direct na elkaar op een andere campus; wisselen kan in de middagpauze${
             school.grid.campus_switch_in_break ? ", in een korte pauze" : ""
-          } of in een vrij lesuur. Elke extra campus op één dag voor een leerkracht kost 5 strafpunten.`,
+          } of in een vrij lesuur. Elke extra campus op één dag voor een leerkracht kost ${weightsOf(school).campus_trip} strafpunten.`,
         ]
       : []),
+    weightLine(school),
     `Lesopdrachten: ${school.lessons.length}, samen ${school.lessons.reduce((s, l) => s + l.hours, 0)} lesuren${usesWeeks(school) ? "" : " per week"}.`,
     ...(usesWeeks(school)
       ? [
@@ -298,6 +314,19 @@ export function findSlots(ctx: AssistantContext, input: MoveInput): string {
     .join("\n");
 }
 
+/** De namen waarmee het model een zachte regel aanduidt. */
+export const ruleKeys = {
+  springuur_klas: "class_gap",
+  klas_begint_later: "class_late_start",
+  springuur_leerkracht: "teacher_gap",
+  vak_twee_keer_per_dag: "spread",
+  vak_drie_keer_per_dag: "spread_heavy",
+  wens_leerkracht: "wish",
+  eigen_lokaal: "home_room",
+  verplaatsing_campus: "campus_trip",
+} as const satisfies Record<string, WeightKey>;
+export type RuleName = keyof typeof ruleKeys;
+
 export type ProposalInput = {
   soort:
     | "leerkracht_niet_beschikbaar"
@@ -311,9 +340,12 @@ export type ProposalInput = {
     | "les_blokuren"
     | "les_max_per_dag"
     | "les_week"
+    | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
   uitleg: string;
+  regel?: RuleName;
+  strafpunten?: number;
   leerkracht?: string;
   klas?: string;
   vak?: string;
@@ -431,6 +463,19 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.week === undefined) return need("de week: A, B of null voor elke week");
       if ((l.week ?? null) === input.week) return { text: `${lessonLabel(school, l)} staat al ${input.week ? `in week ${input.week}` : "elke week"}.` };
       return done({ ...base, kind: "les_week", lessonId: l.id, week: input.week });
+    }
+    case "regel_gewicht": {
+      if (!input.regel) return need(`de regel: ${Object.keys(ruleKeys).join(", ")}`);
+      const rule = ruleKeys[input.regel];
+      if (!rule) return { text: `Die regel bestaat niet. Kies uit: ${Object.keys(ruleKeys).join(", ")}.` };
+      if (input.strafpunten === undefined) return need("het aantal strafpunten (0 = telt niet mee)");
+      if (!Number.isInteger(input.strafpunten) || input.strafpunten < 0 || input.strafpunten > maxWeight) {
+        return { text: `Strafpunten zijn een geheel getal van 0 tot ${maxWeight}.` };
+      }
+      const name = weightRules.find((r) => r.key === rule)!.name;
+      if (rule === "campus_trip" && !usesCampuses(school)) return { text: "Deze school heeft maar één campus; die regel speelt hier niet." };
+      if (weightsOf(school)[rule] === input.strafpunten) return { text: `${name} kost al ${input.strafpunten} strafpunten.` };
+      return done({ ...base, kind: "gewicht", rule, value: input.strafpunten });
     }
     case "les_verplaatsen":
     case "les_vastzetten": {
