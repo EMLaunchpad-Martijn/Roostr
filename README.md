@@ -111,6 +111,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Solver meten op een grote school | `cd solver && python scripts/big_school.py 20 60` (20 klassen, 60 seconden) |
 | Rechten per rol, import, export, agenda, vergelijken, wensen van leerkrachten, het narekenen van een rooster en de hulpmiddelen van de AI-assistent | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
+| Alle browsertests hieronder na elkaar | `cd web && npm run build && npm run e2e` (of enkele: `npm run e2e -- plannen excel`). Vraagt een database met migraties, de rekendienst en Playwright (`npm install --no-save playwright && npx playwright install chromium`). Het commando start zelf de webapp op poort 3000 en 3001 met de nagebootste Claude API en mailserver, en zet logboeken en screenshots in `web/e2e-resultaat` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
 | Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
@@ -121,6 +122,9 @@ Of alles samen met Docker: `docker compose up --build`.
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |
 | AI-assistent in de browser, tegen een nagebootste Claude API | `cd web && node e2e/assistent.mjs`; start de webapp daarvoor met `ANTHROPIC_BASE_URL=http://127.0.0.1:8790 ANTHROPIC_API_KEY=test` |
+
+Bij elke pull request draait GitHub Actions dit alles: de solvertests, lint, `npm test`, de build en de browsertests
+(`.github/workflows/ci.yml`).
 
 De webapp rekent de score van een rooster zelf na (`web/src/lib/schedule-check.ts`), met dezelfde regels als de
 solver. Wijzig je een regel of gewicht in de solver, pas dan ook dat bestand aan en maak de vergelijkingsroosters
