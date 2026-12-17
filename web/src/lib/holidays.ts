@@ -97,10 +97,59 @@ export const lastMorningPeriod = (grid: Pick<TimeGrid, "periods" | "lunch_after"
 export const partOfPeriod = (grid: Pick<TimeGrid, "periods" | "lunch_after">, period: number): DayPart =>
   period <= lastMorningPeriod(grid) ? "voormiddag" : "namiddag";
 
-/** Is er op deze dag (middernacht UTC) in dit dagdeel geen les? */
+/** De klassen waarvoor een vrije periode geldt; null als ze voor de hele school geldt. */
+export const classesOf = (h: Pick<Holiday, "class_ids">): string[] | null => (h.class_ids && h.class_ids.length > 0 ? h.class_ids : null);
+
+const covers = (h: Holiday, day: string, part: DayPart) => h.start <= day && day <= h.end && (partOf(h) === null || partOf(h) === part);
+
+/** Is er op deze dag (middernacht UTC) in dit dagdeel voor de hele school geen les? Vrij voor enkele klassen telt hier niet. */
 export function freeAt(holidays: Holiday[], date: Date, part: DayPart): boolean {
   const day = isoDate(date);
-  return holidays.some((h) => h.start <= day && day <= h.end && (partOf(h) === null || partOf(h) === part));
+  return holidays.some((h) => classesOf(h) === null && covers(h, day, part));
+}
+
+/**
+ * Valt een les van deze klassen op deze dag en in dit dagdeel weg? Ja als de hele school vrij is,
+ * of als alle klassen van de les samen vrij zijn (een les met 1A en 1B gaat door als alleen 1A weg is).
+ */
+export function freeFor(holidays: Holiday[], date: Date, part: DayPart, classIds: string[]): boolean {
+  const day = isoDate(date);
+  const free = new Set<string>();
+  for (const h of holidays) {
+    if (!covers(h, day, part)) continue;
+    const classes = classesOf(h);
+    if (classes === null) return true;
+    for (const c of classes) free.add(c);
+  }
+  return classIds.length > 0 && classIds.every((c) => free.has(c));
+}
+
+/**
+ * Voor wie een vrije periode geldt, in gewone taal: "de hele school", "het 1ste jaar" (alle klassen
+ * die met 1 beginnen), "1A en 1B" of "1A, 1B en 2A".
+ */
+export function scopeLabel(h: Pick<Holiday, "class_ids">, classes: { id: string; name: string }[]): string {
+  const ids = classesOf(h);
+  if (ids === null) return "de hele school";
+  const chosen = new Set(ids);
+  const yearOf = (name: string) => /^\s*(\d+)/.exec(name)?.[1] ?? null;
+  const years = new Map<string, string[]>();
+  for (const c of classes) {
+    const y = yearOf(c.name);
+    if (y) years.set(y, [...(years.get(y) ?? []), c.id]);
+  }
+  const parts: string[] = [];
+  const covered = new Set<string>();
+  for (const [y, members] of years) {
+    if (members.length > 1 && members.every((m) => chosen.has(m))) {
+      const n = Number(y);
+      parts.push(`het ${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"} jaar`);
+      members.forEach((m) => covered.add(m));
+    }
+  }
+  for (const c of classes) if (chosen.has(c.id) && !covered.has(c.id)) parts.push(c.name);
+  if (parts.length === 0) return "geen klas";
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} en ${parts.at(-1)}`;
 }
 
 /** Staat er een halve vrije dag in de lijst? */
@@ -116,7 +165,7 @@ export function holidaysOf(grid: Pick<TimeGrid, "holidays">): Holiday[] {
 /** De vakantie of vrije dag waarin deze dag (middernacht UTC) valt. Een halve vrije dag telt hier niet: dan is er nog les. */
 export function freeDay(holidays: Holiday[], date: Date): Holiday | undefined {
   const day = isoDate(date);
-  return holidays.find((h) => h.start <= day && day <= h.end && partOf(h) === null);
+  return holidays.find((h) => h.start <= day && day <= h.end && partOf(h) === null && classesOf(h) === null);
 }
 
 /** Is er van maandag tot en met vrijdag van deze week geen enkele lesdag? */
@@ -126,8 +175,9 @@ export function isHolidayWeek(holidays: Holiday[], monday: Date): boolean {
   return true;
 }
 
-/** Begin, einde en dagdeel: twee periodes met dezelfde sleutel zijn dezelfde periode. */
-export const holidayKey = (h: Pick<Holiday, "start" | "end" | "part">) => `${h.start}|${h.end}|${partOf(h) ?? ""}`;
+/** Begin, einde, dagdeel en klassen: twee periodes met dezelfde sleutel zijn dezelfde periode. */
+export const holidayKey = (h: Pick<Holiday, "start" | "end" | "part" | "class_ids">) =>
+  `${h.start}|${h.end}|${partOf(h) ?? ""}|${[...(classesOf(h) ?? [])].sort().join(",")}`;
 
 /** Voegt periodes toe die er nog niet staan (zelfde begin, einde en dagdeel = dezelfde periode). */
 export function mergeHolidays(existing: Holiday[], added: Holiday[]): Holiday[] {
@@ -141,8 +191,9 @@ export function mergeHolidays(existing: Holiday[], added: Holiday[]): Holiday[] 
   return out.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
 }
 
-/** Wat er nu of binnenkort vrij is: de lopende periode, anders de eerstvolgende binnen `days` dagen. */
-export function upcomingHoliday(holidays: Holiday[], today: Date, days = 21): { holiday: Holiday; now: boolean } | null {
+/** Wat er nu of binnenkort vrij is voor de hele school: de lopende periode, anders de eerstvolgende binnen `days` dagen. */
+export function upcomingHoliday(all: Holiday[], today: Date, days = 21): { holiday: Holiday; now: boolean } | null {
+  const holidays = all.filter((h) => classesOf(h) === null);
   const day = isoDate(today);
   const limit = isoDate(addDays(today, days));
   const current = holidays.find((h) => h.start <= day && day <= h.end);

@@ -29,7 +29,7 @@ import {
 import type { SchoolData } from "@/lib/school-schema";
 import { blockSize, blockSizes, maxBlocks } from "@/lib/blocks";
 import { campusesOf, usesCampuses } from "@/lib/campuses";
-import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, partOf, schoolYearStart } from "@/lib/holidays";
+import { classesOf, describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, partOf, schoolYearStart, scopeLabel } from "@/lib/holidays";
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
@@ -1185,7 +1185,9 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
           Op deze dagen is er geen les. De agenda die leerkrachten en klassen downloaden slaat ze over. Vul de Vlaamse
           schoolvakanties in één keer in en voeg daarna de eigen vrije dagen van de school toe, zoals een pedagogische
           studiedag of een facultatieve verlofdag. Is alleen de voormiddag of de namiddag vrij, bijvoorbeeld voor een
-          oudercontact of een klassenraad, kies dat dan bij de dag: de namiddag begint na de middagpauze.
+          oudercontact of een klassenraad, kies dat dan bij de dag: de namiddag begint na de middagpauze. Geldt een dag
+          alleen voor enkele klassen, zoals een uitstap, een stageperiode of examens, kies dan die klassen: hun lessen
+          vallen weg en hun leerkrachten zijn vrij voor vervangingen.
         </p>
       </div>
       {holidays.length > 0 && (
@@ -1229,6 +1231,14 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
                 <option value="voormiddag">alleen de voormiddag</option>
                 <option value="namiddag">alleen de namiddag</option>
               </select>
+              {data.classes.length > 1 && (
+                <HolidayScope
+                  holiday={h}
+                  label={h.name || `vrije periode ${i + 1}`}
+                  classes={data.classes}
+                  onChange={(class_ids) => edit(i, { class_ids })}
+                />
+              )}
               <button
                 type="button"
                 onClick={() => setHolidays(holidays.filter((_, n) => n !== i))}
@@ -1277,7 +1287,9 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
             const day = today ? new Date(today) : null;
             const iso = day ? `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}` : "";
             const next = holidaysOf(data.grid).find((h) => h.end >= iso);
-            return next ? `${next.name || "vrij"} ${describePeriod(next)}.` : "geen meer in deze lijst.";
+            return next
+              ? `${next.name || "vrij"} ${describePeriod(next)}${classesOf(next) ? `, voor ${scopeLabel(next, data.classes)}` : ""}.`
+              : "geen meer in deze lijst.";
           })()}
         </p>
       )}
@@ -1285,6 +1297,86 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
         De schoolvakanties volgen de regels van de Vlaamse overheid voor het secundair onderwijs. Wijkt jouw school
         ervan af, pas de data dan hier aan.
       </p>
+    </div>
+  );
+}
+
+/** Voor wie een vrije periode geldt: de hele school of enkele klassen, per leerjaar te kiezen. */
+function HolidayScope({
+  holiday,
+  label,
+  classes,
+  onChange,
+}: {
+  holiday: Holiday;
+  label: string;
+  classes: SchoolClass[];
+  onChange: (classIds: string[] | undefined) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const chosen = new Set(classesOf(holiday) ?? []);
+  const toggle = (ids: string[], on: boolean) => {
+    const next = new Set(chosen);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    // Alle klassen aangevinkt of geen enkele: dan geldt het voor de hele school.
+    const list = classes.filter((c) => next.has(c.id)).map((c) => c.id);
+    onChange(list.length === 0 || list.length === classes.length ? undefined : list);
+  };
+  const years = new Map<string, SchoolClass[]>();
+  for (const c of classes) {
+    const y = /^\s*(\d+)/.exec(c.name)?.[1] ?? "";
+    years.set(y, [...(years.get(y) ?? []), c]);
+  }
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`Voor wie ${label} geldt: ${scopeLabel(holiday, classes)}`}
+        className={`rounded-md px-2 py-1 text-left ${chosen.size > 0 ? "bg-warn-bg font-medium" : "text-ink-soft underline underline-offset-2"}`}
+        data-holiday-scope={chosen.size}
+      >
+        voor {scopeLabel(holiday, classes)}
+      </button>
+      {open && (
+        <fieldset className="absolute top-full left-0 z-20 mt-1 w-[22rem] rounded-lg bg-paper p-3 shadow-[0_0_0_1px_var(--color-rule),0_12px_32px_rgba(0,25,94,0.12)]">
+          <legend className="sr-only">Voor welke klassen {label} geldt</legend>
+          <button type="button" onClick={() => onChange(undefined)} className="text-sm font-medium underline underline-offset-2">
+            De hele school
+          </button>
+          <div className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto">
+            {[...years].map(([year, members]) => (
+              <div key={year} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {year && members.length > 1 && (
+                  <label className="flex items-center gap-1.5 font-medium">
+                    <input
+                      type="checkbox"
+                      className="accent-ink"
+                      checked={members.every((m) => chosen.has(m.id))}
+                      onChange={(e) => toggle(members.map((m) => m.id), e.target.checked)}
+                    />
+                    {Number(year)}
+                    {Number(year) === 1 || Number(year) === 8 || Number(year) >= 20 ? "ste" : "de"} jaar
+                  </label>
+                )}
+                {members.map((c) => (
+                  <label key={c.id} className="flex items-center gap-1.5">
+                    <input type="checkbox" className="accent-ink" checked={chosen.has(c.id)} onChange={(e) => toggle([c.id], e.target.checked)} />
+                    {c.name}
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={() => setOpen(false)} className="mt-3 rounded-md bg-ink px-3 py-1 text-sm font-medium text-paper">
+            Klaar
+          </button>
+        </fieldset>
+      )}
     </div>
   );
 }

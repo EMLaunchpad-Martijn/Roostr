@@ -4,6 +4,7 @@
 //   node e2e/vervangingen.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { openData } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -76,6 +77,9 @@ for (let i = 0; i < 6; i++) {
 const rows = ria.locator("[data-affected]");
 const count = await rows.count();
 assert.ok(count > 0, "Mevr. Peeters heeft les op een van de komende lesdagen");
+const classOfRow = async (i) => (await rows.nth(i).locator("td").nth(1).innerText()).trim();
+const affectedClasses = [];
+for (let i = 0; i < count; i++) affectedClasses.push(await classOfRow(i));
 await ria.locator(`[data-open-count="${count}"]`).waitFor();
 // De lijst van vervangers legt uit waarom iemand past.
 await rows.first().getByLabel(/^Wat gebeurt er met /).selectOption("vervanger");
@@ -140,5 +144,31 @@ await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor
 await kp.reload();
 await kp.locator("[data-mine]").getByText("Er verandert niets aan jouw lessen.").waitFor();
 
+// 7. De klas van het eerste lesuur gaat die dag op uitstap (Gegevens, Dagindeling, alleen voor die klas):
+// haar les valt dan weg en hoeft niet vervangen te worden.
+const away = affectedClasses[0];
+await ria.goto(schoolUrl);
+await openData(ria);
+await ria.getByRole("button", { name: "Dagindeling" }).click();
+const holidays = ria.locator("[data-holidays]");
+await holidays.getByRole("button", { name: "Vrije dag toevoegen" }).click();
+const trip = holidays.locator("[data-holiday]").last();
+await trip.getByLabel(/^Naam van vrije periode/).fill("Uitstap");
+await trip.getByLabel("Eerste dag van Uitstap").fill(date);
+await trip.getByLabel("Laatste dag van Uitstap").fill(date);
+await trip.getByRole("button", { name: "Voor wie Uitstap geldt: de hele school" }).click();
+await trip.getByRole("checkbox", { name: away, exact: true }).check();
+await trip.getByRole("button", { name: "Klaar" }).click();
+await trip.getByRole("button", { name: `Voor wie Uitstap geldt: ${away}` }).waitFor();
+await shot(ria, "vervangingen-4-uitstap");
+await ria.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await ria.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await ria.goto(`${schoolUrl}/vervangingen?datum=${date}`);
+await ria.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Peeters" });
+await ria.locator('[data-absent="Mevr. Peeters"]').waitFor();
+const left = affectedClasses.filter((c) => c !== away).length;
+assert.equal(await rows.count(), left, `de lessen van ${away} vallen weg door de uitstap`);
+for (let i = 0; i < left; i++) assert.notEqual(await classOfRow(i), away);
+
 await browser.close();
-console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}.`);
+console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}; met ${away} op uitstap nog ${left}.`);

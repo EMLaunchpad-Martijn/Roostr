@@ -35,7 +35,13 @@ export const schoolDataSchema = z.object({
     holidays: z
       .array(
         z
-          .object({ name: z.string().trim().max(80), start: isoDay, end: isoDay, part: z.enum(["voormiddag", "namiddag"]).nullish() })
+          .object({
+            name: z.string().trim().max(80),
+            start: isoDay,
+            end: isoDay,
+            part: z.enum(["voormiddag", "namiddag"]).nullish(),
+            class_ids: z.array(id).max(200).nullish(),
+          })
           .refine((h) => h.start <= h.end, "Een vrije periode eindigt niet vóór ze begint."),
       )
       .max(100)
@@ -158,6 +164,11 @@ export function parseSchoolData(input: unknown): ParseResult {
     }
     if (lesson.room_ids?.some((r) => !roomIds.has(r))) {
       return { ok: false, error: `Lesopdracht ${lesson.subject} verwijst naar een lokaal dat niet bestaat.` };
+    }
+  }
+  for (const h of data.grid.holidays ?? []) {
+    if (h.class_ids?.some((c) => !classIds.has(c))) {
+      return { ok: false, error: `De vrije periode ${h.name || h.start} verwijst naar een klas die niet bestaat.` };
     }
   }
   for (const owner of [...data.teachers, ...data.classes]) {

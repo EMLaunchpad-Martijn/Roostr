@@ -2,7 +2,7 @@
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 import { usesCampuses } from "./campuses";
-import { addDays, freeAt, hasHalfDays, holidaysOf, lastMorningPeriod, partOfPeriod } from "./holidays";
+import { addDays, freeFor, hasHalfDays, holidaysOf, lastMorningPeriod, partOfPeriod } from "./holidays";
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
@@ -185,7 +185,7 @@ export function rosterIcs(
     const dates = calendarWeeks
       .filter((w) => !week || w.week === week)
       .map((w) => addDays(w.monday, b.day))
-      .filter((date) => date.getTime() <= end.getTime() && !freeAt(holidays, date, partOfPeriod(school.grid, b.first)));
+      .filter((date) => date.getTime() <= end.getTime() && !freeFor(holidays, date, partOfPeriod(school.grid, b.first), b.lesson.class_ids));
     if (dates.length === 0) continue;
     events++;
     const classNames = b.lesson.class_ids.map((id) => classes.get(id) ?? id).join(" + ");

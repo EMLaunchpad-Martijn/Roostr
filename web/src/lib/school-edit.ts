@@ -1,6 +1,6 @@
 // Zuivere hulpfuncties om schoolgegevens te bewerken. Elke functie geeft een nieuwe kopie terug.
 import type { SchoolData } from "./school-schema";
-import type { Lesson, Room, SchoolClass, Slot, StaffRole, Teacher } from "./types";
+import type { Holiday, Lesson, Room, SchoolClass, Slot, StaffRole, Teacher } from "./types";
 
 export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -72,7 +72,8 @@ export function roomsForClasses(data: SchoolData): { data: SchoolData; added: nu
  * De dagindeling, vakanties en voorkeuren blijven: die horen bij de school, niet bij de verzonnen gegevens.
  */
 export function clearSchoolData(data: SchoolData): SchoolData {
-  return { ...data, lessons: [], teachers: [], classes: [], rooms: [] };
+  const classIds = data.classes.map((c) => c.id);
+  return { ...data, grid: gridWithout(data.grid, classIds), lessons: [], teachers: [], classes: [], rooms: [] };
 }
 
 /** Lesopdrachten waarvoor nog geen leerkracht gekozen is. */
@@ -82,6 +83,8 @@ export const withoutTeacher = (data: Pick<SchoolData, "lessons">): Lesson[] => d
 export function removeClass(data: SchoolData, id: string): SchoolData {
   return {
     ...data,
+    // Een vrije periode voor alleen deze klas verdwijnt mee; ze mag niet voor de hele school gaan gelden.
+    grid: gridWithout(data.grid, [id]),
     classes: data.classes.filter((c) => c.id !== id),
     lessons: data.lessons
       .map((l) => (l.class_ids.includes(id) ? { ...l, class_ids: l.class_ids.filter((c) => c !== id) } : l))
@@ -207,3 +210,18 @@ export function parseStaffRole(text: string): StaffRole | null {
 
 /** Een begeleider of therapeut: staat als tweede volwassene bij een les. */
 export const isSupportStaff = (t: Pick<Teacher, "role">) => t.role === "begeleider" || t.role === "therapeut";
+
+/**
+ * Haalt klassen uit vrije periodes voor enkele klassen; een periode zonder klassen meer valt weg.
+ * Verandert er niets, dan blijft de dagindeling hetzelfde object.
+ */
+function gridWithout(grid: SchoolData["grid"], classIds: string[]): SchoolData["grid"] {
+  const gone = new Set(classIds);
+  if (!grid.holidays?.some((h) => h.class_ids?.some((c) => gone.has(c)))) return grid;
+  const holidays = grid.holidays.flatMap((h): Holiday[] => {
+    if (!h.class_ids?.length) return [h];
+    const left = h.class_ids.filter((c) => !gone.has(c));
+    return left.length > 0 ? [{ ...h, class_ids: left }] : [];
+  });
+  return { ...grid, holidays };
+}

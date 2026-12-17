@@ -3,7 +3,7 @@
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
 import { blockLabel, blockSize, maxBlocks } from "../blocks";
 import { campusesOf, usesCampuses } from "../campuses";
-import { describePeriod, holidaysOf } from "../holidays";
+import { classesOf, describePeriod, holidaysOf, scopeLabel } from "../holidays";
 import { busiestWeekHours, usesWeeks } from "../weeks";
 import {
   checkAllMoves,
@@ -171,7 +171,7 @@ export function overview(ctx: AssistantContext): string {
   const holidays = holidaysOf(school.grid);
   if (holidays.length > 0) {
     lines.push(
-      `Vakanties en vrije dagen (geen les, de agenda slaat ze over): ${holidays.map((h) => `${h.name || "vrij"} ${describePeriod(h)}`).join("; ")}.${
+      `Vakanties en vrije dagen (geen les, de agenda slaat ze over): ${holidays.map((h) => `${h.name || "vrij"} ${describePeriod(h)}${classesOf(h) ? ` (alleen voor ${scopeLabel(h, school.classes)})` : ""}`).join("; ")}.${
         usesWeeks(school)
           ? school.grid.ab_skip_holidays
             ? " Weken zonder lesdag tellen niet mee in de afwisseling van week A en B."

@@ -1,7 +1,7 @@
 // Vervangingen: een leerkracht is op een dag afwezig. Welke lessen vallen dan weg,
 // wie kan ze overnemen, en wat is er beslist (een vervanger, opvang of de les vervalt)?
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
-import { addDays, freeAt, freeDay, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
+import { addDays, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
 import { inWeek, usesWeeks, weekOfDate, type Week } from "./weeks";
@@ -91,17 +91,21 @@ export function schoolOpen(data: Pick<SchoolData, "grid">, date: string, period:
   return !freeAt(holidaysOf(data.grid), d, partOfPeriod(data.grid, period));
 }
 
-/** Wat staat er op deze datum in het rooster: de lesuren van die weekdag, in de juiste week, zonder vrije uren. */
+/** Wat staat er op deze datum in het rooster: de lesuren van die weekdag, in de juiste week, zonder vrije uren (ook niet die van enkele klassen). */
 export function lessonsOn(data: SchoolData, placements: Placement[], date: string): { lesson: Lesson; placement: Placement }[] {
   const day = dayIndexOf(data.grid, date);
   if (day === null) return [];
   const week = weekOn(data, date);
   const lessons = new Map(data.lessons.map((l) => [l.id, l]));
+  const holidays = holidaysOf(data.grid);
+  const d = parseIsoDate(date)!;
   const out: { lesson: Lesson; placement: Placement }[] = [];
   for (const p of placements) {
     if (p.day !== day) continue;
     const lesson = lessons.get(p.lesson_id);
     if (!lesson || !inWeek(lesson, week) || !schoolOpen(data, date, p.period)) continue;
+    // Is de klas die dag op uitstap of stage, dan valt de les weg (en is de leerkracht vrij).
+    if (freeFor(holidays, d, partOfPeriod(data.grid, p.period), lesson.class_ids)) continue;
     out.push({ lesson, placement: p });
   }
   return out.sort((a, b) => a.placement.period - b.placement.period);

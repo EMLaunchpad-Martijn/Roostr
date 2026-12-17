@@ -4,8 +4,10 @@ import {
   describePeriod,
   easter,
   flemishHolidays,
+  classesOf,
   freeAt,
   freeDay,
+  freeFor,
   holidaysOf,
   isHolidayWeek,
   isoDate,
@@ -15,8 +17,12 @@ import {
   parseDayPart,
   partOfPeriod,
   schoolYearStart,
+  scopeLabel,
   upcomingHoliday,
 } from "./holidays";
+import { parseClassScope } from "./import";
+import { clearSchoolData, removeClass } from "./school-edit";
+import { affectedLessons, lessonsOn, nextSchoolDay } from "./substitutions";
 import { rosterIcs, toSeries } from "./ical";
 import { applyImport, guessMapping } from "./import";
 import { parseSchoolData, type SchoolData } from "./school-schema";
@@ -400,4 +406,90 @@ test("halve vrije dagen plakken, bewaren en via Excel heen en terug", async () =
 
   const bad = parseSchoolData({ ...school(), grid: { ...school().grid, holidays: [{ name: "x", start: "2027-03-01", end: "2027-03-01", part: "avond" }] } });
   assert.ok(!bad.ok);
+});
+
+// ── Vrij voor enkele klassen ────────────────────────────────────────────────
+
+const classes = [
+  { id: "1a", name: "1A", size: 20 },
+  { id: "1b", name: "1B", size: 20 },
+  { id: "2a", name: "2A", size: 20 },
+];
+const uitstap: Holiday = { name: "Uitstap", start: "2026-10-21", end: "2026-10-21", class_ids: ["1a", "1b"] };
+
+test("vrij voor enkele klassen: alleen hun lessen vallen weg, de school blijft open", () => {
+  const wed = utc("2026-10-21");
+  assert.deepEqual(classesOf(uitstap), ["1a", "1b"]);
+  assert.equal(classesOf({ class_ids: [] }), null);
+  assert.equal(freeAt([uitstap], wed, "voormiddag"), false, "voor de school is het een gewone lesdag");
+  assert.equal(freeDay([uitstap], wed), undefined);
+  assert.equal(isHolidayWeek([{ ...uitstap, start: "2026-10-19", end: "2026-10-23" }], utc("2026-10-19")), false);
+  assert.equal(freeFor([uitstap], wed, "voormiddag", ["1a"]), true);
+  assert.equal(freeFor([uitstap], wed, "namiddag", ["1a", "1b"]), true);
+  assert.equal(freeFor([uitstap], wed, "voormiddag", ["1a", "2a"]), false, "een les met 2A erbij gaat door");
+  assert.equal(freeFor([uitstap, { ...uitstap, class_ids: ["2a"] }], wed, "voormiddag", ["1a", "2a"]), true);
+  assert.equal(freeFor([{ ...uitstap, part: "namiddag" }], wed, "voormiddag", ["1a"]), false);
+  assert.equal(freeFor([uitstap], utc("2026-10-22"), "voormiddag", ["1a"]), false);
+  assert.equal(freeFor([{ name: "Studiedag", start: "2026-10-21", end: "2026-10-21" }], wed, "voormiddag", ["2a"]), true);
+  assert.equal(upcomingHoliday([uitstap], utc("2026-10-20")), null, "de melding bovenaan is voor de hele school");
+});
+
+test("voor wie een vrije periode geldt, in gewone taal", () => {
+  assert.equal(scopeLabel({}, classes), "de hele school");
+  assert.equal(scopeLabel(uitstap, classes), "het 1ste jaar");
+  assert.equal(scopeLabel({ class_ids: ["1a"] }, classes), "1A");
+  assert.equal(scopeLabel({ class_ids: ["1a", "2a"] }, classes), "1A en 2A");
+  assert.equal(scopeLabel({ class_ids: ["1a", "1b", "2a"] }, classes), "het 1ste jaar en 2A");
+});
+
+test("klassen voor een vrije periode lezen uit Excel", () => {
+  assert.deepEqual(parseClassScope("", classes), { ok: true, ids: null });
+  assert.deepEqual(parseClassScope("hele school", classes), { ok: true, ids: null });
+  assert.deepEqual(parseClassScope("1A", classes), { ok: true, ids: ["1a"] });
+  assert.deepEqual(parseClassScope("2a + 1b", classes), { ok: true, ids: ["1b", "2a"] });
+  assert.deepEqual(parseClassScope("1ste jaar", classes), { ok: true, ids: ["1a", "1b"] });
+  assert.deepEqual(parseClassScope("1e jaar en 2A", classes), { ok: true, ids: null }, "alle klassen samen is de hele school");
+  assert.deepEqual(parseClassScope("jaar 2", classes), { ok: true, ids: ["2a"] });
+  assert.deepEqual(parseClassScope("3C", classes), { ok: false, error: 'klas "3C" bestaat niet' });
+  assert.deepEqual(parseClassScope("4de jaar", classes), { ok: false, error: "er is geen klas in het 4de jaar" });
+});
+
+test("vrije dagen met klassen: inlezen, controleren en een klas verwijderen", () => {
+  const s = { ...school(), classes };
+  const table = [["Naam", "Van", "Tot en met", "Klassen"], ["Uitstap", "21/10/2026", "", "1ste jaar"], ["Sportdag", "22/10/2026", "", "3C"]];
+  const { mapping, hasHeader } = guessMapping(table, "vrijedagen");
+  const result = applyImport(s, "vrijedagen", table, mapping, hasHeader);
+  assert.equal(result.added, 1);
+  assert.deepEqual(result.skipped.map((x) => x.reason), ['klas "3C" bestaat niet']);
+  assert.deepEqual(result.data.grid.holidays, [{ name: "Uitstap", start: "2026-10-21", end: "2026-10-21", class_ids: ["1a", "1b"] }]);
+  assert.ok(parseSchoolData(result.data).ok);
+  const wrong = { ...result.data, grid: { ...result.data.grid, holidays: [{ ...uitstap, class_ids: ["zz"] }] } };
+  const parsed = parseSchoolData(wrong);
+  assert.ok(!parsed.ok && /verwijst naar een klas die niet bestaat/.test(parsed.error));
+  // Een klas verwijderen: ze verdwijnt uit de periode; zonder klassen meer valt de periode weg (ze mag niet voor iedereen gaan gelden).
+  const without1a = removeClass(result.data, "1a");
+  assert.deepEqual(without1a.grid.holidays?.[0].class_ids, ["1b"]);
+  assert.deepEqual(removeClass(without1a, "1b").grid.holidays, []);
+  assert.deepEqual(clearSchoolData(result.data).grid.holidays, []);
+  const plain = { ...s, grid: { ...s.grid, holidays: flemishHolidays(2026) } };
+  assert.equal(removeClass(plain, "1a").grid, plain.grid, "zonder vrije dagen voor klassen verandert de dagindeling niet");
+});
+
+test("de werkmap bewaart voor welke klassen een vrije dag geldt", async () => {
+  const s = { ...school(), classes, grid: { ...school().grid, holidays: [uitstap, { name: "Studiedag", start: "2026-11-25", end: "2026-11-25" }] } };
+  const sheet = schoolSheets(s).find((x) => x.name === "Vrije dagen")!;
+  assert.deepEqual(sheet.rows[1].slice(3), ["", "1A, 1B"]);
+  assert.deepEqual(sheet.rows[2].slice(3), ["", ""]);
+});
+
+test("agenda en vervangingen: een les van een klas op uitstap valt weg", () => {
+  const s = { ...school(), grid: { ...school().grid, holidays: [{ ...uitstap, class_ids: ["1a"] }] } };
+  const result = rosterIcs(s, roster, "klas", "1a", new Date(2026, 9, 19)); // maandag 19 oktober 2026
+  assert.ok(result.ok);
+  // De woensdagles van 21 oktober valt weg: de reeks begint pas een week later.
+  const wednesdays = eventsOf(result.ics, "Wiskunde").flatMap((e) => dates(e, "DTSTART;TZID=Europe/Brussels")).filter((d) => d >= "20261021" && d <= "20261028");
+  assert.deepEqual(wednesdays, ["20261028"]);
+  assert.equal(lessonsOn(s, roster, "2026-10-21").length, 0, "die dag geen les voor 1A");
+  assert.equal(affectedLessons(s, roster, "2026-10-21", [{ teacherId: "an", part: null, note: "" }]).length, 0);
+  assert.equal(nextSchoolDay(s, "2026-10-20"), "2026-10-21", "voor de school blijft het een lesdag");
 });

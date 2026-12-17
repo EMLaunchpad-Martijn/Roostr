@@ -29,9 +29,10 @@ export type DayPart = "voormiddag" | "namiddag";
 
 /**
  * Een vakantie of lesvrije dag, van `start` tot en met `end` (jjjj-mm-dd). Met `part` is op die
- * dagen alleen de voormiddag of de namiddag vrij.
+ * dagen alleen de voormiddag of de namiddag vrij. Met `class_ids` geldt het alleen voor die klassen
+ * (een uitstap, stage of examenperiode van een deel van de school); de rest heeft gewoon les.
  */
-export type Holiday = { name: string; start: string; end: string; part?: DayPart | null };
+export type Holiday = { name: string; start: string; end: string; part?: DayPart | null; class_ids?: string[] | null };
 
 export type Teacher = {
   id: string;

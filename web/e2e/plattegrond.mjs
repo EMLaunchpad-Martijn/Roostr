@@ -93,7 +93,9 @@ await page.locator("[data-site-place-form]").waitFor();
 await page.getByLabel("Opschrift").fill("Berging");
 await page.locator('[data-site-place="Berging"]').waitFor();
 await shot("plattegrond-bewerken");
-await page.getByText("De plattegrond klopt met de school").click();
+await page.getByLabel("De plattegrond klopt met de school").click();
+// Het vinkje verdwijnt zodra de plattegrond niet meer als schets staat; pas dan bewaren.
+await page.getByLabel("De plattegrond klopt met de school").waitFor({ state: "detached" });
 await save();
 await page.reload();
 await openPlan();

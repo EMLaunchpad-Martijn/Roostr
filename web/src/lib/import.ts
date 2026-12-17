@@ -4,7 +4,7 @@ import { holidayKey, holidaysOf, parseDate, parseDayPart } from "./holidays";
 import { blankClass, blankRoom, blankTeacher, newId, parseStaffRole, sameSlot } from "./school-edit";
 import { parseWeek, type Week } from "./weeks";
 import type { SchoolData } from "./school-schema";
-import type { Room, Slot } from "./types";
+import type { Room, SchoolClass, Slot } from "./types";
 
 export type ImportKind = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "beschikbaarheid" | "vrijedagen";
 
@@ -57,6 +57,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "van", label: "Van", required: true, synonyms: ["van", "begin", "start", "datum", "eerste dag", "vanaf", "begindatum", "startdatum"] },
     { key: "tot", label: "Tot en met", synonyms: ["tot", "tot en met", "t m", "tem", "einde", "eind", "laatste dag", "einddatum"] },
     { key: "deel", label: "Dagdeel", synonyms: ["dagdeel", "deel", "halve dag", "voormiddag of namiddag", "wanneer", "deel van de dag"] },
+    { key: "klassen", label: "Klassen", synonyms: ["klassen", "klas", "voor", "voor wie", "groep", "groepen", "leerjaar"] },
   ],
 };
 
@@ -436,11 +437,14 @@ export function applyImport(
       if (label.length > 80) return skip("de naam is langer dan 80 tekens");
       const part = parseDayPart(get(row, "deel"));
       if (part === undefined) return skip(`"${get(row, "deel")}" is geen dagdeel (schrijf voormiddag, namiddag of niets)`);
+      const scope = parseClassScope(get(row, "klassen"), next.classes);
+      if (!scope.ok) return skip(scope.error);
+      const class_ids = scope.ids;
       const current = holidaysOf(next.grid);
-      if (current.some((h) => holidayKey(h) === holidayKey({ start, end, part }))) return skipKnown(`${label || "deze periode"} staat er al`);
+      if (current.some((h) => holidayKey(h) === holidayKey({ start, end, part, class_ids }))) return skipKnown(`${label || "deze periode"} staat er al`);
       if (current.length >= 100) return skip("er staan al 100 vrije periodes");
       const fallback = part ? `Vrije ${part}` : start === end ? "Vrije dag" : "Vakantie";
-      const holidays = [...current, { name: label || fallback, start, end, ...(part ? { part } : {}) }];
+      const holidays = [...current, { name: label || fallback, start, end, ...(part ? { part } : {}), ...(class_ids ? { class_ids } : {}) }];
       next.grid = { ...next.grid, holidays: holidays.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)) };
       result.added++;
       return;
@@ -487,4 +491,29 @@ export function applyImport(
   });
 
   return result;
+}
+
+/**
+ * Leest voor wie een vrije periode geldt: leeg of "hele school" is iedereen; anders klasnamen
+ * gescheiden door komma's, "+" of "en", of een leerjaar ("1ste jaar", "2e jaar", "jaar 3").
+ */
+export function parseClassScope(raw: string, classes: SchoolClass[]): { ok: true; ids: string[] | null } | { ok: false; error: string } {
+  const text = raw.trim();
+  if (!text || /^(de )?(hele|volledige|ganse) school$|^(iedereen|alle klassen|allen|alle|school|-)$/i.test(text)) return { ok: true, ids: null };
+  const ids = new Set<string>();
+  for (const part of text.split(/\s*(?:,|;|\+|\/|\ben\b)\s*/i).filter(Boolean)) {
+    const year = /^(?:het\s+)?(\d+)\s*(?:ste|de|e|stes)?\s+(?:jaar|leerjaar)$|^(?:jaar|leerjaar)\s+(\d+)$/i.exec(part);
+    if (year) {
+      const n = year[1] ?? year[2];
+      const members = classes.filter((c) => /^\s*(\d+)/.exec(c.name)?.[1] === n);
+      if (members.length === 0) return { ok: false, error: `er is geen klas in het ${part}` };
+      members.forEach((c) => ids.add(c.id));
+      continue;
+    }
+    const found = classes.find((c) => normalize(c.name) === normalize(part));
+    if (!found) return { ok: false, error: `klas "${part}" bestaat niet` };
+    ids.add(found.id);
+  }
+  const list = classes.filter((c) => ids.has(c.id)).map((c) => c.id);
+  return { ok: true, ids: list.length === classes.length ? null : list };
 }
