@@ -77,10 +77,14 @@ type Props = {
   topBar?: React.ReactNode;
 };
 
+// Duurt het starten langer dan dit, dan was de rekendienst wellicht aan het slapen.
+const WAKING_AFTER_S = 6;
+const wakingText = "De rekendienst wordt wakker. Online kan dat tot een minuut duren.";
+
 /** Eén zin over hoe ver de berekening staat. */
-function progressText(progress: JobStatus | null, stopping: boolean): string {
+function progressText(progress: JobStatus | null, stopping: boolean, elapsed: number): string {
   if (stopping) return "Het zoeken wordt gestopt…";
-  if (!progress) return "De berekening start…";
+  if (!progress) return elapsed >= WAKING_AFTER_S ? wakingText : "De berekening start…";
   if (progress.state === "wacht") return "Er zijn andere berekeningen bezig. Die van jou start zo.";
   if (!progress.solutions || progress.best_penalty === null) return "Nog geen volledig rooster gevonden.";
   const points = progress.best_penalty === 1 ? "1 strafpunt" : `${progress.best_penalty} strafpunten`;
@@ -140,6 +144,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [stopping, setStopping] = useState(false);
   const job = useRef<JobHandle | null>(null);
   useEffect(() => () => job.current?.abandon(), []);
+  // De rekendienst alvast wakker maken: online slaapt hij na een kwartier zonder werk.
+  useEffect(() => {
+    if (canGenerate) void fetch("/api/solve/wake", { method: "POST" }).catch(() => undefined);
+  }, [canGenerate]);
 
   // Handmatig plannen: de gekozen les, of je ze aan het verplaatsen bent, en de weg terug.
   const [selected, setSelected] = useState<Placement | null>(null);
@@ -823,7 +831,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             {busy && saved && (
               <div className="flex items-center gap-3 text-sm" data-progress={progress?.state ?? "start"}>
                 <span className="text-ink-soft" aria-live="polite">
-                  {progressText(progress, stopping)}
+                  {progressText(progress, stopping, elapsed)}
                 </span>
                 <button
                   type="button"
@@ -854,6 +862,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
               >
                 Varianten vergelijken
               </button>
+            )}
+            {busy && !saved && elapsed >= 20 + WAKING_AFTER_S && (
+              <span className="text-sm text-ink-soft" aria-live="polite" data-waking>
+                {wakingText}
+              </span>
             )}
             <button
               type="button"

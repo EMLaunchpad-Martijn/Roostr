@@ -67,6 +67,21 @@ async function callSolver(path: string, init: { method: "GET" | "POST"; body?: u
   }
 }
 
+// De gratis online rekendienst slaapt na een kwartier zonder verkeer en heeft
+// dan tot een minuut nodig om op te starten. Wie het rooster opent, maakt hem
+// alvast wakker, zodat "Rooster maken" meteen kan beginnen. Hoogstens één keer
+// per minuut, zodat niemand hem met deze route wakker kan houden.
+const WAKE_EVERY_MS = 60_000;
+let lastWake = 0;
+
+/** Stuurt een klein verzoek naar de rekendienst zonder erop te wachten. Geeft terug of het verstuurd is. */
+export function wakeSolver(now = Date.now()): boolean {
+  if (now - lastWake < WAKE_EVERY_MS) return false;
+  lastWake = now;
+  void fetch(`${SOLVER_URL}/health`, { cache: "no-store", signal: AbortSignal.timeout(90_000) }).catch(() => undefined);
+  return true;
+}
+
 export async function forwardToSolver(path: "/solve" | "/check", body: unknown): Promise<Response> {
   clampTime(body, 20, MAX_TIME_LIMIT_S);
   return callSolver(path, { method: "POST", body });

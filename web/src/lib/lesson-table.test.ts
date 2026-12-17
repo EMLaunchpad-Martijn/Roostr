@@ -3,6 +3,10 @@ import { test } from "node:test";
 import {
   classHours,
   copyClassTable,
+  copyToClasses,
+  ordinal,
+  sameYearClasses,
+  yearOf,
   openPeriods,
   renameSubject,
   setCellHours,
@@ -209,4 +213,35 @@ test("alle gegevens wissen houdt de dagindeling en de voorkeuren", () => {
   assert.equal(empty.grid, data.grid);
   assert.deepEqual(empty.weights, { class_gap: 5 });
   assert.equal(schoolDataSchema.safeParse(empty).success, true);
+});
+
+test("het leerjaar komt uit de naam van de klas", () => {
+  assert.equal(yearOf("1A"), "1");
+  assert.equal(yearOf(" 3STEM-b"), "3");
+  assert.equal(yearOf("12 Latijn"), "12");
+  assert.equal(yearOf("OKAN"), null);
+  assert.deepEqual(["1", "2", "8", "20"].map(ordinal), ["1ste", "2de", "8ste", "20ste"]);
+  const classes = [
+    { id: "1a", name: "1A", size: 20 },
+    { id: "2a", name: "2A", size: 20 },
+    { id: "1b", name: "1B", size: 20 },
+    { id: "okan", name: "OKAN", size: 10 },
+  ];
+  assert.deepEqual(sameYearClasses(classes, "1a").map((c) => c.id), ["1b"]);
+  assert.deepEqual(sameYearClasses(classes, "okan"), []);
+});
+
+test("de lesuren van één klas gaan in één keer naar de andere klassen van het jaar", () => {
+  const data = {
+    ...school([lesson("a", "Wiskunde", "peeters", ["1a"], 5), lesson("b", "Frans", "janssens", ["1a"], 4), lesson("c", "Frans", null, ["1b"], 3)]),
+  };
+  data.classes = [...data.classes, { id: "1c", name: "1C", size: 18 }];
+  const result = copyToClasses(data, "1a", sameYearClasses(data.classes, "1a").map((c) => c.id));
+  assert.equal(result.copied, 3);
+  assert.deepEqual(result.classes, ["1b", "1c"]);
+  // 1B had al Frans: dat blijft 3 lesuren; Wiskunde komt erbij, zonder leerkracht.
+  assert.equal(tableCell(result.data, "Frans", "1b").hours, 3);
+  assert.equal(tableCell(result.data, "Wiskunde", "1b").hours, 5);
+  assert.deepEqual(tableCell(result.data, "Wiskunde", "1c").own?.teacher_ids, []);
+  assert.equal(copyToClasses(result.data, "1a", ["1b", "1c"]).copied, 0);
 });

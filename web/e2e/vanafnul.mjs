@@ -95,10 +95,16 @@ await hours("Nederlands", "1A").fill("6");
 assert.equal(await teacher("Nederlands", "1A").inputValue() !== "", true, "de leerkracht blijft staan");
 await hours("Nederlands", "1A").fill("5");
 
+// Een klas van hetzelfde jaar zonder die vakken: 1A kan ze in één klik doorgeven.
+const spread = page.getByRole("button", { name: "Lesuren van 1A kopiëren naar de andere klassen van het 1ste jaar" });
+assert.equal((await spread.textContent()).trim(), "Ook voor 1B");
+assert.equal(await page.locator("[data-class='2A'] [data-spread]").count(), 0, "2A heeft geen lesuren om door te geven");
+
 // 4. De vakken van 1A overnemen: voor 1B met leerkrachten, voor 2A alleen de lesuren.
 await page.getByLabel("Vakken voor 1B overnemen van een andere klas").selectOption({ label: "1A met leerkrachten" });
 await status.getByText("4 vakken van 1A overgenomen voor 1B.").waitFor();
 assert.equal(await teacher("Frans", "1B").evaluate((el) => el.selectedOptions[0].text), "Mevr. Jacobs");
+await spread.waitFor({ state: "detached" });
 await page.getByLabel("Vakken voor 2A overnemen van een andere klas").selectOption({ value: await optionValue("2A", "uren") });
 await status.getByText("4 vakken van 1A overgenomen voor 2A.").waitFor();
 assert.equal(await hours("Nederlands", "2A").inputValue(), "5");

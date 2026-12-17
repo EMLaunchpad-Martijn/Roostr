@@ -4,7 +4,7 @@
 import { maxBlocks, blockSize } from "./blocks";
 import { blankLesson, newId } from "./school-edit";
 import type { SchoolData } from "./school-schema";
-import type { Lesson } from "./types";
+import type { Lesson, SchoolClass } from "./types";
 import { busiestWeekHours } from "./weeks";
 
 const key = (text: string) => text.trim().toLocaleLowerCase("nl");
@@ -148,6 +148,42 @@ export function copyClassTable(data: SchoolData, fromId: string, toId: string, t
     added.push({ ...lesson, id: newId("les"), class_ids: [toId], teacher_ids: teachers ? [...lesson.teacher_ids] : [], room_ids: lesson.room_ids ? [...lesson.room_ids] : lesson.room_ids });
   }
   return added.length === 0 ? { data, copied: 0 } : { data: { ...data, lessons: [...data.lessons, ...added] }, copied: added.length };
+}
+
+/** Het leerjaar in de naam van een klas: "1" voor 1A of 1 Latijn, "3" voor 3STEM-b. Null zonder cijfer vooraan. */
+export function yearOf(name: string): string | null {
+  return /^\s*(\d+)/.exec(name)?.[1] ?? null;
+}
+
+/** "1ste", "2de", "8ste", "20ste": zoals je een leerjaar schrijft. */
+export function ordinal(year: string): string {
+  const n = Number(year);
+  return `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+}
+
+/** De andere klassen van hetzelfde leerjaar, in de volgorde van de school. */
+export function sameYearClasses(classes: SchoolClass[], classId: string): SchoolClass[] {
+  const year = yearOf(classes.find((c) => c.id === classId)?.name ?? "");
+  return year === null ? [] : classes.filter((c) => c.id !== classId && yearOf(c.name) === year);
+}
+
+/**
+ * Kopieert de lesuren van één klas naar meerdere klassen. Vakken die een klas al
+ * heeft, blijven zoals ze zijn. Geeft terug hoeveel lesopdrachten erbij kwamen en
+ * voor welke klassen.
+ */
+export function copyToClasses(data: SchoolData, fromId: string, toIds: string[], teachers = false): { data: SchoolData; copied: number; classes: string[] } {
+  let next = data;
+  let copied = 0;
+  const classes: string[] = [];
+  for (const toId of toIds) {
+    const result = copyClassTable(next, fromId, toId, teachers);
+    if (result.copied === 0) continue;
+    next = result.data;
+    copied += result.copied;
+    classes.push(toId);
+  }
+  return { data: next, copied, classes };
 }
 
 /** Geeft een vak overal een andere naam. */

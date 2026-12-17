@@ -5,6 +5,10 @@ import {
   classHours,
   commonSubjects,
   copyClassTable,
+  copyToClasses,
+  sameYearClasses,
+  ordinal,
+  yearOf,
   openPeriods,
   renameSubject,
   sameSubject,
@@ -82,6 +86,15 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
     if (copied > 0) update((d) => copyClassTable(d, from.id, to.id, withTeachers).data);
   };
 
+  const spread = (from: SchoolClass) => {
+    const targets = sameYearClasses(data.classes, from.id).map((c) => c.id);
+    const result = copyToClasses(data, from.id, targets);
+    if (result.copied === 0) return setStatus(`De andere klassen van het ${ordinal(yearOf(from.name) ?? "")} jaar hebben de vakken van ${from.name} al.`);
+    const names = data.classes.filter((c) => result.classes.includes(c.id)).map((c) => c.name);
+    setStatus(`Lesuren van ${from.name} overgenomen voor ${joinNames(names)}. Kies daar nog wie de vakken geeft.`);
+    update((d) => copyToClasses(d, from.id, targets).data);
+  };
+
   return (
     <div data-lesson-table>
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -114,7 +127,8 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
                 <tr>
                   <th className="sticky left-0 z-10 bg-paper px-2 pb-2 text-left align-bottom text-xs font-medium text-ink-soft">Vak</th>
                   {data.classes.map((c) => (
-                    <ClassHead key={c.id} schoolClass={c} classes={data.classes} hours={perClass.get(c.id) ?? 0} open={open} onCopy={copy} hasLessons={(id) => (perClass.get(id) ?? 0) > 0} />
+                    <ClassHead key={c.id} schoolClass={c} classes={data.classes} hours={perClass.get(c.id) ?? 0} open={open} onCopy={copy} hasLessons={(id) => (perClass.get(id) ?? 0) > 0}
+                      spreadTo={(perClass.get(c.id) ?? 0) > 0 ? spreadTargets(data, c) : []} onSpread={spread} />
                   ))}
                 </tr>
               </thead>
@@ -258,13 +272,25 @@ export function QuickAdd({ label, placeholder, onAdd, onStatus, list }: {
   );
 }
 
-function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons }: {
+/** "1B", "1B en 1C", "1B, 1C en 1D". */
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
+}
+
+/** De klassen van hetzelfde jaar waar het kopiëren van deze klas iets zou toevoegen. */
+function spreadTargets(data: SchoolData, from: SchoolClass): SchoolClass[] {
+  return sameYearClasses(data.classes, from.id).filter((c) => copyClassTable(data, from.id, c.id, false).copied > 0);
+}
+
+function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons, spreadTo, onSpread }: {
   schoolClass: SchoolClass;
   classes: SchoolClass[];
   hours: number;
   open: number;
   onCopy: (from: SchoolClass, to: SchoolClass, withTeachers: boolean) => void;
   hasLessons: (id: string) => boolean;
+  spreadTo: SchoolClass[];
+  onSpread: (from: SchoolClass) => void;
 }) {
   const others = classes.filter((c) => c.id !== schoolClass.id && hasLessons(c.id));
   const copy = (value: string) => {
@@ -301,6 +327,18 @@ function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons }: {
             ))}
           </optgroup>
         </select>
+      )}
+      {spreadTo.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onSpread(schoolClass)}
+          aria-label={`Lesuren van ${schoolClass.name} kopiëren naar de andere klassen van het ${ordinal(yearOf(schoolClass.name) ?? "")} jaar`}
+          title={`Dezelfde vakken en lesuren voor ${joinNames(spreadTo.map((c) => c.name))}. Vakken die een klas al heeft, blijven zoals ze zijn.`}
+          className="mt-1 block w-full rounded-md px-1 py-0.5 text-left text-xs font-medium text-ink underline underline-offset-2 hover:bg-mist"
+          data-spread
+        >
+          Ook voor {spreadTo.length <= 2 ? joinNames(spreadTo.map((c) => c.name)) : `${spreadTo[0].name} en ${spreadTo.length - 1} andere`}
+        </button>
       )}
     </th>
   );

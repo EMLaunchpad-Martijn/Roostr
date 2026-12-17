@@ -36,6 +36,25 @@ met twee draden: een school van 4 klassen gebruikt ongeveer 185 MB, 10 klassen 3
 Een school van 20 klassen of meer zit dus tegen de grens: kies daarvoor een groter formaat (1 GB of meer) en
 zet het aantal draden weer hoger. Met een halve processor duurt rekenen ook merkbaar langer dan lokaal.
 
+Hoe snel de gratis rekendienst (een tiende processor, twee draden) een rooster vindt, gemeten met
+`scripts/big_school.py` op een nagebootste school (strafpunten: lager is beter):
+
+| School | Eerste rooster na | Snel (20 s) | Grondig (2 min) |
+|---|---|---|---|
+| 4 klassen | binnen 20 s | 135 | 0 (beste rooster, na 94 s) |
+| 8 klassen | binnen 20 s | 464 | 87 |
+| 12 klassen | binnen 20 s | 888 | 215 |
+| 20 klassen | 29 s | geen rooster | 686 |
+
+Tot een twaalftal klassen vindt "Snel" dus altijd een rooster, maar met veel tussenuren; "Grondig" (de
+standaard) maakt er een goed rooster van. Vanaf een twintigtal klassen vindt "Snel" online geen rooster
+meer: kies "Zeer grondig", of geef de rekendienst een betaald formaat met meer processor.
+
+De gratis rekendienst slaapt na een kwartier zonder verkeer en heeft dan tot een minuut nodig om op te
+starten. Wie het rooster opent, maakt hem daarom meteen wakker (`/api/solve/wake`, hoogstens één keer per
+minuut), en duurt het starten van een berekening langer dan zes seconden, dan zegt Roostr dat de
+rekendienst wakker wordt.
+
 ## Wat (nog) niet ingesteld is
 
 - Geen mailserver (`SMTP_*`): aanmelden werkt zonder e-mail te bevestigen, en uitnodigingen kopieer je als link.
