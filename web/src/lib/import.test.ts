@@ -137,3 +137,11 @@ test("ongeldige gegevens worden geweigerd met een leesbare melding", () => {
   outside.grid.closed.push({ day: 5, period: 0 });
   assert.ok(!parseSchoolData(outside).ok);
 });
+
+test("leerkrachten met hun opdracht: de kolom wordt herkend en een onzinnig getal weggelaten", () => {
+  const rows = parseTable("Naam\tOpdracht\nPeeters\t20\nJanssens\t\nMaes\t200");
+  const { mapping, hasHeader } = guessMapping(rows, "leerkrachten");
+  const result = applyImport(empty(), "leerkrachten", rows, mapping, hasHeader);
+  assert.deepEqual(result.data.teachers.map((t) => [t.name, t.target_hours ?? null]), [["Peeters", 20], ["Janssens", null], ["Maes", null]]);
+  assert.ok(parseSchoolData(result.data).ok);
+});

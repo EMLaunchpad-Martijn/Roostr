@@ -41,6 +41,7 @@ function shape(data: SchoolData) {
       name: t.name,
       max: t.max_periods_per_day ?? null,
       days: t.max_days_per_week ?? null,
+      target: t.target_hours ?? null,
       room: t.home_room_id ? room.get(t.home_room_id) : null,
       unavailable: slots(t.unavailable),
       wishes: slots(t.wishes.map((w) => w.slot)),
@@ -188,7 +189,7 @@ test("lesopdrachten: meerdere leerkrachten, vast lokaal en grenzen", () => {
 test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async () => {
   // Wat extra's dat de demoschool niet heeft.
   const data = demoData();
-  data.teachers[0] = { ...data.teachers[0], max_days_per_week: 4, home_room_id: data.rooms[0].id, unavailable: [{ day: 0, period: 0 }, { day: 0, period: 1 }, { day: 3, period: 4 }] };
+  data.teachers[0] = { ...data.teachers[0], max_days_per_week: 4, target_hours: 20, home_room_id: data.rooms[0].id, unavailable: [{ day: 0, period: 0 }, { day: 0, period: 1 }, { day: 3, period: 4 }] };
   data.teachers[1] = { ...data.teachers[1], wishes: [{ slot: { day: 4, period: 6 }, weight: 3 }] };
   data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id };
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };

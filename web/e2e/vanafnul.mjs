@@ -118,6 +118,23 @@ await page.locator("[data-room-status]").getByText("1 lokaal toegevoegd.").waitF
 assert.equal(await count("Lokalen"), "5");
 await shot("vanafnul-3-lokalen");
 
+// De opdracht van een leerkracht: de tabel toont wie nog uren te geven heeft en wie er te veel heeft.
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+const teacherRow = (name) => page.locator("tbody tr", { has: page.locator(`input[aria-label="Naam"][value="${name}"]`) });
+await teacherRow("Dhr. Janssens").getByLabel("Opdracht in lesuren per week").fill("20");
+await teacherRow("Mevr. Jacobs").getByLabel("Opdracht in lesuren per week").fill("8");
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+const load = (name) => table.locator("[data-teacher-hours] li", { hasText: name });
+assert.match(await load("Janssens").innerText(), /Dhr\. Janssens\s+15 van 20/);
+assert.deepEqual(
+  [await load("Janssens").getAttribute("data-load"), await load("Jacobs").getAttribute("data-load"), await load("Peeters").getAttribute("data-load")],
+  ["under", "over", null],
+);
+// Bij het kiezen van een leerkracht staat erbij hoeveel lesuren er nog bij kunnen.
+assert.match(await teacher("Wiskunde", "1A").locator("option", { hasText: "Janssens" }).innerText(), /Dhr\. Janssens \(nog 5 u\)/);
+assert.match(await teacher("Wiskunde", "1A").locator("option", { hasText: "Jacobs" }).innerText(), /1 u te veel/);
+await shot("vanafnul-3b-opdracht");
+
 // 6. Bewaren kan met een vak zonder leerkracht; na herladen staat alles er nog, nu in de lijst.
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });

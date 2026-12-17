@@ -167,6 +167,26 @@ export function teacherHours(data: Pick<SchoolData, "lessons" | "teachers">): Ma
   return new Map(data.teachers.map((t) => [t.id, busiestWeekHours(data.lessons.filter((l) => l.teacher_ids.includes(t.id)))]));
 }
 
+export type TeacherLoad = {
+  id: string;
+  name: string;
+  hours: number;
+  /** De opdracht van de leerkracht, als die ingevuld is. */
+  target: number | null;
+  /** Tegenover de opdracht: te veel, te weinig, juist, of onbekend zonder opdracht. */
+  state: "over" | "under" | "ok" | null;
+};
+
+/** Per leerkracht de lesuren tegenover de opdracht. */
+export function teacherLoads(data: Pick<SchoolData, "lessons" | "teachers">): TeacherLoad[] {
+  const hours = teacherHours(data);
+  return data.teachers.map((t) => {
+    const own = hours.get(t.id) ?? 0;
+    const target = t.target_hours ?? null;
+    return { id: t.id, name: t.name, hours: own, target, state: target === null ? null : own > target ? "over" : own < target ? "under" : "ok" };
+  });
+}
+
 /** Hoeveel lesuren de week telt waarop er les kan zijn. */
 export function openPeriods(grid: SchoolData["grid"]): number {
   const closed = new Set(grid.closed.filter((s) => s.day < grid.days.length && s.period < grid.periods.length).map((s) => `${s.day}-${s.period}`));

@@ -12,6 +12,7 @@ import {
   tableCell,
   tableSubjects,
   teacherHours,
+  teacherLoads,
   usualHours,
 } from "./lesson-table";
 import { schoolDataSchema, type SchoolData } from "./school-schema";
@@ -186,4 +187,17 @@ test("elke klas een eigen klaslokaal: genoeg plaatsen, en wie al een lokaal heef
   assert.deepEqual(first.data.classes.map((c) => c.home_room_id), first.data.rooms.slice(1).map((r) => r.id));
   assert.deepEqual(roomsForClasses(first.data), { data: first.data, added: 0 });
   assert.equal(schoolDataSchema.safeParse(first.data).success, true);
+});
+
+test("lesuren tegenover de opdracht: te veel, te weinig, juist, of geen opdracht", () => {
+  const data = school([lesson("a", "Wiskunde", "peeters", ["1a"], 4), lesson("b", "Wiskunde", "peeters", ["1b"], 4), lesson("c", "Frans", "janssens", ["1a"], 3)]);
+  const states = (peeters: number | null, janssens: number | null) => {
+    data.teachers[0].target_hours = peeters;
+    data.teachers[1].target_hours = janssens;
+    return teacherLoads(data).map((l) => [l.hours, l.target, l.state]);
+  };
+  assert.deepEqual(states(null, null), [[8, null, null], [3, null, null]]);
+  assert.deepEqual(states(6, 20), [[8, 6, "over"], [3, 20, "under"]]);
+  assert.deepEqual(states(8, 3), [[8, 8, "ok"], [3, 3, "ok"]]);
+  assert.equal(schoolDataSchema.safeParse(data).success, true);
 });

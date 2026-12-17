@@ -114,14 +114,15 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Leerkrachten",
       frozenRows: 1,
-      widths: [26, 22, 22, 16],
+      widths: [26, 22, 22, 16, 12],
       rows: [
-        kop(["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal"]),
+        kop(["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht"]),
         ...data.teachers.map((t): SheetCell[] => [
           t.name,
           t.max_periods_per_day ?? null,
           t.max_days_per_week ?? null,
           (t.home_room_id && rooms.get(t.home_room_id)) || null,
+          t.target_hours ?? null,
         ]),
       ],
     },
@@ -305,8 +306,8 @@ export function exampleSheets(): SheetSpec[] {
         ["Mevr. Dubois", null, 4, null],
       ],
       "Leerkrachten",
-      ["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal"],
-      [22, 22, 22, 16],
+      ["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht"],
+      [22, 22, 22, 16, 12],
     ),
     klas(
       [

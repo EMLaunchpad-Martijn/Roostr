@@ -30,6 +30,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
     { key: "dagen", label: "Max. dagen per week", synonyms: ["dagen", "dagen per week", "max dagen", "max dagen per week", "lesdagen"] },
     { key: "lokaal", label: "Eigen lokaal", synonyms: ["eigen lokaal", "lokaal", "vaklokaal", "vast lokaal"] },
+    { key: "opdracht", label: "Opdracht (lesuren per week)", synonyms: ["opdracht", "opdracht lesuren", "opdracht lesuren per week", "lesopdracht", "lesuren", "uren", "aantal uren", "uren per week", "aanstelling"] },
   ],
   klassen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "klas", "klasnaam", "groep", "name"] },
@@ -445,6 +446,7 @@ export function applyImport(
         max_periods_per_day: upTo(get(row, "max"), 16),
         ...(days !== null ? { max_days_per_week: days } : {}),
         ...(room ? { home_room_id: room } : {}),
+        ...(upTo(get(row, "opdracht"), 60) !== null ? { target_hours: upTo(get(row, "opdracht"), 60) } : {}),
       };
       next.teachers.push(t);
       teacherByName.set(normalize(name), t);

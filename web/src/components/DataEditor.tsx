@@ -624,11 +624,14 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
         <Empty>Nog geen leerkrachten. Typ hierboven hun namen, met een komma ertussen, of plak een kolom uit Excel.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem] text-sm">
+          <table className="w-full min-w-[62rem] text-sm">
             <thead>
               <tr>
                 <Th>Naam</Th>
                 <Th className="w-24 text-right">Lesuren</Th>
+                <Th className="w-24 text-right">
+                  <span title="Hoeveel lesuren per week deze leerkracht hoort te geven. Roostr toont wie er nog uren te geven heeft of er te veel heeft.">Opdracht</span>
+                </Th>
                 <Th className="w-28 text-right">Max. per dag</Th>
                 <Th className="w-28 text-right">Max. dagen</Th>
                 <Th className="w-44">Eigen lokaal</Th>
@@ -642,7 +645,35 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                   <td>
                     <input aria-label="Naam" value={t.name} onChange={(e) => patch(t.id, (x) => ({ ...x, name: e.target.value }))} placeholder="Naam" className={cell} />
                   </td>
-                  <td className="px-2 text-right text-ink-soft">{hoursOf.get(t.id) ?? 0}</td>
+                  <td
+                    className={`px-2 text-right ${
+                      t.target_hours == null
+                        ? "text-ink-soft"
+                        : (hoursOf.get(t.id) ?? 0) > t.target_hours
+                          ? "font-semibold text-alarm"
+                          : (hoursOf.get(t.id) ?? 0) === t.target_hours
+                            ? "font-semibold text-good"
+                            : ""
+                    }`}
+                    data-teacher-load
+                  >
+                    {hoursOf.get(t.id) ?? 0}
+                  </td>
+                  <td>
+                    <input
+                      aria-label="Opdracht in lesuren per week"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={t.target_hours ?? ""}
+                      onChange={(e) => {
+                        const hours = toOptional(e.target.value);
+                        patch(t.id, (x) => ({ ...x, target_hours: hours === null ? null : Math.min(60, hours) }));
+                      }}
+                      placeholder="geen"
+                      className={num}
+                    />
+                  </td>
                   <td>
                     <input
                       aria-label="Maximum lesuren per dag"

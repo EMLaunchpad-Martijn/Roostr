@@ -14,7 +14,7 @@ import {
   subjectTeachers,
   tableCell,
   tableSubjects,
-  teacherHours,
+  teacherLoads,
   usualHours,
 } from "@/lib/lesson-table";
 import { blankClass, blankTeacher, withoutTeacher } from "@/lib/school-edit";
@@ -36,7 +36,14 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
   const [status, setStatus] = useState("");
   const subjects = useMemo(() => tableSubjects(data, extra), [data, extra]);
   const perClass = useMemo(() => classHours(data), [data]);
-  const perTeacher = useMemo(() => teacherHours(data), [data]);
+  const loads = useMemo(() => teacherLoads(data), [data]);
+  // Achter elke naam in de keuzelijst: hoeveel lesuren de leerkracht nog te geven heeft volgens de opdracht.
+  const roomKey = loads.map((l) => (l.target === null ? "" : l.target - l.hours)).join("|");
+  const room = useMemo(() => {
+    const left = roomKey.split("|");
+    return new Map(data.teachers.map((t, i) => [t.id, left[i] === "" || left[i] === undefined ? "" : roomLabel(Number(left[i]))]));
+    // De sleutel vat samen wat telt: zo hertekenen de vakken alleen als er iets aan verandert.
+  }, [roomKey, data.teachers]);
   const open = openPeriods(data.grid);
   const unassigned = withoutTeacher(data).length;
   const subjectList = useId();
@@ -132,6 +139,7 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
                             note={cell.note}
                             usual={cell.own ? null : usualHours(data, subject)}
                             teachers={data.teachers}
+                            room={room}
                             first={first}
                             update={update}
                             onShowList={onShowList}
@@ -152,14 +160,36 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
           )}
           {data.teachers.length > 0 && (
             <div className="mt-4">
-              <h3 className="text-xs font-medium text-ink-soft">Lesuren per leerkracht</h3>
+              <h3 className="text-xs font-medium text-ink-soft">
+                Lesuren per leerkracht{loads.some((l) => l.target !== null) ? ", tegenover de opdracht" : ""}
+              </h3>
               <ul className="mt-1.5 flex flex-wrap gap-1.5" data-teacher-hours>
-                {data.teachers.map((t) => (
-                  <li key={t.id} className="rounded-full bg-mist px-2.5 py-0.5 text-xs">
-                    {t.name || "Zonder naam"} <span className="font-semibold">{perTeacher.get(t.id) ?? 0}</span>
+                {loads.map((l) => (
+                  <li
+                    key={l.id}
+                    data-load={l.state ?? undefined}
+                    title={
+                      l.state === "over"
+                        ? `${l.hours - (l.target ?? 0)} lesuren meer dan de opdracht`
+                        : l.state === "under"
+                          ? `Nog ${(l.target ?? 0) - l.hours} lesuren te geven`
+                          : undefined
+                    }
+                    className={`rounded-full px-2.5 py-0.5 text-xs ${
+                      l.state === "over" ? "bg-alarm-bg text-alarm" : l.state === "ok" ? "bg-good-bg text-good" : "bg-mist"
+                    }`}
+                  >
+                    {l.name || "Zonder naam"}{" "}
+                    <span className="font-semibold">
+                      {l.hours}
+                      {l.target !== null && ` van ${l.target}`}
+                    </span>
                   </li>
                 ))}
               </ul>
+              {!loads.some((l) => l.target !== null) && (
+                <p className="mt-1.5 text-xs text-ink-soft">Vul bij Leerkrachten de opdracht in, dan zie je hier wie nog uren te geven heeft.</p>
+              )}
             </div>
           )}
           <p className="mt-4 text-xs leading-relaxed text-ink-soft">
@@ -171,6 +201,9 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
     </div>
   );
 }
+
+/** "nog 4 u", "vol" of "2 u te veel", tegenover de opdracht. */
+const roomLabel = (left: number): string => (left > 0 ? ` (nog ${left} u)` : left === 0 ? " (vol)" : ` (${-left} u te veel)`);
 
 function added(count: number, asked: number, one: string, many: string): string {
   const known = asked - count;
@@ -288,12 +321,12 @@ function SubjectName({ subject, onRename }: { subject: string; onRename: (from: 
         if (e.key === "Enter") e.currentTarget.blur();
         if (e.key === "Escape") setDraft(null);
       }}
-      className="w-40 rounded-md border border-transparent bg-transparent px-2 py-1.5 font-medium outline-none hover:border-rule focus:border-ink"
+      className="w-52 rounded-md border border-transparent bg-transparent px-2 py-1.5 font-medium outline-none hover:border-rule focus:border-ink"
     />
   );
 }
 
-const Cell = memo(function Cell({ subject, classId, className, lesson, hours, note, usual, teachers, first, update, onShowList }: {
+const Cell = memo(function Cell({ subject, classId, className, lesson, hours, note, usual, teachers, room, first, update, onShowList }: {
   subject: string;
   classId: string;
   className: string;
@@ -305,6 +338,8 @@ const Cell = memo(function Cell({ subject, classId, className, lesson, hours, no
   /** Hoeveel lesuren dit vak in andere klassen meestal heeft. */
   usual: number | null;
   teachers: Teacher[];
+  /** Per leerkracht wat er achter de naam komt: hoeveel lesuren er nog bij kunnen volgens de opdracht. */
+  room: Map<string, string>;
   /** De leerkrachten die dit vak al geven, met een spatie ertussen. */
   first: string;
   update: Update;
@@ -334,6 +369,8 @@ const Cell = memo(function Cell({ subject, classId, className, lesson, hours, no
   const option = (t: Teacher) => (
     <option key={t.id} value={t.id}>
       {t.name || "Zonder naam"}
+      {/* Alleen in de open lijst: in het vak zelf staat gewoon de naam. */}
+      {t.id === teacherId ? "" : (room.get(t.id) ?? "")}
     </option>
   );
   return (

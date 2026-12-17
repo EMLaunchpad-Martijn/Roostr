@@ -40,6 +40,8 @@ export type Teacher = {
   max_days_per_week?: number | null;
   // Het eigen lokaal (vaklokaal): lessen staan daar liefst, als het lokaal past.
   home_room_id?: string | null;
+  // De opdracht: hoeveel lesuren per week deze leerkracht hoort te geven. Alleen om na te kijken; de solver gebruikt het niet.
+  target_hours?: number | null;
 };
 
 export type SchoolClass = {
