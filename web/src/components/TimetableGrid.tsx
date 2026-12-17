@@ -82,7 +82,9 @@ export function TimetableGrid({
   const closed = new Set(grid.closed.map((s) => `${s.day}-${s.period}`));
   const chosen = new Set([...(selected ? [selected] : []), ...(selectedBlock ?? [])].map(pinKey));
   const unavailable = new Set(
-    view === "leerkracht" ? (teachers.get(entityId)?.unavailable ?? []).map((s) => `${s.day}-${s.period}`) : [],
+    (view === "leerkracht" ? (teachers.get(entityId)?.unavailable ?? []) : view === "klas" ? (classes.get(entityId)?.unavailable ?? []) : []).map(
+      (s) => `${s.day}-${s.period}`,
+    ),
   );
   const breaksAfter = new Set(grid.breaks_after ?? []);
   const lunchAfter = grid.lunch_after;
@@ -169,7 +171,7 @@ export function TimetableGrid({
                   }
                 >
                   {unavailable.has(k) && here.length === 0 && (
-                    <span className="m-auto text-xs text-ink-soft">niet beschikbaar</span>
+                    <span className="m-auto text-xs text-ink-soft">{view === "klas" ? "niet op school" : "niet beschikbaar"}</span>
                   )}
                   {here.map((p) => (
                     <LessonBlock

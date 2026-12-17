@@ -70,6 +70,27 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Klassen die niet altijd op school zijn: 1A heeft stage op maandagvoormiddag, 1B
+    # gaat dinsdag het 3de en 4de uur zwemmen. Die lesuren zijn geen springuren.
+    out.append((
+        "stage",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4", "5", "6"], "lunch_after": 3},
+            "teachers": [{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert", "unavailable": [{"day": 1, "period": 0}]}],
+            "classes": [
+                {"id": "1a", "name": "1A", "size": 10, "unavailable": [{"day": 0, "period": p} for p in range(3)]},
+                {"id": "1b", "name": "1B", "size": 8, "unavailable": [{"day": 1, "period": 2}, {"day": 1, "period": 3}]},
+            ],
+            "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 12}, {"id": "k2", "name": "K2", "type": "klas", "capacity": 12}],
+            "lessons": [
+                {"id": "pav-a", "subject": "PAV", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+                {"id": "atelier-a", "subject": "Atelier", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 4, "block_size": 2, "double_periods": 2},
+                {"id": "pav-b", "subject": "PAV", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 4},
+                {"id": "atelier-b", "subject": "Atelier", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 3},
+            ],
+        }),
+    ))
+
     # Kleine school met blokuren en een vak dat vaker dan één keer per dag moet.
     out.append((
         "blokuren",

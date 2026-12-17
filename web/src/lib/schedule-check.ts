@@ -267,10 +267,13 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
   });
 
   const classes = school.classes.map((c): ClassReport => {
+    // Lesuren waarop de klas niet op school is, vallen weg: geen springuur, geen late start.
+    const away = new Set((c.unavailable ?? []).map((s) => slotKey(s.day, s.period)));
+    const present = (day: boolean[], d: number) => day.filter((_, p) => !away.has(slotKey(d, p)));
     const perWeek = weeks.map((week) => {
       const grid = busyGrid(school, index, "class", c.id, week);
       const perDay = grid.map((day) => day.filter(Boolean).length);
-      const days = grid.map(gapsOfDay);
+      const days = grid.map((day, d) => gapsOfDay(present(day, d)));
       return {
         hours: total(perDay),
         gaps: total(days.map((d) => d.gaps)),
@@ -398,7 +401,13 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       }
       push(teacherAt, `${tid}@${k}`, lesson.id);
     }
-    for (const cid of lesson.class_ids) push(classAt, `${cid}@${k}`, lesson.id);
+    for (const cid of lesson.class_ids) {
+      const c = classes.get(cid);
+      if (c?.unavailable?.some((s) => s.day === p.day && s.period === p.period)) {
+        add("klas_afwezig", `${label(lesson)} kan niet op ${where}: klas ${c.name} is dan niet op school.`);
+      }
+      push(classAt, `${cid}@${k}`, lesson.id);
+    }
   }
 
   const whereOf = (k: string) => {
@@ -537,7 +546,7 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
   return [...out.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
 
-const order = ["gesloten", "niet_beschikbaar", "leerkracht_dubbel", "klas_dubbel", "lokaal_dubbel", "lokaal_soort", "lokaal_campus", "lokaal_past_niet", "campus_wissel"];
+const order = ["gesloten", "niet_beschikbaar", "klas_afwezig", "leerkracht_dubbel", "klas_dubbel", "lokaal_dubbel", "lokaal_soort", "lokaal_campus", "lokaal_past_niet", "campus_wissel"];
 const rank = (code: string) => (order.includes(code) ? order.indexOf(code) : order.length);
 
 // ── Een les verplaatsen ─────────────────────────────────────────────────────

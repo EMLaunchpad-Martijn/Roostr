@@ -53,6 +53,8 @@ export type SchoolClass = {
   home_room_id?: string | null;
   // De campus waar de klas les heeft: haar lessen krijgen een lokaal op die campus als daar een passend is.
   campus?: string | null;
+  // Lesuren waarop de klas niet op school is (stage, zwemmen elders): dan geen les, en geen springuur.
+  unavailable?: Slot[];
 };
 
 // campus: de vestiging waar het lokaal ligt; leeg als de school maar één campus heeft.

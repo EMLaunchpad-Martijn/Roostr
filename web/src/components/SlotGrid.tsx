@@ -2,13 +2,14 @@
 
 import type { Slot } from "@/lib/types";
 
-export type SlotState = "vrij" | "niet" | "liever_niet" | "gesloten";
+export type SlotState = "vrij" | "niet" | "liever_niet" | "gesloten" | "weg";
 
 const stateLabel: Record<SlotState, string> = {
   vrij: "vrij",
   niet: "niet beschikbaar",
   liever_niet: "liever niet",
   gesloten: "geen les",
+  weg: "niet op school",
 };
 
 const stateClass: Record<SlotState, string> = {
@@ -16,6 +17,7 @@ const stateClass: Record<SlotState, string> = {
   niet: "bg-alarm text-paper",
   liever_niet: "bg-marker",
   gesloten: "closed-slot bg-paper shadow-[inset_0_0_0_1px_var(--color-rule)]",
+  weg: "bg-ink text-paper",
 };
 
 type Props = {

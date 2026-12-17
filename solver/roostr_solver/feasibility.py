@@ -183,6 +183,7 @@ def validate_references(problem: Problem) -> list[Issue]:
             issues.append(Issue(code="onbekend_lokaal", message=f"Een vastgezette les verwijst naar een onbekend lokaal '{pin.room_id}'.", refs=[pin.lesson_id, pin.room_id]))
 
     all_slots = [s for t in problem.teachers for s in t.unavailable] + [w.slot for t in problem.teachers for w in t.wishes]
+    all_slots += [s for c in problem.classes for s in c.unavailable]
     all_slots += problem.grid.closed + [p.slot for p in problem.pins]
     for s in all_slots:
         if s.day >= n_days or s.period >= n_periods:
@@ -264,16 +265,18 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                         continue
                     seen_clusters.add(lesson.cluster)
                 hours += lesson.hours
-            if hours > n_open:
+            present = slots - {s.key() for s in cls.unavailable}
+            if hours > len(present):
+                where = f"de week telt maar {n_open} open slots" if len(present) == n_open else f"de klas is maar {len(present)} lesuren op school"
                 issues.append(Issue(
                     code="klas_te_veel_uren",
-                    message=f"Klas {cls.name} heeft{week_label(week)} {hours} lesuren, maar de week telt maar {n_open} open slots.",
+                    message=f"Klas {cls.name} heeft{week_label(week)} {hours} lesuren, maar {where}.",
                     refs=[cls.id],
                 ))
                 break
             if cls.max_periods_per_day is not None:
                 per_day = defaultdict(int)
-                for d, _ in slots:
+                for d, _ in present:
                     per_day[d] += 1
                 cap = sum(min(n, cls.max_periods_per_day) for n in per_day.values())
                 if hours > cap:
@@ -340,10 +343,15 @@ def check_feasibility(problem: Problem) -> list[Issue]:
         for tid in lesson.teacher_ids:
             if tid in teachers:
                 free -= {s.key() for s in teachers[tid].unavailable}
+        teachers_free = len(free)
+        for cid in lesson.class_ids:
+            if cid in classes:
+                free -= {s.key() for s in classes[cid].unavailable}
         if lesson.hours > len(free):
+            who = "alle leerkrachten kunnen" if len(free) == teachers_free else "de leerkrachten kunnen en de klassen op school zijn"
             issues.append(Issue(
                 code="te_weinig_gemeenschappelijke_slots",
-                message=f"{label} heeft {lesson.hours} uur nodig, maar er zijn maar {len(free)} slots waarin alle leerkrachten kunnen.",
+                message=f"{label} heeft {lesson.hours} uur nodig, maar er zijn maar {len(free)} slots waarin {who}.",
                 refs=[lesson.id, *lesson.teacher_ids],
             ))
         if lesson.max_per_day is not None:

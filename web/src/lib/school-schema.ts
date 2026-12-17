@@ -65,6 +65,8 @@ export const schoolDataSchema = z.object({
         max_periods_per_day: z.number().int().min(1).max(16).nullish(),
         home_room_id: id.nullish(),
         campus: campus.nullish(),
+        // Lesuren waarop de klas niet op school is (stage, zwemmen elders).
+        unavailable: z.array(slot).max(112).optional(),
       }),
     )
     .max(300),
@@ -165,6 +167,7 @@ export function parseSchoolData(input: unknown): ParseResult {
   const slots = [
     ...data.grid.closed,
     ...data.teachers.flatMap((t) => [...t.unavailable, ...t.wishes.map((w) => w.slot)]),
+    ...data.classes.flatMap((c) => c.unavailable ?? []),
   ];
   if (!slots.every(inGrid)) return { ok: false, error: "Een lesuur valt buiten de dagindeling." };
   return { ok: true, data };

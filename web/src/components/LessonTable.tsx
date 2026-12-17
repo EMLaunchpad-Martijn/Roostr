@@ -21,7 +21,7 @@ import {
   teacherLoads,
   usualHours,
 } from "@/lib/lesson-table";
-import { blankClass, blankTeacher, withoutTeacher } from "@/lib/school-edit";
+import { blankClass, blankTeacher, classOpenSlots, withoutTeacher } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Lesson, SchoolClass, Teacher } from "@/lib/types";
 import type { Update } from "./DataEditor";
@@ -127,7 +127,7 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
                 <tr>
                   <th className="sticky left-0 z-10 bg-paper px-2 pb-2 text-left align-bottom text-xs font-medium text-ink-soft">Vak</th>
                   {data.classes.map((c) => (
-                    <ClassHead key={c.id} schoolClass={c} classes={data.classes} hours={perClass.get(c.id) ?? 0} open={open} onCopy={copy} hasLessons={(id) => (perClass.get(id) ?? 0) > 0}
+                    <ClassHead key={c.id} schoolClass={c} classes={data.classes} hours={perClass.get(c.id) ?? 0} open={classOpenSlots(data, c)} onCopy={copy} hasLessons={(id) => (perClass.get(id) ?? 0) > 0}
                       spreadTo={(perClass.get(c.id) ?? 0) > 0 ? spreadTargets(data, c) : []} onSpread={spread} />
                   ))}
                 </tr>

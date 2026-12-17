@@ -114,6 +114,7 @@ function mapSlots(data: SchoolData, map: (s: Slot) => Slot | null): SchoolData {
         .map((w) => ({ ...w, slot: map(w.slot) }))
         .filter((w): w is { slot: Slot; weight: number } => w.slot !== null),
     })),
+    classes: data.classes.map((c) => (c.unavailable ? { ...c, unavailable: many(c.unavailable) } : c)),
   };
 }
 
@@ -176,4 +177,19 @@ export function toggleClosed(data: SchoolData, slot: Slot): SchoolData {
       closed: isClosed ? data.grid.closed.filter((s) => !sameSlot(s, slot)) : [...data.grid.closed, slot],
     },
   };
+}
+
+/** Zet een lesuur waarop de klas niet op school is aan of uit. */
+export function toggleClassAway(cls: SchoolClass, slot: Slot): SchoolClass {
+  const away = cls.unavailable ?? [];
+  return away.some((s) => sameSlot(s, slot))
+    ? { ...cls, unavailable: away.filter((s) => !sameSlot(s, slot)) }
+    : { ...cls, unavailable: [...away, slot] };
+}
+
+/** Op hoeveel lesuren per week de klas op school is (open lesuren min de uren dat ze weg is). */
+export function classOpenSlots(data: Pick<SchoolData, "grid">, cls: Pick<SchoolClass, "unavailable">): number {
+  const closed = (s: Slot) => data.grid.closed.some((c) => sameSlot(c, s));
+  const open = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
+  return open - (cls.unavailable ?? []).filter((s) => !closed(s)).length;
 }

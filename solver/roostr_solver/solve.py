@@ -392,6 +392,12 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         lit = None
         if cls.max_periods_per_day is not None:
             lit = switch(Issue(code="regel_klas_max_per_dag", message=f"Klas {cls.name}: max. {cls.max_periods_per_day} lesuren per dag", refs=[cls.id]))
+        away = {sl.key() for sl in cls.unavailable} & set(slots)
+        if away:
+            away_lit = switch(Issue(code="regel_klas_afwezig", message=f"Klas {cls.name} is niet op school op {len(away)} lesuren", refs=[cls.id]))
+            for s in away:
+                for lesson in reps:
+                    add(x[(lesson.id, s)] == 0, away_lit)
         class_weeks, repeat = own_weeks(reps)
         class_busy[cls.id] = []
         campus_lits: list = []
@@ -461,11 +467,15 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         return [busy.get((d, p), 0) for p in range(n_periods)]
 
     # Een week die dubbel telt (A en B zijn gelijk) komt twee keer in de som.
-    for per_week in class_busy.values():
+    # Lesuren waarop een klas niet op school is, vallen weg: ze maken geen springuur
+    # en een klas die na haar stage begint, begint niet "later".
+    class_away = {cls.id: {sl.key() for sl in cls.unavailable} for cls in problem.classes}
+    for cid, per_week in class_busy.items():
         for busy, repeat, tag in per_week:
             for d in range(n_days):
                 late: list[cp_model.IntVar] = []
-                built.class_gaps += _gap_vars(model, day_busy(busy, d), f"cg_{tag}_{d}", late) * repeat
+                day = [b for p, b in enumerate(day_busy(busy, d)) if (d, p) not in class_away.get(cid, ())]
+                built.class_gaps += _gap_vars(model, day, f"cg_{tag}_{d}", late) * repeat
                 built.class_late_starts += late * repeat
     for per_week in teacher_busy.values():
         for busy, repeat, tag in per_week:

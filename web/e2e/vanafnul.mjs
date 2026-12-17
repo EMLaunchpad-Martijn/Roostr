@@ -160,6 +160,19 @@ assert.match(await teacher("Wiskunde", "1A").locator("option", { hasText: "Janss
 assert.match(await teacher("Wiskunde", "1A").locator("option", { hasText: "Jacobs" }).innerText(), /1 u te veel/);
 await shot("vanafnul-3b-opdracht");
 
+// 1A loopt maandag de eerste drie lesuren stage: dan geen les, en dat telt niet als springuur.
+await page.getByRole("button", { name: /^Klassen/ }).click();
+await page.getByRole("button", { name: "Wanneer 1A niet op school is" }).click();
+for (const period of [1, 2, 3]) {
+  await page.getByRole("dialog").getByRole("button", { name: new RegExp(`lesuur ${period}: vrij$`) }).first().click();
+}
+assert.equal(await page.getByRole("dialog").getByRole("button", { name: /: niet op school$/ }).count(), 3);
+await shot("vanafnul-3c-stage");
+await page.getByRole("dialog").getByRole("button", { name: "Klaar" }).click();
+assert.equal((await page.getByRole("button", { name: "Wanneer 1A niet op school is" }).innerText()).trim(), "3 u niet");
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+await table.waitFor();
+
 // 6. Bewaren kan met een vak zonder leerkracht; na herladen staat alles er nog, nu in de lijst.
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
@@ -183,6 +196,12 @@ assert.equal(await page.locator("[data-lesson]").count(), 14, "1A heeft haar 14 
 const wiskunde = page.locator("[data-lesson]", { hasText: /Wiskunde/ }).first();
 assert.match(await wiskunde.innerText(), /geen leerkracht/);
 assert.match(await wiskunde.innerText(), /Lokaal 1A/, "gewone lessen staan in het lokaal van de klas");
+// Maandag de eerste drie lesuren: geen les, want 1A is op stage.
+for (const slot of ["0-0", "0-1", "0-2"]) {
+  const cell = page.locator(`[role=gridcell][data-slot="${slot}"]`);
+  assert.equal(await cell.locator("[data-lesson]").count(), 0, `geen les op ${slot}`);
+  assert.match(await cell.innerText(), /niet op school/);
+}
 await shot("vanafnul-4-rooster");
 
 await browser.close();

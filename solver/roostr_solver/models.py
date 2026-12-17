@@ -91,6 +91,10 @@ class SchoolClass(BaseModel):
         default=None,
         description="Zachte regel: het vaste lokaal van de klas, als het past bij de les.",
     )
+    unavailable: list[Slot] = Field(
+        default_factory=list,
+        description="Harde regel: hier is de klas niet op school (stage, zwemmen elders). Telt niet als springuur.",
+    )
     campus: str | None = Field(
         default=None,
         description=(

@@ -46,6 +46,7 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
     lessons = {lesson.id: lesson for lesson in problem.lessons}
     rooms = {r.id: r for r in problem.rooms}
     teachers = {t.id: t for t in problem.teachers}
+    classes = {c.id: c for c in problem.classes}
     closed = {s.key() for s in problem.grid.closed}
 
     hours = Counter(p.lesson_id for p in solution.placements)
@@ -64,6 +65,8 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         assert room.type == lesson.room_type
         for tid in lesson.teacher_ids:
             assert slot not in {s.key() for s in teachers[tid].unavailable}
+        for cid in lesson.class_ids:
+            assert slot not in {s.key() for s in classes[cid].unavailable}, f"{cid} is niet op school op {slot}"
         # Een A-les en een B-les mogen samen op een lesuur staan: tellen per week.
         for week in ("A", "B") if lesson.week is None else (lesson.week,):
             for tid in lesson.teacher_ids:
@@ -1271,3 +1274,25 @@ def test_a_school_chooses_what_weighs_most():
     # Een gewicht onder nul of een onbekende waarde wordt geweigerd.
     with pytest.raises(ValueError):
         Problem.model_validate({**data, "weights": {"wish": -1}})
+
+
+def test_class_away_on_internship_gets_no_lessons_and_no_gaps():
+    """Stage of zwemmen elders: de klas krijgt dan geen les, en die lesuren zijn geen springuren."""
+    from roostr_solver.feasibility import check_feasibility
+    from roostr_solver.scoring import score_of
+
+    p = tiny(
+        grid={"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"]},
+        classes=[{"id": "1a", "name": "1A", "size": 10, "unavailable": [{"day": 0, "period": 0}, {"day": 0, "period": 1}, {"day": 1, "period": 1}]}],
+    )
+    s = solve(p)
+    assert_valid(p, s)
+    away = {(0, 0), (0, 1), (1, 1)}
+    assert not any((pl.day, pl.period) in away for pl in s.placements)
+    # Vijf lesuren op vijf lesuren op school: geen springuren en geen late start.
+    score = score_of(p, s.placements)
+    assert score.class_gaps == 0 and score.class_late_starts == 0
+    # Te weinig lesuren op school: dat zie je zonder te rekenen.
+    p.classes[0].unavailable.append(Slot(day=1, period=3))
+    issues = check_feasibility(p)
+    assert any(i.code == "klas_te_veel_uren" and "op school" in i.message for i in issues)

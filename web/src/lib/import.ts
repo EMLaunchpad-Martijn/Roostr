@@ -46,7 +46,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
   ],
   beschikbaarheid: [
-    { key: "leerkracht", label: "Leerkracht", required: true, synonyms: ["leerkracht", "naam", "lkr", "docent", "leraar"] },
+    { key: "leerkracht", label: "Leerkracht of klas", required: true, synonyms: ["leerkracht", "naam", "lkr", "docent", "leraar", "leerkracht of klas", "wie", "klas"] },
     { key: "dag", label: "Dag", required: true, synonyms: ["dag", "dagen", "weekdag"] },
     { key: "lesuur", label: "Lesuur", synonyms: ["lesuur", "lesuren", "uur", "uren"] },
     { key: "soort", label: "Niet of liever niet", synonyms: ["soort", "beschikbaarheid", "wat", "type", "niet of liever niet"] },
@@ -391,7 +391,9 @@ export function applyImport(
       const teacherName = get(row, "leerkracht");
       if (!teacherName) return skip("geen leerkracht");
       const teacher = teacherByName.get(normalize(teacherName));
-      if (!teacher) return skip(`leerkracht ${teacherName} bestaat niet`);
+      // Een klas in deze lijst: lesuren waarop ze niet op school is (stage, zwemmen elders).
+      const absentClass = teacher ? undefined : classByName.get(normalize(teacherName));
+      if (!teacher && !absentClass) return skip(`leerkracht of klas ${teacherName} bestaat niet`);
       const day = parseDay(get(row, "dag"), next.grid.days);
       if (day === null) return skip(`dag "${get(row, "dag")}" staat niet in de dagindeling`);
       const periods = parsePeriods(get(row, "lesuur"), next.grid.periods);
@@ -400,6 +402,15 @@ export function applyImport(
       const slots: Slot[] = periods
         .map((period) => ({ day, period }))
         .filter((slot) => !next.grid.closed.some((c) => sameSlot(c, slot)));
+      if (absentClass) {
+        const away = (absentClass.unavailable ?? []).filter((s) => !slots.some((slot) => sameSlot(s, slot)));
+        const updatedClass = { ...absentClass, unavailable: [...away, ...slots] };
+        next.classes[next.classes.findIndex((c) => c.id === absentClass.id)] = updatedClass;
+        classByName.set(normalize(teacherName), updatedClass);
+        result.added++;
+        return;
+      }
+      if (!teacher) return;
       const updated = {
         ...teacher,
         unavailable: teacher.unavailable.filter((s) => !slots.some((slot) => sameSlot(s, slot))),

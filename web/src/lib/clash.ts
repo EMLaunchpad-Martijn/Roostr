@@ -19,6 +19,7 @@ export function ruleTarget(rule: RuleCheck, school: Data): RuleTarget | null {
     case "regel_leerkracht_max_dagen":
       return teacher ? { section: "leerkrachten", id } : null;
     case "regel_klas_max_per_dag":
+    case "regel_klas_afwezig":
       return cls ? { section: "klassen", id } : null;
     case "regel_max_per_dag":
     case "regel_blokuur":
@@ -42,6 +43,8 @@ export function ruleAdvice(rule: RuleCheck): string {
       return "Laat deze leerkracht op meer dagen les geven.";
     case "regel_klas_max_per_dag":
       return "Verhoog het maximum per dag voor deze klas, of haal het weg.";
+    case "regel_klas_afwezig":
+      return "Laat deze klas op minder lesuren weg zijn (stage of elders), of geef ze minder lesuren.";
     case "regel_max_per_dag":
       return "Verhoog het maximum per dag voor deze lesopdracht, of haal het weg.";
     case "regel_blokuur":

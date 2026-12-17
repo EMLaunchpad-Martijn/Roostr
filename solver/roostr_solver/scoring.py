@@ -104,13 +104,15 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             for cid in lesson.class_ids:
                 class_busy[(cid, week)].add((p.day, p.period))
 
-    def days_of(busy: set[tuple[int, int]]) -> list[tuple[int, int]]:
-        return [_gaps_of_day([(d, p) in busy for p in range(n_periods)]) for d in range(n_days)]
+    def days_of(busy: set[tuple[int, int]], away: set[tuple[int, int]] = frozenset()) -> list[tuple[int, int]]:
+        # Lesuren waarop een klas niet op school is, vallen weg (zie solve.py).
+        return [_gaps_of_day([(d, p) in busy for p in range(n_periods) if (d, p) not in away]) for d in range(n_days)]
 
     class_gaps = class_late = teacher_gaps = 0
     for cls in problem.classes:
+        away = {s.key() for s in cls.unavailable}
         for week in weeks:
-            for gaps, late in days_of(class_busy[(cls.id, week)]):
+            for gaps, late in days_of(class_busy[(cls.id, week)], away):
                 class_gaps += gaps
                 class_late += late
     wishes_broken = wish_penalty = 0

@@ -87,6 +87,15 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
       });
     }
   }
+  // Klassen die niet altijd op school zijn (stage, zwemmen elders) staan in dezelfde lijst.
+  for (const c of data.classes) {
+    data.grid.days.forEach((dayName, day) => {
+      const periods = (c.unavailable ?? []).filter((s) => s.day === day).map((s) => s.period);
+      if (periods.length === 0) return;
+      const open = data.grid.periods.filter((_, p) => !data.grid.closed.some((x) => x.day === day && x.period === p)).length;
+      availability.push([c.name, dayName, periods.length >= open ? "hele dag" : periodRanges(periods), "Niet op school"]);
+    });
+  }
 
   return [
     {
@@ -154,7 +163,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
       name: "Beschikbaarheid",
       frozenRows: 1,
       widths: [26, 14, 12, 18],
-      rows: [kop(["Leerkracht", "Dag", "Lesuur", "Soort"]), ...availability],
+      rows: [kop(["Leerkracht of klas", "Dag", "Lesuur", "Soort"]), ...availability],
     },
     {
       name: "Vrije dagen",

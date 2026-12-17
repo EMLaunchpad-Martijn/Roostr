@@ -269,4 +269,18 @@ export const commonSubjects = [
   "ICT",
   "Mens & samenleving",
   "Klassenuur",
+  // Beroepsgericht en buitengewoon secundair onderwijs.
+  "Project algemene vakken",
+  "Praktijk",
+  "Atelier",
+  "Stage",
+  "Sociale vaardigheden",
+  "Zelfredzaamheid",
+  "Rekenen",
+  "Lezen en schrijven",
+  "Zwemmen",
+  "Keuken",
+  "Verzorging",
+  "Hout",
+  "Tuinonderhoud",
 ];

@@ -9,6 +9,7 @@ import {
   blankLesson,
   blankRoom,
   blankTeacher,
+  classOpenSlots,
   cycleAvailability,
   lessonsUsing,
   removeClass,
@@ -21,6 +22,7 @@ import {
   sameSlot,
   setDays,
   setPeriods,
+  toggleClassAway,
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
@@ -807,6 +809,9 @@ function RoomSelect({ label, rooms, value, onChange }: { label: string; rooms: R
 function Classes({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
   const patch = (id: string, p: Partial<SchoolClass>) =>
     update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
+  // De klas waarvan je aanklikt wanneer ze niet op school is (stage, zwemmen elders).
+  const [awayId, setAwayId] = useState<string | null>(null);
+  const away = data.classes.find((c) => c.id === awayId) ?? null;
   const openSlots = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
   // Lessen uit dezelfde cluster tellen één keer; met A- en B-weken telt de drukste week.
   const hoursOf = (id: string) => busiestWeekHours(data.lessons.filter((l) => l.class_ids.includes(id)), true);
@@ -844,12 +849,14 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               <Th className="w-36 text-right">Max. per dag</Th>
               <Th className="w-44">Vast lokaal</Th>
               {withCampus && <Th className="w-40">Campus</Th>}
+              <Th className="w-40">Op school</Th>
               <Th className="w-8" />
             </tr>
           </thead>
           <tbody>
             {data.classes.map((c) => {
               const hours = hoursOf(c.id);
+              const present = classOpenSlots(data, c);
               return (
                 <tr key={c.id} className="border-t border-rule" data-row={c.id}>
                   <td>
@@ -858,8 +865,8 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                   <td>
                     <input aria-label="Aantal leerlingen" type="number" min={0} value={c.size} onChange={(e) => patch(c.id, { size: toNumber(e.target.value, 0) })} className={num} />
                   </td>
-                  <td className={`px-2 text-right ${hours > openSlots ? "font-semibold text-alarm" : "text-ink-soft"}`}>
-                    {hours} / {openSlots}
+                  <td className={`px-2 text-right ${hours > present ? "font-semibold text-alarm" : "text-ink-soft"}`}>
+                    {hours} / {present}
                   </td>
                   <td>
                     <input
@@ -894,6 +901,17 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                     </td>
                   )}
                   <td>
+                    <button
+                      type="button"
+                      onClick={() => setAwayId(c.id)}
+                      aria-label={`Wanneer ${c.name || "deze klas"} niet op school is`}
+                      className={`${cell} text-left underline decoration-rule underline-offset-4`}
+                      data-class-away={c.unavailable?.length ?? 0}
+                    >
+                      {present === openSlots ? "Altijd" : `${openSlots - present} u niet`}
+                    </button>
+                  </td>
+                  <td>
                     <RemoveButton
                       label={`${c.name || "Klas"} verwijderen`}
                       onClick={() => {
@@ -909,6 +927,36 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
             })}
           </tbody>
         </table>
+      )}
+
+      {away && (
+        <dialog
+          open
+          className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
+          aria-labelledby="klas-weg-title"
+        >
+          <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
+            <h3 id="klas-weg-title" className="text-xl font-semibold">
+              Wanneer is {away.name || "deze klas"} niet op school?
+            </h3>
+            <p className="text-sm text-ink-soft">
+              Klik de lesuren aan waarop de klas op stage is, gaat zwemmen of om een andere reden elders zit. Ze krijgt dan geen les, en die uren tellen niet als springuur.
+            </p>
+            <SlotGrid
+              days={data.grid.days}
+              periods={data.grid.periods}
+              stateOf={(slot) =>
+                data.grid.closed.some((s) => sameSlot(s, slot)) ? "gesloten" : away.unavailable?.some((s) => sameSlot(s, slot)) ? "weg" : "vrij"
+              }
+              locked={(slot) => data.grid.closed.some((s) => sameSlot(s, slot))}
+              onToggle={(slot) => update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === away.id ? toggleClassAway(c, slot) : c)) }))}
+            />
+            <SlotLegend states={["vrij", "weg", "gesloten"]} />
+            <button type="button" onClick={() => setAwayId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
+              Klaar
+            </button>
+          </div>
+        </dialog>
       )}
     </>
   );
