@@ -26,6 +26,7 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Accounts | Better Auth met e-mail en wachtwoord; Microsoft en Google staan klaar maar vragen sleutels | `web/.env.example` |
 | Rollen | Beheerder, roostermaker, directie en leerkracht; de maker van een school is beheerder | `web/src/lib/permissions.ts` |
 | Uitnodigen | Roostr verstuurt nog geen e-mails; je kopieert de uitnodigingslink zelf | roadmap |
+| Wensen van leerkrachten | Een leerkracht geeft zelf door wanneer hij of zij niet kan of liever geen les heeft; de roostermaker beslist. Overnemen vervangt de volledige beschikbaarheid van die leerkracht. Een nieuw lid met dezelfde (familie)naam als precies één leerkracht wordt vanzelf gekoppeld; de roostermaker past dat aan op de teampagina | `web/src/lib/wishes.ts`, `handleWishRequest` in `web/src/app/scholen/actions.ts` |
 | Zichtbaarheid | Leerkrachten zien alleen het gepubliceerde rooster, geen concepten | `web/src/app/scholen/[id]/page.tsx` |
 | Bewerken | Wie als tweede bewaart terwijl een collega intussen iets wijzigde, krijgt een melding en overschrijft niets; samen tegelijk bewerken komt later | `saveSchoolData` in `web/src/app/scholen/actions.ts` |
 | Importeren | Plakken uit Excel of CSV; namen die al bestaan worden hergebruikt, niet verdubbeld | `web/src/lib/import.ts` |

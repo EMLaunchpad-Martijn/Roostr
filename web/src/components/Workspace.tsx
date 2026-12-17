@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deleteSchedule, publishSchedule, saveSchedule, saveSchoolData } from "@/app/scholen/actions";
+import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
 import { downloadText, fileSlug, rosterCsv } from "@/lib/export";
@@ -23,6 +23,7 @@ import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
+import { MyWishesDialog, WishRequestsDialog, type MyWishRequest, type OpenWishRequest } from "./Wishes";
 
 type Tab = "rooster" | "kwaliteit" | "gegevens";
 
@@ -43,6 +44,11 @@ export type SavedContext = {
   // Is de AI-assistent ingeschakeld (staat er een sleutel voor Claude op de server)?
   assistantEnabled: boolean;
   schedules: SavedSchedule[];
+  // De leerkracht uit de gegevens die bij deze gebruiker hoort, en wat die het laatst doorgaf.
+  myTeacherId: string | null;
+  myRequest: MyWishRequest | null;
+  // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
+  wishRequests: OpenWishRequest[];
 };
 
 type Props = {
@@ -81,9 +87,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const initial = saved ? (saved.schedules.find((s) => s.status === "gepubliceerd") ?? saved.schedules[0]) : undefined;
 
   const [tab, setTab] = useState<Tab>("rooster");
-  const [view, setView] = useState<ViewKind>("klas");
+  // Een leerkracht die het rooster alleen bekijkt, begint bij het eigen rooster.
+  const myTeacherId = saved?.myTeacherId ?? null;
+  const startWithMine = myTeacherId !== null && !canGenerate;
+  const [view, setView] = useState<ViewKind>(startWithMine ? "leerkracht" : "klas");
   // De gekozen klas, leerkracht of lokaal. Bestaat die niet (meer), dan de eerste van de lijst.
-  const [chosenId, setEntityId] = useState(school.classes[0]?.id ?? "");
+  const [chosenId, setEntityId] = useState(startWithMine ? myTeacherId : (school.classes[0]?.id ?? ""));
+  const [wishesOpen, setWishesOpen] = useState<"mijn" | "alle" | null>(null);
+  const [wishError, setWishError] = useState<string | null>(null);
   const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
   const [pins, setPins] = useState<Map<string, Pin>>(
@@ -130,6 +141,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     return school.rooms.map((r) => ({ id: r.id, name: r.name }));
   }, [school, view]);
   const entityId = entities.some((e) => e.id === chosenId) ? chosenId : (entities[0]?.id ?? "");
+  const myTeacher = myTeacherId ? savedSchool.teachers.find((t) => t.id === myTeacherId) : undefined;
 
   const hoursFor = (id: string) => {
     const lessons = school.lessons.filter((l) =>
@@ -453,6 +465,38 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     });
   }
 
+  function sendWishes(value: { unavailable: Slot[]; wishes: School["teachers"][number]["wishes"]; note: string }) {
+    if (!saved) return;
+    startSaving(async () => {
+      setWishError(null);
+      const result = await submitWishes(saved.organizationId, value);
+      if (!result.ok) setWishError(result.error);
+      else {
+        setWishesOpen(null);
+        router.refresh();
+      }
+    });
+  }
+
+  function decideWishes(request: OpenWishRequest, accept: boolean) {
+    if (!saved) return;
+    startSaving(async () => {
+      setWishError(null);
+      const result = await handleWishRequest(saved.organizationId, request.id, accept, dataVersion);
+      if (!result.ok) setWishError(result.error);
+      else {
+        if (result.data && result.version) {
+          // De gegevens zijn op de server aangepast: het scherm gaat verder met die versie.
+          const next = { name: school.name, ...result.data };
+          setSchool(next);
+          setSavedSchool(next);
+          setDataVersion(result.version);
+        }
+        router.refresh();
+      }
+    });
+  }
+
   // Waarschuw bij het sluiten van het tabblad als er niet-bewaarde wijzigingen zijn.
   useEffect(() => {
     if (!dirty) return;
@@ -602,6 +646,52 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         )}
       </div>
 
+      {canEdit && saved && saved.wishRequests.length > 0 && (
+        <div className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-marker/40 px-4 py-2.5 text-sm" data-wish-requests={saved.wishRequests.length}>
+          <span>
+            {saved.wishRequests.length === 1
+              ? "1 leerkracht heeft wensen doorgegeven."
+              : `${saved.wishRequests.length} leerkrachten hebben wensen doorgegeven.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setWishError(null);
+              setWishesOpen("alle");
+            }}
+            className="font-medium underline underline-offset-2"
+          >
+            Bekijken
+          </button>
+        </div>
+      )}
+
+      {wishesOpen === "mijn" && myTeacher && (
+        <MyWishesDialog
+          // Opnieuw beginnen zodra er een nieuwere stand van de eigen wensen is.
+          key={`${saved?.myRequest?.createdAt ?? "geen"}-${saved?.myRequest?.status ?? ""}`}
+          grid={savedSchool.grid}
+          teacher={myTeacher}
+          request={saved?.myRequest ?? null}
+          busy={saving}
+          error={wishError}
+          onSubmit={sendWishes}
+          onClose={() => setWishesOpen(null)}
+        />
+      )}
+      {wishesOpen === "alle" && saved && (
+        <WishRequestsDialog
+          grid={savedSchool.grid}
+          teachers={savedSchool.teachers}
+          requests={saved.wishRequests}
+          busy={saving}
+          error={wishError}
+          dirty={dirty}
+          onHandle={decideWishes}
+          onClose={() => setWishesOpen(null)}
+        />
+      )}
+
       {tab === "rooster" ? (
         <div
           className={`grid flex-1 grid-cols-1 gap-6 p-6 lg:grid-cols-[13rem_1fr] ${
@@ -610,6 +700,30 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           }`}
         >
           <aside className="flex flex-col gap-4">
+            {myTeacherId && (
+              <div className="flex flex-col gap-1 border-b border-rule pb-4">
+                <button
+                  type="button"
+                  onClick={() => openEntity("leerkracht", myTeacherId)}
+                  aria-pressed={view === "leerkracht" && entityId === myTeacherId}
+                  className={`rounded-md px-3 py-1.5 text-left text-sm font-semibold ${
+                    view === "leerkracht" && entityId === myTeacherId ? "bg-ink text-paper" : "bg-paper hover:bg-mist"
+                  }`}
+                >
+                  Mijn rooster
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWishError(null);
+                    setWishesOpen("mijn");
+                  }}
+                  className="rounded-md px-3 py-1.5 text-left text-sm font-medium underline decoration-rule underline-offset-4 hover:bg-paper"
+                >
+                  Mijn wensen doorgeven
+                </button>
+              </div>
+            )}
             <div className="flex flex-col gap-1" role="tablist" aria-label="Rooster bekijken per">
               {(Object.keys(viewLabels) as ViewKind[]).map((v) => (
                 <button

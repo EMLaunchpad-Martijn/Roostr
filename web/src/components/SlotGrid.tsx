@@ -22,17 +22,20 @@ type Props = {
   days: string[];
   periods: string[];
   stateOf: (slot: Slot) => SlotState;
-  onToggle: (slot: Slot) => void;
+  // Zonder onToggle is het raster alleen om te bekijken.
+  onToggle?: (slot: Slot) => void;
   // Vergrendelde vakjes (bv. uren zonder les) zijn niet aanklikbaar.
   locked?: (slot: Slot) => boolean;
+  // Een smaller raster, om er twee naast elkaar te zetten.
+  compact?: boolean;
 };
 
 /** Een klein weekraster om lesuren aan te klikken (beschikbaarheid, gesloten uren). */
-export function SlotGrid({ days, periods, stateOf, onToggle, locked }: Props) {
+export function SlotGrid({ days, periods, stateOf, onToggle, locked, compact }: Props) {
   return (
     <div
       className="grid gap-1 text-xs"
-      style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(3.5rem, 1fr))` }}
+      style={{ gridTemplateColumns: compact ? `1.25rem repeat(${days.length}, minmax(1.5rem, 1fr))` : `3.5rem repeat(${days.length}, minmax(3.5rem, 1fr))` }}
     >
       <span />
       {days.map((d) => (
@@ -43,19 +46,23 @@ export function SlotGrid({ days, periods, stateOf, onToggle, locked }: Props) {
       {periods.map((time, period) => (
         <div key={period} className="contents">
           <span className="flex items-center justify-end pr-2 text-ink-soft">
-            {period + 1} <span className="ml-1 hidden sm:inline">({time})</span>
+            {period + 1} {!compact && <span className="ml-1 hidden sm:inline">({time})</span>}
           </span>
           {days.map((dayName, day) => {
             const slot = { day, period };
             const state = stateOf(slot);
             const isLocked = locked?.(slot) ?? false;
+            const label = `${dayName}, lesuur ${period + 1}: ${stateLabel[state]}`;
+            if (!onToggle) {
+              return <span key={day} role="img" aria-label={label} className={`rounded ${compact ? "h-5" : "h-8"} ${stateClass[state].replace("hover:bg-rule", "")}`} />;
+            }
             return (
               <button
                 key={day}
                 type="button"
                 disabled={isLocked}
                 onClick={() => onToggle(slot)}
-                aria-label={`${dayName}, lesuur ${period + 1}: ${stateLabel[state]}`}
+                aria-label={label}
                 className={`h-8 rounded ${stateClass[state]} ${isLocked ? "cursor-not-allowed opacity-70" : ""}`}
               />
             );

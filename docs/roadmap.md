@@ -27,6 +27,9 @@ pull request.
    is, en meerdere oplossingen naast elkaar voorstellen.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken en agenda-export (iCal) per klas,
    leerkracht of lokaal. Nog te doen: goedkeuring door directie, en vakanties overslaan in de agenda.
+8. **Leerkrachten betrekken (deels klaar).** Klaar: een leerkracht met een account ziet "Mijn rooster" en geeft
+   zelf wensen door; de roostermaker neemt ze over of niet. Nog te doen: een bericht (e-mail) als het rooster
+   gepubliceerd is of als er op wensen beslist is, en een vaste periode waarin wensen ingediend kunnen worden.
 
 Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { cancelInvitation, changeRole, inviteColleague, removeColleague } from "@/app/scholen/actions";
+import { cancelInvitation, changeRole, inviteColleague, linkTeacher, removeColleague } from "@/app/scholen/actions";
 import { roleDescriptions, roleLabels, type RoleName } from "@/lib/permissions";
 
-type Member = { id: string; name: string; email: string; role: string };
+type Member = { id: string; name: string; email: string; role: string; teacherId: string | null };
 type Invitation = { id: string; email: string; role: string };
 
 type Props = {
@@ -14,6 +14,9 @@ type Props = {
   myMemberId: string;
   invitableRoles: RoleName[];
   isAdmin: boolean;
+  // Mag dit lid collega's koppelen aan een leerkracht uit de gegevens?
+  canLink: boolean;
+  teachers: { id: string; name: string }[];
   members: Member[];
   invitations: Invitation[];
 };
@@ -21,7 +24,7 @@ type Props = {
 const roleNames = Object.keys(roleLabels) as RoleName[];
 const label = (role: string) => roleLabels[role as RoleName] ?? role;
 
-export function TeamManager({ organizationId, origin, myMemberId, invitableRoles, isAdmin, members, invitations }: Props) {
+export function TeamManager({ organizationId, origin, myMemberId, invitableRoles, isAdmin, canLink, teachers, members, invitations }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -55,12 +58,19 @@ export function TeamManager({ organizationId, origin, myMemberId, invitableRoles
 
       <section className="rounded-xl bg-paper p-5">
         <h2 className="text-lg font-semibold">Leden</h2>
+        {teachers.length > 0 && canLink && (
+          <p className="mt-1 max-w-prose text-sm text-ink-soft">
+            Koppel een collega aan zijn of haar naam in het rooster. Die ziet dan meteen het eigen rooster en kan zelf
+            doorgeven wanneer hij of zij niet kan.
+          </p>
+        )}
         <table className="mt-3 w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-ink-soft">
               <th className="pb-2 font-medium">Naam</th>
               <th className="pb-2 font-medium">E-mailadres</th>
               <th className="pb-2 font-medium">Rol</th>
+              {teachers.length > 0 && <th className="pb-2 font-medium">Leerkracht in het rooster</th>}
               <th />
             </tr>
           </thead>
@@ -91,6 +101,28 @@ export function TeamManager({ organizationId, origin, myMemberId, invitableRoles
                     label(m.role)
                   )}
                 </td>
+                {teachers.length > 0 && (
+                  <td className="py-2.5 pr-4">
+                    {canLink ? (
+                      <select
+                        aria-label={`Leerkracht in het rooster voor ${m.name}`}
+                        value={m.teacherId ?? ""}
+                        disabled={pending}
+                        onChange={(e) => run(() => linkTeacher(organizationId, m.id, e.target.value || null))}
+                        className={`max-w-48 rounded-md border border-rule bg-paper px-2 py-1 ${m.teacherId ? "" : "text-ink-soft"}`}
+                      >
+                        <option value="">niet gekoppeld</option>
+                        {teachers.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      (teachers.find((t) => t.id === m.teacherId)?.name ?? <span className="text-ink-soft">niet gekoppeld</span>)
+                    )}
+                  </td>
+                )}
                 <td className="py-2.5 text-right">
                   {isAdmin && m.id !== myMemberId && (
                     <button

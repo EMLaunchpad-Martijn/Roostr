@@ -6,13 +6,15 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { schedule, schoolData } from "@/db/schema";
+import { member, schedule, schoolData, teacherLink, wishRequest } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
 import { can, invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
-import { parseSchoolData } from "@/lib/school-schema";
+import { parseSchoolData, type SchoolData } from "@/lib/school-schema";
 import { getMembership, requireSession } from "@/lib/server/session";
-import { demoSchoolData, emptySchoolData } from "@/lib/server/schools";
+import { demoSchoolData, emptySchoolData, getSchoolData } from "@/lib/server/schools";
+import { getTeacherLink } from "@/lib/server/teachers";
+import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import type { Pin, Placement, Score } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -211,17 +213,26 @@ export async function changeRole(organizationId: string, memberId: string, role:
 
 export async function removeColleague(organizationId: string, memberId: string): Promise<ActionResult> {
   if (!(await requireAdmin(organizationId))) return { ok: false, error: "Alleen een beheerder mag leden verwijderen." };
+  const gone = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
+    .limit(1);
   try {
     await auth.api.removeMember({ headers: await headers(), body: { memberIdOrEmail: memberId, organizationId } });
   } catch (e) {
     return { ok: false, error: errorMessage(e, "Deze collega kon niet verwijderd worden.") };
+  }
+  // Wie de school verlaat, is ook niet langer aan een leerkracht gekoppeld.
+  if (gone[0]) {
+    await db.delete(teacherLink).where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, gone[0].userId)));
   }
   revalidatePath(`/scholen/${organizationId}/team`);
   return { ok: true };
 }
 
 export async function acceptInvitation(invitationId: string): Promise<ActionResult> {
-  await requireSession(`/uitnodiging/${invitationId}`);
+  const session = await requireSession(`/uitnodiging/${invitationId}`);
   let organizationId: string | undefined;
   try {
     const result = await auth.api.acceptInvitation({ headers: await headers(), body: { invitationId } });
@@ -229,10 +240,136 @@ export async function acceptInvitation(invitationId: string): Promise<ActionResu
   } catch (e) {
     return { ok: false, error: errorMessage(e, "De uitnodiging kon niet aanvaard worden.") };
   }
+  if (organizationId) await linkByName(organizationId, session.user.id, session.user.name);
   redirect(organizationId ? `/scholen/${organizationId}` : "/scholen");
 }
 
 export async function signOut() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/");
+}
+
+// ── Leerkrachten en hun account ─────────────────────────────────────────────
+
+/**
+ * Een nieuw lid met dezelfde naam als precies één leerkracht uit de gegevens wordt
+ * meteen aan die leerkracht gekoppeld. De roostermaker kan dat op de teampagina aanpassen.
+ */
+async function linkByName(organizationId: string, userId: string, name: string) {
+  const stored = await getSchoolData(organizationId);
+  const teacherId = stored && suggestTeacher(name, stored.data.teachers);
+  if (!teacherId) return;
+  // Is die leerkracht al aan iemand gekoppeld, dan blijft dat zo.
+  await db.insert(teacherLink).values({ organizationId, userId, teacherId }).onConflictDoNothing();
+}
+
+/** Koppelt een lid aan een leerkracht uit de gegevens (of haalt de koppeling weg met null). */
+export async function linkTeacher(organizationId: string, memberId: string, teacherId: string | null): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen leerkrachten koppelen." };
+  const rows = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
+    .limit(1);
+  if (rows.length === 0) return { ok: false, error: "Dit lid hoort niet bij deze school." };
+  const userId = rows[0].userId;
+
+  if (teacherId === null) {
+    await db.delete(teacherLink).where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, userId)));
+  } else {
+    const stored = await getSchoolData(organizationId);
+    if (!stored?.data.teachers.some((t) => t.id === teacherId)) {
+      return { ok: false, error: "Deze leerkracht staat niet in de gegevens van de school." };
+    }
+    await db.transaction(async (tx) => {
+      // Een leerkracht hoort bij één account: een eerdere koppeling vervalt.
+      await tx.delete(teacherLink).where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.teacherId, teacherId)));
+      await tx.delete(teacherLink).where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, userId)));
+      await tx.insert(teacherLink).values({ organizationId, userId, teacherId });
+    });
+  }
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true };
+}
+
+/** Een leerkracht geeft zelf door wanneer hij of zij niet kan of liever geen les heeft. */
+export async function submitWishes(organizationId: string, input: unknown): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "rooster", "lezen");
+  if (!ok) return { ok: false, error: "Je hoort niet bij deze school." };
+  const teacherId = await getTeacherLink(organizationId, ok.session.user.id);
+  const stored = await getSchoolData(organizationId);
+  if (!teacherId || !stored?.data.teachers.some((t) => t.id === teacherId)) {
+    return { ok: false, error: "Je account is nog niet gekoppeld aan een leerkracht. Vraag het aan de roostermaker." };
+  }
+  const clean = cleanWishInput(stored.data.grid, input);
+  if (!clean.ok) return { ok: false, error: clean.error };
+
+  await db.transaction(async (tx) => {
+    // Wat nog niet bekeken was, wordt vervangen door de nieuwe versie.
+    await tx
+      .delete(wishRequest)
+      .where(and(eq(wishRequest.organizationId, organizationId), eq(wishRequest.teacherId, teacherId), eq(wishRequest.status, "nieuw")));
+    await tx.insert(wishRequest).values({
+      id: randomUUID(),
+      organizationId,
+      teacherId,
+      userId: ok.session.user.id,
+      unavailable: clean.value.unavailable,
+      wishes: clean.value.wishes,
+      note: clean.value.note,
+    });
+  });
+  revalidatePath(`/scholen/${organizationId}`);
+  return { ok: true };
+}
+
+/**
+ * De roostermaker neemt doorgegeven wensen over in de gegevens, of niet. Bij
+ * overnemen komen de nieuwe gegevens en hun versie terug, zodat het scherm verder kan.
+ */
+export async function handleWishRequest(
+  organizationId: string,
+  requestId: string,
+  accept: boolean,
+  expectedVersion: number,
+): Promise<ActionResult & { data?: SchoolData; version?: number }> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
+  const rows = await db
+    .select()
+    .from(wishRequest)
+    .where(and(eq(wishRequest.id, requestId), eq(wishRequest.organizationId, organizationId), eq(wishRequest.status, "nieuw")))
+    .limit(1);
+  const request = rows[0];
+  if (!request) return { ok: false, error: "Deze wensen zijn intussen al behandeld of ingetrokken." };
+  const handled = { handledAt: new Date(), handledBy: ok.session.user.id };
+
+  if (!accept) {
+    await db.update(wishRequest).set({ status: "geweigerd", ...handled }).where(eq(wishRequest.id, requestId));
+    revalidatePath(`/scholen/${organizationId}`);
+    return { ok: true };
+  }
+
+  const stored = await getSchoolData(organizationId);
+  const next = stored && applyWishes(stored.data, request.teacherId, request);
+  if (!stored || !next) return { ok: false, error: "Deze leerkracht staat niet meer in de gegevens van de school." };
+  const parsed = parseSchoolData(next);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+
+  const version = await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(schoolData)
+      .set({ data: parsed.data, version: sql`${schoolData.version} + 1`, updatedAt: new Date(), updatedBy: ok.session.user.id })
+      .where(and(eq(schoolData.organizationId, organizationId), eq(schoolData.version, expectedVersion)))
+      .returning({ version: schoolData.version });
+    if (updated.length === 0) return null;
+    await tx.update(wishRequest).set({ status: "overgenomen", ...handled }).where(eq(wishRequest.id, requestId));
+    return updated[0].version;
+  });
+  if (version === null) {
+    return { ok: false, error: "De gegevens zijn intussen gewijzigd. Herlaad de pagina en probeer het opnieuw." };
+  }
+  revalidatePath(`/scholen/${organizationId}`);
+  return { ok: true, data: parsed.data, version };
 }

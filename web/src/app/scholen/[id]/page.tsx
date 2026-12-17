@@ -10,6 +10,7 @@ import { assistantEnabled } from "@/lib/assistant/run";
 import { can } from "@/lib/permissions";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { getTeacherLink, latestWishRequest, listOpenWishRequests } from "@/lib/server/teachers";
 
 export const metadata: Metadata = { title: "Rooster · Roostr" };
 
@@ -43,6 +44,13 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
     : [];
   const creatorName = new Map(creators.map((c) => [c.id, c.name]));
 
+  // Is dit lid zelf een leerkracht uit de gegevens? Dan krijgt het "Mijn rooster" en kan het wensen doorgeven.
+  const canEdit = can(membership.role, "gegevens", "bewerken");
+  const linked = await getTeacherLink(id, session.user.id);
+  const myTeacherId = linked && stored.data.teachers.some((t) => t.id === linked) ? linked : null;
+  const myRequest = myTeacherId ? await latestWishRequest(id, myTeacherId) : null;
+  const openRequests = canEdit ? await listOpenWishRequests(id) : [];
+
   return (
     <Workspace
       school={{ name: membership.schoolName, ...stored.data }}
@@ -51,7 +59,24 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         organizationId: id,
         dataVersion: stored.version,
         canGenerate,
-        canEdit: can(membership.role, "gegevens", "bewerken"),
+        canEdit,
+        myTeacherId,
+        myRequest: myRequest && {
+          status: myRequest.status,
+          createdAt: myRequest.createdAt.toISOString(),
+          unavailable: myRequest.unavailable,
+          wishes: myRequest.wishes,
+          note: myRequest.note,
+        },
+        wishRequests: openRequests.map((r) => ({
+          id: r.id,
+          teacherId: r.teacherId,
+          unavailable: r.unavailable,
+          wishes: r.wishes,
+          note: r.note,
+          createdAt: r.createdAt.toISOString(),
+          sentBy: r.sentBy,
+        })),
         canPublish,
         assistantEnabled: assistantEnabled(),
         schedules: visible.map((s) => ({

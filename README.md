@@ -30,7 +30,12 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   | Beheerder | Alles, ook rollen toekennen en leden verwijderen |
   | Roostermaker | Roosters berekenen, bewaren en publiceren; collega's uitnodigen |
   | Directie | Alle versies bekijken en een rooster publiceren |
-  | Leerkracht | Alleen het gepubliceerde rooster bekijken |
+  | Leerkracht | Het gepubliceerde rooster bekijken, het eigen rooster vooraan, en zelf wensen doorgeven |
+
+- **Leerkrachten met een eigen account**: op de teampagina koppel je een collega aan zijn of haar naam in het
+  rooster (bij dezelfde naam gebeurt dat vanzelf). Die leerkracht opent Roostr op "Mijn rooster", zet het in de
+  eigen agenda en duidt in een weekraster aan wanneer hij of zij niet kan of liever geen les heeft. De roostermaker
+  ziet wat er gevraagd is naast wat nu geldt, en neemt het over of niet. Er verandert niets zonder die beslissing.
 
 - **Gegevens invoeren**: leerkrachten, klassen, lokalen en lesopdrachten bewerk je in tabellen. Je plakt ze uit
   Excel of kiest een CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr", "Docent") en maakt bij een lijst
@@ -82,9 +87,10 @@ Of alles samen met Docker: `docker compose up --build`.
 | --- | --- |
 | Solver | `cd solver && pytest` |
 | Solver meten op een grote school | `cd solver && python scripts/big_school.py 20 60` (20 klassen, 60 seconden) |
-| Rechten per rol, import, export, agenda, vergelijken, het narekenen van een rooster en de hulpmiddelen van de AI-assistent | `cd web && npm test` |
+| Rechten per rol, import, export, agenda, vergelijken, wensen van leerkrachten, het narekenen van een rooster en de hulpmiddelen van de AI-assistent | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
+| Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |

@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
 import { auth } from "@/lib/auth";
-import { invitableRoles, isAdmin } from "@/lib/permissions";
+import { can, invitableRoles, isAdmin } from "@/lib/permissions";
+import { getSchoolData } from "@/lib/server/schools";
+import { listTeacherLinks } from "@/lib/server/teachers";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { TeamManager } from "./TeamManager";
 
@@ -30,6 +32,9 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
   if (!org) notFound();
 
   const allowedRoles = invitableRoles(membership.role);
+  const stored = await getSchoolData(id);
+  const teachers = (stored?.data.teachers ?? []).map((t) => ({ id: t.id, name: t.name }));
+  const linkOf = new Map((await listTeacherLinks(id)).map((l) => [l.userId, l.teacherId]));
   const origin = process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
   return (
@@ -46,7 +51,19 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
           myMemberId={membership.memberId}
           invitableRoles={allowedRoles}
           isAdmin={isAdmin(membership.role)}
-          members={org.members.map((m) => ({ id: m.id, name: m.user.name, email: m.user.email, role: m.role }))}
+          canLink={can(membership.role, "gegevens", "bewerken")}
+          teachers={teachers}
+          members={org.members.map((m) => {
+            const teacherId = linkOf.get(m.userId);
+            return {
+              id: m.id,
+              name: m.user.name,
+              email: m.user.email,
+              role: m.role,
+              // Een koppeling naar een leerkracht die intussen verwijderd is, telt niet meer.
+              teacherId: teacherId && teachers.some((t) => t.id === teacherId) ? teacherId : null,
+            };
+          })}
           invitations={org.invitations
             .filter((i) => i.status === "pending")
             .map((i) => ({ id: i.id, email: i.email, role: i.role ?? "leerkracht" }))}

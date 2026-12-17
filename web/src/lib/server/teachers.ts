@@ -1,0 +1,50 @@
+import "server-only";
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { teacherLink, user, wishRequest } from "@/db/schema";
+
+/** De leerkracht uit de roostergegevens die bij dit lid hoort, of null. */
+export async function getTeacherLink(organizationId: string, userId: string): Promise<string | null> {
+  const rows = await db
+    .select({ teacherId: teacherLink.teacherId })
+    .from(teacherLink)
+    .where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, userId)))
+    .limit(1);
+  return rows[0]?.teacherId ?? null;
+}
+
+export async function listTeacherLinks(organizationId: string) {
+  return db
+    .select({ userId: teacherLink.userId, teacherId: teacherLink.teacherId })
+    .from(teacherLink)
+    .where(eq(teacherLink.organizationId, organizationId));
+}
+
+/** Wensen die nog op een beslissing van de roostermaker wachten, oudste eerst. */
+export async function listOpenWishRequests(organizationId: string) {
+  return db
+    .select({
+      id: wishRequest.id,
+      teacherId: wishRequest.teacherId,
+      unavailable: wishRequest.unavailable,
+      wishes: wishRequest.wishes,
+      note: wishRequest.note,
+      createdAt: wishRequest.createdAt,
+      sentBy: user.name,
+    })
+    .from(wishRequest)
+    .leftJoin(user, eq(user.id, wishRequest.userId))
+    .where(and(eq(wishRequest.organizationId, organizationId), eq(wishRequest.status, "nieuw")))
+    .orderBy(wishRequest.createdAt);
+}
+
+/** Wat deze leerkracht het laatst doorgaf, met wat ermee gebeurd is. */
+export async function latestWishRequest(organizationId: string, teacherId: string) {
+  const rows = await db
+    .select()
+    .from(wishRequest)
+    .where(and(eq(wishRequest.organizationId, organizationId), eq(wishRequest.teacherId, teacherId)))
+    .orderBy(desc(wishRequest.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
