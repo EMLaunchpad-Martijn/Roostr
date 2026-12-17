@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  assignOpenLessons,
   classHours,
   copyClassTable,
   copyToClasses,
@@ -271,4 +272,20 @@ test("de functie van een personeelslid wordt herkend in Excel", () => {
     ["Opvoeder", "begeleider", "Kinesitherapeut", "logopedist", "Leerkracht", ""].map(parseStaffRole),
     ["begeleider", "begeleider", "therapeut", "therapeut", null, null],
   );
+});
+
+test("een klastitularis krijgt in één keer alle vakken zonder leerkracht van haar klas", () => {
+  const data = school([
+    lesson("a", "Nederlands", null, ["1a"], 5),
+    lesson("b", "Rekenen", null, ["1a"], 4),
+    lesson("c", "LO", "janssens", ["1a"], 2),
+    lesson("d", "Nederlands", null, ["1b"], 5),
+    lesson("e", "Project", null, ["1a", "1b"], 2),
+  ]);
+  const { data: next, assigned } = assignOpenLessons(data, "1a", "peeters");
+  assert.equal(assigned, 2);
+  const teacherOf = (id: string) => next.lessons.find((l) => l.id === id)!.teacher_ids;
+  assert.deepEqual([teacherOf("a"), teacherOf("b"), teacherOf("c"), teacherOf("d"), teacherOf("e")], [["peeters"], ["peeters"], ["janssens"], [], []]);
+  assert.equal(assignOpenLessons(next, "1a", "peeters").assigned, 0);
+  assert.equal(assignOpenLessons(data, "1a", "onbekend").assigned, 0);
 });

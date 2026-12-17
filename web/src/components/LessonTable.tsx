@@ -5,7 +5,9 @@ import {
   classHours,
   commonSubjects,
   copyClassTable,
+  assignOpenLessons,
   copyToClasses,
+  openLessonsOf,
   sameYearClasses,
   ordinal,
   yearOf,
@@ -96,6 +98,14 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
     update((d) => copyToClasses(d, from.id, targets).data);
   };
 
+  const assignOpen = (cls: SchoolClass, teacherId: string) => {
+    const teacher = data.teachers.find((t) => t.id === teacherId);
+    const { assigned } = assignOpenLessons(data, cls.id, teacherId);
+    if (!teacher || assigned === 0) return;
+    setStatus(`${teacher.name} geeft nu ${plural(assigned, "vak", "vakken")} meer in ${cls.name}.`);
+    update((d) => assignOpenLessons(d, cls.id, teacherId).data);
+  };
+
   return (
     <div data-lesson-table>
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -129,7 +139,8 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
                   <th className="sticky left-0 z-10 bg-paper px-2 pb-2 text-left align-bottom text-xs font-medium text-ink-soft">Vak</th>
                   {data.classes.map((c) => (
                     <ClassHead key={c.id} schoolClass={c} classes={data.classes} hours={perClass.get(c.id) ?? 0} open={classOpenSlots(data, c)} onCopy={copy} hasLessons={(id) => (perClass.get(id) ?? 0) > 0}
-                      spreadTo={(perClass.get(c.id) ?? 0) > 0 ? spreadTargets(data, c) : []} onSpread={spread} />
+                      spreadTo={(perClass.get(c.id) ?? 0) > 0 ? spreadTargets(data, c) : []} onSpread={spread}
+                      openLessons={openLessonsOf(data, c.id).length} teachers={data.teachers} onAssignOpen={assignOpen} />
                   ))}
                 </tr>
               </thead>
@@ -283,7 +294,7 @@ function spreadTargets(data: SchoolData, from: SchoolClass): SchoolClass[] {
   return sameYearClasses(data.classes, from.id).filter((c) => copyClassTable(data, from.id, c.id, false).copied > 0);
 }
 
-function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons, spreadTo, onSpread }: {
+function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons, spreadTo, onSpread, openLessons, teachers, onAssignOpen }: {
   schoolClass: SchoolClass;
   classes: SchoolClass[];
   hours: number;
@@ -292,6 +303,10 @@ function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons, spre
   hasLessons: (id: string) => boolean;
   spreadTo: SchoolClass[];
   onSpread: (from: SchoolClass) => void;
+  /** Hoeveel vakken van deze klas nog geen leerkracht hebben. */
+  openLessons: number;
+  teachers: Teacher[];
+  onAssignOpen: (cls: SchoolClass, teacherId: string) => void;
 }) {
   const others = classes.filter((c) => c.id !== schoolClass.id && hasLessons(c.id));
   const copy = (value: string) => {
@@ -340,6 +355,23 @@ function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons, spre
         >
           Ook voor {spreadTo.length <= 2 ? joinNames(spreadTo.map((c) => c.name)) : `${spreadTo[0].name} en ${spreadTo.length - 1} andere`}
         </button>
+      )}
+      {openLessons > 1 && teachers.length > 0 && (
+        <select
+          aria-label={`Alle vakken zonder leerkracht van ${schoolClass.name} geven aan`}
+          title="Voor een klastitularis die de meeste vakken van de klas geeft. Vakken met een leerkracht blijven zoals ze zijn."
+          value=""
+          onChange={(e) => e.target.value && onAssignOpen(schoolClass, e.target.value)}
+          className="mt-1 w-full rounded-md border border-rule bg-paper px-1 py-0.5 text-xs text-ink-soft"
+          data-assign-open={openLessons}
+        >
+          <option value="">{openLessons} open vakken geven aan…</option>
+          {teachers.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name || "Zonder naam"}
+            </option>
+          ))}
+        </select>
       )}
     </th>
   );

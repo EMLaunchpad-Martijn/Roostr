@@ -111,10 +111,14 @@ assert.equal(await hours("Nederlands", "2A").inputValue(), "5");
 assert.equal(await teacher("Nederlands", "2A").inputValue(), "", "zonder leerkrachten overgenomen");
 // Wie het vak al geeft, staat bovenaan in de keuzelijst.
 assert.equal(await teacher("Nederlands", "2A").locator("optgroup").first().getAttribute("label"), "Geeft dit vak al");
+// Een klastitularis krijgt in één keer alle open vakken; daarna pas je de uitzonderingen aan.
+const titular = page.getByLabel("Alle vakken zonder leerkracht van 2A geven aan");
+assert.equal(await titular.getAttribute("data-assign-open"), "4");
+await titular.selectOption({ label: "Mevr. Peeters" });
+await status.getByText("Mevr. Peeters geeft nu 4 vakken meer in 2A.").waitFor();
+assert.equal(await teacher("LO", "2A").evaluate((el) => el.selectedOptions[0].text.trim()), "Mevr. Peeters");
 await teacher("Nederlands", "2A").selectOption({ label: "Dhr. Janssens" });
-await teacher("Wiskunde", "2A").selectOption({ label: "Mevr. Peeters" });
 await teacher("Frans", "2A").selectOption({ label: "Mevr. Jacobs" });
-await teacher("LO", "2A").selectOption({ label: "Mevr. Peeters" });
 // 2B krijgt geen les: de klas mag gewoon leeg blijven. Nul uren haalt een vak weer weg.
 await hours("LO", "2A").fill("0");
 await hours("LO", "2A").blur();
@@ -169,6 +173,8 @@ await page.getByLabel("Begeleider Frans voor 1A").selectOption({ label: "Mevr. P
 assert.notEqual(await page.getByLabel("Begeleider Frans voor 1A").inputValue(), "");
 assert.equal(await teacher("Frans", "1A").evaluate((el) => el.selectedOptions[0].text.trim()), "Mevr. Jacobs", "de leerkracht blijft staan");
 assert.ok(await page.getByLabel("Begeleider Wiskunde voor 1A").isDisabled(), "zonder leerkracht nog geen begeleider");
+// 2A: alle vakken hebben een leerkracht, dus geen keuze voor een klastitularis.
+assert.equal(await page.locator("[data-class='2A'] [data-assign-open]").count(), 0);
 
 // 1A loopt maandag de eerste drie lesuren stage: dan geen les, en dat telt niet als springuur.
 await page.getByRole("button", { name: /^Klassen/ }).click();

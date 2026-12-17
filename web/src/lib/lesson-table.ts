@@ -126,6 +126,23 @@ export function setCellTeacher(data: SchoolData, subject: string, classId: strin
   return teacherId === null ? data : setCellHours(data, subject, classId, Math.max(1, hours), teacherId);
 }
 
+/** De gewone lesopdrachten van een klas die nog geen leerkracht hebben. */
+export function openLessonsOf(data: Pick<SchoolData, "lessons">, classId: string): Lesson[] {
+  return data.lessons.filter((l) => plain(l) && l.class_ids[0] === classId && l.teacher_ids.length === 0);
+}
+
+/**
+ * Geeft alle vakken zonder leerkracht van een klas aan één leerkracht, zoals een
+ * klastitularis die de meeste vakken van haar klas geeft. Vakken met een leerkracht
+ * blijven zoals ze zijn.
+ */
+export function assignOpenLessons(data: SchoolData, classId: string, teacherId: string): { data: SchoolData; assigned: number } {
+  if (!data.teachers.some((t) => t.id === teacherId)) return { data, assigned: 0 };
+  const open = new Set(openLessonsOf(data, classId).map((l) => l.id));
+  if (open.size === 0) return { data, assigned: 0 };
+  return { data: { ...data, lessons: data.lessons.map((l) => (open.has(l.id) ? { ...l, teacher_ids: [teacherId] } : l)) }, assigned: open.size };
+}
+
 /** Zet de tweede volwassene (begeleider of therapeut) bij een les, of haalt die weg. Kan alleen als er al een leerkracht is. */
 export function setCellHelper(data: SchoolData, subject: string, classId: string, helperId: string | null): SchoolData {
   const own = tableCell(data, subject, classId).own;
