@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
+import { openData } from "./lib.mjs";
+
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -130,7 +132,7 @@ await save();
 
 // 5. Na herladen staat alles er nog.
 await page.reload();
-await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await openData(page);
 await page.getByRole("button", { name: "Dagindeling" }).click();
 assert.equal(await rows.count(), filled + 2);
 assert.deepEqual(await period("Facultatieve verlofdag"), [iso(dayOff), iso(dayOff)]);

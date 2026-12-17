@@ -7,6 +7,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
+import { openData } from "./lib.mjs";
+
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -191,7 +193,7 @@ await switching.getByLabel("Een korte pauze is lang genoeg om van campus te wiss
 assert.match(await switching.innerText(), /in de middagpauze, in een aangevinkte pauze of in een vrij lesuur/);
 await save();
 await page.reload();
-await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await openData(page);
 await page.getByRole("button", { name: "Dagindeling" }).click();
 assert.ok(await switching.getByLabel("Een korte pauze is lang genoeg om van campus te wisselen").isChecked());
 await page.getByRole("button", { name: /^Lokalen/ }).click();

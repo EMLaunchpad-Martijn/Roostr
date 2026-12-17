@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
+import { openData } from "./lib.mjs";
+
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -88,7 +90,8 @@ await shot("4-lesopdrachten");
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
 await page.reload();
-await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await openData(page);
+await page.locator("tbody tr").first().waitFor();
 assert.equal(await page.locator("tbody tr").count(), 6, "6 lesopdrachten na herladen");
 assert.equal(await page.locator("tbody tr").last().getByLabel("Vak").inputValue(), "Muziek");
 
@@ -138,7 +141,7 @@ await page.getByRole("button", { name: "Ongedaan maken", exact: true }).click();
 // Twee tabbladen: wie als tweede bewaart, overschrijft de eerste niet.
 const other = await context.newPage();
 await other.goto(schoolUrl);
-await other.getByRole("button", { name: "Gegevens", exact: true }).click();
+await openData(other);
 await other.locator("tbody tr").first().getByLabel("Uren per week").fill("3");
 await other.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await other.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
