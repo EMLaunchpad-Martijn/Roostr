@@ -16,7 +16,10 @@ import {
   dayIndexOf,
   lessonsOn,
   nextSchoolDay,
+  recentCounts,
   relevantSubstitutions,
+  schoolYearStart,
+  substitutionTally,
   schoolOpen,
   substitutionClashes,
   substitutionsFor,
@@ -371,4 +374,49 @@ test("wat een vervanger in de mail krijgt, en wie er iets nieuws bij krijgt", ()
   assert.deepEqual(newSubstitutes(items, items), [], "nog eens bewaren stuurt geen mail");
   const swapped = substituteItems(data, placements, monday, { ...day, substitutions: [day.substitutions[0], { ...day.substitutions[1], substituteId: "els" }] }, dutyPlan);
   assert.deepEqual(newSubstitutes(items, swapped), ["els"]);
+});
+
+test("eerlijk over de weken heen: wie onlangs vaak overnam, zakt in de lijst", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const [wisk] = affectedLessons(data, placements, monday, absences);
+  const order = (earlier?: Map<string, number>) => candidatesFor(data, placements, monday, wisk, absences, [], earlier).map((c) => c.teacher.id);
+  const before = order();
+  assert.ok(before.indexOf("els") < before.indexOf("bert"), "Els kent de klas");
+  const after = candidatesFor(data, placements, monday, wisk, absences, [], new Map([["els", 2]]));
+  assert.ok(after.findIndex((c) => c.teacher.id === "bert") < after.findIndex((c) => c.teacher.id === "els"));
+  assert.ok(after.find((c) => c.teacher.id === "els")!.reasons.includes("nam de voorbije 4 weken al 2 keer over"));
+  const capped = candidatesFor(data, placements, monday, wisk, absences, [], new Map([["els", 40]])).find((c) => c.teacher.id === "els")!;
+  assert.equal(capped.score, 5 - 4, "hoogstens 4 punten minder");
+});
+
+test("telling over het schooljaar: lessen, opvang, toezichten en dagen; geen afwezigheden", () => {
+  const sub = (substituteId: string | null, kind: Substitution["kind"] = "vervanger"): Substitution => ({ lessonId: "x", period: 0, kind, substituteId, note: "" });
+  const days = [
+    { date: "2027-02-01", substitutions: [sub("els"), sub("bert", "opvang"), sub(null, "vervalt")], duties: [{ postId: "p", after: 1, substituteId: "els" }] },
+    { date: "2027-02-22", substitutions: [sub("els")], duties: null },
+    { date: "2027-03-01", substitutions: [sub("bert")], duties: [{ postId: "p", after: 1, substituteId: null }] },
+  ];
+  assert.deepEqual(substitutionTally(days), [
+    { teacherId: "els", lessons: 2, opvang: 0, duties: 1, days: 2 },
+    { teacherId: "bert", lessons: 1, opvang: 1, duties: 0, days: 2 },
+  ]);
+  // De voorbije vier weken voor 1 maart, zonder 1 maart zelf en zonder toezichten.
+  assert.deepEqual([...recentCounts(days, "2027-03-01")], [["els", 2], ["bert", 1]]);
+  assert.deepEqual([...recentCounts(days, "2027-03-02")], [["bert", 1], ["els", 1]], "1 februari valt buiten de vier weken");
+  assert.equal(schoolYearStart("2027-03-01"), "2026-09-01");
+  assert.equal(schoolYearStart("2026-09-01"), "2026-09-01");
+  assert.equal(schoolYearStart("2026-08-31"), "2025-09-01");
+});
+
+test("voorstellen invullen neemt ook de toezichten van afwezigen mee", () => {
+  const data = withBreaks();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const day = suggestSubstitutions(data, placements, monday, { absences, substitutions: [], duties: [] }, new Map(), dutyPlan);
+  const duties = day.duties ?? [];
+  assert.deepEqual(duties.map((d) => d.postId).sort(), ["poort", "speel"]);
+  assert.ok(duties.every((d) => d.substituteId && d.substituteId !== "an"));
+  assert.ok(duties.find((d) => d.postId === "speel")!.substituteId !== "chris", "Chris staat er al");
+  const kept = suggestSubstitutions(data, placements, monday, { absences, substitutions: [], duties: [{ postId: "poort", after: -1, substituteId: null }] }, new Map(), dutyPlan);
+  assert.deepEqual(kept.duties?.[0], { postId: "poort", after: -1, substituteId: null }, "een beslissing blijft staan");
 });

@@ -1,7 +1,7 @@
 // Vervangingen: een leerkracht is op een dag afwezig. Welke lessen vallen dan weg,
 // wie kan ze overnemen, en wat is er beslist (een vervanger, opvang of de les vervalt)?
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
-import { addDays, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
+import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import { breakName, breaksOf, dutyCandidates, type DutyCandidate, type DutyPlan, type DutyPost } from "./duties";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
@@ -143,6 +143,7 @@ export function candidatesFor(
   affected: Pick<AffectedLesson, "lesson" | "period">,
   absences: Absence[],
   decided: Substitution[],
+  earlier: ReadonlyMap<string, number> = new Map(),
 ): Candidate[] {
   const day = dayIndexOf(data.grid, date);
   if (day === null) return [];
@@ -209,6 +210,12 @@ export function candidatesFor(
     if (already > 0) {
       score -= 2 * already;
       reasons.push(already === 1 ? "doet vandaag al 1 vervanging" : `doet vandaag al ${already} vervangingen`);
+    }
+    // Eerlijk over de weken heen: wie onlangs al veel overnam, zakt wat (hoogstens 4 punten).
+    const recent = earlier.get(teacher.id) ?? 0;
+    if (recent > 0) {
+      score -= Math.min(RECENT_MAX_PENALTY, recent);
+      reasons.push(recent === 1 ? `nam de voorbije ${RECENT_WEEKS} weken al 1 keer over` : `nam de voorbije ${RECENT_WEEKS} weken al ${recent} keer over`);
     }
     out.push({ teacher, score, reasons });
   }
@@ -359,16 +366,31 @@ export function substitutionsFor(teacherId: string, affected: AffectedLesson[], 
  * Vult elk lesuur zonder beslissing met de beste kandidaat, in de volgorde van de dag, zodat
  * niemand twee keer op hetzelfde uur staat. Een lesuur zonder kandidaat blijft open.
  */
-export function suggestSubstitutions(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay): SubstitutionDay {
+export function suggestSubstitutions(
+  data: SchoolData,
+  placements: Placement[],
+  date: string,
+  day: SubstitutionDay,
+  earlier: ReadonlyMap<string, number> = new Map(),
+  plan: DutyPlan | null = null,
+): SubstitutionDay {
   const affected = affectedLessons(data, placements, date, day.absences);
   const decided = relevantSubstitutions(affected, day.substitutions);
   const out = [...decided];
   for (const a of affected) {
     if (out.some((s) => s.lessonId === a.lesson.id && s.period === a.period)) continue;
-    const [best] = candidatesFor(data, placements, date, a, day.absences, out);
+    const [best] = candidatesFor(data, placements, date, a, day.absences, out, earlier);
     if (best) out.push({ lessonId: a.lesson.id, period: a.period, kind: "vervanger", substituteId: best.teacher.id, note: "" });
   }
-  return { absences: day.absences, substitutions: out };
+  // Ook de toezichten van wie afwezig is, met wie het best past en op die pauze nog vrij is.
+  const duties = plan ? affectedDuties(data, plan, date, day.absences) : [];
+  const dutyOut = relevantDutySubstitutions(duties, day.duties);
+  for (const d of duties) {
+    if (dutyOut.some((x) => x.postId === d.post.id && x.after === d.after)) continue;
+    const [best] = dutySubstituteCandidates(data, placements, plan!, date, d, { ...day, duties: dutyOut });
+    if (best) dutyOut.push({ postId: d.post.id, after: d.after, substituteId: best.teacher.id });
+  }
+  return { ...day, substitutions: out, ...(plan ? { duties: dutyOut } : {}) };
 }
 
 /** Zet de bewaarde dagen om in wat één leerkracht zelf aanbelangt, dag per dag. */
@@ -513,4 +535,60 @@ export function substituteItems(
 /** Wie er sinds de vorige versie van de dag iets nieuws overneemt. */
 export function newSubstitutes(before: Map<string, { key: string }[]>, after: Map<string, { key: string }[]>): string[] {
   return [...after].filter(([id, items]) => items.some((i) => !(before.get(id) ?? []).some((b) => b.key === i.key))).map(([id]) => id);
+}
+
+/** Hoeveel weken terug "onlangs" reikt bij het eerlijk kiezen van een vervanger. */
+export const RECENT_WEEKS = 4;
+const RECENT_MAX_PENALTY = 4;
+
+export type TallyRow = { teacherId: string; lessons: number; opvang: number; duties: number; days: number };
+
+type StoredDay = { date: string; substitutions: Substitution[]; duties?: DutySubstitution[] | null };
+
+/**
+ * Wat elke leerkracht over een reeks bewaarde dagen overnam: lessen, opvang en toezichten, en op
+ * hoeveel dagen. Afwezigheden tellen bewust niet mee: dat is geen overzicht van wie ziek was.
+ */
+export function substitutionTally(days: StoredDay[]): TallyRow[] {
+  const rows = new Map<string, TallyRow & { dates: Set<string> }>();
+  const row = (id: string) => {
+    let r = rows.get(id);
+    if (!r) rows.set(id, (r = { teacherId: id, lessons: 0, opvang: 0, duties: 0, days: 0, dates: new Set() }));
+    return r;
+  };
+  for (const d of days) {
+    for (const s of d.substitutions) {
+      if (!s.substituteId || s.kind === "vervalt") continue;
+      const r = row(s.substituteId);
+      if (s.kind === "opvang") r.opvang++;
+      else r.lessons++;
+      r.dates.add(d.date);
+    }
+    for (const t of d.duties ?? []) {
+      if (!t.substituteId) continue;
+      const r = row(t.substituteId);
+      r.duties++;
+      r.dates.add(d.date);
+    }
+  }
+  return [...rows.values()]
+    .map(({ dates, ...r }) => ({ ...r, days: dates.size }))
+    .sort((a, b) => b.lessons + b.opvang + b.duties - (a.lessons + a.opvang + a.duties) || a.teacherId.localeCompare(b.teacherId));
+}
+
+/** Hoe vaak elke leerkracht de voorbije weken (voor `date`, die dag zelf niet) een les of opvang overnam. */
+export function recentCounts(days: StoredDay[], date: string): Map<string, number> {
+  const from = isoDate(addDays(parseIsoDate(date)!, -7 * RECENT_WEEKS));
+  const out = new Map<string, number>();
+  for (const r of substitutionTally(days.filter((d) => d.date >= from && d.date < date))) {
+    const n = r.lessons + r.opvang;
+    if (n > 0) out.set(r.teacherId, n);
+  }
+  return out;
+}
+
+/** Eerste dag van het schooljaar waarin `date` valt (1 september). */
+export function schoolYearStart(date: string): string {
+  const [y, m] = date.split("-").map(Number);
+  return `${m >= 9 ? y : y - 1}-09-01`;
 }

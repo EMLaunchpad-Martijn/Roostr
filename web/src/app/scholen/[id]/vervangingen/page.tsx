@@ -10,9 +10,9 @@ import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled } from "@/lib/server/mail";
-import { getSubstitutionDay, upcomingFor } from "@/lib/server/substitutions";
+import { getSubstitutionDay, listSubstitutionDays, upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink } from "@/lib/server/teachers";
-import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
+import { dayIndexOf, nextSchoolDay, recentCounts, schoolOpen, schoolYearStart, substitutionTally } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Vervangingen · Roostr" };
@@ -55,6 +55,13 @@ async function Substitutions({
   // Een gekoppelde leerkracht ziet bovenaan wat de komende twee weken voor hem of haar verandert.
   const linked = await getTeacherLink(id, session.user.id);
   const myTeacherId = linked && school.teachers.some((t) => t.id === linked) ? linked : null;
+  // Eerlijk spreiden: wie nam dit schooljaar al wat over (alleen voor wie vervangingen regelt).
+  const canEdit = can(membership.role, "rooster", "publiceren");
+  const yearStart = schoolYearStart(date);
+  const yearDays = canEdit ? await listSubstitutionDays(id, yearStart, `${Number(yearStart.slice(0, 4)) + 1}-08-31`) : [];
+  const recent = Object.fromEntries(recentCounts(yearDays, date));
+  const tally = substitutionTally(yearDays);
+
   const mine = myTeacherId && published ? await upcomingFor(id, school, placements, myTeacherId, today, plan) : [];
 
   return (
@@ -74,10 +81,13 @@ async function Substitutions({
           next={nextSchoolDay(school, date, 1)}
           initial={day}
           dutyPlan={plan}
-          canEdit={can(membership.role, "rooster", "publiceren")}
+          canEdit={canEdit}
           mailEnabled={mailEnabled()}
           myTeacherId={myTeacherId}
           mine={mine}
+          recent={recent}
+          tally={tally}
+          yearStart={yearStart}
         />
       </main>
       <div className="print:hidden">

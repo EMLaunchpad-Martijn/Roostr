@@ -58,7 +58,8 @@ pull request.
    (aanwezig, niet zelf aan het lesgeven, liefst met een springuur, iemand die de klas kent of het vak geeft, of de
    begeleider die al in de klas staat). Per lesuur: een vervanger, opvang of de les valt weg, met een opmerking.
    Een dagoverzicht om af te drukken, en een leerkracht ziet bij "Mijn vervangingen" wat er de komende twee weken
-   aan de eigen lessen verandert.
+   aan de eigen lessen verandert. Vervangers met een account krijgen een mail. Een telling per schooljaar toont wie
+   al hoeveel overnam (zonder afwezigheden), en bij het kiezen zakt wie de voorbije vier weken al vaak overnam.
 10. **Toezichten (klaar, na de MVP).** De school kiest plaatsen (speelplaats, refter, poort) met het aantal
    mensen en op welke pauzes. Roostr verdeelt de toezichten eerlijk naar de lesuren in het gepubliceerde rooster,
    liefst aan wie vlak voor of na de pauze lesgeeft en nooit twee keer op dezelfde pauze. Afdrukbaar; een

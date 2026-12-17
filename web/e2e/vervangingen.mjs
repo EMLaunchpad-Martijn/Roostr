@@ -111,6 +111,17 @@ assert.equal(await ria.locator('[data-decided="vervalt"]').count(), 1);
 assert.equal(await ria.locator('[data-decided="vervanger"]').count(), count - 1);
 assert.equal(await rows.first().getByLabel(/^Opmerking bij /).inputValue(), "Taak in de map");
 
+// Wie nam dit schooljaar al iets over: samen even veel lessen als er vervangers gekozen zijn.
+const tally = ria.locator("[data-tally]");
+await tally.getByText("Wie nam dit schooljaar al iets over?").click();
+const tallyRows = tally.locator("[data-tally-row]");
+await tallyRows.first().waitFor();
+let taken = 0;
+for (const row of await tallyRows.all()) taken += Number(await row.locator("td").nth(1).innerText());
+assert.equal(taken, count - 1, "de les die wegvalt, telt niet");
+assert.equal(await tally.getByText("Mevr. Peeters").count(), 0, "wie afwezig is, staat er niet");
+await shot(ria, "vervangingen-1b-telling");
+
 // Afdrukken: alleen de lijst, zonder knoppen en keuzelijsten.
 await ria.emulateMedia({ media: "print" });
 await rows.first().locator("[data-summary]").getByText("Les valt weg").waitFor();

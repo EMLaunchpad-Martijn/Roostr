@@ -19,7 +19,9 @@ import {
   substitutionClashes,
   substitutionKindLabels,
   suggestSubstitutions,
+  RECENT_WEEKS,
   type AffectedLesson,
+  type TallyRow,
   type MineItem,
   type Substitution,
   type SubstitutionDay,
@@ -46,6 +48,11 @@ type Props = {
   mailEnabled: boolean;
   myTeacherId: string | null;
   mine: MineItem[];
+  // Hoe vaak elke leerkracht de voorbije weken al iets overnam (voor een eerlijke keuze).
+  recent: Record<string, number>;
+  // Wat elke leerkracht dit schooljaar overnam, en vanaf welke dag dat telt.
+  tally: TallyRow[];
+  yearStart: string;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -80,6 +87,7 @@ export function SubstitutionPlanner(props: Props) {
     update({ ...day, duties: value === "" ? rest : [...rest, { postId, after, substituteId: value === "-" ? null : value }] });
   };
   const dirty = JSON.stringify(day) !== saved;
+  const recent = useMemo(() => new Map(Object.entries(props.recent)), [props.recent]);
   const open = affected.filter((a) => !decisions.has(keyOf(a))).length + duties.filter((d) => !dutyDecision(d.post.id, d.after)).length;
 
   const leave = (e: React.MouseEvent) => {
@@ -272,7 +280,7 @@ export function SubstitutionPlanner(props: Props) {
                   {canEdit && open > 0 && (
                     <button
                       type="button"
-                      onClick={() => update(suggestSubstitutions(school, placements, date, day))}
+                      onClick={() => update(suggestSubstitutions(school, placements, date, day, recent, props.dutyPlan))}
                       className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] print:hidden"
                       data-suggest
                     >
@@ -303,7 +311,7 @@ export function SubstitutionPlanner(props: Props) {
                             classes={classesOf(a.lesson.class_ids)}
                             room={roomName.get(a.roomId) ?? ""}
                             name={name}
-                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a))) : []}
+                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a)), recent) : []}
                             onDecide={(change) => decide(a, change)}
                           />
                         ))}
@@ -403,7 +411,56 @@ export function SubstitutionPlanner(props: Props) {
           </p>
         </>
       )}
+      {canEdit && <Tally rows={props.tally} yearStart={props.yearStart} name={name} />}
     </div>
+  );
+}
+
+/** Wie dit schooljaar hoeveel overnam, zodat de roostermaker de last eerlijk kan spreiden. */
+function Tally(props: { rows: TallyRow[]; yearStart: string; name: (id: string | null) => string }) {
+  const rows = props.rows.filter((r) => props.name(r.teacherId) !== "?");
+  const total = (r: TallyRow) => r.lessons + r.opvang + r.duties;
+  const max = Math.max(1, ...rows.map(total));
+  return (
+    <details className="mt-6 rounded-xl bg-paper p-6 print:hidden" data-tally>
+      <summary className="cursor-pointer text-lg font-semibold">Wie nam dit schooljaar al iets over?</summary>
+      <p className="mt-2 text-sm text-ink-soft">
+        Alle bewaarde dagen sinds {longDate(props.yearStart)}, ook dagen die al vooruit geregeld zijn. Wie afwezig was, staat hier
+        bewust niet. Bij het kiezen van een vervanger zakt wie de voorbije {RECENT_WEEKS} weken al vaak overnam.
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm">Nog niemand nam iets over.</p>
+      ) : (
+        <table className="mt-3 w-full text-sm">
+          <thead>
+            <tr className="text-left text-ink-soft">
+              <th className="py-1.5 pr-3 font-medium">Leerkracht</th>
+              <th className="px-3 py-1.5 text-right font-medium">Lessen</th>
+              <th className="px-3 py-1.5 text-right font-medium">Opvang</th>
+              <th className="px-3 py-1.5 text-right font-medium">Toezichten</th>
+              <th className="px-3 py-1.5 text-right font-medium">Dagen</th>
+              <th className="w-1/3 py-1.5 pl-3 font-medium">
+                <span className="sr-only">Samen</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.teacherId} className="border-t border-rule" data-tally-row={props.name(r.teacherId)}>
+                <td className="py-1.5 pr-3">{props.name(r.teacherId)}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{r.lessons}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{r.opvang}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{r.duties}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{r.days}</td>
+                <td className="py-1.5 pl-3" aria-hidden>
+                  <div className="h-2 rounded-full bg-ink" style={{ width: `${(total(r) / max) * 100}%` }} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </details>
   );
 }
 
