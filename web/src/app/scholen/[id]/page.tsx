@@ -8,6 +8,7 @@ import { TopBar } from "@/components/TopBar";
 import { Workspace } from "@/components/Workspace";
 import { assistantEnabled } from "@/lib/assistant/run";
 import { can } from "@/lib/permissions";
+import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests } from "@/lib/server/teachers";
@@ -34,9 +35,13 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
 
   const canGenerate = can(membership.role, "rooster", "berekenen");
   const canPublish = can(membership.role, "rooster", "publiceren");
+  const canApprove = can(membership.role, "rooster", "goedkeuren");
   const all = await listSchedules(id);
   // Leerkrachten zien alleen het gepubliceerde rooster, geen concepten.
   const visible = canGenerate || canPublish ? all : all.filter((s) => s.status === "gepubliceerd");
+
+  // Het verloop van de goedkeuring is voor wie concepten ziet, niet voor leerkrachten.
+  const comments = canGenerate || canApprove ? await listScheduleComments(id, visible.map((s) => s.id)) : [];
 
   const creatorIds = [...new Set(visible.map((s) => s.createdBy).filter((v): v is string => !!v))];
   const creators = creatorIds.length
@@ -78,11 +83,23 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
           sentBy: r.sentBy,
         })),
         canPublish,
+        canApprove,
+        requireApproval: stored.requireApproval,
         assistantEnabled: assistantEnabled(),
         schedules: visible.map((s) => ({
           id: s.id,
           name: s.name,
           status: s.status,
+          notes: comments
+            .filter((c) => c.scheduleId === s.id)
+            .map((c) => ({
+              id: c.id,
+              kind: c.kind,
+              body: c.body,
+              about: c.about ?? null,
+              createdAt: c.createdAt.toISOString(),
+              author: c.author,
+            })),
           createdAt: s.createdAt.toISOString(),
           createdBy: s.createdBy ? (creatorName.get(s.createdBy) ?? null) : null,
           dataVersion: s.dataVersion,

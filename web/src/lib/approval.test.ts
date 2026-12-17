@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cleanAbout, cleanComment, nextStatus, publishable, publishBlocker, statusAfterReplaced, type ScheduleStatus } from "./approval";
+import { can } from "./permissions";
+
+const all: ScheduleStatus[] = ["concept", "ter_goedkeuring", "goedgekeurd", "afgekeurd", "gepubliceerd"];
+
+test("goedkeuring vragen kan voor een concept of een afgekeurde versie", () => {
+  assert.deepEqual(all.map((s) => nextStatus(s, "vragen")), ["ter_goedkeuring", null, null, "ter_goedkeuring", null]);
+  assert.deepEqual(all.map((s) => nextStatus(s, "intrekken")), [null, "concept", null, null, null]);
+});
+
+test("goedkeuren kan alleen als erom gevraagd is; afkeuren ook nog na een goedkeuring", () => {
+  assert.deepEqual(all.map((s) => nextStatus(s, "goedkeuren")), [null, "goedgekeurd", null, null, null]);
+  assert.deepEqual(all.map((s) => nextStatus(s, "afkeuren")), [null, "afgekeurd", "afgekeurd", null, null]);
+});
+
+test("publiceren: zonder verplichte goedkeuring altijd, met alleen na een akkoord", () => {
+  assert.deepEqual(all.map((s) => publishable(s, false)), [true, true, true, true, false]);
+  assert.deepEqual(all.map((s) => publishable(s, true)), [false, false, true, false, false]);
+  assert.equal(publishBlocker("goedgekeurd", true), null);
+  assert.equal(publishBlocker("concept", false), null);
+  assert.equal(publishBlocker("gepubliceerd", true), null);
+  assert.match(publishBlocker("concept", true) ?? "", /Vraag eerst goedkeuring/);
+  assert.match(publishBlocker("ter_goedkeuring", true) ?? "", /wacht nog/);
+  assert.match(publishBlocker("afgekeurd", true) ?? "", /afgekeurd/);
+});
+
+test("een vervangen gepubliceerde versie houdt haar goedkeuring", () => {
+  assert.equal(statusAfterReplaced(true), "goedgekeurd");
+  assert.equal(statusAfterReplaced(false), "concept");
+});
+
+test("opmerkingen worden opgeschoond en begrensd", () => {
+  assert.equal(cleanComment("  Graag LO niet op vrijdag.\r\n\r\n\r\n\r\nDank!  "), "Graag LO niet op vrijdag.\n\nDank!");
+  assert.equal(cleanComment("   "), null);
+  assert.equal(cleanComment("x".repeat(1001)), null);
+  assert.equal(cleanComment(12), null);
+  assert.equal(cleanComment("a\u0000b\u0007c"), "abc");
+  assert.deepEqual(cleanAbout({ view: "klas", id: "k1", extra: 1 }), { view: "klas", id: "k1" });
+  assert.equal(cleanAbout({ view: "school", id: "k1" }), null);
+  assert.equal(cleanAbout({ view: "klas", id: "" }), null);
+  assert.equal(cleanAbout(null), null);
+});
+
+test("directie en beheerder keuren goed, de roostermaker en de leerkracht niet", () => {
+  assert.ok(can("directie", "rooster", "goedkeuren"));
+  assert.ok(can("beheerder", "rooster", "goedkeuren"));
+  assert.ok(!can("roostermaker", "rooster", "goedkeuren"));
+  assert.ok(!can("leerkracht", "rooster", "goedkeuren"));
+});

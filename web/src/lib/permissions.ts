@@ -6,7 +6,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
 export const statements = {
   ...defaultStatements,
   gegevens: ["lezen", "bewerken"],
-  rooster: ["lezen", "berekenen", "publiceren"],
+  rooster: ["lezen", "berekenen", "publiceren", "goedkeuren"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -18,7 +18,7 @@ export const roles = {
     member: ["create", "update", "delete"],
     invitation: ["create", "cancel"],
     gegevens: ["lezen", "bewerken"],
-    rooster: ["lezen", "berekenen", "publiceren"],
+    rooster: ["lezen", "berekenen", "publiceren", "goedkeuren"],
   }),
   roostermaker: ac.newRole({
     // Mag collega's uitnodigen, maar geen rollen wijzigen of leden verwijderen.
@@ -28,7 +28,7 @@ export const roles = {
   }),
   directie: ac.newRole({
     gegevens: ["lezen"],
-    rooster: ["lezen", "publiceren"],
+    rooster: ["lezen", "publiceren", "goedkeuren"],
   }),
   leerkracht: ac.newRole({
     gegevens: ["lezen"],
@@ -47,8 +47,8 @@ export const roleLabels: Record<RoleName, string> = {
 
 export const roleDescriptions: Record<RoleName, string> = {
   beheerder: "Alles, ook de school verwijderen en rollen toekennen.",
-  roostermaker: "Gegevens bewerken, roosters berekenen en publiceren, collega's uitnodigen.",
-  directie: "Alles bekijken en een rooster publiceren.",
+  roostermaker: "Gegevens bewerken, roosters berekenen en publiceren, goedkeuring vragen, collega's uitnodigen.",
+  directie: "Alles bekijken, opmerkingen geven, een rooster goedkeuren of afkeuren en publiceren.",
   leerkracht: "De gegevens en roosters van de school bekijken.",
 };
 

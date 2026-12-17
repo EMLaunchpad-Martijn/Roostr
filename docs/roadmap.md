@@ -26,11 +26,12 @@ pull request.
    blokuren, een les verplaatsen of vastzetten) die de roostermaker toepast of negeert. Nog te doen: testen met
    het echte model en de opdracht bijsturen op echte vragen, botsende regels uitleggen als er geen rooster mogelijk
    is, en meerdere oplossingen naast elkaar voorstellen.
-7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken en agenda-export (iCal) per klas,
-   leerkracht of lokaal. Nog te doen: goedkeuring door directie, en vakanties overslaan in de agenda.
+7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken, agenda-export (iCal) per klas,
+   leerkracht of lokaal, en goedkeuring door de directie met opmerkingen (verplicht als de beheerder dat
+   instelt). Nog te doen: vakanties overslaan in de agenda, en opmerkingen bij één les.
 8. **Leerkrachten betrekken (deels klaar).** Klaar: een leerkracht met een account ziet "Mijn rooster" en geeft
-   zelf wensen door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over. Nog te
-   doen: een bericht als het rooster gepubliceerd is, en een vaste periode waarin wensen ingediend kunnen worden.
+   zelf wensen door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een
+   mail als het rooster gepubliceerd is. Nog te doen: een vaste periode waarin wensen ingediend kunnen worden.
 
 Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

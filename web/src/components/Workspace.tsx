@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
+import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
+import type { CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
 import { downloadBlob, downloadText, fileSlug, rosterCsv } from "@/lib/export";
@@ -43,6 +45,9 @@ export type SavedContext = {
   canGenerate: boolean;
   canEdit: boolean;
   canPublish: boolean;
+  // Goedkeuring door de directie: mag deze gebruiker goedkeuren, en is het verplicht voor publiceren?
+  canApprove: boolean;
+  requireApproval: boolean;
   // Is de AI-assistent ingeschakeld (staat er een sleutel voor Claude op de server)?
   assistantEnabled: boolean;
   schedules: SavedSchedule[];
@@ -525,6 +530,28 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     });
   }
 
+  /** Voert een stap van de goedkeuring uit en haalt daarna de nieuwe toestand op. */
+  function approvalStep(run: (organizationId: string) => Promise<{ ok: true } | { ok: false; error: string }>) {
+    if (!saved) return;
+    setError(null);
+    startSaving(async () => {
+      const result = await run(saved.organizationId);
+      if (!result.ok) setError(result.error);
+      router.refresh();
+    });
+  }
+
+  function gotoAbout(about: CommentAbout) {
+    setTab("rooster");
+    setView(about.view);
+    setEntityId(about.id);
+  }
+
+  function aboutName(about: CommentAbout): string | null {
+    const list = about.view === "klas" ? school.classes : about.view === "leerkracht" ? school.teachers : school.rooms;
+    return list.find((item) => item.id === about.id)?.name ?? null;
+  }
+
   function remove(id: string) {
     if (!saved) return;
     startSaving(async () => {
@@ -538,6 +565,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   }
 
   const entityName = entities.find((e) => e.id === entityId)?.name ?? "";
+  const waiting = saved?.schedules.filter((s) => s.status === "ter_goedkeuring") ?? [];
   const isEmpty = school.lessons.length === 0;
   const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens"] : ["rooster", "gegevens"];
 
@@ -656,6 +684,28 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           </div>
         )}
       </div>
+
+      {saved?.canApprove && waiting.length > 0 && (
+        <div className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-marker/40 px-4 py-2.5 text-sm" data-approval-requests={waiting.length}>
+          <span>
+            {waiting.length === 1
+              ? `Het rooster "${waiting[0].name}" wacht op je goedkeuring.`
+              : `${waiting.length} roosters wachten op je goedkeuring.`}
+          </span>
+          {currentId !== waiting[0].id && (
+            <button
+              type="button"
+              onClick={() => {
+                setTab("rooster");
+                openSchedule(waiting[0]);
+              }}
+              className="font-medium underline underline-offset-2"
+            >
+              Bekijken
+            </button>
+          )}
+        </div>
+      )}
 
       {canEdit && saved && saved.wishRequests.length > 0 && (
         <div className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-marker/40 px-4 py-2.5 text-sm" data-wish-requests={saved.wishRequests.length}>
@@ -891,6 +941,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 hasUnsaved={placements !== null && currentId === null}
                 canGenerate={saved.canGenerate}
                 canPublish={saved.canPublish}
+                canApprove={saved.canApprove}
+                requireApproval={saved.requireApproval}
+                about={entityId && entityName ? { view, id: entityId, name: entityName } : null}
+                aboutName={aboutName}
+                onGoto={gotoAbout}
+                onRequest={(id, note) => approvalStep((org) => requestApproval(org, id, note))}
+                onWithdraw={(id) => approvalStep((org) => withdrawApproval(org, id))}
+                onDecide={(id, approve, note) => approvalStep((org) => decideApproval(org, id, approve, note))}
+                onComment={(id, body, about) => approvalStep((org) => addScheduleComment(org, id, body, about))}
                 pending={saving}
                 hasRoster={placements !== null}
                 onOpen={openSchedule}

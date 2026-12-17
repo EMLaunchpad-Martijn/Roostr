@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth-schema";
+import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -17,11 +18,13 @@ export const schoolData = pgTable("school_data", {
     .references(() => organization.id, { onDelete: "cascade" }),
   data: jsonb("data").$type<Omit<School, "name">>().notNull(),
   version: integer("version").notNull().default(1),
+  // Moet de directie een rooster goedkeuren voor het gepubliceerd kan worden?
+  requireApproval: boolean("require_approval").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });
 
-export type ScheduleStatus = "concept" | "gepubliceerd";
+export type { ScheduleStatus } from "@/lib/approval";
 
 /** Een opgeslagen roosterversie (scenario) van een school. */
 export const schedule = pgTable(
@@ -40,8 +43,35 @@ export const schedule = pgTable(
     dataVersion: integer("data_version").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    // Wie deze versie goedkeurde en wanneer; blijft staan als de versie later vervangen wordt.
+    approvedAt: timestamp("approved_at"),
+    approvedBy: text("approved_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [index("schedule_organization_idx").on(t.organizationId)],
+);
+
+/**
+ * Het verloop van een roosterversie: opmerkingen van roostermaker en directie,
+ * en elke stap van de goedkeuring (gevraagd, goedgekeurd, afgekeurd, gepubliceerd).
+ */
+export const scheduleComment = pgTable(
+  "schedule_comment",
+  {
+    id: text("id").primaryKey(),
+    scheduleId: text("schedule_id")
+      .notNull()
+      .references(() => schedule.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    kind: text("kind").$type<CommentKind>().notNull().default("opmerking"),
+    body: text("body").notNull().default(""),
+    // Het weekrooster waarover de opmerking gaat (een klas, leerkracht of lokaal), of niets.
+    about: jsonb("about").$type<CommentAbout | null>(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("schedule_comment_schedule_idx").on(t.scheduleId)],
 );
 
 export const scheduleRelations = relations(schedule, ({ one }) => ({

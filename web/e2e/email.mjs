@@ -1,5 +1,5 @@
-// End-to-end controle van e-mail: e-mailadres bevestigen, uitnodiging per mail
-// en een nieuw wachtwoord kiezen. De mails komen aan bij een nagebootste
+// End-to-end controle van e-mail: e-mailadres bevestigen, uitnodiging per mail,
+// berichten over wensen, publiceren en goedkeuring, en een nieuw wachtwoord kiezen. De mails komen aan bij een nagebootste
 // mailserver (e2e/smtp-stub.mjs) die dit script zelf start.
 //
 // Vereist een webapp die met die mailserver praat, op een eigen poort:
@@ -98,6 +98,45 @@ await page.getByRole("dialog").getByRole("button", { name: "Overnemen", exact: t
 const decision = await mailbox.waitFor(tom.email);
 assert.equal(decision.subject, "Je wensen voor het rooster zijn overgenomen");
 assert.match(decision.text, /Dag Tom Leerkracht,/);
+
+// Ria publiceert een rooster: Tom krijgt een mail dat het klaarstaat, Ria zelf niet.
+await page.getByRole("dialog").getByText("Alle wensen zijn behandeld.").waitFor();
+await page.getByRole("dialog").getByRole("button", { name: "Sluiten" }).last().click();
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByRole("button", { name: "Bewaren" }).click();
+await page.getByRole("button", { name: "Publiceren" }).click();
+const published = await mailbox.waitFor(tom.email);
+assert.equal(published.subject, "Het nieuwe rooster van Sint-Jozefscollege staat klaar");
+assert.equal(mailbox.linkIn(published, `${base}/scholen/`), schoolUrl);
+assert.ok(!mailbox.mails.some((m) => m.to.includes(ria.email) && m.subject === published.subject), "wie publiceert krijgt zelf geen mail");
+
+// Tom wordt directie. Ria vraagt goedkeuring voor een nieuwe versie: Tom krijgt de vraag per mail,
+// keurt af met een reden, en Ria krijgt het antwoord.
+await page.goto(`${schoolUrl}/team`);
+await page.getByLabel(`Rol van ${tom.name}`).selectOption("directie");
+await page.getByLabel(`Rol van ${tom.name}`).and(page.locator(":not([disabled])")).waitFor();
+await page.goto(schoolUrl);
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByRole("button", { name: "Bewaren" }).click();
+await page.getByRole("button", { name: /^Versie 2/ }).waitFor();
+await page.getByLabel("Opmerking").fill("Graag nakijken voor vrijdag.");
+await page.getByRole("button", { name: "Goedkeuring vragen" }).click();
+const asked = await mailbox.waitFor(tom.email);
+assert.equal(asked.subject, "Rooster ter goedkeuring: Versie 2");
+assert.match(asked.text, /Ria Roostermaker vraagt je goedkeuring/);
+assert.match(asked.text, /Bericht erbij: Graag nakijken voor vrijdag\./);
+await tp.goto(mailbox.linkIn(asked, `${base}/scholen/`));
+await tp.locator("[data-approval-requests]").waitFor();
+await tp.getByRole("button", { name: /^Versie 2/ }).click();
+await tp.getByLabel("Opmerking").fill("LO liever niet op vrijdagnamiddag.");
+await tp.getByRole("button", { name: "Afkeuren" }).click();
+const refused = await mailbox.waitFor(ria.email);
+assert.equal(refused.subject, "Afgekeurd: Versie 2");
+assert.match(refused.text, /Tom Leerkracht heeft het rooster "Versie 2" van Sint-Jozefscollege afgekeurd\./);
+assert.match(refused.text, /Opmerking: LO liever niet op vrijdagnamiddag\./);
+await shot(tp, "2b-afgekeurd");
 
 // 3. Wachtwoord vergeten: een link per mail, een nieuw wachtwoord, en het oude werkt niet meer.
 const fp = await newPage();

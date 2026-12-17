@@ -10,6 +10,7 @@ import { getSchoolData } from "@/lib/server/schools";
 import { mailEnabled } from "@/lib/server/mail";
 import { listTeacherLinks } from "@/lib/server/teachers";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { ApprovalSetting } from "./ApprovalSetting";
 import { TeamManager } from "./TeamManager";
 
 export const metadata: Metadata = { title: "Team · Roostr" };
@@ -70,6 +71,14 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             .filter((i) => i.status === "pending")
             .map((i) => ({ id: i.id, email: i.email, role: i.role ?? "leerkracht" }))}
         />
+        {can(membership.role, "rooster", "berekenen") || can(membership.role, "rooster", "goedkeuren") ? (
+          <ApprovalSetting
+            organizationId={id}
+            value={stored?.requireApproval ?? false}
+            isAdmin={isAdmin(membership.role)}
+            approvers={org.members.filter((m) => can(m.role, "rooster", "goedkeuren")).map((m) => m.user.name)}
+          />
+        ) : null}
       </main>
       <PoweredBy />
     </>

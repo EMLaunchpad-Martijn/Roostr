@@ -15,6 +15,13 @@
       "when": 1797510377107,
       "tag": "0001_leerkracht_koppelen",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797512735134,
+      "tag": "0002_goedkeuring",
+      "breakpoints": true
     }
   ]
 }

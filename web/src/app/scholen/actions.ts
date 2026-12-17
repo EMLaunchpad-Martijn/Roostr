@@ -3,18 +3,22 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { member, schedule, schoolData, teacherLink, user, wishRequest } from "@/db/schema";
+import { member, schedule, scheduleComment, schoolData, teacherLink, user, wishRequest } from "@/db/schema";
+import { publishBlocker } from "@/lib/approval";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
-import { can, invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
+import { invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
 import { parseSchoolData, type SchoolData } from "@/lib/school-schema";
+import { authorize } from "@/lib/server/authorize";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { demoSchoolData, emptySchoolData, getSchoolData } from "@/lib/server/schools";
 import { getTeacherLink } from "@/lib/server/teachers";
-import { wishDecisionMail } from "@/lib/mail-templates";
+import { publishedMail, wishDecisionMail } from "@/lib/mail-templates";
+import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import type { Pin, Placement, Score } from "@/lib/types";
@@ -35,14 +39,6 @@ function slugify(name: string) {
 function errorMessage(e: unknown, fallback: string) {
   const body = e && typeof e === "object" && "body" in e ? (e as { body?: { code?: string } }).body : undefined;
   return dutchError(body?.code, fallback);
-}
-
-/** Controleert of de gebruiker lid is en de gevraagde actie mag doen. */
-async function authorize(organizationId: string, resource: "gegevens" | "rooster", action: string) {
-  const session = await requireSession(`/scholen/${organizationId}`);
-  const membership = await getMembership(organizationId, session.user.id);
-  if (!membership || !can(membership.role, resource, action)) return null;
-  return { session, membership };
 }
 
 export async function createSchool(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -131,20 +127,58 @@ export async function saveSchedule(input: {
   return { ok: true, id };
 }
 
-/** Publiceert één versie; de vorige gepubliceerde versie wordt terug een concept. */
+/**
+ * Publiceert één versie; de vorige gepubliceerde versie maakt plaats. Vraagt de
+ * school om goedkeuring, dan kan alleen een goedgekeurde versie gepubliceerd worden.
+ */
 export async function publishSchedule(organizationId: string, scheduleId: string): Promise<ActionResult> {
   const ok = await authorize(organizationId, "rooster", "publiceren");
   if (!ok) return { ok: false, error: "Je mag in deze school geen roosters publiceren." };
+  const rows = await db
+    .select({ status: schedule.status, name: schedule.name })
+    .from(schedule)
+    .where(and(eq(schedule.organizationId, organizationId), eq(schedule.id, scheduleId)))
+    .limit(1);
+  const target = rows[0];
+  if (!target) return { ok: false, error: "Deze versie bestaat niet meer." };
+  if (target.status === "gepubliceerd") return { ok: true };
+  const blocker = publishBlocker(target.status, await requiresApproval(organizationId));
+  if (blocker) return { ok: false, error: blocker };
+
   await db.transaction(async (tx) => {
+    // De vervangen versie houdt haar goedkeuring, als ze die had.
     await tx
       .update(schedule)
-      .set({ status: "concept" })
-      .where(and(eq(schedule.organizationId, organizationId), ne(schedule.id, scheduleId)));
+      .set({ status: sql`case when ${schedule.approvedAt} is null then 'concept' else 'goedgekeurd' end` })
+      .where(and(eq(schedule.organizationId, organizationId), eq(schedule.status, "gepubliceerd"), ne(schedule.id, scheduleId)));
     await tx
       .update(schedule)
       .set({ status: "gepubliceerd" })
       .where(and(eq(schedule.organizationId, organizationId), eq(schedule.id, scheduleId)));
+    await tx.insert(scheduleComment).values({
+      id: randomUUID(),
+      scheduleId,
+      organizationId,
+      userId: ok.session.user.id,
+      kind: "gepubliceerd",
+    });
   });
+  if (mailEnabled()) {
+    const publisherId = ok.session.user.id;
+    const schoolName = ok.membership.schoolName;
+    // Na het antwoord: een school met honderd leerkrachten mag het publiceren niet vertragen.
+    after(async () => {
+      const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+      const readers = (await listReaders(organizationId)).filter((r) => r.userId !== publisherId);
+      for (const reader of readers) {
+        try {
+          await sendMail(reader.email, publishedMail({ name: reader.name, schoolName, url: `${origin}/scholen/${organizationId}` }));
+        } catch (e) {
+          console.error("Een leerkracht verwittigen over het nieuwe rooster lukte niet:", e);
+        }
+      }
+    });
+  }
   revalidatePath(`/scholen/${organizationId}`);
   return { ok: true };
 }

@@ -80,3 +80,65 @@ export function resetPasswordMail(input: { name?: string | null; url: string }):
     footer: "De link werkt één uur. Heb je dit niet gevraagd? Dan mag je deze mail negeren; je wachtwoord blijft hetzelfde.",
   });
 }
+
+export function publishedMail(input: { name?: string | null; schoolName: string; url: string }): Mail {
+  return layout({
+    subject: `Het nieuwe rooster van ${input.schoolName} staat klaar`,
+    greeting: hello(input.name),
+    lines: [
+      `Het lessenrooster van ${input.schoolName} is gepubliceerd.`,
+      "Open Roostr om je eigen rooster te bekijken, af te drukken of in je agenda te zetten.",
+    ],
+    button: "Mijn rooster bekijken",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat je lid bent van ${input.schoolName} in Roostr.`,
+  });
+}
+
+export function approvalRequestMail(input: {
+  name?: string | null;
+  schoolName: string;
+  requesterName?: string | null;
+  versionName: string;
+  note?: string | null;
+  url: string;
+}): Mail {
+  const who = input.requesterName?.trim() || "De roostermaker";
+  return layout({
+    subject: `Rooster ter goedkeuring: ${input.versionName}`,
+    greeting: hello(input.name),
+    lines: [
+      `${who} vraagt je goedkeuring voor het rooster "${input.versionName}" van ${input.schoolName}.`,
+      ...(input.note?.trim() ? [`Bericht erbij: ${input.note.trim()}`] : []),
+      "Bekijk het rooster, schrijf er opmerkingen bij en keur het goed of af.",
+    ],
+    button: "Rooster bekijken",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat je in ${input.schoolName} roosters mag goedkeuren.`,
+  });
+}
+
+export function approvalDecisionMail(input: {
+  name?: string | null;
+  schoolName: string;
+  approverName?: string | null;
+  versionName: string;
+  approved: boolean;
+  note?: string | null;
+  url: string;
+}): Mail {
+  const who = input.approverName?.trim() || "De directie";
+  return layout({
+    subject: input.approved ? `Goedgekeurd: ${input.versionName}` : `Afgekeurd: ${input.versionName}`,
+    greeting: hello(input.name),
+    lines: [
+      input.approved
+        ? `${who} heeft het rooster "${input.versionName}" van ${input.schoolName} goedgekeurd. Je kan het nu publiceren.`
+        : `${who} heeft het rooster "${input.versionName}" van ${input.schoolName} afgekeurd.`,
+      ...(input.note?.trim() ? [`Opmerking: ${input.note.trim()}`] : []),
+    ],
+    button: "Rooster openen",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat je goedkeuring vroeg voor een rooster van ${input.schoolName}.`,
+  });
+}

@@ -36,3 +36,26 @@ test("de leerkracht hoort wat er met de wensen gebeurd is", () => {
   assert.equal(no.subject, "Je wensen voor het rooster zijn niet overgenomen");
   assert.match(no.text, /niet overgenomen/);
 });
+
+test("mails rond goedkeuring en publiceren", async () => {
+  const { approvalDecisionMail, approvalRequestMail, publishedMail } = await import("./mail-templates");
+  const url = "https://roostr.example/scholen/abc";
+  const asked = approvalRequestMail({ name: "Dirk", schoolName: "Sint-Jozef", requesterName: "Ria", versionName: "Versie 3", note: "Graag voor vrijdag <b>", url });
+  assert.equal(asked.subject, "Rooster ter goedkeuring: Versie 3");
+  assert.match(asked.text, /Ria vraagt je goedkeuring voor het rooster "Versie 3" van Sint-Jozef\./);
+  assert.match(asked.text, /Bericht erbij: Graag voor vrijdag <b>/);
+  assert.ok(!asked.html.includes("<b>"));
+  assert.ok(!approvalRequestMail({ schoolName: "S", versionName: "V", note: "  ", url }).text.includes("Bericht erbij"));
+
+  const yes = approvalDecisionMail({ name: "Ria", schoolName: "Sint-Jozef", approverName: "Dirk", versionName: "Versie 3", approved: true, url });
+  assert.equal(yes.subject, "Goedgekeurd: Versie 3");
+  assert.match(yes.text, /Je kan het nu publiceren\./);
+  const no = approvalDecisionMail({ name: "Ria", schoolName: "Sint-Jozef", approverName: "Dirk", versionName: "Versie 3", approved: false, note: "LO niet op vrijdag", url });
+  assert.equal(no.subject, "Afgekeurd: Versie 3");
+  assert.match(no.text, /Opmerking: LO niet op vrijdag/);
+
+  const published = publishedMail({ name: "Lien", schoolName: "Sint-Jozef", url });
+  assert.equal(published.subject, "Het nieuwe rooster van Sint-Jozef staat klaar");
+  assert.match(published.text, /^Dag Lien,/);
+  assert.match(published.html, /href="https:\/\/roostr\.example\/scholen\/abc"/);
+});

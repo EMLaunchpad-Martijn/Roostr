@@ -1,0 +1,83 @@
+// Goedkeuring van een roosterversie: de roostermaker vraagt ze aan, de directie
+// (of een beheerder) keurt goed of af, en pas daarna kan de versie gepubliceerd
+// worden als de school dat zo instelt. Alles zuivere functies, zonder database.
+
+export type ScheduleStatus = "concept" | "ter_goedkeuring" | "goedgekeurd" | "afgekeurd" | "gepubliceerd";
+
+export const statusLabels: Record<ScheduleStatus, string> = {
+  concept: "Concept",
+  ter_goedkeuring: "Wacht op goedkeuring",
+  goedgekeurd: "Goedgekeurd",
+  afgekeurd: "Afgekeurd",
+  gepubliceerd: "Gepubliceerd",
+};
+
+export type ApprovalAction = "vragen" | "intrekken" | "goedkeuren" | "afkeuren";
+
+const transitions: Record<ApprovalAction, { from: ScheduleStatus[]; to: ScheduleStatus }> = {
+  vragen: { from: ["concept", "afgekeurd"], to: "ter_goedkeuring" },
+  intrekken: { from: ["ter_goedkeuring"], to: "concept" },
+  goedkeuren: { from: ["ter_goedkeuring"], to: "goedgekeurd" },
+  // Een goedkeuring kan nog ingetrokken worden zolang het rooster niet gepubliceerd is.
+  afkeuren: { from: ["ter_goedkeuring", "goedgekeurd"], to: "afgekeurd" },
+};
+
+/** De nieuwe status na deze stap, of null als de stap nu niet kan. */
+export function nextStatus(status: ScheduleStatus, action: ApprovalAction): ScheduleStatus | null {
+  const rule = transitions[action];
+  return rule.from.includes(status) ? rule.to : null;
+}
+
+/** Mag deze versie gepubliceerd worden? Met verplichte goedkeuring alleen na een akkoord. */
+export function publishable(status: ScheduleStatus, requireApproval: boolean): boolean {
+  if (status === "gepubliceerd") return false;
+  return requireApproval ? status === "goedgekeurd" : true;
+}
+
+/** Waarom publiceren nu niet kan, in gewone taal; null als het wel kan. */
+export function publishBlocker(status: ScheduleStatus, requireApproval: boolean): string | null {
+  if (publishable(status, requireApproval) || status === "gepubliceerd") return null;
+  if (status === "ter_goedkeuring") return "Deze versie wacht nog op goedkeuring van de directie.";
+  if (status === "afgekeurd") return "De directie heeft deze versie afgekeurd. Pas het rooster aan en vraag opnieuw goedkeuring.";
+  return "In deze school keurt de directie een rooster goed voor het gepubliceerd wordt. Vraag eerst goedkeuring.";
+}
+
+/** Wat een vervangen gepubliceerde versie wordt: goedgekeurd blijft goedgekeurd. */
+export function statusAfterReplaced(wasApproved: boolean): ScheduleStatus {
+  return wasApproved ? "goedgekeurd" : "concept";
+}
+
+export type CommentKind = "opmerking" | "gevraagd" | "ingetrokken" | "goedgekeurd" | "afgekeurd" | "gepubliceerd";
+
+export const kindLabels: Record<CommentKind, string> = {
+  opmerking: "schreef een opmerking",
+  gevraagd: "vroeg goedkeuring",
+  ingetrokken: "trok de aanvraag in",
+  goedgekeurd: "keurde goed",
+  afgekeurd: "keurde af",
+  gepubliceerd: "publiceerde dit rooster",
+};
+
+export const maxCommentLength = 1000;
+
+/** Een opmerking zonder witruimte rondom en zonder stuurtekens, of null als ze leeg of te lang is. */
+export function cleanComment(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const text = input
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text.length > 0 && text.length <= maxCommentLength ? text : null;
+}
+
+/** Waarover een opmerking gaat: het weekrooster van één klas, leerkracht of lokaal. */
+export type CommentAbout = { view: "klas" | "leerkracht" | "lokaal"; id: string };
+
+export function cleanAbout(input: unknown): CommentAbout | null {
+  if (!input || typeof input !== "object") return null;
+  const { view, id } = input as { view?: unknown; id?: unknown };
+  if (view !== "klas" && view !== "leerkracht" && view !== "lokaal") return null;
+  if (typeof id !== "string" || id.length === 0 || id.length > 64) return null;
+  return { view, id };
+}

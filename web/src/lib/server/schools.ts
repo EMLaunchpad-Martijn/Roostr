@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { member, organization, schedule, schoolData } from "@/db/schema";
 import { demoSchool } from "@/lib/demo";
+import type { ScheduleStatus } from "@/lib/approval";
 import type { School } from "@/lib/types";
 
 export type SchoolSummary = { id: string; name: string; role: string };
@@ -34,7 +35,7 @@ export async function getSchoolData(organizationId: string) {
 export type ScheduleSummary = {
   id: string;
   name: string;
-  status: "concept" | "gepubliceerd";
+  status: ScheduleStatus;
   createdAt: string;
   dataVersion: number;
 };
