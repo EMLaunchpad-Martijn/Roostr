@@ -12,6 +12,7 @@ import {
   relevantDutySubstitutions,
   substituteItems,
   candidatesFor,
+  careOn,
   cleanSubstitutionDay,
   dayIndexOf,
   lessonsOn,
@@ -419,4 +420,24 @@ test("voorstellen invullen neemt ook de toezichten van afwezigen mee", () => {
   assert.ok(duties.find((d) => d.postId === "speel")!.substituteId !== "chris", "Chris staat er al");
   const kept = suggestSubstitutions(data, placements, monday, { absences, substitutions: [], duties: [{ postId: "poort", after: -1, substituteId: null }] }, new Map(), dutyPlan);
   assert.deepEqual(kept.duties?.[0], { postId: "poort", after: -1, substituteId: null }, "een beslissing blijft staan");
+});
+
+test("begeleiding op een dag: vervalt als de begeleider afwezig of de klas weg is, en wie begeleidt vervangt niet", () => {
+  const data = school();
+  const carePlan = { items: [{ id: "k", staffId: "els", label: "J.D.", classId: "1a", sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 0, period: 1 }] };
+  const free = careOn(data, carePlan, monday, []);
+  assert.deepEqual(free.cancelled, []);
+  assert.deepEqual([...free.busy], ["els@1"]);
+  const away = careOn(data, carePlan, monday, [{ teacherId: "els", part: null, note: "" }]);
+  assert.equal(away.cancelled[0].why, "begeleider afwezig");
+  assert.equal(away.busy.size, 0);
+  const trip = careOn({ ...data, grid: { ...data.grid, holidays: [{ name: "Uitstap", start: monday, end: monday, class_ids: ["1a"] }] } }, carePlan, monday, []);
+  assert.equal(trip.cancelled[0].why, "klas niet op school");
+  assert.equal(careOn(data, carePlan, "2027-03-02", []).busy.size, 0, "op dinsdag geen begeleiding");
+  // Els kent 1A; met begeleiding op dat uur staat ze niet bij de kandidaten.
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const [wisk] = affectedLessons(data, placements, monday, absences);
+  assert.ok(candidatesFor(data, placements, monday, wisk, absences, []).some((c) => c.teacher.id === "els"));
+  const busy = new Set([`els@${wisk.period}`]);
+  assert.ok(!candidatesFor(data, placements, monday, wisk, absences, [], new Map(), busy).some((c) => c.teacher.id === "els"));
 });

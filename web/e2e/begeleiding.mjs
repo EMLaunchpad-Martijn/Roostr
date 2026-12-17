@@ -111,5 +111,23 @@ assert.equal(await kp.getByRole("button", { name: "Plan alles in" }).count(), 0)
 assert.equal(await kp.getByLabel("Leerling (initialen of code)").count(), 0);
 await shot(kp, "begeleiding-3-begeleider");
 
+// 5. Mevr. Peeters is afwezig op een dag met begeleiding: bij de vervangingen staat dat die vervalt.
+await ria.goto(`${schoolUrl}/vervangingen`);
+const planner = ria.locator("[data-substitutions]");
+let date = "";
+for (let i = 0; i < 6; i++) {
+  date = await planner.getAttribute("data-date");
+  await ria.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Peeters" });
+  await ria.locator('[data-absent="Mevr. Peeters"]').waitFor();
+  if ((await ria.locator("[data-cancelled-care]").count()) > 0) break;
+  await ria.getByRole("button", { name: "Mevr. Peeters is toch aanwezig" }).click();
+  await ria.getByRole("link", { name: "Volgende lesdag" }).click();
+  await ria.locator(`[data-substitutions]:not([data-date="${date}"])`).waitFor();
+}
+const cancelled = ria.locator('[data-cancelled-care-item="J.D."]');
+assert.equal(await cancelled.count(), 1, "J.D. heeft op een van de komende lesdagen begeleiding bij Mevr. Peeters");
+await cancelled.getByText(/J\.D\. uit 1A bij Mevr\. Peeters \(begeleider afwezig\)/).waitFor();
+await shot(ria, "begeleiding-4-vervalt");
+
 await browser.close();
 console.log(`Begeleiding: 3 uren ingepland; J.D. op ${jdSlots.length} dagen zonder Wiskunde; Mevr. Peeters ziet alleen haar eigen leerling.`);

@@ -2,6 +2,7 @@
 // wie kan ze overnemen, en wat is er beslist (een vervanger, opvang of de les vervalt)?
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
+import type { CareItem, CarePlan, CareSlot } from "./care";
 import { breakName, breaksOf, dutyCandidates, type DutyCandidate, type DutyPlan, type DutyPost } from "./duties";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
@@ -144,6 +145,7 @@ export function candidatesFor(
   absences: Absence[],
   decided: Substitution[],
   earlier: ReadonlyMap<string, number> = new Map(),
+  careBusy: ReadonlySet<string> = new Set(),
 ): Candidate[] {
   const day = dayIndexOf(data.grid, date);
   if (day === null) return [];
@@ -171,7 +173,7 @@ export function candidatesFor(
     if (absentAt(data.grid, absences, teacher.id, affected.period)) continue;
     // Wie al bij deze les staat (de begeleider), kan de klas meteen overnemen.
     const alreadyThere = affected.lesson.teacher_ids.includes(teacher.id);
-    if (!alreadyThere && (busyAt.has(teacher.id) || teacher.unavailable.some((s) => s.day === day && s.period === affected.period))) continue;
+    if (!alreadyThere && (busyAt.has(teacher.id) || careBusy.has(`${teacher.id}@${affected.period}`) || teacher.unavailable.some((s) => s.day === day && s.period === affected.period))) continue;
     const reasons: string[] = [];
     let score = 0;
     if (alreadyThere) {
@@ -373,13 +375,14 @@ export function suggestSubstitutions(
   day: SubstitutionDay,
   earlier: ReadonlyMap<string, number> = new Map(),
   plan: DutyPlan | null = null,
+  careBusy: ReadonlySet<string> = new Set(),
 ): SubstitutionDay {
   const affected = affectedLessons(data, placements, date, day.absences);
   const decided = relevantSubstitutions(affected, day.substitutions);
   const out = [...decided];
   for (const a of affected) {
     if (out.some((s) => s.lessonId === a.lesson.id && s.period === a.period)) continue;
-    const [best] = candidatesFor(data, placements, date, a, day.absences, out, earlier);
+    const [best] = candidatesFor(data, placements, date, a, day.absences, out, earlier, careBusy);
     if (best) out.push({ lessonId: a.lesson.id, period: a.period, kind: "vervanger", substituteId: best.teacher.id, note: "" });
   }
   // Ook de toezichten van wie afwezig is, met wie het best past en op die pauze nog vrij is.
@@ -591,4 +594,33 @@ export function recentCounts(days: StoredDay[], date: string): Map<string, numbe
 export function schoolYearStart(date: string): string {
   const [y, m] = date.split("-").map(Number);
   return `${m >= 9 ? y : y - 1}-09-01`;
+}
+
+export type CareOnDay = { item: CareItem; slot: CareSlot; why: "begeleider afwezig" | "klas niet op school" };
+
+/**
+ * Begeleiding van leerlingen op een datum: welke uren vervallen (de begeleider is afwezig of de klas
+ * is vrij), en wie op welk lesuur bezig is met begeleiding (`teacherId@lesuur`), zodat die niet ook
+ * als vervanger voorgesteld wordt.
+ */
+export function careOn(data: SchoolData, plan: CarePlan | null, date: string, absences: Absence[]): { cancelled: CareOnDay[]; busy: Set<string> } {
+  const cancelled: CareOnDay[] = [];
+  const busy = new Set<string>();
+  const day = dayIndexOf(data.grid, date);
+  const d = parseIsoDate(date);
+  if (!plan || day === null || !d) return { cancelled, busy };
+  const items = new Map(plan.items.map((i) => [i.id, i]));
+  const holidays = holidaysOf(data.grid);
+  for (const slot of plan.slots) {
+    const item = items.get(slot.itemId);
+    if (!item || slot.day !== day || !schoolOpen(data, date, slot.period)) continue;
+    const classAway =
+      freeFor(holidays, d, partOfPeriod(data.grid, slot.period), [item.classId]) ||
+      (data.classes.find((c) => c.id === item.classId)?.unavailable ?? []).some((u) => u.day === day && u.period === slot.period);
+    if (absentAt(data.grid, absences, item.staffId, slot.period)) cancelled.push({ item, slot, why: "begeleider afwezig" });
+    else if (classAway) cancelled.push({ item, slot, why: "klas niet op school" });
+    else busy.add(`${item.staffId}@${slot.period}`);
+  }
+  cancelled.sort((a, b) => a.slot.period - b.slot.period || a.item.label.localeCompare(b.item.label, "nl"));
+  return { cancelled, busy };
 }

@@ -7,11 +7,13 @@ import { saveSubstitutionDay } from "@/app/scholen/substitution-actions";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
+import type { CarePlan } from "@/lib/care";
 import { breakName, type DutyPlan } from "@/lib/duties";
 import {
   absencePartLabels,
   affectedDuties,
   affectedLessons,
+  careOn,
   dutySubstituteCandidates,
   relevantDutySubstitutions,
   candidatesFor,
@@ -53,6 +55,8 @@ type Props = {
   // Wat elke leerkracht dit schooljaar overnam, en vanaf welke dag dat telt.
   tally: TallyRow[];
   yearStart: string;
+  // De begeleiding van leerlingen, alleen voor wie vervangingen regelt (anders null).
+  carePlan: CarePlan | null;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -88,6 +92,7 @@ export function SubstitutionPlanner(props: Props) {
   };
   const dirty = JSON.stringify(day) !== saved;
   const recent = useMemo(() => new Map(Object.entries(props.recent)), [props.recent]);
+  const care = useMemo(() => careOn(school, props.carePlan, date, day.absences), [school, props.carePlan, date, day.absences]);
   const open = affected.filter((a) => !decisions.has(keyOf(a))).length + duties.filter((d) => !dutyDecision(d.post.id, d.after)).length;
 
   const leave = (e: React.MouseEvent) => {
@@ -280,7 +285,7 @@ export function SubstitutionPlanner(props: Props) {
                   {canEdit && open > 0 && (
                     <button
                       type="button"
-                      onClick={() => update(suggestSubstitutions(school, placements, date, day, recent, props.dutyPlan))}
+                      onClick={() => update(suggestSubstitutions(school, placements, date, day, recent, props.dutyPlan, care.busy))}
                       className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] print:hidden"
                       data-suggest
                     >
@@ -311,7 +316,7 @@ export function SubstitutionPlanner(props: Props) {
                             classes={classesOf(a.lesson.class_ids)}
                             room={roomName.get(a.roomId) ?? ""}
                             name={name}
-                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a)), recent) : []}
+                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a)), recent, care.busy) : []}
                             onDecide={(change) => decide(a, change)}
                           />
                         ))}
@@ -379,6 +384,22 @@ export function SubstitutionPlanner(props: Props) {
                   })}
                 </tbody>
               </table>
+            </section>
+          )}
+
+          {care.cancelled.length > 0 && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="care-title" data-cancelled-care={care.cancelled.length}>
+              <h2 id="care-title" className="text-lg font-semibold">
+                Begeleiding die vervalt
+              </h2>
+              <p className="mt-1 text-sm text-ink-soft">Deze leerlingen blijven dan in de klas.</p>
+              <ul className="mt-3 flex flex-col gap-1 text-sm">
+                {care.cancelled.map(({ item, slot, why }) => (
+                  <li key={`${item.id}-${slot.period}`} data-cancelled-care-item={item.label}>
+                    <span className="font-medium">{periodName(slot.period)}</span>: {item.label} uit {className.get(item.classId) ?? "?"} bij {name(item.staffId)} ({why})
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 

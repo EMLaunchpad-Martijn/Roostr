@@ -8,6 +8,8 @@ import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { pruneCarePlan } from "@/lib/care";
+import { getCarePlan } from "@/lib/server/care";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled } from "@/lib/server/mail";
 import { getSubstitutionDay, listSubstitutionDays, upcomingFor } from "@/lib/server/substitutions";
@@ -61,6 +63,7 @@ async function Substitutions({
   const yearDays = canEdit ? await listSubstitutionDays(id, yearStart, `${Number(yearStart.slice(0, 4)) + 1}-08-31`) : [];
   const recent = Object.fromEntries(recentCounts(yearDays, date));
   const tally = substitutionTally(yearDays);
+  const carePlan = canEdit ? pruneCarePlan(school, await getCarePlan(id)) : null;
 
   const mine = myTeacherId && published ? await upcomingFor(id, school, placements, myTeacherId, today, plan) : [];
 
@@ -88,6 +91,7 @@ async function Substitutions({
           recent={recent}
           tally={tally}
           yearStart={yearStart}
+          carePlan={carePlan}
         />
       </main>
       <div className="print:hidden">
