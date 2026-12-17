@@ -36,10 +36,29 @@ await page.getByLabel("E-mailadres").fill(`nora-nul-${stamp}@example.com`);
 await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
 await page.getByRole("button", { name: "Account maken" }).click();
 await page.waitForURL(/\/scholen$/);
-await page.getByLabel("Naam van de school").fill("Middenschool Het Begin");
-await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+// Eerst rondkijken met de demoschool, en daarna alles wissen om met de eigen school te beginnen.
+await page.getByLabel("Naam van de school").fill("Proefschool");
+assert.equal(await page.getByLabel(/Begin met de gegevens van de demoschool/).isChecked(), false, "een nieuwe school begint leeg");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
+await openData(page);
+assert.equal(await page.getByRole("button", { name: "Lijst", exact: true }).getAttribute("aria-pressed"), "true", "met gegevens begint Roostr in de lijst");
+await page.getByRole("button", { name: "Alle gegevens wissen" }).click();
+await table.waitFor();
+assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten"), await count("Klassen"), await count("Lokalen")], ["0", "0", "0", "0"]);
+await page.getByRole("button", { name: "Dagindeling" }).click();
+await page.getByRole("button", { name: "Woensdag, lesuur 5: geen les" }).waitFor();
+// Ongedaan maken brengt de demoschool terug zolang er niet bewaard is.
+await page.getByRole("button", { name: "Ongedaan maken", exact: true }).click();
+await page.getByRole("button", { name: /^Lesopdrachten\s*60$/ }).waitFor();
+assert.equal(await page.getByRole("button", { name: "Alle gegevens wissen" }).count(), 1);
+
+await page.goto(`${base}/scholen`);
+await page.getByLabel("Naam van de school").fill("Middenschool Het Begin");
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+assert.equal(await page.getByRole("button", { name: "Alle gegevens wissen" }).count(), 0, "een lege school heeft niets te wissen");
 
 // 1. Een lege school begint in de lessentabel, met uitleg in drie stappen.
 await page.getByRole("button", { name: "Naar Gegevens" }).click();

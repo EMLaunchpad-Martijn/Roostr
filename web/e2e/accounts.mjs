@@ -42,6 +42,7 @@ async function signUp(person, next = "/scholen") {
 // 2. Ria maakt een account en een school met demogegevens.
 const ria = await signUp(owner);
 await ria.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await ria.getByRole("button", { name: "School aanmaken" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = ria.url();

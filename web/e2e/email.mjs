@@ -70,6 +70,7 @@ assert.equal(again.subject, "Bevestig je e-mailadres voor Roostr");
 await page.goto(mailbox.linkIn(again, `${base}/api/auth/verify-email`));
 await page.waitForURL(/\/scholen$/);
 await page.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = page.url();

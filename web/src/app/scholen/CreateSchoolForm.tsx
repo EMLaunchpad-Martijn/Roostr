@@ -18,10 +18,13 @@ export function CreateSchoolForm() {
         />
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="demo" defaultChecked className="mt-1 accent-ink" />
+        <input type="checkbox" name="demo" className="mt-1 accent-ink" />
         <span>
           Begin met de gegevens van de demoschool
-          <span className="block text-xs text-ink-soft">Handig om Roostr uit te proberen. Je kan ze later vervangen.</span>
+          <span className="block text-xs text-ink-soft">
+            Om eerst rond te kijken. Laat dit uit als je meteen je eigen school invult: je begint dan met een lege
+            school. Verzonnen gegevens wis je later bij Gegevens.
+          </span>
         </span>
       </label>
       {state && !state.ok && (

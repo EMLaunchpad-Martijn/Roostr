@@ -16,7 +16,7 @@ import {
   usualHours,
 } from "./lesson-table";
 import { schoolDataSchema, type SchoolData } from "./school-schema";
-import { removeTeacher, roomsForClasses, withoutTeacher } from "./school-edit";
+import { clearSchoolData, removeTeacher, roomsForClasses, withoutTeacher } from "./school-edit";
 import type { Lesson } from "./types";
 
 const lesson = (id: string, subject: string, teacher: string | null, classIds: string[], hours: number, more: Partial<Lesson> = {}): Lesson => ({
@@ -200,4 +200,13 @@ test("lesuren tegenover de opdracht: te veel, te weinig, juist, of geen opdracht
   assert.deepEqual(states(6, 20), [[8, 6, "over"], [3, 20, "under"]]);
   assert.deepEqual(states(8, 3), [[8, 8, "ok"], [3, 3, "ok"]]);
   assert.equal(schoolDataSchema.safeParse(data).success, true);
+});
+
+test("alle gegevens wissen houdt de dagindeling en de voorkeuren", () => {
+  const data = { ...school([lesson("a", "Wiskunde", "peeters", ["1a"], 4)]), weights: { class_gap: 5 } };
+  const empty = clearSchoolData(data);
+  assert.deepEqual([empty.lessons.length, empty.teachers.length, empty.classes.length, empty.rooms.length], [0, 0, 0, 0]);
+  assert.equal(empty.grid, data.grid);
+  assert.deepEqual(empty.weights, { class_gap: 5 });
+  assert.equal(schoolDataSchema.safeParse(empty).success, true);
 });

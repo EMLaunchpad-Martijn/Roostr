@@ -64,6 +64,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   lesopdracht zonder leerkracht krijgt wel een plaats in het rooster, en Roostr zegt hoeveel er nog openstaan.
   Bij Lokalen geef je elke klas in één klik een eigen klaslokaal. Vul je bij een leerkracht de opdracht in
   (lesuren per week), dan zie je wie nog uren te geven heeft en wie er te veel heeft, ook terwijl je een leerkracht kiest.
+  Een nieuwe school begint leeg; wie eerst met de demoschool rondkeek, wist met "Alle gegevens wissen" de verzonnen
+  lesopdrachten, leerkrachten, klassen en lokalen en houdt de dagindeling, vakanties en voorkeuren.
 - **Aan de slag**: een nieuwe school ziet bovenaan vijf stappen, van gegevens invoeren tot publiceren, met bij de
   stap waar ze staat wat er te doen is en een knop naar het juiste tabblad. De gids volgt vanzelf wat er al
   gebeurd is, je kan ze verbergen, en ze verdwijnt zodra er een rooster gepubliceerd is.

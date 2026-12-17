@@ -36,6 +36,7 @@ const status = (page, name) => versions(page).getByRole("button", { name: new Re
 // 1. Ria maakt een school, een rooster en bewaart het. Publiceren kan zoals altijd.
 const ria = await signUp(owner);
 await ria.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await ria.getByRole("button", { name: "School aanmaken" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = ria.url();

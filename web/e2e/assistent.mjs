@@ -30,6 +30,7 @@ await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
 await page.getByRole("button", { name: "Account maken" }).click();
 await page.waitForURL(/\/scholen$/);
 await page.getByLabel("Naam van de school").fill("Middenschool De Vraagbaak");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 

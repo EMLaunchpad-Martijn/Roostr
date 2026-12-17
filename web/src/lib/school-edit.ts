@@ -67,6 +67,14 @@ export function roomsForClasses(data: SchoolData): { data: SchoolData; added: nu
   return rooms.length === 0 ? { data, added: 0 } : { data: { ...data, classes, rooms: [...data.rooms, ...rooms] }, added: rooms.length };
 }
 
+/**
+ * Wist lesopdrachten, leerkrachten, klassen en lokalen, bv. na het uitproberen met de demoschool.
+ * De dagindeling, vakanties en voorkeuren blijven: die horen bij de school, niet bij de verzonnen gegevens.
+ */
+export function clearSchoolData(data: SchoolData): SchoolData {
+  return { ...data, lessons: [], teachers: [], classes: [], rooms: [] };
+}
+
 /** Lesopdrachten waarvoor nog geen leerkracht gekozen is. */
 export const withoutTeacher = (data: Pick<SchoolData, "lessons">): Lesson[] => data.lessons.filter((l) => l.teacher_ids.length === 0);
 

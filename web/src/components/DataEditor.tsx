@@ -14,6 +14,7 @@ import {
   removeClass,
   removeRoom,
   removeTeacher,
+  clearSchoolData,
   roomsForClasses,
   roomTypeLabels,
   roomTypes,
@@ -93,6 +94,7 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
     const sheets = [aboutSheet(logo && sheetLogo(logo), today), ...schoolSheets(data)];
     downloadBlob("roostr-gegevens.xlsx", new Blob([writeWorkbook(sheets)], { type: xlsxMime }));
   }
+  const hasData = data.lessons.length + data.teachers.length + data.classes.length + data.rooms.length > 0;
   const counts: Record<Section, number | null> = {
     lesopdrachten: data.lessons.length,
     leerkrachten: data.teachers.length,
@@ -141,6 +143,25 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
           <button type="button" onClick={downloadData} className="text-sm font-medium underline underline-offset-2">
             Gegevens downloaden als Excel
           </button>
+          {hasData && (
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  !confirm(
+                    "Alle lesopdrachten, leerkrachten, klassen en lokalen wissen? De dagindeling, vakanties en voorkeuren blijven. Tot je bewaart, kan je dit nog ongedaan maken.",
+                  )
+                )
+                  return;
+                update(clearSchoolData);
+                setLessonView("tabel");
+                setSection("lesopdrachten");
+              }}
+              className="text-sm font-medium text-alarm underline underline-offset-2"
+            >
+              Alle gegevens wissen
+            </button>
+          )}
         </div>
       </div>
 
