@@ -10,6 +10,7 @@ import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
 import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
+import { currentStep, guideSteps } from "@/lib/guide";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } from "@/lib/holidays";
@@ -31,6 +32,7 @@ import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
+import { GuidePanel, useGuideHidden } from "./GuidePanel";
 import { RosterImportDialog } from "./RosterImportDialog";
 import { VariantsDialog } from "./VariantsDialog";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
@@ -689,6 +691,24 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const entityName = entities.find((e) => e.id === entityId)?.name ?? "";
   const waiting = saved?.schedules.filter((s) => s.status === "ter_goedkeuring") ?? [];
   const isEmpty = school.lessons.length === 0;
+
+  // De gids "Aan de slag": voor wie het rooster maakt, tot er een rooster gepubliceerd is.
+  const [guideHidden, setGuideHidden] = useGuideHidden(saved?.organizationId ?? "demo");
+  const guide =
+    saved && canGenerate
+      ? guideSteps({
+          lessons: school.lessons.length,
+          rooms: school.rooms.length,
+          dirty,
+          issues: checkIssues ? checkIssues.length : null,
+          hasRoster: placements !== null,
+          conflicts: conflicts.length,
+          savedVersions: saved.schedules.length,
+          published: saved.schedules.some((s) => s.status === "gepubliceerd"),
+          requireApproval: saved.requireApproval,
+        })
+      : null;
+  const guideOpen = guide !== null && currentStep(guide) !== null;
   const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens"] : ["rooster", "gegevens"];
 
   const selectedLesson = selected ? school.lessons.find((l) => l.id === selected.lesson_id) : undefined;
@@ -739,6 +759,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             }`}
           >
             Vraag het de assistent
+          </button>
+        )}
+        {guideOpen && guideHidden && (
+          <button
+            type="button"
+            onClick={() => setGuideHidden(false)}
+            className="text-sm text-ink-soft underline underline-offset-2 hover:text-ink"
+          >
+            Aan de slag
           </button>
         )}
         {dirty && (
@@ -854,6 +883,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             </button>
           )}
         </div>
+      )}
+
+      {guide && guideOpen && !guideHidden && (
+        <GuidePanel
+          steps={guide}
+          tab={tab}
+          onGo={(t) => {
+            setDataFocus(null);
+            setTab(t);
+          }}
+          onHide={() => setGuideHidden(true)}
+        />
       )}
 
       {canEdit && saved && saved.wishRequests.length > 0 && (

@@ -143,10 +143,11 @@ await versions(ria).getByText("Nog niet goed: zie mijn opmerking bij 1B.").waitF
 // De opmerking bij één les brengt haar naar die les: ze is aangeduid en draagt het teken van een opmerking.
 await versions(ria).locator("[data-note=opmerking]").getByRole("button", { name: lessonName, exact: true }).click();
 await ria.getByRole("heading", { name: "1B", exact: true }).waitFor();
-const noted = ria.locator("button[data-lesson][aria-pressed=true]");
+// Staat die les in een blok, dan is het hele blok aangeduid: het teken staat alleen bij de les zelf.
+const noted = ria.locator("button[data-lesson][aria-pressed=true]", { has: ria.locator("[data-noted]") });
 await noted.waitFor();
 assert.equal(await noted.count(), 1);
-assert.equal(await noted.locator("[data-noted]").count(), 1);
+assert.equal(await ria.locator("[data-noted]").count(), 1);
 assert.equal(await noted.evaluate((el) => el.closest("[role=gridcell]").dataset.slot), "0-0");
 await shot(ria, "goedkeuring-3b-naar-de-les");
 await ria.keyboard.press("Escape");

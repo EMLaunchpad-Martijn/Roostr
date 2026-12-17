@@ -8,6 +8,7 @@ pull request.
 2. **Accounts en database (klaar).** Inloggen met e-mail, Microsoft of Google; een werkruimte per school; gegevens
    en roosterversies in PostgreSQL; collega's uitnodigen met rollen (beheerder, roostermaker, directie, leerkracht).
    Met een mailserver (SMTP) ingesteld: e-mailadres bevestigen, uitnodiging per mail en wachtwoord vergeten.
+   Een nieuwe school krijgt de gids "Aan de slag": vijf stappen van gegevens invoeren tot publiceren.
    Nog te doen voor een echte school: hosten in de EU en een mailserver kiezen.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
    en Excel- of CSV-bestanden importeren met kolomherkenning; een hele school inlezen uit één Excel-werkmap en

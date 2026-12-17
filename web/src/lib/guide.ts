@@ -1,0 +1,90 @@
+// "Aan de slag": de stappen van een lege school tot een gepubliceerd rooster, en waar deze school staat.
+
+export type GuideKey = "gegevens" | "nakijken" | "rooster" | "bewaren" | "publiceren";
+
+export type GuideStep = {
+  key: GuideKey;
+  title: string;
+  done: boolean;
+  /** Wat er nu te doen is, voor de stap waar de school staat. */
+  text: string;
+  /** Het tabblad waar dat gebeurt. */
+  tab: "gegevens" | "rooster";
+};
+
+export type GuideInput = {
+  lessons: number;
+  rooms: number;
+  /** Zijn er wijzigingen aan de gegevens die nog niet bewaard zijn? */
+  dirty: boolean;
+  /** Problemen in de bewaarde gegevens volgens de rekendienst; null zolang dat nog niet nagekeken is. */
+  issues: number | null;
+  /** Staat er een rooster op het scherm, en hoeveel regels overtreedt het? */
+  hasRoster: boolean;
+  conflicts: number;
+  savedVersions: number;
+  published: boolean;
+  requireApproval: boolean;
+};
+
+/** De vijf stappen in volgorde. Een stap is pas klaar als de vorige dat ook zijn. */
+export function guideSteps(input: GuideInput): GuideStep[] {
+  const hasData = input.lessons > 0 && input.rooms > 0 && !input.dirty;
+  const checked = hasData && input.issues === 0;
+  const made = checked && input.hasRoster && input.conflicts === 0;
+  const kept = input.savedVersions > 0;
+  const steps: Omit<GuideStep, "done">[] = [
+    {
+      key: "gegevens",
+      title: "Gegevens invoeren",
+      tab: "gegevens",
+      text:
+        input.lessons === 0
+          ? "Zet bij Gegevens de lokalen, klassen, leerkrachten en lesopdrachten van je school. Je leest ze in uit Excel, stapt over van Untis of aSc, of vult ze zelf in. Kijk ook de dagindeling na."
+          : input.rooms === 0
+            ? "Er zijn nog geen lokalen. Voeg ze toe bij Gegevens, Lokalen: elke les heeft een lokaal nodig."
+            : "Bewaar je wijzigingen aan de gegevens. Daarna kijkt Roostr ze na.",
+    },
+    {
+      key: "nakijken",
+      title: "Gegevens nakijken",
+      tab: "gegevens",
+      text:
+        input.issues === null
+          ? "Roostr kijkt de gegevens na."
+          : `Roostr vond ${input.issues === 1 ? "1 probleem" : `${input.issues} problemen`} in de gegevens, bijvoorbeeld een leerkracht met meer lesuren dan er in een week passen. Bovenaan bij Gegevens staat wat er scheelt.`,
+    },
+    {
+      key: "rooster",
+      title: "Rooster maken",
+      tab: "rooster",
+      text: input.hasRoster
+        ? `Het rooster overtreedt nog ${input.conflicts === 1 ? "1 regel" : `${input.conflicts} regels`}. Bij Rooster staat welke: verplaats die lessen of laat opnieuw berekenen.`
+        : "Laat Roostr bij Rooster een rooster berekenen. Heb je al een rooster in Untis of aSc, dan kan je dat ook overnemen.",
+    },
+    {
+      key: "bewaren",
+      title: "Rooster bewaren",
+      tab: "rooster",
+      text: "Tevreden? Geef het rooster bij Versies een naam en bewaar het. Zo kan je later vergelijken en terugkeren.",
+    },
+    {
+      key: "publiceren",
+      title: "Publiceren",
+      tab: "rooster",
+      text: input.requireApproval
+        ? "Vraag bij Versies de goedkeuring van de directie en publiceer daarna het rooster. Leerkrachten zien alleen het gepubliceerde rooster."
+        : "Publiceer een bewaarde versie bij Versies. Leerkrachten zien alleen het gepubliceerde rooster.",
+    },
+  ];
+  // Wie al een gepubliceerd rooster heeft, is rond, ook als er intussen aan de gegevens gewerkt wordt.
+  const done = input.published ? [true, true, true, true, true] : [hasData, checked, made || kept, kept, false];
+  let open = true;
+  return steps.map((step, i) => {
+    open = open && done[i];
+    return { ...step, done: open };
+  });
+}
+
+/** De stap waar de school nu staat; null als alles klaar is. */
+export const currentStep = (steps: GuideStep[]): GuideStep | null => steps.find((s) => !s.done) ?? null;

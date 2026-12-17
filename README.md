@@ -52,6 +52,9 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
 - **Op een telefoon**: het rooster toont één dag tegelijk, vandaag eerst, met knoppen voor de andere dagen en voor
   de hele week. De lijst van klassen, leerkrachten en lokalen wordt een keuzelijst, zodat het rooster bovenaan
   blijft staan.
+- **Aan de slag**: een nieuwe school ziet bovenaan vijf stappen, van gegevens invoeren tot publiceren, met bij de
+  stap waar ze staat wat er te doen is en een knop naar het juiste tabblad. De gids volgt vanzelf wat er al
+  gebeurd is, je kan ze verbergen, en ze verdwijnt zodra er een rooster gepubliceerd is.
 - **Gegevens invoeren**: leerkrachten, klassen, lokalen en lesopdrachten bewerk je in tabellen. Je plakt ze uit
   Excel of kiest een Excel-bestand (.xlsx) of CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr",
   "Docent") en maakt bij een lijst lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen
@@ -156,6 +159,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen, en de periode waarin dat kan (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, oproep en herinnering voor wensen, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
+| De gids "Aan de slag" in de browser: een lege school van stap 1 tot een gepubliceerd rooster, verbergen en terughalen, en een smal scherm | `cd web && node e2e/gids.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen (ook bij één les), afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |

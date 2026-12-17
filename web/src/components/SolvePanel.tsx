@@ -37,6 +37,7 @@ const statusText: Record<Solution["status"], string> = {
 export function SolvePanel(props: Props) {
   const { solution, score, conflicts, changes, onShowQuality, checkIssues, error, pinCount, onClearPins, hasPlacements } = props;
   const ok = solution && (solution.status === "optimaal" || solution.status === "goed");
+  const empty = props.school.lessons.length === 0;
 
   return (
     <aside className="flex flex-col gap-5" aria-live="polite">
@@ -85,9 +86,12 @@ export function SolvePanel(props: Props) {
         <div className="rounded-xl bg-paper p-5 text-sm leading-relaxed">
           <p className="font-semibold">Gegevenscontrole</p>
           {checkIssues === null && !error && <p className="mt-2 text-ink-soft">Bezig met controleren…</p>}
-          {checkIssues?.length === 0 && (
-            <p className="mt-2 text-good">Alle lesopdrachten passen in de week. Je kan een rooster maken.</p>
-          )}
+          {checkIssues?.length === 0 &&
+            (empty ? (
+              <p className="mt-2 text-ink-soft">Er zijn nog geen lesopdrachten om na te kijken.</p>
+            ) : (
+              <p className="mt-2 text-good">Alle lesopdrachten passen in de week. Je kan een rooster maken.</p>
+            ))}
           {checkIssues && checkIssues.length > 0 && <IssueList issues={checkIssues} />}
         </div>
       )}
