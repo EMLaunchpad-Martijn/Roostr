@@ -223,7 +223,7 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
         </Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[52rem] text-sm">
+          <table className="w-full min-w-[58rem] text-sm">
             <thead>
               <tr>
                 <Th>Vak</Th>
@@ -231,6 +231,7 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
                 <Th>Leerkracht</Th>
                 <Th className="w-20 text-right">Uren</Th>
                 <Th>Lokaal</Th>
+                <Th className="w-24 text-right">Blokuren</Th>
                 <Th className="w-24 text-right">Max. per dag</Th>
                 <Th className="w-32">Cluster</Th>
                 <Th className="w-8" />
@@ -244,7 +245,7 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
           </table>
           <p className="mt-3 text-xs text-ink-soft">
             {shown.length} lesopdrachten, samen {hours} lesuren per week. Lessen met dezelfde cluster staan altijd
-            tegelijk (bv. keuzevakken).
+            tegelijk (bv. keuzevakken). Een blokuur is twee lesuren na elkaar in hetzelfde lokaal.
           </p>
         </div>
       )}
@@ -320,7 +321,11 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
           min={1}
           max={40}
           value={lesson.hours}
-          onChange={(e) => patch({ hours: Math.max(1, toNumber(e.target.value, 1)) })}
+          onChange={(e) => {
+            const hours = Math.max(1, toNumber(e.target.value, 1));
+            // Minder uren: er passen dan ook minder blokuren in.
+            patch({ hours, double_periods: Math.min(lesson.double_periods ?? 0, Math.floor(hours / 2)) });
+          }}
           className={num}
         />
       </td>
@@ -332,6 +337,18 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
             </option>
           ))}
         </select>
+      </td>
+      <td>
+        <input
+          aria-label="Aantal blokuren"
+          type="number"
+          min={0}
+          max={Math.floor(lesson.hours / 2)}
+          value={lesson.double_periods || ""}
+          onChange={(e) => patch({ double_periods: Math.min(Math.floor(lesson.hours / 2), toNumber(e.target.value, 0)) })}
+          placeholder="geen"
+          className={num}
+        />
       </td>
       <td>
         <input
@@ -508,6 +525,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               <Th>Naam</Th>
               <Th className="w-32 text-right">Leerlingen</Th>
               <Th className="w-32 text-right">Lesuren</Th>
+              <Th className="w-36 text-right">Max. per dag</Th>
               <Th className="w-8" />
             </tr>
           </thead>
@@ -524,6 +542,17 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                   </td>
                   <td className={`px-2 text-right ${hours > openSlots ? "font-semibold text-alarm" : "text-ink-soft"}`}>
                     {hours} / {openSlots}
+                  </td>
+                  <td>
+                    <input
+                      aria-label="Maximum lesuren per dag"
+                      type="number"
+                      min={1}
+                      value={c.max_periods_per_day ?? ""}
+                      onChange={(e) => patch(c.id, { max_periods_per_day: toOptional(e.target.value) })}
+                      placeholder="geen"
+                      className={num}
+                    />
                   </td>
                   <td>
                     <RemoveButton

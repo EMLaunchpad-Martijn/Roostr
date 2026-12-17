@@ -5,15 +5,25 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteSchedule, publishSchedule, saveSchedule, saveSchoolData } from "@/app/scholen/actions";
 import type { SchoolData } from "@/lib/school-schema";
-import type { Issue, Pin, Placement, Problem, School, Score, Solution } from "@/lib/types";
+import { downloadText, fileSlug, rosterCsv } from "@/lib/export";
+import { checkAllMoves, findConflicts, qualityReport, slotName } from "@/lib/schedule-check";
+import type { Issue, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
+import { MoveBar } from "./MoveBar";
+import { PrintSheets, type PrintScope } from "./PrintSheets";
+import { QualityView } from "./QualityView";
 import { SolvePanel } from "./SolvePanel";
 import { HeaderLogo, PoweredBy } from "./Brand";
 import { DataEditor, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 
-type Tab = "rooster" | "gegevens";
+type Tab = "rooster" | "kwaliteit" | "gegevens";
+
+const tabLabels: Record<Tab, string> = { rooster: "Rooster", kwaliteit: "Kwaliteit", gegevens: "Gegevens" };
+
+/** Wat er terugkomt als je een verplaatsing ongedaan maakt. */
+type Snapshot = { placements: Placement[]; pins: Map<string, Pin>; currentId: string | null };
 
 const viewLabels: Record<ViewKind, string> = { klas: "Klassen", leerkracht: "Leerkrachten", lokaal: "Lokalen" };
 
@@ -40,6 +50,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const router = useRouter();
   const canGenerate = saved ? saved.canGenerate : true;
   const canEdit = saved?.canEdit ?? false;
+  // De kwaliteit is er voor wie het rooster maakt of goedkeurt, niet voor elke leerkracht.
+  const canSeeQuality = canGenerate || (saved?.canPublish ?? false);
 
   // De gegevens zoals ze nu op het scherm staan, en zoals ze laatst bewaard zijn.
   const [school, setSchool] = useState(initialSchool);
@@ -54,7 +66,6 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [view, setView] = useState<ViewKind>("klas");
   const [entityId, setEntityId] = useState(school.classes[0]?.id ?? "");
   const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
-  const [score, setScore] = useState<Score | null>(initial?.score ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
   const [pins, setPins] = useState<Map<string, Pin>>(
     () => new Map((initial?.pins ?? []).map((p) => [pinKey({ lesson_id: p.lesson_id, ...p.slot }), p])),
@@ -68,6 +79,23 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [animate, setAnimate] = useState(false);
   const [saving, startSaving] = useTransition();
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Handmatig plannen: de gekozen les, of je ze aan het verplaatsen bent, en de weg terug.
+  const [selected, setSelected] = useState<Placement | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [hoverSlot, setHoverSlot] = useState<Slot | null>(null);
+  const [history, setHistory] = useState<Snapshot[]>([]);
+  // Bij opnieuw berekenen: het bestaande rooster zo veel mogelijk laten staan.
+  const [keepStable, setKeepStable] = useState(true);
+  const [changes, setChanges] = useState<number | null>(null);
+  const [printScope, setPrintScope] = useState<PrintScope | null>(null);
+  const printMenu = useRef<HTMLDetailsElement>(null);
+
+  function clearSelection() {
+    setSelected(null);
+    setMoving(false);
+    setHoverSlot(null);
+  }
 
   const entities = useMemo(() => {
     if (view === "klas") return school.classes.map((c) => ({ id: c.id, name: c.name }));
@@ -97,6 +125,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     rooms: school.rooms,
     lessons: school.lessons,
     pins: [...pins.values()],
+    previous: keepStable && placements ? placements : undefined,
     time_limit_s: 20,
   });
 
@@ -133,12 +162,13 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setError(null);
     setElapsed(0);
     const started = Date.now();
+    const request = problem();
     timer.current = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
     try {
       const res = await fetch("/api/solve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(problem()),
+        body: JSON.stringify(request),
       });
       const body = await res.json();
       if (!res.ok) {
@@ -149,8 +179,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       setSolution(result);
       if (result.placements.length > 0) {
         showLessons(result.placements);
-        setScore(result.score);
+        setChanges(request.previous ? (result.score?.changes ?? null) : null);
         setCurrentId(null); // nieuw, nog niet bewaard
+        setHistory([]);
+        clearSelection();
         // Vastgezette lessen krijgen hun (mogelijk nieuwe) lokaal mee.
         setPins((current) => {
           const next = new Map<string, Pin>();
@@ -179,10 +211,110 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     });
   }
 
+  const pinnedKeys = useMemo(() => new Set(pins.keys()), [pins]);
+
+  // Het rooster narekenen in de browser: kwaliteit en overtreden regels. Zo klopt
+  // de score ook nadat je zelf een les verplaatst hebt of de gegevens veranderd zijn.
+  const report = useMemo(
+    () => (placements && canSeeQuality ? qualityReport(school, placements) : null),
+    [school, placements, canSeeQuality],
+  );
+  const score = report?.score ?? null;
+  const conflicts = useMemo(
+    () => (placements && canSeeQuality ? findConflicts(school, placements) : []),
+    [school, placements, canSeeQuality],
+  );
+
+  // Tijdens het verplaatsen: voor elk lesuur of de gekozen les daarheen kan, en waarom niet.
+  const targets = useMemo(
+    () => (moving && selected && placements ? checkAllMoves(school, placements, selected, pinnedKeys) : null),
+    [moving, selected, placements, school, pinnedKeys],
+  );
+  const hoverCheck = hoverSlot ? targets?.get(`${hoverSlot.day}-${hoverSlot.period}`) : undefined;
+
+  function moveTo(slot: Slot) {
+    const check = targets?.get(`${slot.day}-${slot.period}`);
+    if (!check || !selected || !placements) return;
+    setHoverSlot(slot);
+    if (!check.move) return; // kan niet: de uitleg blijft in de balk staan
+    const { move } = check;
+    setHistory((h) => [...h, { placements, pins, currentId }]);
+    setPlacements(move.placements);
+    // Een les die je zelf verplaatst, staat daarna vast op haar nieuwe plek.
+    setPins((current) => {
+      const next = new Map(current);
+      for (const p of move.moved) {
+        next.delete(pinKey({ lesson_id: p.lesson_id, day: selected.day, period: selected.period }));
+        next.set(pinKey(p), toPin(p));
+      }
+      return next;
+    });
+    setCurrentId(null);
+    setSolution(null);
+    setChanges(null);
+    setSelected(move.moved.find((p) => p.lesson_id === selected.lesson_id) ?? null);
+    setMoving(false);
+    setHoverSlot(null);
+  }
+
+  function undoMove() {
+    const last = history.at(-1);
+    if (!last) return;
+    setHistory((h) => h.slice(0, -1));
+    setPlacements(last.placements);
+    setPins(last.pins);
+    setCurrentId(last.currentId);
+    clearSelection();
+  }
+
+  // Escape stopt het verplaatsen, of laat de gekozen les los.
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (moving) {
+        setMoving(false);
+        setHoverSlot(null);
+      } else setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, moving]);
+
+  // Afdrukken: eerst de bladen tekenen, dan het afdrukvenster openen.
+  useEffect(() => {
+    if (!printScope) return;
+    const done = () => setPrintScope(null);
+    window.addEventListener("afterprint", done);
+    const t = setTimeout(() => window.print(), 100);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printScope]);
+
+  function print(scope: PrintScope) {
+    if (printMenu.current) printMenu.current.open = false;
+    setPrintScope(scope);
+  }
+
+  function exportCsv() {
+    if (placements) downloadText(`${fileSlug(school.name)}-rooster.csv`, rosterCsv(school, placements));
+  }
+
+  function openEntity(v: ViewKind, id: string) {
+    setView(v);
+    setEntityId(id);
+    setTab("rooster");
+    clearSelection();
+  }
+
   function openSchedule(s: SavedSchedule) {
     showLessons(s.placements);
-    setScore(s.score);
     setSolution(null);
+    setChanges(null);
+    setHistory([]);
+    clearSelection();
     setCurrentId(s.id);
     setPins(new Map(s.pins.map((p) => [pinKey({ lesson_id: p.lesson_id, ...p.slot }), p])));
   }
@@ -258,17 +390,28 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     });
   }
 
-  const pinnedKeys = useMemo(() => new Set(pins.keys()), [pins]);
   const entityName = entities.find((e) => e.id === entityId)?.name ?? "";
   const isEmpty = school.lessons.length === 0;
+  const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens"] : ["rooster", "gegevens"];
+
+  const selectedLesson = selected ? school.lessons.find((l) => l.id === selected.lesson_id) : undefined;
+  const selectedText =
+    selected && selectedLesson
+      ? `${selectedLesson.subject} voor ${selectedLesson.class_ids
+          .map((id) => school.classes.find((c) => c.id === id)?.name ?? id)
+          .join(" + ")}, ${slotName(school.grid, selected.day, selected.period)} in ${
+          school.rooms.find((r) => r.id === selected.room_id)?.name ?? "een lokaal"
+        }`
+      : null;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <>
+    <div className="flex min-h-screen flex-col print:hidden">
       {topBar ?? <DemoBar schoolName={school.name} />}
 
       <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
         <nav className="flex gap-1 rounded-lg bg-paper p-1" aria-label="Onderdelen">
-          {(["rooster", "gegevens"] as Tab[]).map((t) => (
+          {tabs.map((t) => (
             <button
               key={t}
               type="button"
@@ -278,7 +421,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 tab === t ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
               }`}
             >
-              {t === "rooster" ? "Rooster" : "Gegevens"}
+              {tabLabels[t]}
             </button>
           ))}
         </nav>
@@ -304,14 +447,22 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           </div>
         )}
         {canGenerate && !isEmpty && !dirty && (
-          <button
-            type="button"
-            onClick={generate}
-            disabled={busy}
-            className="ml-auto rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-ink-deep disabled:cursor-wait disabled:opacity-80"
-          >
-            {busy ? `Bezig met puzzelen… ${elapsed}s` : placements ? "Opnieuw berekenen" : "Rooster maken"}
-          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-4">
+            {placements && (
+              <label className="flex items-center gap-2 text-sm" title="Roostr laat het huidige rooster zo veel mogelijk staan en verschuift alleen wat nodig is.">
+                <input type="checkbox" checked={keepStable} onChange={(e) => setKeepStable(e.target.checked)} className="h-4 w-4 accent-ink" />
+                Zo weinig mogelijk wijzigen
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={generate}
+              disabled={busy}
+              className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-ink-deep disabled:cursor-wait disabled:opacity-80"
+            >
+              {busy ? `Bezig met puzzelen… ${elapsed}s` : placements ? "Opnieuw berekenen" : "Rooster maken"}
+            </button>
+          </div>
         )}
       </div>
 
@@ -329,6 +480,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                     setView(v);
                     const list = v === "klas" ? school.classes : v === "leerkracht" ? school.teachers : school.rooms;
                     setEntityId(list[0]?.id ?? "");
+                    setHoverSlot(null);
                   }}
                   className={`rounded-md px-3 py-1.5 text-left text-sm font-semibold ${
                     view === v ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper"
@@ -358,7 +510,47 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           </aside>
 
           <section className="min-w-0 rounded-xl bg-paper p-5" aria-label={`Rooster van ${entityName}`}>
-            <h1 className="mb-5 text-2xl font-semibold tracking-tight">{entityName || school.name}</h1>
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <h1 className="mr-auto text-2xl font-semibold tracking-tight">{entityName || school.name}</h1>
+              {placements && (
+                <>
+                  <details ref={printMenu} className="relative">
+                    <summary className="cursor-pointer list-none rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
+                      Afdrukken
+                    </summary>
+                    <div className="absolute right-0 z-10 mt-1 flex w-56 flex-col rounded-lg bg-paper p-1.5 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
+                      {entityId && (
+                        <PrintOption onClick={() => print({ view, ids: [entityId] })}>Alleen {entityName}</PrintOption>
+                      )}
+                      <PrintOption onClick={() => print({ view: "klas", ids: school.classes.map((c) => c.id) })}>Alle klassen</PrintOption>
+                      <PrintOption onClick={() => print({ view: "leerkracht", ids: school.teachers.map((t) => t.id) })}>
+                        Alle leerkrachten
+                      </PrintOption>
+                      <PrintOption onClick={() => print({ view: "lokaal", ids: school.rooms.map((r) => r.id) })}>Alle lokalen</PrintOption>
+                      <p className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-soft">
+                        Kies in het afdrukvenster “Opslaan als pdf” voor een pdf.
+                      </p>
+                    </div>
+                  </details>
+                  <button type="button" onClick={exportCsv} className="rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
+                    Naar Excel
+                  </button>
+                </>
+              )}
+            </div>
+            {canGenerate && placements && (
+              <MoveBar
+                selected={selectedText}
+                pinned={!!selected && pinnedKeys.has(pinKey(selected))}
+                moving={moving}
+                explain={hoverSlot && hoverCheck ? { where: slotName(school.grid, hoverSlot.day, hoverSlot.period), check: hoverCheck } : null}
+                canUndo={history.length > 0}
+                onPin={() => selected && togglePin(selected)}
+                onMove={() => setMoving(true)}
+                onCancel={() => (moving ? (setMoving(false), setHoverSlot(null)) : setSelected(null))}
+                onUndo={undoMove}
+              />
+            )}
             <div className="relative">
               <TimetableGrid
                 school={school}
@@ -366,7 +558,21 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 entityId={entityId}
                 placements={placements}
                 pinned={pinnedKeys}
-                onTogglePin={canGenerate ? togglePin : undefined}
+                onSelect={
+                  canGenerate
+                    ? (p, dragging) => {
+                        const same = !!selected && pinKey(selected) === pinKey(p);
+                        // Nog eens klikken op de gekozen les laat ze weer los.
+                        setSelected(same && !dragging ? null : p);
+                        setMoving(dragging);
+                        setHoverSlot(null);
+                      }
+                    : undefined
+                }
+                selected={selected}
+                targets={targets}
+                onTarget={moveTo}
+                onHoverTarget={setHoverSlot}
                 generation={generation}
                 animate={animate}
               />
@@ -411,6 +617,9 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
               <SolvePanel
                 solution={solution}
                 score={score}
+                conflicts={conflicts}
+                changes={changes}
+                onShowQuality={() => setTab("kwaliteit")}
                 checkIssues={checkIssues}
                 error={error}
                 pinCount={pins.size}
@@ -425,6 +634,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             )}
           </div>
         </div>
+      ) : tab === "kwaliteit" ? (
+        <QualityView report={report} conflicts={conflicts} onOpen={openEntity} />
       ) : canEdit ? (
         <>
           {error && (
@@ -439,6 +650,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       )}
       <PoweredBy />
     </div>
+    {printScope && placements && <PrintSheets school={school} placements={placements} scope={printScope} />}
+    </>
+  );
+}
+
+function PrintOption({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-mist">
+      {children}
+    </button>
   );
 }
 

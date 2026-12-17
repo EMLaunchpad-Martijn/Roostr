@@ -1,6 +1,7 @@
 "use client";
 
-import type { Lesson, Placement, Room, School, SchoolClass, Teacher } from "@/lib/types";
+import type { MoveCheck } from "@/lib/schedule-check";
+import type { Lesson, Placement, Room, School, SchoolClass, Slot, Teacher } from "@/lib/types";
 import { shortName, subjectTone } from "@/lib/subjects";
 
 export type ViewKind = "klas" | "leerkracht" | "lokaal";
@@ -12,16 +13,44 @@ type Props = {
   placements: Placement[] | null;
   pinned: Set<string>;
   // Zonder deze functie is het rooster alleen-lezen.
-  onTogglePin?: (p: Placement) => void;
+  onSelect?: (p: Placement, dragging: boolean) => void;
+  selected?: Placement | null;
+  // Tijdens het verplaatsen: per slot ("dag-uur") of de gekozen les daarheen kan.
+  targets?: Map<string, MoveCheck> | null;
+  onTarget?: (slot: Slot) => void;
+  onHoverTarget?: (slot: Slot | null) => void;
   // Een nieuwe sleutel na elke berekening laat de lessen één keer opkomen.
   generation: number;
   // Alleen direct na een berekening komen de lessen animerend op.
   animate: boolean;
+  // Lagere rijen, voor op papier.
+  compact?: boolean;
 };
 
 export const pinKey = (p: { lesson_id: string; day: number; period: number }) => `${p.lesson_id}@${p.day}-${p.period}`;
 
-export function TimetableGrid({ school, view, entityId, placements, pinned, onTogglePin, generation, animate }: Props) {
+const targetStyle: Record<MoveCheck["kind"], string> = {
+  goed: "target-goed",
+  minder: "target-minder",
+  kan_niet: "target-kan-niet",
+};
+
+export function TimetableGrid({
+  school,
+  view,
+  entityId,
+  placements,
+  pinned,
+  onSelect,
+  selected,
+  targets,
+  onTarget,
+  onHoverTarget,
+  generation,
+  animate,
+  compact,
+}: Props) {
+  const rowHeight = compact ? "min-h-[3.25rem]" : "min-h-16";
   const { grid } = school;
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
   const teachers = new Map(school.teachers.map((t) => [t.id, t]));
@@ -48,7 +77,7 @@ export function TimetableGrid({ school, view, entityId, placements, pinned, onTo
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className={compact ? "" : "overflow-x-auto"}>
       <div
         role="grid"
         aria-label="Weekrooster"
@@ -74,14 +103,39 @@ export function TimetableGrid({ school, view, entityId, placements, pinned, onTo
             {grid.days.map((_, day) => {
               const k = `${day}-${period}`;
               if (closed.has(k)) {
-                return <div key={k} role="gridcell" aria-label="Geen les" className="closed-slot min-h-16 rounded-md" />;
+                return <div key={k} role="gridcell" aria-label="Geen les" className={`closed-slot ${rowHeight} rounded-md`} />;
               }
               const here = bySlot.get(k) ?? [];
+              const check = targets?.get(k);
+              const slot = { day, period };
               return (
                 <div
                   key={k}
                   role="gridcell"
-                  className={`flex min-h-16 flex-col gap-px rounded-md ${unavailable.has(k) ? "closed-slot" : "bg-paper"}`}
+                  data-slot={k}
+                  data-target={check?.kind}
+                  className={`flex ${rowHeight} flex-col gap-px rounded-md ${unavailable.has(k) ? "closed-slot" : "bg-paper"} ${
+                    check ? `${targetStyle[check.kind]} cursor-pointer` : ""
+                  }`}
+                  onClick={check && onTarget ? () => onTarget(slot) : undefined}
+                  onMouseEnter={check && onHoverTarget ? () => onHoverTarget(slot) : undefined}
+                  onDragOver={
+                    check
+                      ? (e) => {
+                          // Alleen waar de les kan staan, mag je ze loslaten.
+                          if (check.kind !== "kan_niet") e.preventDefault();
+                          onHoverTarget?.(slot);
+                        }
+                      : undefined
+                  }
+                  onDrop={
+                    check && onTarget
+                      ? (e) => {
+                          e.preventDefault();
+                          onTarget(slot);
+                        }
+                      : undefined
+                  }
                 >
                   {unavailable.has(k) && here.length === 0 && (
                     <span className="m-auto text-xs text-ink-soft">niet beschikbaar</span>
@@ -96,7 +150,10 @@ export function TimetableGrid({ school, view, entityId, placements, pinned, onTo
                       classes={classes}
                       room={rooms.get(p.room_id)}
                       pinned={pinned.has(pinKey(p))}
-                      onTogglePin={onTogglePin ? () => onTogglePin(p) : undefined}
+                      selected={!!selected && pinKey(selected) === pinKey(p)}
+                      // Tijdens het verplaatsen is een klik op een les een klik op het lesuur.
+                      onSelect={onSelect && !check ? (dragging) => onSelect(p, dragging) : undefined}
+                      interactive={!!onSelect}
                       stacked={here.length > 1}
                       animate={animate}
                     />
@@ -159,7 +216,9 @@ function LessonBlock({
   classes,
   room,
   pinned,
-  onTogglePin,
+  selected,
+  onSelect,
+  interactive,
   stacked,
   animate,
 }: {
@@ -170,7 +229,9 @@ function LessonBlock({
   classes: Map<string, SchoolClass>;
   room: Room | undefined;
   pinned: boolean;
-  onTogglePin?: () => void;
+  selected: boolean;
+  onSelect?: (dragging: boolean) => void;
+  interactive: boolean;
   stacked: boolean;
   animate: boolean;
 }) {
@@ -205,7 +266,7 @@ function LessonBlock({
     </>
   );
 
-  if (!onTogglePin) {
+  if (!interactive) {
     return (
       <div data-lesson className={className} style={style}>
         {content}
@@ -216,10 +277,22 @@ function LessonBlock({
     <button
       type="button"
       data-lesson
-      onClick={onTogglePin}
-      aria-pressed={pinned}
-      title={pinned ? "Vastgezet. Klik om los te maken." : "Klik om deze les vast te zetten."}
-      className={`${className} transition-[filter] hover:brightness-[0.97]`}
+      data-pinned={pinned || undefined}
+      onClick={onSelect ? () => onSelect(false) : undefined}
+      aria-pressed={selected}
+      draggable={!!onSelect}
+      onDragStart={
+        onSelect
+          ? (e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", lesson.subject);
+              // Pas ná de start van het slepen het scherm bijwerken; anders breekt de browser het slepen af.
+              setTimeout(() => onSelect(true), 0);
+            }
+          : undefined
+      }
+      title={onSelect ? "Klik om te kiezen, of sleep naar een ander lesuur." : undefined}
+      className={`${className} transition-[filter] hover:brightness-[0.97] ${selected ? "lesson-selected" : ""}`}
       style={style}
     >
       {content}

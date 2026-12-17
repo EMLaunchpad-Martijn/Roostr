@@ -103,12 +103,37 @@ const firstCell = page.getByRole("gridcell").first();
 assert.equal(await firstCell.locator("[data-lesson]").count(), 0, "les op een uur dat ze niet kan");
 await shot("5-rooster");
 
+// Muziek wordt een blokuur: het bestaande rooster past dan niet meer, en dat wordt gemeld.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.locator("tbody tr").last().getByLabel("Aantal blokuren").fill("1");
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+const stale = page.locator("[data-conflicts]");
+await stale.waitFor();
+assert.match(await stale.innerText(), /Muziek \(.*\) heeft een blokuur nodig/);
+await shot("6-rooster-past-niet-meer");
+
+// Opnieuw berekenen lost het op: Muziek staat nu twee lesuren na elkaar.
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await page.getByText(/verschoven tegenover het vorige rooster/).waitFor({ timeout: 60_000 });
+assert.equal(await stale.count(), 0, "geen conflicten meer na herberekenen");
+await page.getByRole("tab", { name: "Leerkrachten" }).click();
+await page.getByRole("button", { name: /^Dhr\. Willems/ }).click();
+const muziek = (
+  await page
+    .locator("[role=gridcell]", { has: page.locator("[data-lesson]", { hasText: "Muziek" }) })
+    .evaluateAll((cells) => cells.map((c) => c.dataset.slot))
+).map((slot) => slot.split("-").map(Number));
+assert.equal(muziek.length, 2);
+assert.ok(muziek[0][0] === muziek[1][0] && Math.abs(muziek[0][1] - muziek[1][1]) === 1, "Muziek is een blokuur");
+
 // Een leeg vak wordt geweigerd met een leesbare melding.
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
 await page.locator("tbody tr").first().getByLabel("Vak").fill("");
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await page.getByText("Lesopdrachten, rij 1: Een naam mag niet leeg zijn.").waitFor();
-await page.getByRole("button", { name: "Ongedaan maken" }).click();
+await page.getByRole("button", { name: "Ongedaan maken", exact: true }).click();
 
 // Twee tabbladen: wie als tweede bewaart, overschrijft de eerste niet.
 const other = await context.newPage();

@@ -1,0 +1,200 @@
+"use client";
+
+import type { Conflict, QualityReport } from "@/lib/schedule-check";
+import { roomTypeLabels } from "@/lib/school-edit";
+import type { ViewKind } from "./TimetableGrid";
+
+type Props = {
+  report: QualityReport | null;
+  conflicts: Conflict[];
+  // Opent het rooster van deze klas, leerkracht of dit lokaal.
+  onOpen: (view: ViewKind, id: string) => void;
+};
+
+export function QualityView({ report, conflicts, onOpen }: Props) {
+  if (!report) {
+    return (
+      <div className="mx-auto w-full max-w-6xl p-6">
+        <p className="rounded-xl bg-paper p-6 text-sm text-ink-soft">
+          Er is nog geen rooster. Maak eerst een rooster; daarna zie je hier per leerkracht, klas en lokaal hoe goed het
+          is.
+        </p>
+      </div>
+    );
+  }
+  const { score } = report;
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+      <section className="rounded-xl bg-paper p-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Kwaliteit van dit rooster</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
+          Hoe lager de cijfers, hoe beter. Springuren zijn lege lesuren tussen twee lessen. Klik op een naam om het
+          rooster te openen.
+        </p>
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+          <Total label="Strafpunten" value={score.penalty} />
+          <Total label="Springuren klassen" value={score.class_gaps} />
+          <Total label="Klas begint later" value={score.class_late_starts} />
+          <Total label="Springuren leerkrachten" value={score.teacher_gaps} />
+          <Total label="Wensen niet gehaald" value={score.wishes_broken} />
+          <Total label="Vak 2× op een dag" value={score.spread} />
+        </dl>
+        {conflicts.length > 0 && (
+          <div className="mt-6">
+            <h2 className="text-sm font-semibold text-alarm">
+              {conflicts.length === 1 ? "1 regel wordt overtreden" : `${conflicts.length} regels worden overtreden`}
+            </h2>
+            <ul className="mt-2 flex flex-col gap-2">
+              {conflicts.map((c) => (
+                <li key={c.message} className="rounded-md bg-alarm-bg px-3 py-2 text-sm leading-relaxed text-alarm">
+                  {c.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <Section title="Leerkrachten">
+        <table className="w-full min-w-[40rem] text-sm">
+          <thead>
+            <tr>
+              <Th>Naam</Th>
+              <Th right>Lesuren</Th>
+              <Th right>Dagen op school</Th>
+              <Th right>Springuren</Th>
+              <Th right>Langste dag</Th>
+              <Th right>Wensen niet gehaald</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.teachers.map((t) => (
+              <tr key={t.id} className="border-t border-rule">
+                <Name onClick={() => onOpen("leerkracht", t.id)}>{t.name}</Name>
+                <Num value={t.hours} plain />
+                <Num value={t.days} plain />
+                <Num value={t.gaps} />
+                <Num value={t.longestDay} plain suffix=" u" />
+                <td className="px-3 py-2 text-right">
+                  {t.wishes === 0 ? (
+                    <span className="text-ink-soft">geen wensen</span>
+                  ) : (
+                    <span className={t.wishesBroken > 0 ? "font-semibold" : "text-ink-soft"}>
+                      {t.wishesBroken} van {t.wishes}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <Section title="Klassen">
+        <table className="w-full min-w-[40rem] text-sm">
+          <thead>
+            <tr>
+              <Th>Naam</Th>
+              <Th right>Lesuren</Th>
+              <Th right>Springuren</Th>
+              <Th right>Begint later</Th>
+              <Th right>Langste dag</Th>
+              <Th right>Vak 2× op een dag</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.classes.map((c) => (
+              <tr key={c.id} className="border-t border-rule">
+                <Name onClick={() => onOpen("klas", c.id)}>{c.name}</Name>
+                <Num value={c.hours} plain />
+                <Num value={c.gaps} />
+                <Num value={c.lateStarts} />
+                <Num value={c.longestDay} plain suffix=" u" />
+                <Num value={c.repeats} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <Section title="Lokalen">
+        <table className="w-full min-w-[32rem] text-sm">
+          <thead>
+            <tr>
+              <Th>Naam</Th>
+              <Th>Soort</Th>
+              <Th right>Bezet</Th>
+              <Th>Bezetting</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.rooms.map((r) => {
+              const share = r.open > 0 ? r.used / r.open : 0;
+              return (
+                <tr key={r.id} className="border-t border-rule">
+                  <Name onClick={() => onOpen("lokaal", r.id)}>{r.name}</Name>
+                  <td className="px-3 py-2 text-ink-soft">{roomTypeLabels[r.type] ?? r.type}</td>
+                  <td className="px-3 py-2 text-right">
+                    {r.used} van {r.open}
+                  </td>
+                  <td className="w-1/3 px-3 py-2">
+                    <div className="flex items-center gap-3">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-mist">
+                        <div className="h-full rounded-full bg-ink" style={{ width: `${Math.round(share * 100)}%` }} />
+                      </div>
+                      <span className="w-10 text-right text-xs text-ink-soft">{Math.round(share * 100)}%</span>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Section>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl bg-paper p-6" aria-label={title}>
+      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+      <div className="overflow-x-auto">{children}</div>
+    </section>
+  );
+}
+
+function Total({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-soft">{label}</dt>
+      <dd className="text-3xl font-semibold">{value}</dd>
+    </div>
+  );
+}
+
+function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
+  return <th className={`px-3 pb-2 text-xs font-medium text-ink-soft ${right ? "text-right" : "text-left"}`}>{children}</th>;
+}
+
+function Name({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <td className="px-3 py-2">
+      <button type="button" onClick={onClick} className="font-medium underline-offset-2 hover:underline">
+        {children}
+      </button>
+    </td>
+  );
+}
+
+/** Een telling: nul is in orde en staat dus rustig, meer dan nul valt op. `plain` is gewoon een getal. */
+function Num({ value, plain, suffix = "" }: { value: number; plain?: boolean; suffix?: string }) {
+  const tone = plain ? "" : value > 0 ? "font-semibold" : "text-ink-soft";
+  return (
+    <td className={`px-3 py-2 text-right ${tone}`}>
+      {value}
+      {suffix}
+    </td>
+  );
+}

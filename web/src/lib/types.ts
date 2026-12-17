@@ -7,7 +7,7 @@ export type TimeGrid = {
   days: string[];
   periods: string[];
   closed: Slot[];
-  // Alleen voor de weergave: na welke lesuren een pauze of de middag valt.
+  // Na welke lesuren een pauze of de middag valt. Een blokuur loopt nooit over de middag.
   breaks_after?: number[];
   lunch_after?: number;
 };
@@ -20,7 +20,7 @@ export type Teacher = {
   max_periods_per_day?: number | null;
 };
 
-export type SchoolClass = { id: string; name: string; size: number };
+export type SchoolClass = { id: string; name: string; size: number; max_periods_per_day?: number | null };
 
 export type Room = { id: string; name: string; type: string; capacity: number };
 
@@ -34,6 +34,8 @@ export type Lesson = {
   room_ids?: string[] | null;
   size?: number | null;
   max_per_day?: number | null;
+  // Aantal blokuren: twee lesuren na elkaar in hetzelfde lokaal.
+  double_periods?: number;
   cluster?: string | null;
 };
 
@@ -48,7 +50,12 @@ export type School = {
   lessons: Lesson[];
 };
 
-export type Problem = Omit<School, "name"> & { pins: Pin[]; time_limit_s?: number };
+export type Problem = Omit<School, "name"> & {
+  pins: Pin[];
+  // Het vorige rooster: de solver wijzigt er dan zo weinig mogelijk aan.
+  previous?: Placement[];
+  time_limit_s?: number;
+};
 
 export type Status = "optimaal" | "goed" | "onmogelijk" | "geen_oplossing_gevonden" | "ongeldige_gegevens";
 
@@ -63,6 +70,8 @@ export type Score = {
   teacher_gaps: number;
   spread: number;
   wishes_broken: number;
+  // Lesuren die verschoven zijn tegenover het vorige rooster (alleen na herberekenen).
+  changes?: number;
 };
 
 export type Solution = {

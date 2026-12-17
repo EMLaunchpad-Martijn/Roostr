@@ -27,7 +27,9 @@ export const schoolDataSchema = z.object({
       }),
     )
     .max(400),
-  classes: z.array(z.object({ id, name, size: z.number().int().min(0).max(500) })).max(300),
+  classes: z
+    .array(z.object({ id, name, size: z.number().int().min(0).max(500), max_periods_per_day: z.number().int().min(1).max(16).nullish() }))
+    .max(300),
   rooms: z
     .array(z.object({ id, name, type: z.string().trim().min(1).max(30), capacity: z.number().int().min(0).max(2000) }))
     .max(400),
@@ -43,6 +45,7 @@ export const schoolDataSchema = z.object({
         room_ids: z.array(id).max(50).nullish(),
         size: z.number().int().min(0).max(2000).nullish(),
         max_per_day: z.number().int().min(1).max(16).nullish(),
+        double_periods: z.number().int().min(0).max(20).optional(),
         cluster: z.string().trim().max(40).nullish(),
       }),
     )
@@ -96,6 +99,11 @@ export function parseSchoolData(input: unknown): ParseResult {
     }
     if (lesson.room_ids?.some((r) => !roomIds.has(r))) {
       return { ok: false, error: `Lesopdracht ${lesson.subject} verwijst naar een lokaal dat niet bestaat.` };
+    }
+  }
+  for (const lesson of data.lessons) {
+    if ((lesson.double_periods ?? 0) * 2 > lesson.hours) {
+      return { ok: false, error: `${lesson.subject} heeft ${lesson.hours} uur per week; daar passen geen ${lesson.double_periods} blokuren in.` };
     }
   }
   const nDays = data.grid.days.length;

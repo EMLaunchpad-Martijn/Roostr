@@ -4,16 +4,18 @@ Roostr is een webtool waarmee een schoolteam samen het volledige lessenrooster m
 uit en de mensen beslissen. We beginnen bij het Vlaamse secundair onderwijs.
 
 Er staat nu een rekendienst die een echt rooster puzzelt, en een webapp met accounts waarin een schoolteam roosters
-berekent, bewaart, publiceert en per klas, leerkracht en lokaal bekijkt.
+berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerkracht en lokaal bekijkt.
 
 ## Wat er nu al werkt
 
 - **Roostergenerator** (`solver/`): plaatst alle lesopdrachten in tijdslots en lokalen met Google OR-Tools (CP-SAT).
   - Harde regels: niemand staat op twee plaatsen tegelijk, beschikbaarheid van leerkrachten, passend lokaal
-    (soort en grootte), alle uren geplaatst, max. uren per dag, keuzevakken in clusters tegelijk, vastgezette lessen.
+    (soort en grootte), alle uren geplaatst, max. uren per dag (per les, leerkracht en klas), blokuren (twee
+    lesuren na elkaar in hetzelfde lokaal, nooit over de middag), keuzevakken in clusters tegelijk, vastgezette lessen.
   - Zachte regels met strafpunten: geen springuren voor klassen, klassen beginnen het 1ste uur, weinig springuren
     voor leerkrachten, een vak liefst niet twee keer op een dag, wensen van leerkrachten.
   - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan, ook welke regels samen botsen.
+  - Opnieuw berekenen met zo weinig mogelijk wijzigingen: het bestaande rooster blijft staan waar het kan.
 - **Accounts en scholen** (`web/`): aanmelden met e-mail en wachtwoord (Microsoft en Google zodra de sleutels
   ingesteld zijn). Elke school is een werkruimte waarin je collega's uitnodigt met een rol:
 
@@ -28,6 +30,13 @@ berekent, bewaart, publiceert en per klas, leerkracht en lokaal bekijkt.
   Excel of kiest een CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr", "Docent") en maakt bij een lijst
   lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen klik je aan in een weekraster, en de
   dagindeling (lesdagen, lesuren, uren zonder les) pas je per school aan.
+- **Zelf plannen**: klik op een les en kies Verplaatsen, of versleep ze. Roostr kleurt elk lesuur (kan, kan maar
+  minder goed, kan niet) en legt uit waarom iets niet kan. Staat er al een les van dezelfde klas of leerkracht, dan
+  wisselen ze van plaats. Elke verplaatsing kan je ongedaan maken.
+- **Kwaliteit**: per leerkracht, klas en lokaal zie je lesuren, springuren, late starts, wensen en bezetting. Past
+  een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
+- **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), en het hele rooster naar
+  Excel (CSV).
 - **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde.
 - **Demoschool** op `/demo` (1ste graad, 4 klassen), zonder account te bekijken.
 
@@ -60,10 +69,15 @@ Of alles samen met Docker: `docker compose up --build`.
 | Wat | Commando |
 | --- | --- |
 | Solver | `cd solver && pytest` |
-| Rechten per rol, import en bewerken | `cd web && npm test` |
+| Rechten per rol, import, export en het narekenen van een rooster | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
+| Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
+
+De webapp rekent de score van een rooster zelf na (`web/src/lib/schedule-check.ts`), met dezelfde regels als de
+solver. Wijzig je een regel of gewicht in de solver, pas dan ook dat bestand aan en maak de vergelijkingsroosters
+opnieuw met `cd solver && python scripts/parity_fixture.py`; `npm test` faalt zolang beide niet overeenkomen.
 
 ### Database wijzigen
 

@@ -1,0 +1,108 @@
+// Handmatig plannen, kwaliteit, afdrukken en exporteren, op de demoschool (geen account nodig).
+// Vereist een draaiende webapp (poort 3000) en rekendienst.
+//   node e2e/plannen.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1, acceptDownloads: true });
+const shot = async (name) => shots && (await page.screenshot({ path: `${shots}/${name}.png` }));
+
+await page.goto(`${base}/demo`);
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText(/Beste rooster gevonden|Rooster gevonden/).waitFor({ timeout: 40_000 });
+
+// Blokuren uit de demoschool: LO staat twee lesuren na elkaar.
+const where = (subject) =>
+  page.locator("[role=gridcell]", { has: page.locator("[data-lesson]", { hasText: subject }) }).evaluateAll((cells) => cells.map((c) => c.dataset.slot));
+const lo = (await where("LO")).map((s) => s.split("-").map(Number));
+assert.equal(lo.length, 2);
+assert.equal(lo[0][0], lo[1][0], "LO staat op één dag");
+assert.equal(Math.abs(lo[0][1] - lo[1][1]), 1, "LO is een blokuur");
+
+// Een les kiezen en verplaatsen met klikken.
+const muziek = page.locator("button[data-lesson]", { hasText: "Muziek" });
+const [from] = await where("Muziek");
+await muziek.click();
+await page.getByText(/Muziek voor 1A, .* uur in /).waitFor();
+await page.getByRole("button", { name: "Verplaatsen" }).click();
+const kinds = await page.locator("[data-target]").evaluateAll((cells) => cells.map((c) => c.dataset.target));
+assert.ok(kinds.includes("kan_niet") && (kinds.includes("goed") || kinds.includes("minder")), `doelen: ${[...new Set(kinds)]}`);
+await shot("verplaatsen-doelen");
+
+// Waarom niet? Klik op een lesuur waar het niet kan.
+await page.locator("[data-target=kan_niet]").first().click();
+const why = await page.locator("[data-explain=kan_niet]").innerText();
+assert.match(why, /kan niet\. .{10,}/, why);
+await shot("waarom-niet");
+assert.deepEqual(await where("Muziek"), [from], "de les is niet verplaatst");
+
+// Verplaatsen naar een lesuur waar het wel kan: de les verhuist en staat vast.
+const target = page.locator("[data-target=goed], [data-target=minder]").first();
+const to = await target.getAttribute("data-slot");
+await target.click();
+assert.deepEqual(await where("Muziek"), [to]);
+assert.equal(await page.locator("[data-lesson][data-pinned]", { hasText: "Muziek" }).count(), 1, "verplaatste les staat vast");
+assert.equal(await page.locator("[data-conflicts]").count(), 0, "geen conflicten na een toegelaten verplaatsing");
+await page.getByText("Kwaliteit van dit rooster").waitFor();
+await shot("na-verplaatsen");
+
+// Ongedaan maken zet alles terug.
+await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).click();
+assert.deepEqual(await where("Muziek"), [from]);
+assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0);
+
+// Verslepen met de muis naar een lesuur waar het kan.
+await muziek.hover();
+await page.mouse.down();
+const cell = page.locator(`[role=gridcell][data-slot="${to}"]`);
+await cell.hover();
+await cell.hover();
+await page.locator("[data-target]").first().waitFor();
+await shot("slepen");
+await page.mouse.up();
+assert.deepEqual(await where("Muziek"), [to], "slepen verplaatst de les");
+
+// Opnieuw berekenen met "zo weinig mogelijk wijzigen": de vastgezette les blijft staan.
+await page.getByRole("button", { name: "Sluiten" }).click();
+assert.ok(await page.getByLabel("Zo weinig mogelijk wijzigen").isChecked());
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await page.getByText(/verschoven tegenover het vorige rooster/).waitFor({ timeout: 40_000 });
+assert.deepEqual(await where("Muziek"), [to]);
+
+// Kwaliteit per leerkracht, klas en lokaal; doorklikken opent het rooster.
+await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
+await page.getByRole("heading", { name: "Kwaliteit van dit rooster" }).waitFor();
+const row = page.getByRole("region", { name: "Klassen" }).locator("tbody tr").first();
+assert.match(await row.innerText(), /1A\s+32/);
+await shot("kwaliteit");
+await page.getByRole("region", { name: "Leerkrachten" }).getByRole("button", { name: "Mevr. Peeters" }).click();
+await page.getByRole("heading", { name: "Mevr. Peeters" }).waitFor();
+
+// Exporteren naar Excel (CSV).
+const download = page.waitForEvent("download");
+await page.getByRole("button", { name: "Naar Excel" }).click();
+const file = await download;
+assert.match(file.suggestedFilename(), /^demoschool-.*-rooster\.csv$/);
+const csv = await readFile(await file.path(), "utf8");
+assert.ok(csv.startsWith("\uFEFFDag;Lesuur;Tijd;Vak;Klas;Leerkracht;Lokaal"));
+assert.ok(csv.split("\r\n").length > 100);
+
+// Afdrukken: alle klassen, elk op een eigen blad.
+await page.evaluate(() => (window.print = () => {}));
+await page.getByText("Afdrukken", { exact: true }).click();
+await page.getByRole("button", { name: "Alle klassen" }).click();
+await page.locator("[data-print-sheets] .print-page").first().waitFor({ state: "attached" });
+assert.equal(await page.locator("[data-print-sheets] .print-page").count(), 4);
+await page.emulateMedia({ media: "print" });
+const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, path: shots ? `${shots}/klassen.pdf` : undefined });
+const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+assert.equal(pages, 4, `pdf telt ${pages} pagina's`);
+
+await browser.close();
+console.log("Alle controles geslaagd.");

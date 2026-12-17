@@ -13,6 +13,7 @@
   --color-alarm-bg: #fdecea;
   --color-good: #1f7a4d;
   --color-good-bg: #e6f4ec;
+  --color-warn-bg: #fff3d1;
 
   --font-sans: "Lexend Variable", ui-sans-serif, system-ui, sans-serif;
 }
@@ -35,6 +36,63 @@ html {
     transparent 0 7px,
     color-mix(in srgb, var(--color-rule) 70%, transparent) 7px 8px
   );
+}
+
+/* De gekozen les, en tijdens het verplaatsen: waar ze wel en niet kan staan. */
+.lesson-selected {
+  box-shadow: 0 0 0 3px var(--color-ink);
+  z-index: 1;
+}
+
+.target-goed {
+  background-color: var(--color-good-bg);
+  box-shadow: inset 0 0 0 2px var(--color-good);
+}
+
+.target-minder {
+  background-color: var(--color-warn-bg);
+  box-shadow: inset 0 0 0 2px var(--color-marker);
+}
+
+.target-kan-niet {
+  background-color: var(--color-alarm-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 7px,
+    color-mix(in srgb, var(--color-alarm) 22%, transparent) 7px 8px
+  );
+}
+
+.target-goed > [data-lesson],
+.target-minder > [data-lesson] {
+  margin: 3px;
+}
+
+.target-kan-niet > [data-lesson] {
+  opacity: 0.4;
+}
+
+/* Afdrukken: alleen de roosterbladen, elk op een eigen liggende pagina. */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html {
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-page {
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .print-page:last-child {
+    break-after: auto;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

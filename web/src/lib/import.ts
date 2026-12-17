@@ -13,6 +13,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "klas", label: "Klas", required: true, synonyms: ["klas", "klassen", "groep", "klasgroep", "lesgroep", "class"] },
     { key: "uren", label: "Uren per week", required: true, synonyms: ["uren", "uur", "lesuren", "u", "aantal uren", "uren per week", "lestijden", "hours"] },
     { key: "lokaal", label: "Soort lokaal", synonyms: ["lokaal", "soort lokaal", "lokaaltype", "type lokaal", "vaklokaal", "room"] },
+    { key: "blokuren", label: "Blokuren", synonyms: ["blokuren", "blokuur", "blok", "dubbele uren", "dubbel uur"] },
     { key: "max", label: "Max. per dag", synonyms: ["max", "max per dag", "maximum per dag"] },
     { key: "cluster", label: "Cluster", synonyms: ["cluster", "clustergroep", "keuzegroep"] },
   ],
@@ -213,6 +214,7 @@ export function applyImport(
         hours,
         room_type: normalizeRoomType(get(row, "lokaal")),
         max_per_day: toInt(get(row, "max")),
+        double_periods: Math.min(toInt(get(row, "blokuren")) ?? 0, Math.floor(hours / 2)),
         cluster: get(row, "cluster") || null,
       });
       result.added++;

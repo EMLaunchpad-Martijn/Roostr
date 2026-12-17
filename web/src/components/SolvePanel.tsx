@@ -1,11 +1,17 @@
 "use client";
 
+import type { Conflict } from "@/lib/schedule-check";
 import type { Issue, Score, Solution } from "@/lib/types";
 
 type Props = {
   solution: Solution | null;
   // De score van wat nu getoond wordt (ook een geopende, bewaarde versie).
   score: Score | null;
+  // Harde regels die dit rooster overtreedt, bv. nadat de gegevens veranderd zijn.
+  conflicts: Conflict[];
+  // Na opnieuw berekenen met "zo weinig mogelijk wijzigen": hoeveel lesuren verschoven zijn.
+  changes: number | null;
+  onShowQuality: () => void;
   checkIssues: Issue[] | null;
   error: string | null;
   pinCount: number;
@@ -21,7 +27,7 @@ const statusText: Record<Solution["status"], string> = {
   ongeldige_gegevens: "De gegevens kloppen niet",
 };
 
-export function SolvePanel({ solution, score, checkIssues, error, pinCount, onClearPins, hasPlacements }: Props) {
+export function SolvePanel({ solution, score, conflicts, changes, onShowQuality, checkIssues, error, pinCount, onClearPins, hasPlacements }: Props) {
   const ok = solution && (solution.status === "optimaal" || solution.status === "goed");
 
   return (
@@ -49,8 +55,19 @@ export function SolvePanel({ solution, score, checkIssues, error, pinCount, onCl
             </dl>
           )}
           {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} />}
+          {score && (
+            <button type="button" onClick={onShowQuality} className="mt-4 text-sm font-medium underline underline-offset-2">
+              Bekijk per leerkracht en klas
+            </button>
+          )}
           {solution && (
-            <p className="mt-4 text-xs text-ink-soft">Berekend in {solution.wall_time_s.toFixed(1)} s</p>
+            <p className="mt-3 text-xs text-ink-soft">
+              Berekend in {solution.wall_time_s.toFixed(1)} s
+              {changes !== null &&
+                (changes === 0
+                  ? ". Er is niets verschoven tegenover het vorige rooster."
+                  : `. ${changes} ${changes === 1 ? "lesuur is" : "lesuren zijn"} verschoven tegenover het vorige rooster.`)}
+            </p>
           )}
         </div>
       ) : (
@@ -64,12 +81,29 @@ export function SolvePanel({ solution, score, checkIssues, error, pinCount, onCl
         </div>
       )}
 
+      {conflicts.length > 0 && (
+        <div className="rounded-xl bg-paper p-5 text-sm leading-relaxed" data-conflicts>
+          <p className="font-semibold text-alarm">Dit rooster past niet meer bij de gegevens</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {conflicts.slice(0, 3).map((c) => (
+              <li key={c.message} className="rounded-md bg-alarm-bg px-3 py-2 text-alarm">
+                {c.message}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-ink-soft">
+            {conflicts.length > 3 && `En nog ${conflicts.length - 3} andere. `}
+            Klik op Opnieuw berekenen om het rooster aan te passen.
+          </p>
+        </div>
+      )}
+
       {hasPlacements && (
         <div className="rounded-xl bg-paper p-5 text-sm leading-relaxed">
-          <p className="font-semibold">Lessen vastzetten</p>
+          <p className="font-semibold">Zelf plannen</p>
           <p className="mt-2 text-ink-soft">
-            Klik op een les om ze vast te zetten. Bij opnieuw berekenen blijven vastgezette lessen staan en schuift de
-            rest eromheen.
+            Versleep een les naar een ander lesuur. Roostr toont waar ze kan staan en legt uit waarom iets niet kan. Een
+            les die je verplaatst of vastzet, blijft staan als je opnieuw berekent.
           </p>
           {pinCount > 0 && (
             <div className="mt-3 flex items-center justify-between">

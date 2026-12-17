@@ -12,12 +12,15 @@ pull request.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
    en CSV importeren met kolomherkenning; beschikbaarheid en wensen aanklikken; dagindeling per school.
    Nog niet: een .xlsx-bestand rechtstreeks openen, en import uit Untis of aSc.
-4. **Solver uitbreiden.** Blokuren, A/B-weken, max. lesuren per dag voor klassen, verplaatsingstijd tussen campussen,
-   minimale verstoring bij aanpassingen, berekenen als achtergrondtaak met voortgang.
-5. **Handmatig plannen.** Slepen en neerzetten met live conflictcontrole en een "Waarom niet?"-knop per cel.
+4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, en opnieuw berekenen
+   met zo weinig mogelijk wijzigingen. Nog te doen: A/B-weken, verplaatsingstijd tussen campussen, berekenen als
+   achtergrondtaak met voortgang.
+5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
+   iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
+   lokaal, afdrukken (pdf) en export naar Excel.
 6. **AI-assistent.** Zijpaneel met Claude: regels opstellen in gewone taal, botsende regels uitleggen en opties
    voorstellen. De AI doet alleen voorstellen; de roostermaker bevestigt.
-7. **Versies en publiceren.** Scenario's vergelijken, goedkeuring door directie, PDF- en iCal-export.
+7. **Versies en publiceren.** Scenario's vergelijken, goedkeuring door directie, iCal-export per leerkracht.
 
 Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

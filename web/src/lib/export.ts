@@ -1,0 +1,62 @@
+// Een rooster exporteren naar een bestand dat Excel meteen opent.
+import type { SchoolData } from "./school-schema";
+import type { Placement } from "./types";
+
+const cell = (value: string | number) => {
+  const text = String(value);
+  return /[;"\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+/**
+ * Het rooster als CSV: één rij per les per lesuur, gesorteerd op dag en uur.
+ * Met puntkomma's en een BOM, zodat Excel in België en Nederland de kolommen
+ * en de accenten goed inleest.
+ */
+export function rosterCsv(school: SchoolData, placements: Placement[]): string {
+  const lessons = new Map(school.lessons.map((l) => [l.id, l]));
+  const teachers = new Map(school.teachers.map((t) => [t.id, t.name]));
+  const classes = new Map(school.classes.map((c) => [c.id, c.name]));
+  const rooms = new Map(school.rooms.map((r) => [r.id, r.name]));
+
+  const rows: (string | number)[][] = [["Dag", "Lesuur", "Tijd", "Vak", "Klas", "Leerkracht", "Lokaal"]];
+  const sorted = [...placements].sort(
+    (a, b) => a.day - b.day || a.period - b.period || a.lesson_id.localeCompare(b.lesson_id),
+  );
+  for (const p of sorted) {
+    const lesson = lessons.get(p.lesson_id);
+    if (!lesson) continue;
+    rows.push([
+      school.grid.days[p.day] ?? "",
+      p.period + 1,
+      school.grid.periods[p.period] ?? "",
+      lesson.subject,
+      lesson.class_ids.map((id) => classes.get(id) ?? id).join(" + "),
+      lesson.teacher_ids.map((id) => teachers.get(id) ?? id).join(", "),
+      rooms.get(p.room_id) ?? "",
+    ]);
+  }
+  return "\uFEFF" + rows.map((row) => row.map(cell).join(";")).join("\r\n") + "\r\n";
+}
+
+export function downloadText(filename: string, text: string, type = "text/csv;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** "Demoschool De Linde – 1ste graad" -> "demoschool-de-linde-1ste-graad" */
+export function fileSlug(name: string): string {
+  return (
+    name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "rooster"
+  );
+}
