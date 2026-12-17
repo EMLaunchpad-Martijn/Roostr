@@ -1,8 +1,9 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
-import { blankClass, blankRoom, blankTeacher, newId } from "./school-edit";
+import { blankClass, blankRoom, blankTeacher, newId, sameSlot } from "./school-edit";
 import type { SchoolData } from "./school-schema";
+import type { Room, Slot } from "./types";
 
-export type ImportKind = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen";
+export type ImportKind = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "beschikbaarheid";
 
 export type Field = { key: string; label: string; required?: boolean; synonyms: string[] };
 
@@ -16,19 +17,31 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "blokuren", label: "Blokuren", synonyms: ["blokuren", "blokuur", "blok", "dubbele uren", "dubbel uur"] },
     { key: "max", label: "Max. per dag", synonyms: ["max", "max per dag", "maximum per dag"] },
     { key: "cluster", label: "Cluster", synonyms: ["cluster", "clustergroep", "keuzegroep"] },
+    { key: "vastlokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "vaste lokalen", "lokalen", "in lokaal", "lokaalnaam"] },
+    { key: "leerlingen", label: "Aantal leerlingen", synonyms: ["leerlingen", "aantal leerlingen", "lln"] },
   ],
   leerkrachten: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name"] },
     { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
+    { key: "dagen", label: "Max. dagen per week", synonyms: ["dagen", "dagen per week", "max dagen", "max dagen per week", "lesdagen"] },
+    { key: "lokaal", label: "Eigen lokaal", synonyms: ["eigen lokaal", "lokaal", "vaklokaal", "vast lokaal"] },
   ],
   klassen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "klas", "klasnaam", "groep", "name"] },
     { key: "aantal", label: "Aantal leerlingen", synonyms: ["aantal", "leerlingen", "aantal leerlingen", "grootte", "lln", "size"] },
+    { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
+    { key: "lokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "eigen lokaal", "lokaal", "klaslokaal"] },
   ],
   lokalen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "lokaal", "lokaalnaam", "nummer", "name"] },
     { key: "soort", label: "Soort", synonyms: ["soort", "type", "soort lokaal", "lokaaltype"] },
     { key: "plaatsen", label: "Plaatsen", synonyms: ["plaatsen", "capaciteit", "aantal plaatsen", "aantal", "capacity"] },
+  ],
+  beschikbaarheid: [
+    { key: "leerkracht", label: "Leerkracht", required: true, synonyms: ["leerkracht", "naam", "lkr", "docent", "leraar"] },
+    { key: "dag", label: "Dag", required: true, synonyms: ["dag", "dagen", "weekdag"] },
+    { key: "lesuur", label: "Lesuur", synonyms: ["lesuur", "lesuren", "uur", "uren"] },
+    { key: "soort", label: "Niet of liever niet", synonyms: ["soort", "beschikbaarheid", "wat", "type", "niet of liever niet"] },
   ],
 };
 
@@ -136,13 +149,69 @@ const toInt = (raw: string | undefined): number | null => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
 
+/** Een getal van 1 tot en met max, anders niets. */
+const upTo = (raw: string | undefined, max: number): number | null => {
+  const n = toInt(raw);
+  return n !== null && n <= max ? n : null;
+};
+
 export type ImportResult = {
   data: SchoolData;
   added: number;
   // Wat er automatisch bij kwam (bv. leerkrachten uit een lijst lesopdrachten).
   created: { leerkrachten: number; klassen: number };
   skipped: { row: number; reason: string }[];
+  // De rij is wel overgenomen, maar één cel niet (bv. een lokaal dat niet bestaat).
+  warnings: { row: number; reason: string }[];
 };
+
+const splitNames = (raw: string, separators: RegExp) =>
+  raw
+    .split(separators)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/** "Woensdag", "woe" of "3" -> 2. Geeft null als de dag niet in de dagindeling staat. */
+export function parseDay(raw: string, days: string[]): number | null {
+  const key = normalize(raw);
+  if (!key) return null;
+  const names = days.map(normalize);
+  const exact = names.indexOf(key);
+  if (exact >= 0) return exact;
+  if (/^\d+$/.test(key)) {
+    const n = Number(key);
+    return n >= 1 && n <= days.length ? n - 1 : null;
+  }
+  const starts = names.flatMap((name, i) => (key.length >= 2 && name.startsWith(key) ? [i] : []));
+  return starts.length === 1 ? starts[0] : null;
+}
+
+/**
+ * "3", "1-4", "5, 6" of leeg (de hele dag) -> nummers van lesuren vanaf 0.
+ * Geeft null als er iets staat dat geen lesuur is.
+ */
+export function parsePeriods(raw: string, periods: string[]): number[] | null {
+  const text = raw.trim().toLowerCase();
+  const all = periods.map((_, i) => i);
+  if (!text || ["hele dag", "heel de dag", "volledige dag", "alle", "alles", "dag"].includes(text)) return all;
+  if (["voormiddag", "vm", "ochtend"].includes(text)) return all.slice(0, Math.ceil(periods.length / 2));
+  if (["namiddag", "nm", "middag"].includes(text)) return all.slice(Math.ceil(periods.length / 2));
+  const label = periods.findIndex((p) => p.trim().toLowerCase() === text);
+  if (label >= 0 && !/^\d+$/.test(text)) return [label];
+  // Excel maakt van "1-4" ongevraagd een datum (1 april). Die lezen we terug als lesuur 1 tot 4.
+  const asDate = text.match(/^(\d{2})\/(\d{2})\/\d{4}$/);
+  const source = asDate ? `${Number(asDate[1])}-${Number(asDate[2])}` : text;
+  const found = new Set<number>();
+  for (const part of source.split(/[,;+&]|\ben\b/)) {
+    const range = part.trim().match(/^(\d+)(?:\s*(?:-|–|tot|t\/m|tem)\s*(\d+))?$/);
+    if (!range) return null;
+    const from = Number(range[1]);
+    const to = Number(range[2] ?? range[1]);
+    if (from < 1 || to > periods.length || from > to) return null;
+    for (let n = from; n <= to; n++) found.add(n - 1);
+  }
+  return [...found];
+}
 
 /** Voegt de rijen toe aan de schoolgegevens. Bestaande namen worden hergebruikt, niet verdubbeld. */
 export function applyImport(
@@ -165,7 +234,7 @@ export function applyImport(
     rooms: [...data.rooms],
     lessons: [...data.lessons],
   };
-  const result: ImportResult = { data: next, added: 0, created: { leerkrachten: 0, klassen: 0 }, skipped: [] };
+  const result: ImportResult = { data: next, added: 0, created: { leerkrachten: 0, klassen: 0 }, skipped: [], warnings: [] };
   const teacherByName = new Map(next.teachers.map((t) => [normalize(t.name), t]));
   const classByName = new Map(next.classes.map((c) => [normalize(c.name), c]));
   const roomByName = new Map(next.rooms.map((r) => [normalize(r.name), r]));
@@ -193,49 +262,116 @@ export function applyImport(
 
   body.forEach((row, i) => {
     const skip = (reason: string) => result.skipped.push({ row: i + offset, reason });
+    const warn = (reason: string) => result.warnings.push({ row: i + offset, reason });
+    // Het eigen of vaste lokaal bij een leerkracht of klas: alleen als dat lokaal bestaat.
+    const homeRoom = (raw: string): string | null => {
+      if (!raw) return null;
+      const room = roomByName.get(normalize(raw));
+      if (!room) warn(`lokaal ${raw} bestaat niet, dus niet ingevuld`);
+      return room?.id ?? null;
+    };
 
     if (kind === "lesopdrachten") {
       const subject = get(row, "vak");
-      const teacher = get(row, "leerkracht");
-      const classNames = get(row, "klas")
-        .split(/[+,/&]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      // Meerdere leerkrachten met + of &; een komma kan bij de naam horen ("Peeters, An").
+      const teacherNames = splitNames(get(row, "leerkracht"), /[+&]/);
+      const classNames = splitNames(get(row, "klas"), /[+,/&]/);
       const hours = toInt(get(row, "uren"));
       if (!subject) return skip("geen vak");
-      if (!teacher) return skip("geen leerkracht");
+      if (subject.length > 80) return skip("de naam van het vak is langer dan 80 tekens");
+      if ([...teacherNames, ...classNames].some((n) => n.length > 80)) return skip("een naam is langer dan 80 tekens");
+      if (teacherNames.length === 0) return skip("geen leerkracht");
+      if (teacherNames.length > 6) return skip("meer dan 6 leerkrachten");
       if (classNames.length === 0) return skip("geen klas");
+      if (classNames.length > 20) return skip("meer dan 20 klassen");
       if (hours === null || hours > 40) return skip("aantal uren is geen getal tussen 1 en 40");
+
+      // Vaste lokalen: de kolom "Vast lokaal", of een lokaalnaam in de kolom "Soort lokaal".
+      const fixed: Room[] = [];
+      for (const roomName of splitNames(get(row, "vastlokaal"), /[+,/&]/)) {
+        const room = roomByName.get(normalize(roomName));
+        if (room) fixed.push(room);
+        else warn(`lokaal ${roomName} bestaat niet, dus niet als vast lokaal ingevuld`);
+      }
+      const typeCell = get(row, "lokaal");
+      // "Labo" blijft een soort lokaal, ook als er toevallig een lokaal zo heet.
+      const isType = normalize(typeCell).replace(/ /g, "") in roomTypeSynonyms || next.rooms.some((r) => r.type === normalize(typeCell));
+      const namedRoom = typeCell && !isType ? roomByName.get(normalize(typeCell)) : undefined;
+      if (namedRoom && fixed.length === 0) fixed.push(namedRoom);
+      const roomType = namedRoom ? namedRoom.type : typeCell || fixed.length === 0 ? normalizeRoomType(typeCell) : fixed[0].type;
+
       next.lessons.push({
         id: newId("les"),
         subject,
-        teacher_ids: [teacherFor(teacher).id],
+        teacher_ids: [...new Set(teacherNames.map((t) => teacherFor(t).id))],
         class_ids: [...new Set(classNames.map((c) => classFor(c).id))],
         hours,
-        room_type: normalizeRoomType(get(row, "lokaal")),
-        max_per_day: toInt(get(row, "max")),
-        double_periods: Math.min(toInt(get(row, "blokuren")) ?? 0, Math.floor(hours / 2)),
-        cluster: get(row, "cluster") || null,
+        room_type: roomType,
+        ...(fixed.length > 0 ? { room_ids: [...new Set(fixed.map((r) => r.id))] } : {}),
+        ...(upTo(get(row, "leerlingen"), 2000) !== null ? { size: upTo(get(row, "leerlingen"), 2000) } : {}),
+        max_per_day: upTo(get(row, "max"), 16),
+        double_periods: Math.min(toInt(get(row, "blokuren")) ?? 0, Math.floor(hours / 2), 20),
+        cluster: get(row, "cluster").slice(0, 40) || null,
       });
+      result.added++;
+      return;
+    }
+
+    if (kind === "beschikbaarheid") {
+      const teacherName = get(row, "leerkracht");
+      if (!teacherName) return skip("geen leerkracht");
+      const teacher = teacherByName.get(normalize(teacherName));
+      if (!teacher) return skip(`leerkracht ${teacherName} bestaat niet`);
+      const day = parseDay(get(row, "dag"), next.grid.days);
+      if (day === null) return skip(`dag "${get(row, "dag")}" staat niet in de dagindeling`);
+      const periods = parsePeriods(get(row, "lesuur"), next.grid.periods);
+      if (periods === null) return skip(`lesuur "${get(row, "lesuur")}" is geen lesuur tussen 1 en ${next.grid.periods.length}`);
+      const wish = /liever|wens|voorkeur|indien mogelijk/.test(normalize(get(row, "soort")));
+      const slots: Slot[] = periods
+        .map((period) => ({ day, period }))
+        .filter((slot) => !next.grid.closed.some((c) => sameSlot(c, slot)));
+      const updated = {
+        ...teacher,
+        unavailable: teacher.unavailable.filter((s) => !slots.some((slot) => sameSlot(s, slot))),
+        wishes: teacher.wishes.filter((w) => !slots.some((slot) => sameSlot(w.slot, slot))),
+      };
+      if (wish) updated.wishes.push(...slots.map((slot) => ({ slot, weight: 3 })));
+      else updated.unavailable.push(...slots);
+      next.teachers[next.teachers.findIndex((t) => t.id === teacher.id)] = updated;
+      teacherByName.set(normalize(teacherName), updated);
       result.added++;
       return;
     }
 
     const name = get(row, "naam");
     if (!name) return skip("geen naam");
+    if (name.length > 80) return skip("de naam is langer dan 80 tekens");
     if (kind === "leerkrachten") {
       if (teacherByName.has(normalize(name))) return skip(`${name} bestaat al`);
-      const t = { ...blankTeacher(name), max_periods_per_day: toInt(get(row, "max")) };
+      const days = upTo(get(row, "dagen"), 7);
+      const room = homeRoom(get(row, "lokaal"));
+      const t = {
+        ...blankTeacher(name),
+        max_periods_per_day: upTo(get(row, "max"), 16),
+        ...(days !== null ? { max_days_per_week: days } : {}),
+        ...(room ? { home_room_id: room } : {}),
+      };
       next.teachers.push(t);
       teacherByName.set(normalize(name), t);
     } else if (kind === "klassen") {
       if (classByName.has(normalize(name))) return skip(`${name} bestaat al`);
-      const c = blankClass(name, toInt(get(row, "aantal")) ?? 20);
+      const max = upTo(get(row, "max"), 16);
+      const room = homeRoom(get(row, "lokaal"));
+      const c = {
+        ...blankClass(name, upTo(get(row, "aantal"), 500) ?? 20),
+        ...(max !== null ? { max_periods_per_day: max } : {}),
+        ...(room ? { home_room_id: room } : {}),
+      };
       next.classes.push(c);
       classByName.set(normalize(name), c);
     } else {
       if (roomByName.has(normalize(name))) return skip(`${name} bestaat al`);
-      const r = blankRoom(name, normalizeRoomType(get(row, "soort")), toInt(get(row, "plaatsen")) ?? 30);
+      const r = blankRoom(name, normalizeRoomType(get(row, "soort")), upTo(get(row, "plaatsen"), 2000) ?? 30);
       next.rooms.push(r);
       roomByName.set(normalize(name), r);
     }

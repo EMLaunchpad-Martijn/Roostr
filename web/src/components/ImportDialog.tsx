@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { applyImport, guessMapping, importFields, parseTable, type ImportKind, type ImportResult, type Mapping } from "@/lib/import";
 import type { SchoolData } from "@/lib/school-schema";
+import { kindLabels } from "@/lib/workbook";
+import { fileKind, readWorkbook, WorkbookError, type WorkbookSheet } from "@/lib/xlsx-read";
 
 type Props = {
   kind: ImportKind;
@@ -16,16 +18,46 @@ const examples: Record<ImportKind, string> = {
   leerkrachten: "Naam\nMevr. Peeters\nDhr. Janssens",
   klassen: "Klas\tLeerlingen\n1A\t24\n1B\t22",
   lokalen: "Lokaal\tSoort\tPlaatsen\nA101\tKlas\t28\nLabo 1\tLabo\t24",
+  beschikbaarheid: "Leerkracht\tDag\tLesuur\tSoort\nMevr. Peeters\tWoensdag\thele dag\tNiet beschikbaar\nDhr. Janssens\tVrijdag\t7-8\tLiever niet",
 };
+
+const hints: Record<ImportKind, string> = {
+  lesopdrachten: "Leerkrachten en klassen die nog niet bestaan, maakt Roostr zelf aan. Meerdere klassen of leerkrachten in één cel scheid je met een plusteken.",
+  leerkrachten: "",
+  klassen: "",
+  lokalen: "",
+  beschikbaarheid:
+    "Eén rij per leerkracht en dag. Bij lesuur mag een nummer, een reeks zoals 1-4 of “hele dag”. Wat er al stond voor die lesuren wordt vervangen.",
+};
+
+type Book = { fileName: string; sheets: WorkbookSheet[]; index: number };
+
+/** Het tabblad waarvan de kopregel het best bij deze soort gegevens past. */
+function bestSheet(sheets: WorkbookSheet[], kind: ImportKind): number {
+  let best = 0;
+  let bestScore = -1;
+  sheets.forEach((sheet, i) => {
+    const { mapping, hasHeader } = guessMapping(sheet.rows, kind);
+    const score = hasHeader ? Object.values(mapping).filter((v) => v !== null).length : 0;
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  });
+  return best;
+}
 
 export function ImportDialog({ kind, data, onImport, onClose }: Props) {
   const fields = importFields[kind];
   const [text, setText] = useState("");
   const [override, setOverride] = useState<{ mapping?: Mapping; hasHeader?: boolean }>({});
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [book, setBook] = useState<Book | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const rows = useMemo(() => parseTable(text), [text]);
+  const rows = useMemo(() => (book ? book.sheets[book.index].rows : parseTable(text)), [book, text]);
   const guess = useMemo(() => guessMapping(rows, kind), [rows, kind]);
   const mapping = override.mapping ?? guess.mapping;
   const hasHeader = override.hasHeader ?? guess.hasHeader;
@@ -34,6 +66,27 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
   const missing = fields.filter((f) => f.required && mapping[f.key] === null);
 
   const columnName = (i: number) => (hasHeader && rows[0]?.[i] ? rows[0][i] : `Kolom ${i + 1}`);
+
+  async function openFile(file: File) {
+    setFileError(null);
+    setOverride({});
+    setReading(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      if (fileKind(new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength))) === "tekst") {
+        setBook(null);
+        setText(new TextDecoder().decode(buffer));
+      } else {
+        const sheets = await readWorkbook(buffer);
+        setBook({ fileName: file.name, sheets, index: bestSheet(sheets, kind) });
+      }
+    } catch (error) {
+      setBook(null);
+      setFileError(error instanceof WorkbookError ? error.message : "Roostr kon dit bestand niet openen.");
+    } finally {
+      setReading(false);
+    }
+  }
 
   function run() {
     const res = applyImport(data, kind, rows, mapping, hasHeader);
@@ -49,7 +102,7 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
     >
       <div className="flex max-h-full w-full max-w-3xl flex-col gap-4 overflow-y-auto rounded-xl bg-paper p-6 text-ink">
         <h2 id="import-title" className="text-xl font-semibold">
-          {kind.charAt(0).toUpperCase() + kind.slice(1)} importeren
+          {kindLabels[kind]} importeren
         </h2>
 
         {result ? (
@@ -59,6 +112,18 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
               {result.created.leerkrachten > 0 && `, ${result.created.leerkrachten} nieuwe leerkrachten`}
               {result.created.klassen > 0 && `, ${result.created.klassen} nieuwe klassen`}. Vergeet niet te bewaren.
             </p>
+            {result.warnings.length > 0 && (
+              <div className="text-sm">
+                <p className="font-medium">Niet alles kon worden ingevuld</p>
+                <ul className="mt-1 max-h-40 overflow-y-auto text-ink-soft">
+                  {result.warnings.map((w, i) => (
+                    <li key={i}>
+                      Rij {w.row}: {w.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {result.skipped.length > 0 && (
               <div className="text-sm">
                 <p className="font-medium">
@@ -80,39 +145,82 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
         ) : (
           <>
             <p className="text-sm leading-relaxed text-ink-soft">
-              Kopieer de cellen in Excel en plak ze hieronder, of kies een CSV-bestand. Een kopregel mag, maar hoeft
-              niet. {kind === "lesopdrachten" && "Leerkrachten en klassen die nog niet bestaan, maakt Roostr zelf aan."}
+              Kies een Excel-bestand (.xlsx) of een CSV-bestand, of kopieer de cellen in Excel en plak ze hieronder. Een
+              kopregel mag, maar hoeft niet. {hints[kind]}
             </p>
-            <textarea
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setOverride({});
-              }}
-              placeholder={examples[kind]}
-              rows={7}
-              aria-label="Geplakte gegevens"
-              className="rounded-lg border border-rule p-3 font-mono text-xs outline-none focus:border-ink"
-            />
+            {book ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-mist px-4 py-3 text-sm" data-workbook>
+                <span className="font-medium">{book.fileName}</span>
+                {book.sheets.length > 1 && (
+                  <label className="flex items-center gap-2">
+                    Tabblad
+                    <select
+                      value={book.index}
+                      onChange={(e) => {
+                        setBook({ ...book, index: Number(e.target.value) });
+                        setOverride({});
+                      }}
+                      className="rounded-md border border-rule bg-paper px-2 py-1"
+                    >
+                      {book.sheets.map((sheet, i) => (
+                        <option key={i} value={i}>
+                          {sheet.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBook(null);
+                    setOverride({});
+                  }}
+                  className="ml-auto font-medium underline underline-offset-2"
+                >
+                  Toch plakken
+                </button>
+              </div>
+            ) : (
+              <textarea
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setOverride({});
+                }}
+                placeholder={examples[kind]}
+                rows={7}
+                aria-label="Geplakte gegevens"
+                className="rounded-lg border border-rule p-3 font-mono text-xs outline-none focus:border-ink"
+              />
+            )}
             <div>
               <input
                 ref={fileInput}
                 type="file"
-                accept=".csv,.tsv,.txt,text/csv"
+                accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
-                aria-label="CSV-bestand"
-                onChange={async (e) => {
+                aria-label="Excel- of CSV-bestand"
+                onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) {
-                    setText(await file.text());
-                    setOverride({});
-                  }
+                  if (file) void openFile(file);
+                  e.target.value = "";
                 }}
               />
-              <button type="button" onClick={() => fileInput.current?.click()} className="text-sm font-medium underline underline-offset-2">
-                CSV-bestand kiezen
+              <button
+                type="button"
+                disabled={reading}
+                onClick={() => fileInput.current?.click()}
+                className="text-sm font-medium underline underline-offset-2 disabled:opacity-50"
+              >
+                {reading ? "Bestand lezen…" : book ? "Ander bestand kiezen" : "Excel- of CSV-bestand kiezen"}
               </button>
             </div>
+            {fileError && (
+              <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
+                {fileError}
+              </p>
+            )}
 
             {rows.length > 0 && (
               <>

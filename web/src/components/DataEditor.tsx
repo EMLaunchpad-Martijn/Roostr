@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useMemo, useState } from "react";
+import { downloadBlob } from "@/lib/export";
 import type { ImportKind } from "@/lib/import";
 import {
   availabilityOf,
@@ -21,8 +22,11 @@ import {
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
+import { schoolSheets } from "@/lib/workbook";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
 import { ImportDialog } from "./ImportDialog";
+import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
 
 /** Past de gegevens aan via een functie, zodat rijen stabiel blijven en niet onnodig hertekenen. */
@@ -54,6 +58,12 @@ const toOptional = (raw: string) => {
 export function DataEditor({ data, update, issues }: { data: SchoolData; update: Update; issues: Issue[] | null }) {
   const [section, setSection] = useState<Section>("lesopdrachten");
   const [importing, setImporting] = useState<ImportKind | null>(null);
+  const [workbookOpen, setWorkbookOpen] = useState(false);
+
+  function downloadData() {
+    const sheets = schoolSheets(data);
+    downloadBlob("roostr-gegevens.xlsx", new Blob([writeWorkbook(sheets)], { type: xlsxMime }));
+  }
   const counts: Record<Section, number | null> = {
     lesopdrachten: data.lessons.length,
     leerkrachten: data.teachers.length,
@@ -74,26 +84,41 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
         </ul>
       )}
 
-      <nav className="flex flex-wrap gap-1" aria-label="Soort gegevens">
-        {(Object.keys(sectionLabels) as Section[]).map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setSection(s)}
-            aria-current={section === s ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
-              section === s ? "bg-paper" : "text-ink-soft hover:bg-paper/60"
-            }`}
-          >
-            {sectionLabels[s]}
-            {counts[s] !== null && <span className="ml-1.5 text-xs font-normal text-ink-soft">{counts[s]}</span>}
-          </button>
-        ))}
-      </nav>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <nav className="mr-auto flex flex-wrap gap-1" aria-label="Soort gegevens">
+          {(Object.keys(sectionLabels) as Section[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSection(s)}
+              aria-current={section === s ? "page" : undefined}
+              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+                section === s ? "bg-paper" : "text-ink-soft hover:bg-paper/60"
+              }`}
+            >
+              {sectionLabels[s]}
+              {counts[s] !== null && <span className="ml-1.5 text-xs font-normal text-ink-soft">{counts[s]}</span>}
+            </button>
+          ))}
+  </nav>
+        <button type="button" onClick={() => setWorkbookOpen(true)} className="text-sm font-medium underline underline-offset-2">
+          Hele school inlezen uit Excel
+        </button>
+        <button type="button" onClick={downloadData} className="text-sm font-medium underline underline-offset-2">
+          Gegevens downloaden als Excel
+        </button>
+      </div>
 
       <section className="rounded-xl bg-paper p-5">
         {section === "lesopdrachten" && <Lessons data={data} update={update} onImport={() => setImporting("lesopdrachten")} />}
-        {section === "leerkrachten" && <Teachers data={data} update={update} onImport={() => setImporting("leerkrachten")} />}
+        {section === "leerkrachten" && (
+          <Teachers
+            data={data}
+            update={update}
+            onImport={() => setImporting("leerkrachten")}
+            onImportAvailability={() => setImporting("beschikbaarheid")}
+          />
+        )}
         {section === "klassen" && <Classes data={data} update={update} onImport={() => setImporting("klassen")} />}
         {section === "lokalen" && <Rooms data={data} update={update} onImport={() => setImporting("lokalen")} />}
         {section === "dagindeling" && <GridSettings data={data} update={update} />}
@@ -102,6 +127,7 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
       {importing && (
         <ImportDialog kind={importing} data={data} onImport={(next) => update(() => next)} onClose={() => setImporting(null)} />
       )}
+      {workbookOpen && <WorkbookDialog data={data} onImport={(next) => update(() => next)} onClose={() => setWorkbookOpen(false)} />}
     </div>
   );
 }
@@ -123,7 +149,7 @@ function Toolbar({ title, hint, onAdd, addLabel, onImport, children }: {
       {children}
       {onImport && (
         <button type="button" onClick={onImport} className="text-sm font-medium underline underline-offset-2">
-          Plakken uit Excel of CSV
+          Importeren uit Excel of CSV
         </button>
       )}
       {onAdd && (
@@ -376,7 +402,12 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
 
 /* ---------- Leerkrachten ---------- */
 
-function Teachers({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+function Teachers({ data, update, onImport, onImportAvailability }: {
+  data: SchoolData;
+  update: Update;
+  onImport: () => void;
+  onImportAvailability: () => void;
+}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = data.teachers.find((t) => t.id === openId);
   const hoursOf = useMemo(() => {
@@ -395,7 +426,13 @@ function Teachers({ data, update, onImport }: { data: SchoolData; update: Update
         onImport={onImport}
         onAdd={() => update((d) => ({ ...d, teachers: [...d.teachers, blankTeacher()] }))}
         addLabel="Leerkracht toevoegen"
-      />
+      >
+        {data.teachers.length > 0 && (
+          <button type="button" onClick={onImportAvailability} className="text-sm font-medium underline underline-offset-2">
+            Beschikbaarheid importeren
+          </button>
+        )}
+      </Toolbar>
       {data.teachers.length === 0 ? (
         <Empty>Nog geen leerkrachten.</Empty>
       ) : (

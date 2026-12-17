@@ -32,7 +32,7 @@ assert.equal(await page.getByRole("button", { name: "Rooster maken" }).count(), 
 
 // Lesopdrachten plakken uit Excel: leerkrachten en klassen komen er vanzelf bij.
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
-await page.getByRole("button", { name: "Plakken uit Excel of CSV" }).click();
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 const lessons = [
   "Vak\tDocent\tKlas\tUren\tLokaal\tCluster",
   "Wiskunde\tMevr. Peeters\t1A\t4\t\t",
@@ -51,7 +51,7 @@ await page.getByRole("button", { name: "Sluiten" }).click();
 
 // Lokalen via CSV-tekst met puntkomma's, zonder kopregel.
 await page.getByRole("button", { name: /^Lokalen/ }).click();
-await page.getByRole("button", { name: "Plakken uit Excel of CSV" }).click();
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 await page.getByLabel("Geplakte gegevens").fill("A101;klas;28\nA102;klas;28\nSporthal;turnzaal;60");
 await page.getByRole("button", { name: "3 rijen importeren" }).click();
 await page.getByText("3 lokalen toegevoegd").waitFor();

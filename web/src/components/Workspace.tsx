@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
-import { downloadText, fileSlug, rosterCsv } from "@/lib/export";
+import { downloadBlob, downloadText, fileSlug, rosterCsv } from "@/lib/export";
+import { rosterSheets } from "@/lib/workbook";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { checkAllMoves, checkMove, findConflicts, qualityReport, slotName, type Move } from "@/lib/schedule-check";
@@ -126,6 +128,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [changes, setChanges] = useState<number | null>(null);
   const [printScope, setPrintScope] = useState<PrintScope | null>(null);
   const printMenu = useRef<HTMLDetailsElement>(null);
+  const excelMenu = useRef<HTMLDetailsElement>(null);
   const [compareWith, setCompareWith] = useState<SavedSchedule | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
 
@@ -395,7 +398,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setPrintScope(scope);
   }
 
+  function exportExcel() {
+    excelMenu.current?.removeAttribute("open");
+    if (!placements) return;
+    const bytes = writeWorkbook(rosterSheets(school, placements));
+    downloadBlob(`${fileSlug(school.name)}-rooster.xlsx`, new Blob([bytes], { type: xlsxMime }));
+  }
+
   function exportCsv() {
+    excelMenu.current?.removeAttribute("open");
     if (placements) downloadText(`${fileSlug(school.name)}-rooster.csv`, rosterCsv(school, placements));
   }
 
@@ -787,9 +798,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                       </p>
                     </div>
                   </details>
-                  <button type="button" onClick={exportCsv} className="rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
-                    Naar Excel
-                  </button>
+                  <details ref={excelMenu} className="relative">
+                    <summary className="cursor-pointer list-none rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
+                      Naar Excel
+                    </summary>
+                    <div className="absolute right-0 z-10 mt-1 flex w-64 flex-col rounded-lg bg-paper p-1.5 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
+                      <PrintOption onClick={exportExcel}>Excel-werkmap (.xlsx)</PrintOption>
+                      <PrintOption onClick={exportCsv}>CSV-bestand</PrintOption>
+                      <p className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-soft">
+                        De werkmap heeft een lijst van alle lessen en een weekrooster per klas, leerkracht en lokaal.
+                      </p>
+                    </div>
+                  </details>
                   {entityId && (
                     <button
                       type="button"

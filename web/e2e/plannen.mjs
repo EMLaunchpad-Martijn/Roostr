@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { strFromU8, unzipSync } from "fflate";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -86,14 +87,24 @@ await shot("kwaliteit");
 await page.getByRole("region", { name: "Leerkrachten" }).getByRole("button", { name: "Mevr. Peeters" }).click();
 await page.getByRole("heading", { name: "Mevr. Peeters" }).waitFor();
 
-// Exporteren naar Excel (CSV).
+// Exporteren naar Excel: als CSV en als echte werkmap.
 const download = page.waitForEvent("download");
-await page.getByRole("button", { name: "Naar Excel" }).click();
+await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByRole("button", { name: "CSV-bestand" }).click();
 const file = await download;
 assert.match(file.suggestedFilename(), /^demoschool-.*-rooster\.csv$/);
 const csv = await readFile(await file.path(), "utf8");
 assert.ok(csv.startsWith("\uFEFFDag;Lesuur;Tijd;Vak;Klas;Leerkracht;Lokaal"));
 assert.ok(csv.split("\r\n").length > 100);
+const xlsxDownload = page.waitForEvent("download");
+await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByRole("button", { name: "Excel-werkmap (.xlsx)" }).click();
+const xlsx = await xlsxDownload;
+assert.match(xlsx.suggestedFilename(), /^demoschool-.*-rooster\.xlsx$/);
+const parts = unzipSync(new Uint8Array(await readFile(await xlsx.path())));
+const workbookXml = strFromU8(parts["xl/workbook.xml"]);
+for (const name of ["Alle lessen", "Per klas", "Per leerkracht", "Per lokaal"]) assert.ok(workbookXml.includes(`name="${name}"`), name);
+assert.ok(strFromU8(parts["xl/worksheets/sheet2.xml"]).includes("Wiskunde"), "weekrooster per klas bevat lessen");
 
 // Afdrukken: alle klassen, elk op een eigen blad.
 await page.evaluate(() => (window.print = () => {}));

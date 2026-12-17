@@ -1,0 +1,173 @@
+// End-to-end controle van Excel: een hele school inlezen uit één werkmap, gegevens
+// en rooster downloaden als .xlsx, en wat Roostr zelf schrijft weer inlezen.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/excel.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { strFromU8, unzipSync } from "fflate";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const fixture = new URL("../src/lib/fixtures/school.xlsx", import.meta.url).pathname;
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1 });
+const page = await context.newPage();
+const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+page.on("dialog", (d) => d.accept());
+
+const count = async (section) => {
+  const text = await page.getByRole("navigation", { name: "Soort gegevens" }).getByRole("button", { name: new RegExp(`^${section}`) }).innerText();
+  return Number(text.replace(/\D+/g, ""));
+};
+async function newSchool(name) {
+  await page.goto(`${base}/scholen`);
+  await page.getByLabel("Naam van de school").fill(name);
+  await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+  await page.getByRole("button", { name: "School aanmaken" }).click();
+  await page.waitForURL(/\/scholen\/[^/]+$/);
+  await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+}
+const save = async () => {
+  await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+};
+
+await page.goto(`${base}/login?mode=registreren`);
+await page.getByLabel("Naam").fill("Els Excel");
+await page.getByLabel("E-mailadres").fill(`els-excel-${stamp}@example.com`);
+await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
+await page.getByRole("button", { name: "Account maken" }).click();
+await page.waitForURL(/\/scholen$/);
+await newSchool("Middenschool Het Rekenblad");
+
+// 1. Een werkmap van de school: Roostr herkent de tabbladen en zegt wat het ermee doet.
+await page.getByRole("button", { name: "Hele school inlezen uit Excel" }).click();
+const dialog = page.getByRole("dialog");
+await dialog.getByLabel("Excel-werkmap").setInputFiles(fixture);
+const plan = dialog.locator("[data-workbook-plan]");
+await plan.waitFor();
+const planRows = await plan.locator("tbody tr").evaluateAll((rows) => rows.map((r) => [...r.cells].map((c) => c.innerText.trim())));
+assert.deepEqual(planRows, [
+  ["Lokalen", "Lokalen", "4"],
+  ["Klassen", "Klassen", "2"],
+  ["Personeel", "Leerkrachten", "3"],
+  ["Opdrachten 1ste graad", "Lesopdrachten", "6"],
+  ["Afwezigheden", "Beschikbaarheid", "4"],
+  ["Info", "Niet herkend, wordt overgeslagen", "2"],
+]);
+await shot("excel-1-herkend");
+await dialog.getByRole("button", { name: "19 rijen inlezen" }).click();
+const done = dialog.locator("[data-workbook-result]");
+await done.waitFor();
+assert.deepEqual((await done.innerText()).split("\n"), [
+  "Lokalen: 4 toegevoegd",
+  "Klassen: 2 toegevoegd",
+  "Leerkrachten: 3 toegevoegd",
+  "Lesopdrachten: 5 toegevoegd",
+  "Beschikbaarheid: 3 toegevoegd",
+]);
+await dialog.getByText("Opdrachten 1ste graad, rij 7: overgeslagen: aantal uren is geen getal tussen 1 en 40").waitFor();
+await dialog.getByText("Personeel, rij 4: lokaal Zolder bestaat niet, dus niet ingevuld").waitFor();
+await shot("excel-2-ingelezen");
+await dialog.getByRole("button", { name: "Sluiten" }).click();
+assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten"), await count("Klassen"), await count("Lokalen")], [5, 3, 2, 4]);
+
+// Wat er in de werkmap stond, staat nu in de schermen: eigen lokaal, deeltijds, beschikbaarheid.
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+const claes = page.locator("tbody tr", { has: page.locator('input[value="Claes"]') });
+await claes.getByRole("button", { name: "8 u niet" }).waitFor();
+await shot("excel-3-leerkrachten");
+await save();
+
+// 2. Hetzelfde bestand nog eens via "Importeren uit Excel of CSV": het juiste tabblad staat klaar.
+await page.getByRole("button", { name: /^Lokalen/ }).click();
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
+await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles(fixture);
+await dialog.locator("[data-workbook]").waitFor();
+assert.equal(await dialog.getByLabel("Tabblad").evaluate((el) => el.selectedOptions[0].text), "Lokalen");
+await shot("excel-4-tabblad");
+await dialog.getByRole("button", { name: "4 rijen importeren" }).click();
+await dialog.getByText("0 lokalen toegevoegd").waitFor();
+await dialog.getByText("Rij 2: A101 bestaat al").waitFor();
+await dialog.getByRole("button", { name: "Sluiten" }).click();
+
+// Een oud .xls-bestand krijgt een duidelijke melding in plaats van onzin in de tabel.
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
+await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles({
+  name: "oud.xls",
+  mimeType: "application/vnd.ms-excel",
+  buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]),
+});
+await dialog.getByText("Dit is een oud Excel-bestand (.xls)").waitFor();
+// En een CSV-bestand werkt nog zoals voorheen.
+await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles({
+  name: "lokalen.csv",
+  mimeType: "text/csv",
+  buffer: Buffer.from("\uFEFFLokaal;Soort;Plaatsen\r\nB201;klas;26\r\n", "utf8"),
+});
+await dialog.getByRole("button", { name: "1 rij importeren" }).click();
+await dialog.getByText("1 lokalen toegevoegd").waitFor();
+await dialog.getByRole("button", { name: "Sluiten" }).click();
+
+// 3. Beschikbaarheid plakken bij de leerkrachten.
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+await page.getByRole("button", { name: "Beschikbaarheid importeren" }).click();
+await dialog.getByLabel("Geplakte gegevens").fill("Leerkracht\tDag\tLesuur\tSoort\nWillems\tVrijdag\t7-8\tLiever niet\nPeeters\tDonderdag\t1\t");
+await dialog.getByRole("button", { name: "2 rijen importeren" }).click();
+await dialog.getByText("2 beschikbaarheid toegevoegd").waitFor();
+await dialog.getByRole("button", { name: "Sluiten" }).click();
+await save();
+
+// 4. Alles downloaden als Excel en in een nieuwe, lege school weer inlezen: niets gaat verloren.
+const dataDownload = page.waitForEvent("download");
+await page.getByRole("button", { name: "Gegevens downloaden als Excel" }).click();
+const dataFile = await (await dataDownload).path();
+const names = strFromU8(unzipSync(new Uint8Array(await readFile(dataFile)))["xl/workbook.xml"]);
+for (const name of ["Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid"]) assert.ok(names.includes(`name="${name}"`), name);
+
+await newSchool("Middenschool De Kopie");
+await page.getByRole("button", { name: "Hele school inlezen uit Excel" }).click();
+await dialog.getByLabel("Excel-werkmap").setInputFiles(dataFile);
+await plan.waitFor();
+assert.equal(await plan.getByText("Niet herkend").count(), 0);
+await dialog.getByRole("button", { name: /rijen inlezen$/ }).click();
+await done.waitFor();
+assert.equal(await dialog.getByText(/vraagt aandacht|vragen aandacht/).count(), 0, "geen overgeslagen rijen of waarschuwingen");
+await dialog.getByRole("button", { name: "Sluiten" }).click();
+assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten"), await count("Klassen"), await count("Lokalen")], [5, 3, 2, 5]);
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+await page.locator("tbody tr", { has: page.locator('input[value="Claes"]') }).getByRole("button", { name: "8 u niet" }).waitFor();
+await save();
+
+// 5. Het voorbeeldbestand downloaden.
+await page.getByRole("button", { name: "Hele school inlezen uit Excel" }).click();
+const exampleDownload = page.waitForEvent("download");
+await dialog.getByRole("button", { name: "Voorbeeldbestand downloaden" }).click();
+const example = await exampleDownload;
+assert.equal(example.suggestedFilename(), "roostr-voorbeeld.xlsx");
+await dialog.getByLabel("Excel-werkmap").setInputFiles(await example.path());
+await plan.waitFor();
+assert.equal(await plan.locator("tbody tr").count(), 5);
+await dialog.getByRole("button", { name: "Annuleren" }).click();
+
+// 6. Een rooster maken met de ingelezen gegevens en het downloaden als werkmap.
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 90_000 });
+const rosterDownload = page.waitForEvent("download");
+await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByRole("button", { name: "Excel-werkmap (.xlsx)" }).click();
+const roster = await rosterDownload;
+assert.equal(roster.suggestedFilename(), "middenschool-de-kopie-rooster.xlsx");
+const rosterParts = unzipSync(new Uint8Array(await readFile(await roster.path())));
+const perTeacher = strFromU8(rosterParts["xl/worksheets/sheet3.xml"]);
+assert.ok(perTeacher.includes("Claes") && perTeacher.includes("Natuurwetenschappen"));
+if (shots) await roster.saveAs(`${shots}/rooster.xlsx`);
+await shot("excel-5-rooster");
+
+await browser.close();
+console.log("Alle controles geslaagd.");

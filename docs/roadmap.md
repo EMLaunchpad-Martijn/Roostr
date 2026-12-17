@@ -10,8 +10,9 @@ pull request.
    Met een mailserver (SMTP) ingesteld: e-mailadres bevestigen, uitnodiging per mail en wachtwoord vergeten.
    Nog te doen voor een echte school: hosten in de EU en een mailserver kiezen.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
-   en CSV importeren met kolomherkenning; beschikbaarheid en wensen aanklikken; dagindeling per school.
-   Nog niet: een .xlsx-bestand rechtstreeks openen, en import uit Untis of aSc.
+   en Excel- of CSV-bestanden importeren met kolomherkenning; een hele school inlezen uit één Excel-werkmap en
+   alle gegevens weer downloaden als werkmap; beschikbaarheid en wensen aanklikken of inlezen; dagindeling per
+   school. Nog niet: oude .xls-bestanden, en import uit Untis of aSc.
 4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, opnieuw berekenen
    met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
    leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen
@@ -19,7 +20,7 @@ pull request.
    op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
-   lokaal, afdrukken (pdf) en export naar Excel.
+   lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).
 6. **AI-assistent (deels klaar).** Klaar: zijpaneel met Claude dat vragen over het rooster en de gegevens
    beantwoordt, uitlegt waarom een verplaatsing niet kan, en voorstellen klaarzet (beschikbaarheid, wensen, maxima,
    blokuren, een les verplaatsen of vastzetten) die de roostermaker toepast of negeert. Nog te doen: testen met

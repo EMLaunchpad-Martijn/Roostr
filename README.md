@@ -39,16 +39,22 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   ziet wat er gevraagd is naast wat nu geldt, en neemt het over of niet. Er verandert niets zonder die beslissing.
 
 - **Gegevens invoeren**: leerkrachten, klassen, lokalen en lesopdrachten bewerk je in tabellen. Je plakt ze uit
-  Excel of kiest een CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr", "Docent") en maakt bij een lijst
-  lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen klik je aan in een weekraster, en de
-  dagindeling (lesdagen, lesuren, uren zonder les) pas je per school aan.
+  Excel of kiest een Excel-bestand (.xlsx) of CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr",
+  "Docent") en maakt bij een lijst lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen
+  klik je aan in een weekraster of lees je in uit een lijst (leerkracht, dag, lesuur), en de dagindeling (lesdagen,
+  lesuren, uren zonder les) pas je per school aan.
+- **Hele school uit één Excel-werkmap**: kies één .xlsx-bestand met een tabblad per soort gegevens. Roostr herkent
+  aan de kopregel en de naam van elk tabblad wat erin staat, toont dat eerst, en leest dan lokalen, klassen,
+  leerkrachten, lesopdrachten en beschikbaarheid in de juiste volgorde in. Een voorbeeldbestand zit erbij. Alle
+  gegevens download je ook weer als werkmap, bijvoorbeeld als reservekopie of om in Excel verder te werken.
 - **Zelf plannen**: klik op een les en kies Verplaatsen, of versleep ze. Roostr kleurt elk lesuur (kan, kan maar
   minder goed, kan niet) en legt uit waarom iets niet kan. Staat er al een les van dezelfde klas of leerkracht, dan
   wisselen ze van plaats. Elke verplaatsing kan je ongedaan maken.
 - **Kwaliteit**: per leerkracht, klas en lokaal zie je lesuren, springuren, late starts, wensen en bezetting. Past
   een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
 - **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), het hele rooster naar
-  Excel (CSV), en het rooster van één klas, leerkracht of lokaal naar de agenda (iCal, wekelijks tot 30 juni).
+  Excel (een werkmap met alle lessen en een weekrooster per klas, leerkracht en lokaal, of een CSV-bestand), en
+  het rooster van één klas, leerkracht of lokaal naar de agenda (iCal, wekelijks tot 30 juni).
 - **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde. Het rooster op
   het scherm vergelijk je met een bewaarde versie: welk is beter en welke lessen staan anders.
 - **AI-assistent** (Claude): een zijpaneel waarin de roostermaker in gewone taal vragen stelt ("Wanneer is
@@ -94,6 +100,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
+| Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |
 | AI-assistent in de browser, tegen een nagebootste Claude API | `cd web && node e2e/assistent.mjs`; start de webapp daarvoor met `ANTHROPIC_BASE_URL=http://127.0.0.1:8790 ANTHROPIC_API_KEY=test` |

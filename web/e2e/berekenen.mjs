@@ -52,13 +52,13 @@ await page.waitForURL(/\/scholen\/[^/]+$/);
 const schoolId = page.url().split("/").pop();
 
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
-await page.getByRole("button", { name: "Plakken uit Excel of CSV" }).click();
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 await page.getByLabel("Geplakte gegevens").fill(rows.join("\n"));
 await page.getByRole("button", { name: `${rows.length - 1} rijen importeren` }).click();
 await page.getByText(/140 lesopdrachten toegevoegd/).waitFor();
 await page.getByRole("button", { name: "Sluiten" }).click();
 await page.getByRole("button", { name: /^Lokalen/ }).click();
-await page.getByRole("button", { name: "Plakken uit Excel of CSV" }).click();
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 await page.getByLabel("Geplakte gegevens").fill(roomRows.join("\n"));
 await page.getByRole("button", { name: `${roomRows.length} rijen importeren` }).click();
 await page.getByText(`${roomRows.length} lokalen toegevoegd`).waitFor();
