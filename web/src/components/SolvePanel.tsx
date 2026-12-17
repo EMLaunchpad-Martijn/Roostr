@@ -1,9 +1,11 @@
 "use client";
 
-import type { Issue, Solution } from "@/lib/types";
+import type { Issue, Score, Solution } from "@/lib/types";
 
 type Props = {
   solution: Solution | null;
+  // De score van wat nu getoond wordt (ook een geopende, bewaarde versie).
+  score: Score | null;
   checkIssues: Issue[] | null;
   error: string | null;
   pinCount: number;
@@ -19,31 +21,37 @@ const statusText: Record<Solution["status"], string> = {
   ongeldige_gegevens: "De gegevens kloppen niet",
 };
 
-export function SolvePanel({ solution, checkIssues, error, pinCount, onClearPins, hasPlacements }: Props) {
+export function SolvePanel({ solution, score, checkIssues, error, pinCount, onClearPins, hasPlacements }: Props) {
   const ok = solution && (solution.status === "optimaal" || solution.status === "goed");
 
   return (
-    <aside className="flex flex-col gap-5 lg:col-span-2 xl:col-span-1" aria-live="polite">
+    <aside className="flex flex-col gap-5" aria-live="polite">
       {error && (
         <div role="alert" className="rounded-lg bg-alarm-bg px-4 py-3 text-sm leading-relaxed text-alarm">
           {error}
         </div>
       )}
 
-      {solution ? (
+      {solution || score ? (
         <div className="rounded-xl bg-paper p-5">
-          <p className={`text-base font-semibold ${ok ? "text-good" : "text-alarm"}`}>{statusText[solution.status]}</p>
-          {solution.score && (
+          {solution ? (
+            <p className={`text-base font-semibold ${ok ? "text-good" : "text-alarm"}`}>{statusText[solution.status]}</p>
+          ) : (
+            <p className="text-base font-semibold">Kwaliteit van dit rooster</p>
+          )}
+          {score && (
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              <Metric label="Springuren klassen" value={solution.score.class_gaps} />
-              <Metric label="Klas begint later" value={solution.score.class_late_starts} />
-              <Metric label="Springuren leerkrachten" value={solution.score.teacher_gaps} />
-              <Metric label="Wensen niet gehaald" value={solution.score.wishes_broken} />
-              <Metric label="Vak 2× op een dag" value={solution.score.spread} />
+              <Metric label="Springuren klassen" value={score.class_gaps} />
+              <Metric label="Klas begint later" value={score.class_late_starts} />
+              <Metric label="Springuren leerkrachten" value={score.teacher_gaps} />
+              <Metric label="Wensen niet gehaald" value={score.wishes_broken} />
+              <Metric label="Vak 2× op een dag" value={score.spread} />
             </dl>
           )}
-          {solution.issues.length > 0 && <IssueList issues={solution.issues} />}
-          <p className="mt-4 text-xs text-ink-soft">Berekend in {solution.wall_time_s.toFixed(1)} s</p>
+          {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} />}
+          {solution && (
+            <p className="mt-4 text-xs text-ink-soft">Berekend in {solution.wall_time_s.toFixed(1)} s</p>
+          )}
         </div>
       ) : (
         <div className="rounded-xl bg-paper p-5 text-sm leading-relaxed">

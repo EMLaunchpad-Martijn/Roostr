@@ -1,0 +1,57 @@
+import Image from "next/image";
+import Link from "next/link";
+import { signOut } from "@/app/scholen/actions";
+
+type Props = {
+  userName?: string;
+  school?: { id: string; name: string };
+  active?: "rooster" | "team";
+  children?: React.ReactNode;
+};
+
+export function TopBar({ userName, school, active, children }: Props) {
+  return (
+    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3">
+      <Link href={userName ? "/scholen" : "/"} className="flex items-center gap-2.5" aria-label="Roostr, naar je scholen">
+        <Image src="/roostr-mark.png" alt="" width={36} height={31} className="h-7 w-auto" />
+        <Image src="/roostr-wordmark.png" alt="Roostr" width={100} height={22} className="h-5 w-auto" />
+      </Link>
+      {school && (
+        <>
+          <span className="text-sm font-medium">{school.name}</span>
+          <nav className="flex gap-1 text-sm" aria-label="School">
+            <NavLink href={`/scholen/${school.id}`} current={active === "rooster"}>
+              Rooster
+            </NavLink>
+            <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>
+              Team
+            </NavLink>
+          </nav>
+        </>
+      )}
+      <div className="ml-auto flex items-center gap-4">
+        {children}
+        {userName && (
+          <form action={signOut} className="flex items-center gap-3 text-sm">
+            <span className="text-ink-soft">{userName}</span>
+            <button type="submit" className="font-medium underline underline-offset-2">
+              Afmelden
+            </button>
+          </form>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function NavLink({ href, current, children }: { href: string; current: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={`rounded-md px-3 py-1.5 font-medium ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
+    >
+      {children}
+    </Link>
+  );
+}

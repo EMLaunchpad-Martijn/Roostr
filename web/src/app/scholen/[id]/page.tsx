@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { inArray } from "drizzle-orm";
+import { db } from "@/db";
+import { user } from "@/db/schema";
+import { TopBar } from "@/components/TopBar";
+import { Workspace } from "@/components/Workspace";
+import { can } from "@/lib/permissions";
+import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { getMembership, requireSession } from "@/lib/server/session";
+
+export const metadata: Metadata = { title: "Rooster · Roostr" };
+
+export default function SchoolPage({ params }: PageProps<"/scholen/[id]">) {
+  return (
+    <Suspense fallback={<div className="h-14 border-b border-rule bg-paper" />}>
+      <School params={params} />
+    </Suspense>
+  );
+}
+
+async function School({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const session = await requireSession(`/scholen/${id}`);
+  const membership = await getMembership(id, session.user.id);
+  // Wie geen lid is, krijgt dezelfde 404 als bij een school die niet bestaat.
+  if (!membership || !can(membership.role, "rooster", "lezen")) notFound();
+
+  const stored = await getSchoolData(id);
+  if (!stored) notFound();
+
+  const canGenerate = can(membership.role, "rooster", "berekenen");
+  const canPublish = can(membership.role, "rooster", "publiceren");
+  const all = await listSchedules(id);
+  // Leerkrachten zien alleen het gepubliceerde rooster, geen concepten.
+  const visible = canGenerate || canPublish ? all : all.filter((s) => s.status === "gepubliceerd");
+
+  const creatorIds = [...new Set(visible.map((s) => s.createdBy).filter((v): v is string => !!v))];
+  const creators = creatorIds.length
+    ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, creatorIds))
+    : [];
+  const creatorName = new Map(creators.map((c) => [c.id, c.name]));
+
+  return (
+    <Workspace
+      school={{ name: membership.schoolName, ...stored.data }}
+      topBar={<TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="rooster" />}
+      saved={{
+        organizationId: id,
+        dataVersion: stored.version,
+        canGenerate,
+        canPublish,
+        schedules: visible.map((s) => ({
+          id: s.id,
+          name: s.name,
+          status: s.status,
+          createdAt: s.createdAt.toISOString(),
+          createdBy: s.createdBy ? (creatorName.get(s.createdBy) ?? null) : null,
+          dataVersion: s.dataVersion,
+          placements: s.placements,
+          pins: s.pins,
+          score: s.score ?? null,
+        })),
+      }}
+    />
+  );
+}

@@ -2,29 +2,61 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Issue, Pin, Placement, Problem, School, Solution } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { deleteSchedule, publishSchedule, saveSchedule } from "@/app/scholen/actions";
+import type { Issue, Pin, Placement, Problem, School, Score, Solution } from "@/lib/types";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { SolvePanel } from "./SolvePanel";
 import { DataView } from "./DataView";
+import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 
 type Tab = "rooster" | "gegevens";
 
 const viewLabels: Record<ViewKind, string> = { klas: "Klassen", leerkracht: "Leerkrachten", lokaal: "Lokalen" };
 
-export function Workspace({ school }: { school: School }) {
+/** Extra gegevens als de werkruimte bij een echte (bewaarde) school hoort. */
+export type SavedContext = {
+  organizationId: string;
+  dataVersion: number;
+  canGenerate: boolean;
+  canPublish: boolean;
+  schedules: SavedSchedule[];
+};
+
+type Props = {
+  school: School;
+  saved?: SavedContext;
+  // De bovenbalk van de app (met gebruiker en schoolmenu). Zonder: de demobalk.
+  topBar?: React.ReactNode;
+};
+
+const toPin = (p: Placement): Pin => ({ lesson_id: p.lesson_id, slot: { day: p.day, period: p.period }, room_id: p.room_id });
+
+export function Workspace({ school, saved, topBar }: Props) {
+  const router = useRouter();
+  const canGenerate = saved ? saved.canGenerate : true;
+
+  // Bij het openen van een bewaarde school: de gepubliceerde versie, anders de nieuwste.
+  const initial = saved ? (saved.schedules.find((s) => s.status === "gepubliceerd") ?? saved.schedules[0]) : undefined;
+
   const [tab, setTab] = useState<Tab>("rooster");
   const [view, setView] = useState<ViewKind>("klas");
   const [entityId, setEntityId] = useState(school.classes[0]?.id ?? "");
-  const [placements, setPlacements] = useState<Placement[] | null>(null);
+  const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
+  const [score, setScore] = useState<Score | null>(initial?.score ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
-  const [pins, setPins] = useState<Map<string, Pin>>(new Map());
+  const [pins, setPins] = useState<Map<string, Pin>>(
+    () => new Map((initial?.pins ?? []).map((p) => [pinKey({ lesson_id: p.lesson_id, ...p.slot }), p])),
+  );
+  const [currentId, setCurrentId] = useState<string | null>(initial?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [checkIssues, setCheckIssues] = useState<Issue[] | null>(null);
   const [generation, setGeneration] = useState(0);
   const [animate, setAnimate] = useState(false);
+  const [saving, startSaving] = useTransition();
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const entities = useMemo(() => {
@@ -48,18 +80,19 @@ export function Workspace({ school }: { school: School }) {
     }, 0);
   };
 
-  const problem = (withPins: boolean): Problem => ({
+  const problem = (): Problem => ({
     grid: school.grid,
     teachers: school.teachers,
     classes: school.classes,
     rooms: school.rooms,
     lessons: school.lessons,
-    pins: withPins ? [...pins.values()] : [],
+    pins: [...pins.values()],
     time_limit_s: 20,
   });
 
   // Bij het openen: de gegevens laten controleren (snel, zonder te puzzelen).
   useEffect(() => {
+    if (!canGenerate) return;
     let cancelled = false;
     fetch("/api/check", {
       method: "POST",
@@ -76,7 +109,14 @@ export function Workspace({ school }: { school: School }) {
     return () => {
       cancelled = true;
     };
-  }, [school]);
+  }, [school, canGenerate]);
+
+  function showLessons(next: Placement[]) {
+    setPlacements(next);
+    setGeneration((g) => g + 1);
+    setAnimate(true);
+    setTimeout(() => setAnimate(false), 600);
+  }
 
   async function generate() {
     setBusy(true);
@@ -88,7 +128,7 @@ export function Workspace({ school }: { school: School }) {
       const res = await fetch("/api/solve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(problem(true)),
+        body: JSON.stringify(problem()),
       });
       const body = await res.json();
       if (!res.ok) {
@@ -98,16 +138,15 @@ export function Workspace({ school }: { school: School }) {
       const result = body as Solution;
       setSolution(result);
       if (result.placements.length > 0) {
-        setPlacements(result.placements);
-        setGeneration((g) => g + 1);
-        setAnimate(true);
-        setTimeout(() => setAnimate(false), 600);
+        showLessons(result.placements);
+        setScore(result.score);
+        setCurrentId(null); // nieuw, nog niet bewaard
         // Vastgezette lessen krijgen hun (mogelijk nieuwe) lokaal mee.
         setPins((current) => {
           const next = new Map<string, Pin>();
           for (const p of result.placements) {
             const k = pinKey(p);
-            if (current.has(k)) next.set(k, { lesson_id: p.lesson_id, slot: { day: p.day, period: p.period }, room_id: p.room_id });
+            if (current.has(k)) next.set(k, toPin(p));
           }
           return next;
         });
@@ -125,23 +164,69 @@ export function Workspace({ school }: { school: School }) {
       const next = new Map(current);
       const k = pinKey(p);
       if (next.has(k)) next.delete(k);
-      else next.set(k, { lesson_id: p.lesson_id, slot: { day: p.day, period: p.period }, room_id: p.room_id });
+      else next.set(k, toPin(p));
       return next;
+    });
+  }
+
+  function openSchedule(s: SavedSchedule) {
+    showLessons(s.placements);
+    setScore(s.score);
+    setSolution(null);
+    setCurrentId(s.id);
+    setPins(new Map(s.pins.map((p) => [pinKey({ lesson_id: p.lesson_id, ...p.slot }), p])));
+  }
+
+  function save(name: string) {
+    if (!saved || !placements) return;
+    startSaving(async () => {
+      const result = await saveSchedule({
+        organizationId: saved.organizationId,
+        name,
+        placements,
+        pins: [...pins.values()],
+        score,
+        dataVersion: saved.dataVersion,
+      });
+      if (!result.ok) setError(result.error);
+      else {
+        setCurrentId(result.id ?? null);
+        router.refresh();
+      }
+    });
+  }
+
+  function publish(id: string) {
+    if (!saved) return;
+    startSaving(async () => {
+      const result = await publishSchedule(saved.organizationId, id);
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
+  }
+
+  function remove(id: string) {
+    if (!saved) return;
+    startSaving(async () => {
+      const result = await deleteSchedule(saved.organizationId, id);
+      if (!result.ok) setError(result.error);
+      else {
+        if (currentId === id) setCurrentId(null);
+        router.refresh();
+      }
     });
   }
 
   const pinnedKeys = useMemo(() => new Set(pins.keys()), [pins]);
   const entityName = entities.find((e) => e.id === entityId)?.name ?? "";
+  const isEmpty = school.lessons.length === 0;
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-rule bg-paper px-6 py-3">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="Roostr, naar de startpagina">
-          <Image src="/roostr-mark.png" alt="" width={36} height={31} className="h-7 w-auto" />
-          <Image src="/roostr-wordmark.png" alt="Roostr" width={100} height={22} className="h-5 w-auto" />
-        </Link>
-        <span className="text-sm text-ink-soft">{school.name}</span>
-        <nav className="flex gap-1 rounded-lg bg-mist p-1" aria-label="Onderdelen">
+      {topBar ?? <DemoBar schoolName={school.name} />}
+
+      <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
+        <nav className="flex gap-1 rounded-lg bg-paper p-1" aria-label="Onderdelen">
           {(["rooster", "gegevens"] as Tab[]).map((t) => (
             <button
               key={t}
@@ -149,22 +234,24 @@ export function Workspace({ school }: { school: School }) {
               onClick={() => setTab(t)}
               aria-current={tab === t ? "page" : undefined}
               className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-                tab === t ? "bg-paper shadow-[0_1px_0_var(--color-rule)]" : "text-ink-soft hover:text-ink"
+                tab === t ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
               }`}
             >
               {t === "rooster" ? "Rooster" : "Gegevens"}
             </button>
           ))}
         </nav>
-        <button
-          type="button"
-          onClick={generate}
-          disabled={busy}
-          className="ml-auto rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-ink-deep disabled:cursor-wait disabled:opacity-80"
-        >
-          {busy ? `Bezig met puzzelen… ${elapsed}s` : placements ? "Opnieuw berekenen" : "Rooster maken"}
-        </button>
-      </header>
+        {canGenerate && !isEmpty && (
+          <button
+            type="button"
+            onClick={generate}
+            disabled={busy}
+            className="ml-auto rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-ink-deep disabled:cursor-wait disabled:opacity-80"
+          >
+            {busy ? `Bezig met puzzelen… ${elapsed}s` : placements ? "Opnieuw berekenen" : "Rooster maken"}
+          </button>
+        )}
+      </div>
 
       {tab === "rooster" ? (
         <div className="grid flex-1 grid-cols-1 gap-6 p-6 lg:grid-cols-[13rem_1fr] xl:grid-cols-[13rem_1fr_18rem]">
@@ -178,9 +265,8 @@ export function Workspace({ school }: { school: School }) {
                   aria-selected={view === v}
                   onClick={() => {
                     setView(v);
-                    setEntityId(
-                      v === "klas" ? school.classes[0].id : v === "leerkracht" ? school.teachers[0].id : school.rooms[0].id,
-                    );
+                    const list = v === "klas" ? school.classes : v === "leerkracht" ? school.teachers : school.rooms;
+                    setEntityId(list[0]?.id ?? "");
                   }}
                   className={`rounded-md px-3 py-1.5 text-left text-sm font-semibold ${
                     view === v ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper"
@@ -210,7 +296,7 @@ export function Workspace({ school }: { school: School }) {
           </aside>
 
           <section className="min-w-0 rounded-xl bg-paper p-5" aria-label={`Rooster van ${entityName}`}>
-            <h1 className="mb-5 text-2xl font-semibold tracking-tight">{entityName}</h1>
+            <h1 className="mb-5 text-2xl font-semibold tracking-tight">{entityName || school.name}</h1>
             <div className="relative">
               <TimetableGrid
                 school={school}
@@ -218,32 +304,80 @@ export function Workspace({ school }: { school: School }) {
                 entityId={entityId}
                 placements={placements}
                 pinned={pinnedKeys}
-                onTogglePin={togglePin}
+                onTogglePin={canGenerate ? togglePin : undefined}
                 generation={generation}
                 animate={animate}
               />
               {!placements && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <p className="max-w-xs rounded-lg bg-paper/95 px-5 py-4 text-center text-sm leading-relaxed shadow-[0_0_0_1px_var(--color-rule)]">
-                    Nog geen rooster. Klik op <strong>Rooster maken</strong> en Roostr plaatst alle lesopdrachten.
+                    {isEmpty ? (
+                      <>Deze school heeft nog geen lesopdrachten. Gegevens invoeren komt in de volgende versie.</>
+                    ) : canGenerate ? (
+                      <>
+                        Nog geen rooster. Klik op <strong>Rooster maken</strong> en Roostr plaatst alle lesopdrachten.
+                      </>
+                    ) : (
+                      <>Er is nog geen gepubliceerd rooster. De roostermaker werkt eraan.</>
+                    )}
                   </p>
                 </div>
               )}
             </div>
           </section>
 
-          <SolvePanel
-            solution={solution}
-            checkIssues={checkIssues}
-            error={error}
-            pinCount={pins.size}
-            onClearPins={() => setPins(new Map())}
-            hasPlacements={placements !== null}
-          />
+          <div className="flex flex-col gap-5 lg:col-span-2 xl:col-span-1">
+            {saved && (
+              <VersionsPanel
+                schedules={saved.schedules}
+                currentId={currentId}
+                dataVersion={saved.dataVersion}
+                hasUnsaved={placements !== null && currentId === null}
+                canGenerate={saved.canGenerate}
+                canPublish={saved.canPublish}
+                pending={saving}
+                onOpen={openSchedule}
+                onSave={save}
+                onPublish={publish}
+                onDelete={remove}
+              />
+            )}
+            {canGenerate && (
+              <SolvePanel
+                solution={solution}
+                score={score}
+                checkIssues={checkIssues}
+                error={error}
+                pinCount={pins.size}
+                onClearPins={() => setPins(new Map())}
+                hasPlacements={placements !== null}
+              />
+            )}
+            {!canGenerate && error && (
+              <div role="alert" className="rounded-lg bg-alarm-bg px-4 py-3 text-sm text-alarm">
+                {error}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <DataView school={school} issues={checkIssues} />
       )}
     </div>
+  );
+}
+
+function DemoBar({ schoolName }: { schoolName: string }) {
+  return (
+    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3">
+      <Link href="/" className="flex items-center gap-2.5" aria-label="Roostr, naar de startpagina">
+        <Image src="/roostr-mark.png" alt="" width={36} height={31} className="h-7 w-auto" />
+        <Image src="/roostr-wordmark.png" alt="Roostr" width={100} height={22} className="h-5 w-auto" />
+      </Link>
+      <span className="text-sm text-ink-soft">{schoolName}</span>
+      <Link href="/login?mode=registreren" className="ml-auto text-sm font-medium underline underline-offset-2">
+        Maak een account om je eigen school te roosteren
+      </Link>
+    </header>
   );
 }

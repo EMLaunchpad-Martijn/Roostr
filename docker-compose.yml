@@ -1,5 +1,21 @@
 # Alles samen lokaal starten: docker compose up --build
+# Alleen de database (voor npm run dev): docker compose up db
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: roostr
+      POSTGRES_PASSWORD: roostr
+      POSTGRES_DB: roostr
+    ports:
+      - "5432:5432"
+    volumes:
+      - roostr-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roostr"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
   solver:
     build: ./solver
     ports:
@@ -8,7 +24,17 @@ services:
     build: ./web
     environment:
       SOLVER_URL: http://solver:8000
+      DATABASE_URL: postgres://roostr:roostr@db:5432/roostr
+      BETTER_AUTH_URL: http://localhost:3000
+      # Alleen voor lokaal gebruik. Zet in productie een eigen geheim (openssl rand -base64 32).
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-lokaal-ontwikkelgeheim-niet-voor-productie}
     ports:
       - "3000:3000"
     depends_on:
-      - solver
+      db:
+        condition: service_healthy
+      solver:
+        condition: service_started
+
+volumes:
+  roostr-db:

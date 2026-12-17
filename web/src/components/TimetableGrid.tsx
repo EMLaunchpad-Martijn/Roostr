@@ -11,7 +11,8 @@ type Props = {
   entityId: string;
   placements: Placement[] | null;
   pinned: Set<string>;
-  onTogglePin: (p: Placement) => void;
+  // Zonder deze functie is het rooster alleen-lezen.
+  onTogglePin?: (p: Placement) => void;
   // Een nieuwe sleutel na elke berekening laat de lessen één keer opkomen.
   generation: number;
   // Alleen direct na een berekening komen de lessen animerend op.
@@ -95,7 +96,7 @@ export function TimetableGrid({ school, view, entityId, placements, pinned, onTo
                       classes={classes}
                       room={rooms.get(p.room_id)}
                       pinned={pinned.has(pinKey(p))}
-                      onTogglePin={() => onTogglePin(p)}
+                      onTogglePin={onTogglePin ? () => onTogglePin(p) : undefined}
                       stacked={here.length > 1}
                       animate={animate}
                     />
@@ -169,7 +170,7 @@ function LessonBlock({
   classes: Map<string, SchoolClass>;
   room: Room | undefined;
   pinned: boolean;
-  onTogglePin: () => void;
+  onTogglePin?: () => void;
   stacked: boolean;
   animate: boolean;
 }) {
@@ -184,17 +185,12 @@ function LessonBlock({
         ? [classNames, roomName]
         : [classNames, teacherNames];
 
-  return (
-    <button
-      type="button"
-      onClick={onTogglePin}
-      aria-pressed={pinned}
-      title={pinned ? "Vastgezet. Klik om los te maken." : "Klik om deze les vast te zetten."}
-      className={`${animate ? "lesson-in " : ""}relative flex min-w-0 flex-1 flex-col items-start rounded-md border-l-4 text-left transition-[filter] hover:brightness-[0.97] ${
-        stacked ? "px-2 py-1" : "px-2.5 py-2"
-      }`}
-      style={{ background: tone.bg, borderColor: tone.edge }}
-    >
+  const className = `${animate ? "lesson-in " : ""}relative flex min-w-0 flex-1 flex-col items-start rounded-md border-l-4 text-left ${
+    stacked ? "px-2 py-1" : "px-2.5 py-2"
+  }`;
+  const style = { background: tone.bg, borderColor: tone.edge };
+  const content = (
+    <>
       <span className={`font-semibold break-words hyphens-auto ${stacked ? "text-xs" : "text-sm"}`} style={{ color: tone.edge }}>
         {lesson.subject}
       </span>
@@ -206,6 +202,27 @@ function LessonBlock({
           <PinIcon />
         </span>
       )}
+    </>
+  );
+
+  if (!onTogglePin) {
+    return (
+      <div data-lesson className={className} style={style}>
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      data-lesson
+      onClick={onTogglePin}
+      aria-pressed={pinned}
+      title={pinned ? "Vastgezet. Klik om los te maken." : "Klik om deze les vast te zetten."}
+      className={`${className} transition-[filter] hover:brightness-[0.97]`}
+      style={style}
+    >
+      {content}
     </button>
   );
 }

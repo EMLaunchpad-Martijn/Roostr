@@ -3,8 +3,8 @@
 Roostr is een webtool waarmee een schoolteam samen het volledige lessenrooster maakt: de computer puzzelt, de AI legt
 uit en de mensen beslissen. We beginnen bij het Vlaamse secundair onderwijs.
 
-Dit is de eerste bouwsteen: een rekendienst die een echt rooster puzzelt, en een webapp waarin je het resultaat per
-klas, leerkracht en lokaal bekijkt.
+Er staat nu een rekendienst die een echt rooster puzzelt, en een webapp met accounts waarin een schoolteam roosters
+berekent, bewaart, publiceert en per klas, leerkracht en lokaal bekijkt.
 
 ## Wat er nu al werkt
 
@@ -14,36 +14,70 @@ klas, leerkracht en lokaal bekijkt.
   - Zachte regels met strafpunten: geen springuren voor klassen, klassen beginnen het 1ste uur, weinig springuren
     voor leerkrachten, een vak liefst niet twee keer op een dag, wensen van leerkrachten.
   - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan, ook welke regels samen botsen.
-- **Webapp** (`web/`): Next.js-app in de Roostr-huisstijl met een demoschool (1ste graad, 4 klassen). Je maakt met één
-  klik een rooster, bekijkt het per klas, leerkracht of lokaal, zet lessen vast en laat de rest opnieuw berekenen.
+- **Accounts en scholen** (`web/`): aanmelden met e-mail en wachtwoord (Microsoft en Google zodra de sleutels
+  ingesteld zijn). Elke school is een werkruimte waarin je collega's uitnodigt met een rol:
+
+  | Rol | Mag |
+  | --- | --- |
+  | Beheerder | Alles, ook rollen toekennen en leden verwijderen |
+  | Roostermaker | Roosters berekenen, bewaren en publiceren; collega's uitnodigen |
+  | Directie | Alle versies bekijken en een rooster publiceren |
+  | Leerkracht | Alleen het gepubliceerde rooster bekijken |
+
+- **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde.
+- **Demoschool** op `/demo` (1ste graad, 4 klassen), zonder account te bekijken.
 
 ## Lokaal starten
 
-Je hebt Python 3.11+ en Node.js 22 nodig.
+Je hebt Python 3.11+, Node.js 22 en PostgreSQL 16 nodig (of Docker voor de database).
 
 ```bash
-# 1. Rekendienst
+# 1. Database
+docker compose up -d db
+
+# 2. Rekendienst
 cd solver
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 uvicorn roostr_solver.api:app --reload      # http://localhost:8000
 
-# 2. Webapp (in een tweede terminal)
+# 3. Webapp (in een tweede terminal)
 cd web
+cp .env.example .env.local                  # vul BETTER_AUTH_SECRET in: openssl rand -base64 32
 npm install
+npm run db:migrate                          # maakt de tabellen aan
 npm run dev                                 # http://localhost:3000
 ```
 
 Of alles samen met Docker: `docker compose up --build`.
 
-Tests: `cd solver && pytest`. De webapp controleer je met `npm run lint` en `npm run build`.
+### Tests
+
+| Wat | Commando |
+| --- | --- |
+| Solver | `cd solver && pytest` |
+| Rechten per rol | `cd web && npm test` |
+| Lint en build | `cd web && npm run lint && npm run build` |
+| Hele flow in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
+
+### Database wijzigen
+
+Pas `web/src/db/schema.ts` aan, draai `npm run db:generate` (maakt een SQL-migratie in `web/drizzle/`) en daarna
+`npm run db:migrate`. `web/src/db/auth-schema.ts` wordt gemaakt door Better Auth
+(`npx @better-auth/cli generate`) en pas je niet met de hand aan.
+
+### Inloggen met Microsoft of Google
+
+Maak een app-registratie bij Microsoft Entra of Google Cloud met als redirect-URL
+`<jouw adres>/api/auth/callback/microsoft` of `/api/auth/callback/google`, en zet de sleutels in `.env.local`
+(zie `.env.example`). Zonder sleutels blijven de knoppen verborgen.
 
 ## Mappen
 
 | Map | Inhoud |
 | --- | --- |
 | `solver/` | Python-rekendienst (FastAPI + OR-Tools): `/solve`, `/check`, `/health` |
-| `web/` | Next.js-webapp; `src/data/demo-school.json` is de demoschool |
+| `web/` | Next.js-webapp met accounts (Better Auth) en database (Drizzle + PostgreSQL); `src/data/demo-school.json` is de demoschool |
 | `docs/` | Aannames en de planning van de volgende stappen |
 
 ## Volgende stappen

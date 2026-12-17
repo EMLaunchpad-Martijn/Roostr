@@ -15,7 +15,12 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Gewichten zachte regels | Springuur klas 10, klas begint later 8, springuur leerkracht 3, vak 2× op een dag 2, wens 1 × gewicht | `weights` |
 | Rekentijd | Max. 20 seconden per berekening | `time_limit_s` |
 | Taal | Alles in het Nederlands (Vlaams), ook foutmeldingen van de solver | – |
-| Privacy | Demoschool met verzonnen namen; nog geen echte persoonsgegevens | – |
+| Privacy | Demoschool met verzonnen namen. Accounts bewaren naam en e-mailadres; e-mailadressen worden nog niet bevestigd, dus nog niet geschikt voor een echte school | roadmap |
+| Accounts | Better Auth met e-mail en wachtwoord; Microsoft en Google staan klaar maar vragen sleutels | `web/.env.example` |
+| Rollen | Beheerder, roostermaker, directie en leerkracht; de maker van een school is beheerder | `web/src/lib/permissions.ts` |
+| Uitnodigen | Roostr verstuurt nog geen e-mails; je kopieert de uitnodigingslink zelf | roadmap |
+| Zichtbaarheid | Leerkrachten zien alleen het gepubliceerde rooster, geen concepten | `web/src/app/scholen/[id]/page.tsx` |
+| Opslag | De gegevens van een school staan als één document in PostgreSQL; aparte tabellen komen bij het bewerken | `web/src/db/schema.ts` |
 | Techniek | Next.js + TypeScript voor de webapp, Python + OR-Tools CP-SAT voor de solver, volgens de brainstorm | – |
 
 ## Nog na te vragen bij de testschool

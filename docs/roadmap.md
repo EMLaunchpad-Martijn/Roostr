@@ -3,11 +3,12 @@
 Doel van de MVP: één school maakt haar volledige jaarrooster met Roostr. We bouwen in stappen, elk als een eigen
 pull request.
 
-1. **Basis (deze stap).** Solver met harde en zachte regels, uitleg bij problemen, webapp met demoschool,
+1. **Basis (klaar).** Solver met harde en zachte regels, uitleg bij problemen, webapp met demoschool,
    roosterweergaven en lessen vastzetten.
-2. **Accounts en database.** Inloggen met e-mail, Microsoft of Google; een werkruimte per school; gegevens in
-   PostgreSQL (Supabase, EU-regio) in plaats van een JSON-bestand; collega's uitnodigen met rollen
-   (beheerder, roostermaker, directie, leerkracht).
+2. **Accounts en database (klaar).** Inloggen met e-mail, Microsoft of Google; een werkruimte per school; gegevens
+   en roosterversies in PostgreSQL; collega's uitnodigen met rollen (beheerder, roostermaker, directie, leerkracht).
+   Nog te doen voor een echte school: e-mails versturen (uitnodiging, e-mailadres bevestigen, wachtwoord vergeten)
+   en hosten in de EU.
 3. **Gegevens invoeren.** Tabellen in spreadsheetstijl voor leerkrachten, klassen, lokalen en lesopdrachten;
    plakken uit Excel; importwizard voor CSV/Excel; beschikbaarheid aanklikken in het rooster.
 4. **Solver uitbreiden.** Blokuren, A/B-weken, max. lesuren per dag voor klassen, verplaatsingstijd tussen campussen,

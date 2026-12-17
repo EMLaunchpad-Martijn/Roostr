@@ -2,7 +2,15 @@
 
 const SOLVER_URL = process.env.SOLVER_URL ?? "http://localhost:8000";
 
+// Bovengrens voor de rekentijd, zodat één verzoek de rekendienst niet lang kan bezetten.
+const MAX_TIME_LIMIT_S = 30;
+
 export async function forwardToSolver(path: "/solve" | "/check", body: unknown): Promise<Response> {
+  if (body && typeof body === "object") {
+    const b = body as { time_limit_s?: unknown };
+    const asked = typeof b.time_limit_s === "number" ? b.time_limit_s : 20;
+    b.time_limit_s = Math.min(Math.max(asked, 1), MAX_TIME_LIMIT_S);
+  }
   try {
     const res = await fetch(`${SOLVER_URL}${path}`, {
       method: "POST",

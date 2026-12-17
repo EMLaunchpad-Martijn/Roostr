@@ -15,12 +15,14 @@ export default function Home() {
         </p>
         <div className="mt-10 flex flex-wrap items-center gap-4">
           <Link
-            href="/demo"
+            href="/scholen"
             className="rounded-lg bg-ink px-6 py-3 text-base font-medium text-paper transition-colors hover:bg-ink-deep"
           >
-            Open de demoschool
+            Aanmelden
           </Link>
-          <span className="text-sm text-ink-soft">4 klassen, 12 leerkrachten, 10 lokalen</span>
+          <Link href="/demo" className="text-base font-medium underline underline-offset-4">
+            Bekijk eerst de demoschool
+          </Link>
         </div>
       </div>
     </main>
