@@ -573,6 +573,51 @@ def test_large_school_is_solved_in_stages(monkeypatch):
     assert again.score.model_dump() == solution.score.model_dump()
 
 
+def test_searching_in_neighbourhoods_improves_a_first_timetable():
+    """Zoeken in buurten: vanaf het eerste rooster dat past wordt het beter, het blijft
+    aan alle regels voldoen, en clusters blijven samen."""
+    import time
+
+    from ortools.sat.python import cp_model
+
+    from roostr_solver.sample import make_school
+    from roostr_solver.solve import Progress, _build, _improve_times
+
+    problem = make_school(8, time_limit_s=10)
+    # Twee keuzevakken die tegelijk moeten staan, uit twee klassen.
+    a, b = (next(lesson for lesson in problem.lessons if lesson.id == lid) for lid in ("engels-k0", "geschiedenis-k1"))
+    a.cluster = b.cluster = "keuze"
+    assert a.class_ids != b.class_ids and a.hours == b.hours and not set(a.teacher_ids) & set(b.teacher_ids)
+    times = _build(problem, rooms_too=False)
+    first = cp_model.CpSolver()
+    first.parameters.stop_after_first_solution = True
+    first.parameters.num_workers = 8
+    assert first.Solve(times.model) in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+    start = list(first.ResponseProto().solution)
+    before = round(first.ObjectiveValue())
+
+    progress = Progress()
+    values = _improve_times(problem, times, start, before, time.monotonic() + 6, progress)
+    assert progress.best_penalty is not None and progress.best_penalty < before
+    assert progress.solutions >= 1
+
+    # Het resultaat past in het model. Nageteld heeft het hoogstens de gemelde strafpunten:
+    # in een ronde die op tijd stopt, staan de hulpvariabelen soms hoger dan nodig.
+    check = times.model.Clone()
+    for v in times.x.values():
+        check.Add(check.GetIntVarFromProtoIndex(v.Index()) == values[v.Index()])
+    solver = cp_model.CpSolver()
+    assert solver.Solve(check) == cp_model.OPTIMAL
+    assert round(solver.ObjectiveValue()) <= progress.best_penalty < before
+    slots = lambda lesson: {slot for (lid, slot), v in times.x.items() if lid == lesson.id and values[v.Index()]}
+    assert slots(a) == slots(b) and len(slots(a)) == a.hours
+
+    # Wie al gestopt is, krijgt het rooster terug zoals het was.
+    stopped = Progress()
+    stopped.stop()
+    assert _improve_times(problem, times, start, before, time.monotonic() + 6, stopped) == start
+
+
 def test_staged_result_without_final_step_has_correct_score(monkeypatch):
     """Stopt de gebruiker na de eerste stap, dan komt de score uit tijdstippen en lokalen samen."""
     from roostr_solver.solve import Progress

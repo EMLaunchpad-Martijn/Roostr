@@ -19,7 +19,8 @@ pull request.
 4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, opnieuw berekenen
    met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
    leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen
-   in stappen voor grote scholen, en A- en B-weken (een lesopdracht staat elke week, of alleen in week A of
+   in stappen voor grote scholen (eerst de tijdstippen, verbeterd door telkens een paar klassen opnieuw te
+   puzzelen, dan de lokalen), en A- en B-weken (een lesopdracht staat elke week, of alleen in week A of
    week B; een A-les en een B-les delen een lesuur; vakantieweken tellen mee of niet, naar keuze van de school),
    en campussen (een lokaal ligt op een campus, een klas heeft er een; niemand wisselt van campus tussen twee
    lesuren na elkaar, en verplaatsingen van leerkrachten kosten strafpunten).

@@ -7,7 +7,9 @@ Werkwijze:
    en zachte regels als strafpunten (springuren, spreiding, wensen).
 3. Oplossen binnen de tijdslimiet. Een grote school gaat in stappen: eerst alleen
    de tijdstippen (een veel kleiner model), dan de lokalen bij die tijdstippen,
-   en daarna met dat rooster als startpunt alles samen verder verbeteren.
+   en daarna met dat rooster als startpunt alles samen verder verbeteren. De
+   tijdstippen worden verbeterd door te zoeken in buurten: telkens een paar
+   klassen losmaken en opnieuw puzzelen terwijl de rest blijft staan.
 4. Als er geen rooster bestaat: het model opnieuw bouwen met "schakelaars" op
    de regels die een roostermaker kan versoepelen, en CP-SAT vragen welke
    kleine set daarvan samen botst. Die set wordt in gewone taal teruggegeven.
@@ -15,6 +17,7 @@ Werkwijze:
 
 from __future__ import annotations
 
+import random
 import threading
 import time
 from collections import defaultdict
@@ -73,11 +76,13 @@ class _Watcher(cp_model.CpSolverSolutionCallback):
         self._progress = progress
 
     def on_solution_callback(self) -> None:
-        self._progress.solutions += 1
-        # Zoekers melden soms een slechter rooster dan het beste tot nu toe: dat tellen we niet.
+        # Zoekers melden soms een slechter rooster dan het beste tot nu toe, en bij het zoeken
+        # in buurten komt het beste rooster elke ronde eerst zelf terug: dat tellen we niet.
         penalty = int(self.ObjectiveValue())
         best = self._progress.best_penalty
-        self._progress.best_penalty = penalty if best is None else min(best, penalty)
+        if best is None or penalty < best:
+            self._progress.solutions += 1
+            self._progress.best_penalty = penalty
         if self._progress.stopped:
             self.StopSearch()
 
@@ -690,6 +695,96 @@ def _assign_rooms(
     return {(lid, s): r for (lid, s, r), v in y.items() if solver.Value(v)}
 
 
+# Zoeken in buurten: zoveel seconden per ronde, en na zoveel rondes zonder winst een grotere buurt.
+ROUND_S = 2.0
+STALE_ROUNDS = 6
+MAX_FREE_CLASSES = 6
+
+
+def _improve_times(
+    problem: Problem, times: _Built, values: list[int], penalty: int, deadline: float, progress: Progress | None
+) -> list[int]:
+    """Verbetert een rooster (de waarde van elke variabele van het model met alleen
+    tijdstippen) door te zoeken in buurten: een paar klassen losmaken, al de rest laten
+    staan, en dat stuk opnieuw puzzelen. Zo'n klein stuk is in een paar seconden zo goed
+    als opgelost, waar het hele model voor een grote school minuten nodig heeft.
+
+    De buurten wisselen af: een paar willekeurige klassen, en de klassen van een
+    leerkracht met veel springuren. Lessen in een cluster komen samen los."""
+    lessons = {lesson.id: lesson for lesson in problem.lessons}
+    of_lesson: dict[str, list[tuple[SlotKey, int]]] = defaultdict(list)
+    for (lid, slot), v in times.x.items():
+        of_lesson[lid].append((slot, v.Index()))
+    by_class: dict[str, set[str]] = defaultdict(set)
+    by_teacher: dict[str, set[str]] = defaultdict(set)
+    by_cluster: dict[str, set[str]] = defaultdict(set)
+    for lesson in problem.lessons:
+        for c in lesson.class_ids:
+            by_class[c].add(lesson.id)
+        for t in lesson.teacher_ids:
+            by_teacher[t].add(lesson.id)
+        if lesson.cluster:
+            by_cluster[lesson.cluster].add(lesson.id)
+    class_ids, teacher_ids = sorted(by_class), sorted(by_teacher)
+    if len(class_ids) < 3:
+        return values
+    all_x = [index for entries in of_lesson.values() for _, index in entries]
+    n_vars = len(times.model.Proto().variables)
+    # Een vaste volgorde van buurten: dezelfde school geeft dezelfde reeks.
+    rng = random.Random(len(problem.lessons))
+
+    def gaps_per_teacher() -> dict[str, int]:
+        taught: dict[tuple[str, int], set[int]] = defaultdict(set)
+        for lid, entries in of_lesson.items():
+            for (day, period), index in entries:
+                if values[index]:
+                    for t in lessons[lid].teacher_ids:
+                        taught[(t, day)].add(period)
+        gaps: dict[str, int] = defaultdict(int)
+        for (t, _), periods in taught.items():
+            gaps[t] += max(periods) - min(periods) + 1 - len(periods)
+        return gaps
+
+    size, stale, rounds = 3, 0, 0
+    while time.monotonic() < deadline - 0.3 and not (progress is not None and progress.stopped):
+        rounds += 1
+        free: set[str] = set()
+        if rounds % 2:
+            chosen = rng.sample(class_ids, min(len(class_ids) - 1, rng.randint(2, size)))
+        else:
+            gaps = gaps_per_teacher()
+            teacher = rng.choices(teacher_ids, weights=[gaps[t] + 0.2 for t in teacher_ids])[0]
+            theirs = sorted({c for lid in by_teacher[teacher] for c in lessons[lid].class_ids})
+            chosen = rng.sample(theirs, min(len(theirs), size + 1))
+            # Heeft de leerkracht meer klassen dan er loskomen, dan kunnen de lessen in de
+            # andere klassen toch naar een vrij uur van die klas.
+            free |= by_teacher[teacher]
+        free |= {lid for c in chosen for lid in by_class[c]}
+        free |= {other for lid in list(free) if lessons[lid].cluster for other in by_cluster[lessons[lid].cluster]}
+        loose = {index for lid in free for _, index in of_lesson[lid]}
+
+        model = times.model.Clone()
+        proto = model.Proto()
+        for index in all_x:
+            if index not in loose:
+                domain = proto.variables[index].domain
+                domain[0] = domain[1] = values[index]
+        model.ClearHints()
+        proto.solution_hint.vars.extend(range(n_vars))
+        proto.solution_hint.values.extend(values)
+        solver = _new_solver(min(ROUND_S, deadline - time.monotonic()))
+        status = _run(solver, model, progress)
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) and round(solver.ObjectiveValue()) < penalty:
+            penalty = round(solver.ObjectiveValue())
+            values = list(solver.ResponseProto().solution)
+            stale = 0
+        else:
+            stale += 1
+            if stale % STALE_ROUNDS == 0:
+                size = min(size + 1, MAX_FREE_CLASSES)
+    return values
+
+
 def _is_large(problem: Problem) -> bool:
     slots = len(open_slots(problem))
     return sum(len(suitable_rooms(problem, lesson)) for lesson in problem.lessons) * slots > STAGED_FROM
@@ -722,13 +817,18 @@ def solve(problem: Problem, progress: Progress | None = None) -> Solution:
     if _is_large(problem):
         times = _build(problem, rooms_too=False)
         solver = _new_solver(limit * TIMES_SHARE)
+        # Het eerste rooster dat past volstaat hier: verbeteren gaat sneller in buurten.
+        solver.parameters.stop_after_first_solution = True
         status = _run(solver, times.model, progress)
         if status == cp_model.INFEASIBLE:
             # Zonder lokalen al onmogelijk, dus met lokalen zeker.
             return done(Status.INFEASIBLE, issues=_explain_infeasible(problem, max(1.0, left())))
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            placed = [key for key, v in times.x.items() if solver.Value(v)]
-            blocks = {key for key, v in times.blocks.items() if solver.Value(v)}
+            values = list(solver.ResponseProto().solution)
+            if status == cp_model.FEASIBLE:
+                values = _improve_times(problem, times, values, round(solver.ObjectiveValue()), start + limit * TIMES_SHARE, progress)
+            placed = [key for key, v in times.x.items() if values[v.Index()]]
+            blocks = {key for key, v in times.blocks.items() if values[v.Index()]}
             # De lokalen mogen even duren, ook als de rekentijd bijna om is: zonder
             # lokalen is er geen rooster om terug te geven.
             rooms = _assign_rooms(problem, placed, blocks, max(10.0, min(30.0, left())))
