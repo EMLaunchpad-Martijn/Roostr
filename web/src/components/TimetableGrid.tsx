@@ -50,8 +50,11 @@ export function TimetableGrid({
   animate,
   compact,
 }: Props) {
-  const rowHeight = compact ? "min-h-[3.25rem]" : "min-h-16";
   const { grid } = school;
+  // Op papier heeft elke rij een vaste hoogte, zodat een blad altijd op één pagina past,
+  // ook met veel lesuren of met keuzevakken die tegelijk staan.
+  const rowHeight = compact ? "overflow-hidden" : "min-h-16";
+  const rowStyle = compact ? { height: `${Math.min(4.25, 34 / grid.periods.length)}rem` } : undefined;
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
   const teachers = new Map(school.teachers.map((t) => [t.id, t]));
   const classes = new Map(school.classes.map((c) => [c.id, c]));
@@ -103,7 +106,7 @@ export function TimetableGrid({
             {grid.days.map((_, day) => {
               const k = `${day}-${period}`;
               if (closed.has(k)) {
-                return <div key={k} role="gridcell" aria-label="Geen les" className={`closed-slot ${rowHeight} rounded-md`} />;
+                return <div key={k} role="gridcell" aria-label="Geen les" className={`closed-slot ${rowHeight} rounded-md`} style={rowStyle} />;
               }
               const here = bySlot.get(k) ?? [];
               const check = targets?.get(k);
@@ -114,9 +117,10 @@ export function TimetableGrid({
                   role="gridcell"
                   data-slot={k}
                   data-target={check?.kind}
-                  className={`flex ${rowHeight} flex-col gap-px rounded-md ${unavailable.has(k) ? "closed-slot" : "bg-paper"} ${
-                    check ? `${targetStyle[check.kind]} cursor-pointer` : ""
-                  }`}
+                  className={`flex ${rowHeight} ${compact ? "flex-row" : "flex-col"} gap-px rounded-md ${
+                    unavailable.has(k) ? "closed-slot" : "bg-paper"
+                  } ${check ? `${targetStyle[check.kind]} cursor-pointer` : ""}`}
+                  style={rowStyle}
                   onClick={check && onTarget ? () => onTarget(slot) : undefined}
                   onMouseEnter={check && onHoverTarget ? () => onHoverTarget(slot) : undefined}
                   onDragOver={
@@ -155,6 +159,7 @@ export function TimetableGrid({
                       onSelect={onSelect && !check ? (dragging) => onSelect(p, dragging) : undefined}
                       interactive={!!onSelect}
                       stacked={here.length > 1}
+                      compact={!!compact}
                       animate={animate}
                     />
                   ))}
@@ -220,6 +225,7 @@ function LessonBlock({
   onSelect,
   interactive,
   stacked,
+  compact,
   animate,
 }: {
   lesson: Lesson;
@@ -233,6 +239,8 @@ function LessonBlock({
   onSelect?: (dragging: boolean) => void;
   interactive: boolean;
   stacked: boolean;
+  // Op papier: elke regel op één lijn, afgekapt als ze te lang is.
+  compact: boolean;
   animate: boolean;
 }) {
   const tone = subjectTone(lesson.subject);
@@ -247,15 +255,18 @@ function LessonBlock({
         : [classNames, teacherNames];
 
   const className = `${animate ? "lesson-in " : ""}relative flex min-w-0 flex-1 flex-col items-start rounded-md border-l-4 text-left ${
-    stacked ? "px-2 py-1" : "px-2.5 py-2"
+    compact ? "justify-center overflow-hidden px-2 py-0.5" : stacked ? "px-2 py-1" : "px-2.5 py-2"
   }`;
+  const wrap = compact ? "w-full truncate" : "break-words hyphens-auto";
   const style = { background: tone.bg, borderColor: tone.edge };
   const content = (
     <>
-      <span className={`font-semibold break-words hyphens-auto ${stacked ? "text-xs" : "text-sm"}`} style={{ color: tone.edge }}>
+      <span className={`font-semibold ${wrap} ${stacked ? "text-xs" : "text-sm"}`} style={{ color: tone.edge }}>
         {lesson.subject}
       </span>
-      <span className={`break-words hyphens-auto text-ink-soft ${stacked ? "text-[0.7rem]" : "text-xs"} leading-snug`}>
+      <span
+        className={`${compact && stacked ? "line-clamp-2 w-full break-words" : wrap} text-ink-soft ${stacked ? "text-[0.7rem]" : "text-xs"} leading-snug`}
+      >
         {details.join(" · ")}
       </span>
       {pinned && (

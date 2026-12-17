@@ -62,8 +62,10 @@ await muziek.hover();
 await page.mouse.down();
 const cell = page.locator(`[role=gridcell][data-slot="${to}"]`);
 await cell.hover();
-await cell.hover();
 await page.locator("[data-target]").first().waitFor();
+// Een echte muis blijft bewegen: pas na het kleuren van de lesuren weet de browser dat loslaten hier mag.
+await cell.hover({ position: { x: 12, y: 12 } });
+await cell.hover();
 await shot("slepen");
 await page.mouse.up();
 assert.deepEqual(await where("Muziek"), [to], "slepen verplaatst de les");
@@ -103,6 +105,18 @@ await page.emulateMedia({ media: "print" });
 const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, path: shots ? `${shots}/klassen.pdf` : undefined });
 const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 assert.equal(pages, 4, `pdf telt ${pages} pagina's`);
+
+// Ook de bladen van alle leerkrachten en lokalen passen elk op één pagina.
+for (const [label, count] of [["Alle leerkrachten", 12], ["Alle lokalen", 10]]) {
+  await page.emulateMedia({ media: "screen" });
+  await page.getByText("Afdrukken", { exact: true }).click();
+  await page.getByRole("button", { name: label }).click();
+  await page.waitForFunction((n) => document.querySelectorAll("[data-print-sheets] .print-page").length === n, count);
+  await page.emulateMedia({ media: "print" });
+  const sheets = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  const n = (sheets.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  assert.equal(n, count, `${label}: ${n} pagina's voor ${count} bladen`);
+}
 
 await browser.close();
 console.log("Alle controles geslaagd.");
