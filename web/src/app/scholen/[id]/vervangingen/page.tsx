@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getDutyPlan } from "@/lib/server/duties";
+import { mailEnabled } from "@/lib/server/mail";
 import { getSubstitutionDay, upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink } from "@/lib/server/teachers";
 import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
@@ -74,6 +75,7 @@ async function Substitutions({
           initial={day}
           dutyPlan={plan}
           canEdit={can(membership.role, "rooster", "publiceren")}
+          mailEnabled={mailEnabled()}
           myTeacherId={myTeacherId}
           mine={mine}
         />

@@ -473,3 +473,44 @@ export function dutySubstituteCandidates(
 export function relevantDutySubstitutions(affected: AffectedDuty[], decided: DutySubstitution[] = []): DutySubstitution[] {
   return decided.filter((d) => affected.some((a) => a.post.id === d.postId && a.after === d.after));
 }
+
+/**
+ * Wat elke vervanger op deze dag overneemt, als korte zinnen voor een mail: per leerkracht een
+ * sleutel (om te weten wat nieuw is) en een tekst.
+ */
+export function substituteItems(
+  data: SchoolData,
+  placements: Placement[],
+  date: string,
+  day: SubstitutionDay,
+  plan: DutyPlan | null,
+): Map<string, { key: string; text: string }[]> {
+  const out = new Map<string, { key: string; text: string }[]>();
+  const add = (id: string, key: string, text: string) => out.set(id, [...(out.get(id) ?? []), { key, text }]);
+  const className = (ids: string[]) => ids.map((c) => data.classes.find((x) => x.id === c)?.name ?? "?").join(", ");
+  const roomName = (id: string) => data.rooms.find((r) => r.id === id)?.name ?? "";
+  const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+  const note = (text: string) => (text ? ` (${text})` : "");
+  const affected = affectedLessons(data, placements, date, day.absences);
+  for (const s of relevantSubstitutions(affected, day.substitutions)) {
+    if (!s.substituteId || s.kind === "vervalt") continue;
+    const a = affected.find((x) => x.lesson.id === s.lessonId && x.period === s.period)!;
+    const when = `${ord(s.period + 1)} lesuur (${data.grid.periods[s.period] ?? ""})`;
+    const what = `${a.lesson.subject} ${className(a.lesson.class_ids)}${roomName(a.roomId) ? ` in ${roomName(a.roomId)}` : ""}`;
+    add(s.substituteId, `les:${s.lessonId}@${s.period}:${s.kind}`, `${when}: ${s.kind === "opvang" ? `opvang van ${what}` : what}${note(s.note)}`);
+  }
+  if (plan) {
+    const duties = affectedDuties(data, plan, date, day.absences);
+    for (const d of relevantDutySubstitutions(duties, day.duties)) {
+      if (!d.substituteId) continue;
+      const post = plan.posts.find((p) => p.id === d.postId)?.name ?? "";
+      add(d.substituteId, `toezicht:${d.postId}@${d.after}`, `${breakName(data.grid, d.after)}: toezicht op ${post}`);
+    }
+  }
+  return out;
+}
+
+/** Wie er sinds de vorige versie van de dag iets nieuws overneemt. */
+export function newSubstitutes(before: Map<string, { key: string }[]>, after: Map<string, { key: string }[]>): string[] {
+  return [...after].filter(([id, items]) => items.some((i) => !(before.get(id) ?? []).some((b) => b.key === i.key))).map(([id]) => id);
+}

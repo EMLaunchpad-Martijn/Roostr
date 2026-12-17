@@ -179,3 +179,20 @@ export function approvalDecisionMail(input: {
     footer: `Je krijgt deze mail omdat je goedkeuring vroeg voor een rooster van ${input.schoolName}.`,
   });
 }
+
+/** Aan wie een les of toezicht overneemt: wat, wanneer en waar. */
+export function substitutionMail(input: { name?: string | null; schoolName: string; dateText: string; items: string[]; url: string }): Mail {
+  return layout({
+    subject: `Vervanging op ${input.dateText}`,
+    greeting: hello(input.name),
+    lines: [
+      input.items.length === 1
+        ? `Op ${input.dateText} neem je dit over in ${input.schoolName}:`
+        : `Op ${input.dateText} neem je deze ${input.items.length} dingen over in ${input.schoolName}:`,
+      ...input.items.map((item) => `- ${item}`),
+    ],
+    button: "Vervangingen bekijken",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat de roostermaker van ${input.schoolName} je als vervanger koos.`,
+  });
+}

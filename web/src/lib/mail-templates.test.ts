@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { invitationMail, resetPasswordMail, verificationMail, wishDecisionMail } from "./mail-templates";
+import { invitationMail, resetPasswordMail, substitutionMail, verificationMail, wishDecisionMail } from "./mail-templates";
 
 test("uitnodiging noemt de school, de collega en de rol", () => {
   const mail = invitationMail({ schoolName: "Sint-Jozefscollege", inviterName: "Ria Roostermaker", roleLabel: "Leerkracht", url: "https://roostr.example/uitnodiging/abc" });
@@ -80,4 +80,13 @@ test("elke mail begint met het logo, opgehaald bij de site van de link", () => {
   assert.ok(!mail.text.includes("roostr-logo"));
   const invite = invitationMail({ schoolName: "X", inviterName: "Y", roleLabel: "Directie", url: "http://localhost:3001/uitnodiging/1" });
   assert.match(invite.html, /src="http:\/\/localhost:3001\/roostr-logo\.png"/);
+});
+
+test("een vervanger leest wat, wanneer en waar", () => {
+  const one = substitutionMail({ name: "Tom", schoolName: "BuSO", dateText: "vrijdag 18 december 2026", items: ["3de lesuur (10.20): Wiskunde 1A in A101"], url: "https://x.example/v" });
+  assert.equal(one.subject, "Vervanging op vrijdag 18 december 2026");
+  assert.match(one.text, /Op vrijdag 18 december 2026 neem je dit over in BuSO:\n- 3de lesuur \(10\.20\): Wiskunde 1A in A101/);
+  const two = substitutionMail({ schoolName: "BuSO", dateText: "maandag", items: ["a", "<b>"], url: "https://x.example/v" });
+  assert.match(two.text, /neem je deze 2 dingen over/);
+  assert.ok(two.html.includes("- &lt;b&gt;"));
 });

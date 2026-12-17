@@ -154,6 +154,39 @@ assert.equal(published.subject, "Het nieuwe rooster van Sint-Jozefscollege staat
 assert.equal(mailbox.linkIn(published, `${base}/scholen/`), schoolUrl);
 assert.ok(!mailbox.mails.some((m) => m.to.includes(ria.email) && m.subject === published.subject), "wie publiceert krijgt zelf geen mail");
 
+// Ria regelt een vervanging en kiest Tom (Dhr. Janssens) als vervanger: hij krijgt een mail met wat, wanneer en waar.
+await page.goto(`${schoolUrl}/vervangingen`);
+const planner = page.locator("[data-substitutions]");
+let chosen = false;
+for (let i = 0; i < 6 && !chosen; i++) {
+  const date = await planner.getAttribute("data-date");
+  await page.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Peeters" });
+  await page.locator('[data-absent="Mevr. Peeters"]').waitFor();
+  const rows = page.locator("[data-affected]");
+  for (let r = 0; r < (await rows.count()) && !chosen; r++) {
+    await rows.nth(r).getByLabel(/^Wat gebeurt er met /).selectOption("vervanger");
+    const option = rows.nth(r).locator("[data-substitute] option", { hasText: /^Dhr\. Janssens/ });
+    if ((await option.count()) > 0) {
+      await rows.nth(r).locator("[data-substitute]").selectOption(await option.getAttribute("value"));
+      chosen = true;
+    } else await rows.nth(r).getByLabel(/^Wat gebeurt er met /).selectOption("");
+  }
+  if (chosen) break;
+  await page.getByRole("button", { name: "Mevr. Peeters is toch aanwezig" }).click();
+  await page.getByRole("link", { name: "Volgende lesdag" }).click();
+  await page.locator(`[data-substitutions]:not([data-date="${date}"])`).waitFor();
+}
+assert.ok(chosen, "Dhr. Janssens kan een les van Mevr. Peeters overnemen");
+assert.ok(await page.getByLabel("Vervangers met een account een mail sturen").isChecked());
+await page.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await page.getByRole("status").getByText("De vervangingen zijn bewaard. 1 vervanger krijgt een mail.").waitFor();
+const substitution = await mailbox.waitFor(tom.email);
+assert.match(substitution.subject, /^Vervanging op \S+ \d+ \S+ \d{4}$/);
+assert.match(substitution.text, /Dag Tom Leerkracht,/);
+assert.match(substitution.text, /neem je dit over in Sint-Jozefscollege:\r?\n- \d+(ste|de) lesuur \([\d.]+\): .+ in \S+/);
+assert.equal(mailbox.linkIn(substitution, `${base}/scholen/`).split("?")[0], `${schoolUrl}/vervangingen`);
+await shot(page, "2c-vervanging");
+
 // Tom wordt directie. Ria vraagt goedkeuring voor een nieuwe versie: Tom krijgt de vraag per mail,
 // keurt af met een reden, en Ria krijgt het antwoord.
 await page.goto(`${schoolUrl}/team`);

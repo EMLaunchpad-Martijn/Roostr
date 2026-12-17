@@ -8,7 +8,9 @@ import {
   affectedLessons,
   dutySubstituteCandidates,
   mineFrom,
+  newSubstitutes,
   relevantDutySubstitutions,
+  substituteItems,
   candidatesFor,
   cleanSubstitutionDay,
   dayIndexOf,
@@ -347,4 +349,26 @@ test("toezichten in wat de browser stuurt", () => {
   assert.deepEqual(ok.value.duties, [{ postId: "poort", after: -1, substituteId: "bert" }]);
   const bad = cleanSubstitutionDay(data, { duties: [{ postId: "poort", after: -1, substituteId: "zoe" }] });
   assert.ok(!bad.ok && bad.error === "Die leerkracht bestaat niet meer.");
+});
+
+test("wat een vervanger in de mail krijgt, en wie er iets nieuws bij krijgt", () => {
+  const data = withBreaks();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const before = substituteItems(data, placements, monday, { absences, substitutions: [], duties: [] }, dutyPlan);
+  assert.equal(before.size, 0);
+  const day = {
+    absences,
+    substitutions: [
+      { lessonId: "wisk1a", period: 0, kind: "vervanger" as const, substituteId: "bert", note: "taak in de map" },
+      { lessonId: "frans1a", period: 1, kind: "opvang" as const, substituteId: "dirk", note: "" },
+    ],
+    duties: [{ postId: "poort", after: -1, substituteId: "bert" }],
+  };
+  const items = substituteItems(data, placements, monday, day, dutyPlan);
+  assert.deepEqual(items.get("bert")?.map((i) => i.text), ["1ste lesuur (1): Wiskunde 1A in Lokaal 1 (taak in de map)", "Voor de eerste les: toezicht op Poort"]);
+  assert.deepEqual(items.get("dirk")?.map((i) => i.text), ["2de lesuur (2): opvang van Frans 1A in Lokaal 1"]);
+  assert.deepEqual(newSubstitutes(before, items).sort(), ["bert", "dirk"]);
+  assert.deepEqual(newSubstitutes(items, items), [], "nog eens bewaren stuurt geen mail");
+  const swapped = substituteItems(data, placements, monday, { ...day, substitutions: [day.substitutions[0], { ...day.substitutions[1], substituteId: "els" }] }, dutyPlan);
+  assert.deepEqual(newSubstitutes(items, swapped), ["els"]);
 });

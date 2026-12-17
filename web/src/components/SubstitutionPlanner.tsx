@@ -42,6 +42,8 @@ type Props = {
   initial: SubstitutionDay;
   dutyPlan: DutyPlan;
   canEdit: boolean;
+  // Kan de server mails versturen? Dan kan de roostermaker de vervangers verwittigen.
+  mailEnabled: boolean;
   myTeacherId: string | null;
   mine: MineItem[];
 };
@@ -57,6 +59,7 @@ export function SubstitutionPlanner(props: Props) {
   const [saved, setSaved] = useState(() => JSON.stringify(props.initial));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [notify, setNotify] = useState(true);
 
   const teacherName = useMemo(() => new Map(school.teachers.map((t) => [t.id, t.name])), [school.teachers]);
   const className = useMemo(() => new Map(school.classes.map((c) => [c.id, c.name])), [school.classes]);
@@ -112,7 +115,7 @@ export function SubstitutionPlanner(props: Props) {
 
   const save = () =>
     startTransition(async () => {
-      const result = await saveSubstitutionDay(organizationId, date, day);
+      const result = await saveSubstitutionDay(organizationId, date, day, props.mailEnabled && notify);
       if (!result.ok) {
         setMessage({ ok: false, text: result.error });
         return;
@@ -124,7 +127,11 @@ export function SubstitutionPlanner(props: Props) {
       };
       setDay(clean);
       setSaved(JSON.stringify(clean));
-      setMessage({ ok: true, text: "De vervangingen zijn bewaard." });
+      const mailed = result.mailed ?? 0;
+      setMessage({
+        ok: true,
+        text: `De vervangingen zijn bewaard.${mailed === 1 ? " 1 vervanger krijgt een mail." : mailed > 1 ? ` ${mailed} vervangers krijgen een mail.` : ""}`,
+      });
       router.refresh();
     });
 
@@ -379,6 +386,12 @@ export function SubstitutionPlanner(props: Props) {
               </button>
             )}
             {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}
+            {canEdit && props.mailEnabled && day.absences.length > 0 && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="size-4 accent-ink" />
+                Vervangers met een account een mail sturen
+              </label>
+            )}
           </div>
           {message && (
             <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm print:hidden ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
