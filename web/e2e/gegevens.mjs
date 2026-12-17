@@ -1,0 +1,125 @@
+// End-to-end controle van gegevens invoeren en importeren.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/gegevens.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+page.on("dialog", (d) => d.accept());
+
+// Account en een lege school.
+await page.goto(`${base}/login?mode=registreren`);
+await page.getByLabel("Naam").fill("Ria Roostermaker");
+await page.getByLabel("E-mailadres").fill(`ria-data-${stamp}@example.com`);
+await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
+await page.getByRole("button", { name: "Account maken" }).click();
+await page.waitForURL(/\/scholen$/);
+await page.getByLabel("Naam van de school").fill("Basisschool De Lege Lei");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+const schoolUrl = page.url();
+await page.getByText("Deze school heeft nog geen lesopdrachten").waitFor();
+assert.equal(await page.getByRole("button", { name: "Rooster maken" }).count(), 0);
+
+// Lesopdrachten plakken uit Excel: leerkrachten en klassen komen er vanzelf bij.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: "Plakken uit Excel of CSV" }).click();
+const lessons = [
+  "Vak\tDocent\tKlas\tUren\tLokaal\tCluster",
+  "Wiskunde\tMevr. Peeters\t1A\t4\t\t",
+  "Wiskunde\tMevr. Peeters\t1B\t4\t\t",
+  "Nederlands\tDhr. Janssens\t1A\t5\t\t",
+  "Nederlands\tDhr. Janssens\t1B\t5\t\t",
+  "LO\tDhr. Willems\t1A + 1B\t2\tSporthal\t",
+  "Frans\t\t1A\t3\t\t",
+].join("\n");
+await page.getByLabel("Geplakte gegevens").fill(lessons);
+await page.getByRole("button", { name: "6 rijen importeren" }).click();
+await page.getByText("5 lesopdrachten toegevoegd, 3 nieuwe leerkrachten, 2 nieuwe klassen").waitFor();
+await page.getByText("Rij 7: geen leerkracht").waitFor();
+await shot("1-import");
+await page.getByRole("button", { name: "Sluiten" }).click();
+
+// Lokalen via CSV-tekst met puntkomma's, zonder kopregel.
+await page.getByRole("button", { name: /^Lokalen/ }).click();
+await page.getByRole("button", { name: "Plakken uit Excel of CSV" }).click();
+await page.getByLabel("Geplakte gegevens").fill("A101;klas;28\nA102;klas;28\nSporthal;turnzaal;60");
+await page.getByRole("button", { name: "3 rijen importeren" }).click();
+await page.getByText("3 lokalen toegevoegd").waitFor();
+await page.getByRole("button", { name: "Sluiten" }).click();
+
+// Met de hand: een lesopdracht bijmaken en invullen.
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+await page.getByRole("button", { name: "Lesopdracht toevoegen" }).click();
+const lastRow = page.locator("tbody tr").last();
+await lastRow.getByLabel("Vak").fill("Muziek");
+await lastRow.getByLabel("Uren per week").fill("2");
+await lastRow.getByLabel("Leerkracht").selectOption({ label: "Dhr. Willems" });
+
+// Beschikbaarheid: Peeters kan maandag het 1ste uur niet.
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+await page.getByRole("button", { name: "Altijd beschikbaar" }).first().click();
+await page.getByRole("button", { name: "Maandag, lesuur 1: vrij" }).click();
+await page.getByRole("button", { name: "Maandag, lesuur 1: niet beschikbaar" }).waitFor();
+await shot("2-beschikbaarheid");
+await page.getByRole("button", { name: "Klaar" }).click();
+await page.getByRole("button", { name: "1 u niet" }).waitFor();
+
+// Dagindeling: woensdag lesuur 5 is al gesloten; een 9de lesuur erbij en weer weg.
+await page.getByRole("button", { name: "Dagindeling" }).click();
+await page.getByRole("button", { name: "Woensdag, lesuur 5: geen les" }).waitFor();
+await page.getByRole("button", { name: "Lesuur toevoegen" }).click();
+await page.getByLabel("Begin van lesuur 9").waitFor();
+await page.getByRole("button", { name: "Laatste lesuur verwijderen" }).click();
+await shot("3-dagindeling");
+
+// Bewaren, en na herladen staat alles er nog.
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+await shot("4-lesopdrachten");
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.reload();
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+assert.equal(await page.locator("tbody tr").count(), 6, "6 lesopdrachten na herladen");
+assert.equal(await page.locator("tbody tr").last().getByLabel("Vak").inputValue(), "Muziek");
+
+// Een rooster maken met de eigen gegevens: Peeters staat maandag het 1ste uur niet ingepland.
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByRole("tab", { name: "Leerkrachten" }).click();
+await page.getByRole("button", { name: /^Mevr\. Peeters/ }).click();
+assert.equal(await page.locator("[data-lesson]").count(), 8, "Peeters heeft 8 lesuren");
+const firstCell = page.getByRole("gridcell").first();
+assert.equal(await firstCell.locator("[data-lesson]").count(), 0, "les op een uur dat ze niet kan");
+await shot("5-rooster");
+
+// Een leeg vak wordt geweigerd met een leesbare melding.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.locator("tbody tr").first().getByLabel("Vak").fill("");
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await page.getByText("Lesopdrachten, rij 1: Een naam mag niet leeg zijn.").waitFor();
+await page.getByRole("button", { name: "Ongedaan maken" }).click();
+
+// Twee tabbladen: wie als tweede bewaart, overschrijft de eerste niet.
+const other = await context.newPage();
+await other.goto(schoolUrl);
+await other.getByRole("button", { name: "Gegevens", exact: true }).click();
+await other.locator("tbody tr").first().getByLabel("Uren per week").fill("3");
+await other.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await other.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.locator("tbody tr").first().getByLabel("Uren per week").fill("6");
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await page.getByText("Een collega heeft de gegevens intussen gewijzigd").waitFor();
+
+await browser.close();
+console.log("Alle controles geslaagd.");

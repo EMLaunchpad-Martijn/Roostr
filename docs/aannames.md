@@ -20,6 +20,8 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Rollen | Beheerder, roostermaker, directie en leerkracht; de maker van een school is beheerder | `web/src/lib/permissions.ts` |
 | Uitnodigen | Roostr verstuurt nog geen e-mails; je kopieert de uitnodigingslink zelf | roadmap |
 | Zichtbaarheid | Leerkrachten zien alleen het gepubliceerde rooster, geen concepten | `web/src/app/scholen/[id]/page.tsx` |
+| Bewerken | Wie als tweede bewaart terwijl een collega intussen iets wijzigde, krijgt een melding en overschrijft niets; samen tegelijk bewerken komt later | `saveSchoolData` in `web/src/app/scholen/actions.ts` |
+| Importeren | Plakken uit Excel of CSV; namen die al bestaan worden hergebruikt, niet verdubbeld | `web/src/lib/import.ts` |
 | Opslag | De gegevens van een school staan als één document in PostgreSQL; aparte tabellen komen bij het bewerken | `web/src/db/schema.ts` |
 | Techniek | Next.js + TypeScript voor de webapp, Python + OR-Tools CP-SAT voor de solver, volgens de brainstorm | – |
 

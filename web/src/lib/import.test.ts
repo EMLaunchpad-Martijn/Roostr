@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applyImport, guessMapping, normalizeRoomType, parseTable } from "./import";
+import { parseSchoolData, type SchoolData } from "./school-schema";
+import type { Teacher } from "./types";
+import { cycleAvailability, availabilityOf, removeClass, removeTeacher, setDays, setPeriods } from "./school-edit";
+
+const empty = (): SchoolData => ({
+  grid: { days: ["Maandag", "Dinsdag", "Woensdag"], periods: ["1", "2", "3", "4"], closed: [{ day: 2, period: 3 }] },
+  teachers: [],
+  classes: [],
+  rooms: [],
+  lessons: [],
+});
+
+test("geplakte Excel-cellen (tabs) worden rijen en cellen", () => {
+  const rows = parseTable("Vak\tLkr\tKlas\tUren\nWiskunde\tPeeters\t1A\t4\n\nFrans\tJacobs\t1A\t3\n");
+  assert.deepEqual(rows, [
+    ["Vak", "Lkr", "Klas", "Uren"],
+    ["Wiskunde", "Peeters", "1A", "4"],
+    ["Frans", "Jacobs", "1A", "3"],
+  ]);
+});
+
+test("CSV met puntkomma's en aanhalingstekens", () => {
+  const rows = parseTable('naam;soort;plaatsen\r\n"Labo; chemie";labo;24\r\n"Zaal ""Rood""";klas;30');
+  assert.deepEqual(rows[1], ["Labo; chemie", "labo", "24"]);
+  assert.deepEqual(rows[2], ['Zaal "Rood"', "klas", "30"]);
+});
+
+test("kolommen worden herkend, ook met afkortingen en in een andere volgorde", () => {
+  const rows = parseTable("Klas\tDocent\tUren per week\tVak\nx\ty\t2\tz");
+  const { mapping, hasHeader } = guessMapping(rows, "lesopdrachten");
+  assert.ok(hasHeader);
+  assert.deepEqual([mapping.klas, mapping.leerkracht, mapping.uren, mapping.vak], [0, 1, 2, 3]);
+  assert.equal(mapping.cluster, null);
+});
+
+test("zonder kopregel geldt de standaardvolgorde", () => {
+  const { mapping, hasHeader } = guessMapping(parseTable("Wiskunde\tPeeters\t1A\t4"), "lesopdrachten");
+  assert.ok(!hasHeader);
+  assert.deepEqual([mapping.vak, mapping.leerkracht, mapping.klas, mapping.uren], [0, 1, 2, 3]);
+});
+
+test("lesopdrachten importeren maakt leerkrachten en klassen aan en verdubbelt ze niet", () => {
+  const rows = parseTable(
+    "Vak\tLeerkracht\tKlas\tUren\tLokaal\n" +
+      "Wiskunde\tPeeters\t1A\t4\t\n" +
+      "Wiskunde\tpeeters\t1B\t4\t\n" +
+      "LO\tWillems\t1A + 1B\t2\tSporthal\n" +
+      "Frans\t\t1A\t3\t\n" +
+      "Engels\tMaes\t1A\tveel\t\n",
+  );
+  const { mapping, hasHeader } = guessMapping(rows, "lesopdrachten");
+  const result = applyImport(empty(), "lesopdrachten", rows, mapping, hasHeader);
+  assert.equal(result.added, 3);
+  assert.deepEqual(result.created, { leerkrachten: 2, klassen: 2 });
+  assert.deepEqual(
+    result.skipped.map((s) => s.row),
+    [5, 6],
+  );
+  const lo = result.data.lessons[2];
+  assert.equal(lo.room_type, "sport");
+  assert.equal(lo.class_ids.length, 2);
+  assert.equal(result.data.lessons[0].teacher_ids[0], result.data.lessons[1].teacher_ids[0]);
+  assert.ok(parseSchoolData(result.data).ok, "geïmporteerde gegevens zijn geldig");
+});
+
+test("bestaande namen worden overgeslagen bij leerkrachten, klassen en lokalen", () => {
+  let data = applyImport(empty(), "lokalen", parseTable("Naam;Type;Capaciteit\nA101;;28\nLabo 1;Laboratorium;24"), { naam: 0, soort: 1, plaatsen: 2 }, true).data;
+  assert.deepEqual(data.rooms.map((r) => [r.name, r.type, r.capacity]), [["A101", "klas", 28], ["Labo 1", "labo", 24]]);
+  const again = applyImport(data, "lokalen", parseTable("a101"), { naam: 0, soort: null, plaatsen: null }, false);
+  assert.equal(again.added, 0);
+  assert.equal(again.skipped.length, 1);
+  data = applyImport(data, "klassen", parseTable("1A\t24\n1B\t"), { naam: 0, aantal: 1 }, false).data;
+  assert.deepEqual(data.classes.map((c) => c.size), [24, 20]);
+});
+
+test("soorten lokalen worden genormaliseerd", () => {
+  assert.equal(normalizeRoomType("Turnzaal"), "sport");
+  assert.equal(normalizeRoomType("PC"), "computer");
+  assert.equal(normalizeRoomType(""), "klas");
+  assert.equal(normalizeRoomType("Keuken"), "keuken");
+});
+
+test("een leerkracht of klas verwijderen ruimt de lesopdrachten mee op", () => {
+  const rows = parseTable("Wiskunde\tPeeters\t1A\t4\nLO\tWillems\t1A+1B\t2");
+  let { data } = applyImport(empty(), "lesopdrachten", rows, guessMapping(rows, "lesopdrachten").mapping, false);
+  const klas1a = data.classes[0].id;
+  data = removeClass(data, klas1a);
+  assert.deepEqual(data.lessons.map((l) => l.subject), ["LO"]);
+  assert.equal(data.lessons[0].class_ids.length, 1);
+  data = removeTeacher(data, data.lessons[0].teacher_ids[0]);
+  assert.equal(data.lessons.length, 0);
+  assert.ok(parseSchoolData(data).ok);
+});
+
+test("dagen en lesuren aanpassen verhuist of schrapt de slots", () => {
+  let data = empty();
+  data.teachers.push({ id: "t", name: "An", unavailable: [{ day: 0, period: 0 }, { day: 1, period: 3 }], wishes: [{ slot: { day: 2, period: 1 }, weight: 3 }] });
+  data = setDays(data, ["Dinsdag", "Woensdag", "Donderdag"]);
+  assert.deepEqual(data.teachers[0].unavailable, [{ day: 0, period: 3 }]);
+  assert.deepEqual(data.teachers[0].wishes[0].slot, { day: 1, period: 1 });
+  assert.deepEqual(data.grid.closed, [{ day: 1, period: 3 }]);
+  data = setPeriods(data, ["1", "2", "3"]);
+  assert.deepEqual(data.teachers[0].unavailable, []);
+  assert.deepEqual(data.grid.closed, []);
+  assert.ok(parseSchoolData(data).ok);
+});
+
+test("beschikbaarheid wisselt vrij, niet, liever niet, vrij", () => {
+  let t: Teacher = { id: "t", name: "An", unavailable: [], wishes: [] };
+  const slot = { day: 0, period: 1 };
+  t = cycleAvailability(t, slot);
+  assert.equal(availabilityOf(t, slot), "niet");
+  t = cycleAvailability(t, slot);
+  assert.equal(availabilityOf(t, slot), "liever_niet");
+  t = cycleAvailability(t, slot);
+  assert.equal(availabilityOf(t, slot), "vrij");
+});
+
+test("ongeldige gegevens worden geweigerd met een leesbare melding", () => {
+  const data = empty();
+  data.classes.push({ id: "k", name: "1A", size: 20 });
+  data.lessons.push({ id: "l", subject: "Wiskunde", teacher_ids: ["bestaat-niet"], class_ids: ["k"], hours: 4, room_type: "klas" });
+  const result = parseSchoolData(data);
+  assert.ok(!result.ok);
+  assert.match(result.error, /leerkracht die niet bestaat/);
+  const noName = empty();
+  noName.teachers.push({ id: "t", name: "  ", unavailable: [], wishes: [] });
+  const r2 = parseSchoolData(noName);
+  assert.ok(!r2.ok && /Leerkrachten, rij 1/.test(r2.error), JSON.stringify(r2));
+  const outside = empty();
+  outside.grid.closed.push({ day: 5, period: 0 });
+  assert.ok(!parseSchoolData(outside).ok);
+});

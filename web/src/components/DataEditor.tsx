@@ -1,0 +1,728 @@
+"use client";
+
+import { memo, useMemo, useState } from "react";
+import type { ImportKind } from "@/lib/import";
+import {
+  availabilityOf,
+  blankClass,
+  blankLesson,
+  blankRoom,
+  blankTeacher,
+  cycleAvailability,
+  lessonsUsing,
+  removeClass,
+  removeRoom,
+  removeTeacher,
+  roomTypeLabels,
+  roomTypes,
+  sameSlot,
+  setDays,
+  setPeriods,
+  toggleClosed,
+} from "@/lib/school-edit";
+import type { SchoolData } from "@/lib/school-schema";
+import type { Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
+import { ImportDialog } from "./ImportDialog";
+import { SlotGrid, SlotLegend } from "./SlotGrid";
+
+/** Past de gegevens aan via een functie, zodat rijen stabiel blijven en niet onnodig hertekenen. */
+export type Update = (fn: (data: SchoolData) => SchoolData) => void;
+
+type Section = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "dagindeling";
+
+const sectionLabels: Record<Section, string> = {
+  lesopdrachten: "Lesopdrachten",
+  leerkrachten: "Leerkrachten",
+  klassen: "Klassen",
+  lokalen: "Lokalen",
+  dagindeling: "Dagindeling",
+};
+
+const cell =
+  "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 outline-none hover:border-rule focus:border-ink focus:bg-paper";
+const num = `${cell} text-right`;
+
+const toNumber = (raw: string, fallback: number) => {
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+const toOptional = (raw: string) => {
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+export function DataEditor({ data, update, issues }: { data: SchoolData; update: Update; issues: Issue[] | null }) {
+  const [section, setSection] = useState<Section>("lesopdrachten");
+  const [importing, setImporting] = useState<ImportKind | null>(null);
+  const counts: Record<Section, number | null> = {
+    lesopdrachten: data.lessons.length,
+    leerkrachten: data.teachers.length,
+    klassen: data.classes.length,
+    lokalen: data.rooms.length,
+    dagindeling: null,
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
+      {issues && issues.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label="Problemen in de gegevens">
+          {issues.map((i, n) => (
+            <li key={n} className="rounded-md bg-alarm-bg px-4 py-2 text-sm text-alarm">
+              {i.message}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <nav className="flex flex-wrap gap-1" aria-label="Soort gegevens">
+        {(Object.keys(sectionLabels) as Section[]).map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => setSection(s)}
+            aria-current={section === s ? "page" : undefined}
+            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+              section === s ? "bg-paper" : "text-ink-soft hover:bg-paper/60"
+            }`}
+          >
+            {sectionLabels[s]}
+            {counts[s] !== null && <span className="ml-1.5 text-xs font-normal text-ink-soft">{counts[s]}</span>}
+          </button>
+        ))}
+      </nav>
+
+      <section className="rounded-xl bg-paper p-5">
+        {section === "lesopdrachten" && <Lessons data={data} update={update} onImport={() => setImporting("lesopdrachten")} />}
+        {section === "leerkrachten" && <Teachers data={data} update={update} onImport={() => setImporting("leerkrachten")} />}
+        {section === "klassen" && <Classes data={data} update={update} onImport={() => setImporting("klassen")} />}
+        {section === "lokalen" && <Rooms data={data} update={update} onImport={() => setImporting("lokalen")} />}
+        {section === "dagindeling" && <GridSettings data={data} update={update} />}
+      </section>
+
+      {importing && (
+        <ImportDialog kind={importing} data={data} onImport={(next) => update(() => next)} onClose={() => setImporting(null)} />
+      )}
+    </div>
+  );
+}
+
+function Toolbar({ title, hint, onAdd, addLabel, onImport, children }: {
+  title: string;
+  hint?: string;
+  onAdd?: () => void;
+  addLabel?: string;
+  onImport?: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="mr-auto">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {hint && <p className="text-xs text-ink-soft">{hint}</p>}
+      </div>
+      {children}
+      {onImport && (
+        <button type="button" onClick={onImport} className="text-sm font-medium underline underline-offset-2">
+          Plakken uit Excel of CSV
+        </button>
+      )}
+      {onAdd && (
+        <button type="button" onClick={onAdd} className="rounded-lg bg-ink px-4 py-1.5 text-sm font-medium text-paper hover:bg-ink-deep">
+          {addLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-lg bg-mist px-4 py-6 text-center text-sm text-ink-soft">{children}</p>;
+}
+
+function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
+  return <th className={`px-2 pb-2 text-left text-xs font-medium text-ink-soft ${className}`}>{children}</th>;
+}
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="rounded-md px-2 py-1 text-ink-soft hover:bg-alarm-bg hover:text-alarm"
+    >
+      ×
+    </button>
+  );
+}
+
+/* ---------- Lesopdrachten ---------- */
+
+function Lessons({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+  const [filter, setFilter] = useState("");
+  const types = useMemo(() => roomTypes(data), [data]);
+  const canAdd = data.teachers.length > 0 && data.classes.length > 0;
+  const shown = filter
+    ? data.lessons.filter((l) => l.class_ids.includes(filter) || l.teacher_ids.includes(filter))
+    : data.lessons;
+  const hours = shown.reduce((sum, l) => sum + l.hours, 0);
+
+  return (
+    <>
+      <Toolbar
+        title="Lesopdrachten"
+        hint="Wie geeft welk vak aan welke klas, hoeveel uur per week."
+        onImport={onImport}
+        onAdd={
+          canAdd
+            ? () =>
+                update((d) => ({
+                  ...d,
+                  lessons: [
+                    ...d.lessons,
+                    blankLesson(
+                      d.teachers.some((t) => t.id === filter) ? filter : d.teachers[0].id,
+                      d.classes.some((c) => c.id === filter) ? filter : d.classes[0].id,
+                    ),
+                  ],
+                }))
+            : undefined
+        }
+        addLabel="Lesopdracht toevoegen"
+      >
+        {data.lessons.length > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            Toon
+            <select value={filter} onChange={(e) => setFilter(e.target.value)} className="rounded-md border border-rule bg-paper px-2 py-1">
+              <option value="">alles</option>
+              <optgroup label="Klassen">
+                {data.classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Leerkrachten">
+                {data.teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+        )}
+      </Toolbar>
+
+      {data.lessons.length === 0 ? (
+        <Empty>
+          {canAdd
+            ? "Nog geen lesopdrachten. Voeg er een toe of plak ze uit Excel."
+            : "Plak je lesopdrachten uit Excel: Roostr maakt de leerkrachten en klassen dan zelf aan. Of voeg eerst een leerkracht en een klas toe."}
+        </Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[52rem] text-sm">
+            <thead>
+              <tr>
+                <Th>Vak</Th>
+                <Th>Klas</Th>
+                <Th>Leerkracht</Th>
+                <Th className="w-20 text-right">Uren</Th>
+                <Th>Lokaal</Th>
+                <Th className="w-24 text-right">Max. per dag</Th>
+                <Th className="w-32">Cluster</Th>
+                <Th className="w-8" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((l) => (
+                <LessonRow key={l.id} lesson={l} teachers={data.teachers} classes={data.classes} types={types} update={update} />
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-xs text-ink-soft">
+            {shown.length} lesopdrachten, samen {hours} lesuren per week. Lessen met dezelfde cluster staan altijd
+            tegelijk (bv. keuzevakken).
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, update }: {
+  lesson: Lesson;
+  teachers: Teacher[];
+  classes: SchoolClass[];
+  types: string[];
+  update: Update;
+}) {
+  const patch = (p: Partial<Lesson>) =>
+    update((d) => ({ ...d, lessons: d.lessons.map((l) => (l.id === lesson.id ? { ...l, ...p } : l)) }));
+  const classNames = lesson.class_ids.map((id) => classes.find((c) => c.id === id)?.name ?? "?").join(" + ");
+  const extraTeachers = lesson.teacher_ids.length - 1;
+
+  return (
+    <tr className="border-t border-rule">
+      <td>
+        <input aria-label="Vak" value={lesson.subject} onChange={(e) => patch({ subject: e.target.value })} placeholder="Vak" className={cell} />
+      </td>
+      <td>
+        <details name="klas-kiezer" className="relative">
+          <summary className={`${cell} cursor-pointer list-none`}>{classNames || "Kies klas"}</summary>
+          <div className="absolute z-10 mt-1 grid max-h-64 w-56 grid-cols-2 gap-1 overflow-y-auto rounded-lg bg-paper p-3 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
+            {classes.map((c) => {
+              const checked = lesson.class_ids.includes(c.id);
+              return (
+                <label key={c.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    // De laatste klas kan je niet uitvinken: een lesopdracht heeft altijd een klas.
+                    disabled={checked && lesson.class_ids.length === 1}
+                    onChange={() =>
+                      patch({
+                        class_ids: checked ? lesson.class_ids.filter((id) => id !== c.id) : [...lesson.class_ids, c.id],
+                      })
+                    }
+                    className="accent-ink"
+                  />
+                  {c.name}
+                </label>
+              );
+            })}
+          </div>
+        </details>
+      </td>
+      <td>
+        <div className="flex items-center">
+          <select
+            aria-label="Leerkracht"
+            value={lesson.teacher_ids[0]}
+            onChange={(e) => patch({ teacher_ids: [e.target.value, ...lesson.teacher_ids.slice(1).filter((t) => t !== e.target.value)] })}
+            className={cell}
+          >
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          {extraTeachers > 0 && <span className="pr-2 text-xs whitespace-nowrap text-ink-soft">+{extraTeachers}</span>}
+        </div>
+      </td>
+      <td>
+        <input
+          aria-label="Uren per week"
+          type="number"
+          min={1}
+          max={40}
+          value={lesson.hours}
+          onChange={(e) => patch({ hours: Math.max(1, toNumber(e.target.value, 1)) })}
+          className={num}
+        />
+      </td>
+      <td>
+        <select aria-label="Soort lokaal" value={lesson.room_type} onChange={(e) => patch({ room_type: e.target.value })} className={cell}>
+          {types.map((t) => (
+            <option key={t} value={t}>
+              {roomTypeLabels[t] ?? t}
+            </option>
+          ))}
+        </select>
+      </td>
+      <td>
+        <input
+          aria-label="Maximum uren per dag"
+          type="number"
+          min={1}
+          value={lesson.max_per_day ?? ""}
+          onChange={(e) => patch({ max_per_day: toOptional(e.target.value) })}
+          placeholder="geen"
+          className={num}
+        />
+      </td>
+      <td>
+        <input aria-label="Cluster" value={lesson.cluster ?? ""} onChange={(e) => patch({ cluster: e.target.value || null })} className={cell} />
+      </td>
+      <td>
+        <RemoveButton
+          label={`${lesson.subject || "Lesopdracht"} verwijderen`}
+          onClick={() => update((d) => ({ ...d, lessons: d.lessons.filter((l) => l.id !== lesson.id) }))}
+        />
+      </td>
+    </tr>
+  );
+});
+
+/* ---------- Leerkrachten ---------- */
+
+function Teachers({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = data.teachers.find((t) => t.id === openId);
+  const hoursOf = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const l of data.lessons) for (const t of l.teacher_ids) map.set(t, (map.get(t) ?? 0) + l.hours);
+    return map;
+  }, [data.lessons]);
+  const patch = (id: string, fn: (t: Teacher) => Teacher) =>
+    update((d) => ({ ...d, teachers: d.teachers.map((t) => (t.id === id ? fn(t) : t)) }));
+
+  return (
+    <>
+      <Toolbar
+        title="Leerkrachten"
+        hint="Klik op de beschikbaarheid om aan te duiden wanneer iemand niet kan of liever niet lesgeeft."
+        onImport={onImport}
+        onAdd={() => update((d) => ({ ...d, teachers: [...d.teachers, blankTeacher()] }))}
+        addLabel="Leerkracht toevoegen"
+      />
+      {data.teachers.length === 0 ? (
+        <Empty>Nog geen leerkrachten.</Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead>
+              <tr>
+                <Th>Naam</Th>
+                <Th className="w-24 text-right">Lesuren</Th>
+                <Th className="w-32 text-right">Max. per dag</Th>
+                <Th>Beschikbaarheid</Th>
+                <Th className="w-8" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.teachers.map((t) => (
+                <tr key={t.id} className="border-t border-rule">
+                  <td>
+                    <input aria-label="Naam" value={t.name} onChange={(e) => patch(t.id, (x) => ({ ...x, name: e.target.value }))} placeholder="Naam" className={cell} />
+                  </td>
+                  <td className="px-2 text-right text-ink-soft">{hoursOf.get(t.id) ?? 0}</td>
+                  <td>
+                    <input
+                      aria-label="Maximum lesuren per dag"
+                      type="number"
+                      min={1}
+                      value={t.max_periods_per_day ?? ""}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, max_periods_per_day: toOptional(e.target.value) }))}
+                      placeholder="geen"
+                      className={num}
+                    />
+                  </td>
+                  <td>
+                    <button type="button" onClick={() => setOpenId(t.id)} className={`${cell} text-left underline decoration-rule underline-offset-4`}>
+                      {t.unavailable.length === 0 && t.wishes.length === 0
+                        ? "Altijd beschikbaar"
+                        : [
+                            t.unavailable.length > 0 ? `${t.unavailable.length} u niet` : null,
+                            t.wishes.length > 0 ? `${t.wishes.length} u liever niet` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                    </button>
+                  </td>
+                  <td>
+                    <RemoveButton
+                      label={`${t.name || "Leerkracht"} verwijderen`}
+                      onClick={() => {
+                        const n = lessonsUsing(data, "teacher", t.id);
+                        if (n === 0 || confirm(`${t.name} geeft ${n} lesopdrachten. Die verdwijnen mee. Toch verwijderen?`)) {
+                          update((d) => removeTeacher(d, t.id));
+                        }
+                      }}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {open && (
+        <dialog
+          open
+          className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
+          aria-labelledby="beschikbaarheid-title"
+        >
+          <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
+            <h3 id="beschikbaarheid-title" className="text-xl font-semibold">
+              Beschikbaarheid van {open.name || "deze leerkracht"}
+            </h3>
+            <p className="text-sm text-ink-soft">
+              Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet.
+            </p>
+            <SlotGrid
+              days={data.grid.days}
+              periods={data.grid.periods}
+              stateOf={(slot) => (data.grid.closed.some((s) => sameSlot(s, slot)) ? "gesloten" : availabilityOf(open, slot))}
+              locked={(slot) => data.grid.closed.some((s) => sameSlot(s, slot))}
+              onToggle={(slot) => patch(open.id, (t) => cycleAvailability(t, slot))}
+            />
+            <SlotLegend states={["vrij", "niet", "liever_niet", "gesloten"]} />
+            <button type="button" onClick={() => setOpenId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
+              Klaar
+            </button>
+          </div>
+        </dialog>
+      )}
+    </>
+  );
+}
+
+/* ---------- Klassen ---------- */
+
+function Classes({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+  const patch = (id: string, p: Partial<SchoolClass>) =>
+    update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
+  const openSlots = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
+  const hoursOf = (id: string) => {
+    const seen = new Set<string>();
+    return data.lessons.reduce((sum, l) => {
+      if (!l.class_ids.includes(id)) return sum;
+      if (l.cluster) {
+        if (seen.has(l.cluster)) return sum;
+        seen.add(l.cluster);
+      }
+      return sum + l.hours;
+    }, 0);
+  };
+
+  return (
+    <>
+      <Toolbar
+        title="Klassen"
+        hint={`De week telt ${openSlots} lesuren.`}
+        onImport={onImport}
+        onAdd={() => update((d) => ({ ...d, classes: [...d.classes, blankClass()] }))}
+        addLabel="Klas toevoegen"
+      />
+      {data.classes.length === 0 ? (
+        <Empty>Nog geen klassen.</Empty>
+      ) : (
+        <table className="w-full max-w-2xl text-sm">
+          <thead>
+            <tr>
+              <Th>Naam</Th>
+              <Th className="w-32 text-right">Leerlingen</Th>
+              <Th className="w-32 text-right">Lesuren</Th>
+              <Th className="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.classes.map((c) => {
+              const hours = hoursOf(c.id);
+              return (
+                <tr key={c.id} className="border-t border-rule">
+                  <td>
+                    <input aria-label="Naam" value={c.name} onChange={(e) => patch(c.id, { name: e.target.value })} placeholder="Naam" className={cell} />
+                  </td>
+                  <td>
+                    <input aria-label="Aantal leerlingen" type="number" min={0} value={c.size} onChange={(e) => patch(c.id, { size: toNumber(e.target.value, 0) })} className={num} />
+                  </td>
+                  <td className={`px-2 text-right ${hours > openSlots ? "font-semibold text-alarm" : "text-ink-soft"}`}>
+                    {hours} / {openSlots}
+                  </td>
+                  <td>
+                    <RemoveButton
+                      label={`${c.name || "Klas"} verwijderen`}
+                      onClick={() => {
+                        const n = lessonsUsing(data, "class", c.id);
+                        if (n === 0 || confirm(`${c.name} heeft ${n} lesopdrachten. Die verdwijnen mee. Toch verwijderen?`)) {
+                          update((d) => removeClass(d, c.id));
+                        }
+                      }}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+/* ---------- Lokalen ---------- */
+
+function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+  const types = useMemo(() => roomTypes(data), [data]);
+  const patch = (id: string, p: Partial<Room>) =>
+    update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
+
+  return (
+    <>
+      <Toolbar
+        title="Lokalen"
+        hint="Een lesopdracht krijgt een lokaal van de juiste soort met genoeg plaatsen."
+        onImport={onImport}
+        onAdd={() => update((d) => ({ ...d, rooms: [...d.rooms, blankRoom()] }))}
+        addLabel="Lokaal toevoegen"
+      />
+      {data.rooms.length === 0 ? (
+        <Empty>Nog geen lokalen.</Empty>
+      ) : (
+        <table className="w-full max-w-2xl text-sm">
+          <thead>
+            <tr>
+              <Th>Naam</Th>
+              <Th>Soort</Th>
+              <Th className="w-32 text-right">Plaatsen</Th>
+              <Th className="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.rooms.map((r) => (
+              <tr key={r.id} className="border-t border-rule">
+                <td>
+                  <input aria-label="Naam" value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} placeholder="Naam" className={cell} />
+                </td>
+                <td>
+                  <select aria-label="Soort" value={r.type} onChange={(e) => patch(r.id, { type: e.target.value })} className={cell}>
+                    {types.map((t) => (
+                      <option key={t} value={t}>
+                        {roomTypeLabels[t] ?? t}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <input aria-label="Plaatsen" type="number" min={0} value={r.capacity} onChange={(e) => patch(r.id, { capacity: toNumber(e.target.value, 0) })} className={num} />
+                </td>
+                <td>
+                  <RemoveButton label={`${r.name || "Lokaal"} verwijderen`} onClick={() => update((d) => removeRoom(d, r.id))} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+/* ---------- Dagindeling ---------- */
+
+// Vlaamse rangtelwoorden: 1ste, 2de, 3de ... 8ste.
+const ordinal = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+
+const allDays = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag"];
+
+function GridSettings({ data, update }: { data: SchoolData; update: Update }) {
+  const { days, periods, lunch_after } = data.grid;
+
+  return (
+    <>
+      <Toolbar title="Dagindeling" hint="Op welke dagen en lesuren er les is. Dit bepaalt de tijdslots van het rooster." />
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Lesdagen</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {allDays.map((d) => {
+                const checked = days.includes(d);
+                return (
+                  <label key={d} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={checked && days.length === 1}
+                      onChange={() =>
+                        update((x) => {
+                          const current = x.grid.days;
+                          const next = allDays.filter((n) => (n === d ? !checked : current.includes(n)));
+                          // Dagen met een eigen naam (uit een import) blijven staan.
+                          return setDays(x, [...next, ...current.filter((n) => !allDays.includes(n))]);
+                        })
+                      }
+                      className="accent-ink"
+                    />
+                    {d}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Lesuren</legend>
+            <ol className="flex flex-col gap-1">
+              {periods.map((p, i) => (
+                <li key={i} className="flex items-center gap-3 text-sm">
+                  <span className="w-16 text-ink-soft">{ordinal(i + 1)} uur</span>
+                  <input
+                    aria-label={`Begin van lesuur ${i + 1}`}
+                    value={p}
+                    onChange={(e) =>
+                      update((x) => ({
+                        ...x,
+                        grid: { ...x.grid, periods: x.grid.periods.map((v, n) => (n === i ? e.target.value : v)) },
+                      }))
+                    }
+                    className="w-28 rounded-md border border-rule bg-paper px-2 py-1.5 outline-none focus:border-ink"
+                  />
+                </li>
+              ))}
+            </ol>
+            <div className="mt-3 flex gap-4 text-sm">
+              {periods.length < 12 && (
+                <button
+                  type="button"
+                  onClick={() => update((x) => setPeriods(x, [...x.grid.periods, `${x.grid.periods.length + 1}`]))}
+                  className="font-medium underline underline-offset-2"
+                >
+                  Lesuur toevoegen
+                </button>
+              )}
+              {periods.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => update((x) => setPeriods(x, x.grid.periods.slice(0, -1)))}
+                  className="font-medium text-alarm underline underline-offset-2"
+                >
+                  Laatste lesuur verwijderen
+                </button>
+              )}
+            </div>
+          </fieldset>
+
+          <label className="flex items-center gap-3 text-sm font-semibold">
+            Middagpauze na
+            <select
+              value={lunch_after ?? ""}
+              onChange={(e) =>
+                update((x) => ({
+                  ...x,
+                  grid: { ...x.grid, lunch_after: e.target.value === "" ? undefined : Number(e.target.value) },
+                }))
+              }
+              className="rounded-md border border-rule bg-paper px-2 py-1 font-normal"
+            >
+              <option value="">niet tonen</option>
+              {periods.slice(0, -1).map((_, i) => (
+                <option key={i} value={i}>
+                  lesuur {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold">Lesuren zonder les</h3>
+          <p className="text-sm text-ink-soft">Klik de uren aan waarop de hele school vrij is, zoals woensdagnamiddag.</p>
+          <SlotGrid
+            days={days}
+            periods={periods}
+            stateOf={(slot) => (data.grid.closed.some((s) => sameSlot(s, slot)) ? "gesloten" : "vrij")}
+            onToggle={(slot) => update((x) => toggleClosed(x, slot))}
+          />
+          <SlotLegend states={["vrij", "gesloten"]} />
+        </div>
+      </div>
+    </>
+  );
+}

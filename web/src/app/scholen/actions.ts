@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,6 +10,7 @@ import { schedule, schoolData } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
 import { can, invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
+import { parseSchoolData } from "@/lib/school-schema";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { demoSchoolData, emptySchoolData } from "@/lib/server/schools";
 import type { Pin, Placement, Score } from "@/lib/types";
@@ -64,6 +65,40 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
     updatedBy: session.user.id,
   });
   redirect(`/scholen/${organizationId}`);
+}
+
+/**
+ * Bewaart de gegevens van een school. `expectedVersion` is de versie waarop de
+ * gebruiker begon te bewerken: is die intussen veranderd, dan wordt niets overschreven.
+ */
+export async function saveSchoolData(
+  organizationId: string,
+  input: unknown,
+  expectedVersion: number,
+): Promise<ActionResult & { version?: number }> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
+  const parsed = parseSchoolData(input);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+
+  const updated = await db
+    .update(schoolData)
+    .set({
+      data: parsed.data,
+      version: sql`${schoolData.version} + 1`,
+      updatedAt: new Date(),
+      updatedBy: ok.session.user.id,
+    })
+    .where(and(eq(schoolData.organizationId, organizationId), eq(schoolData.version, expectedVersion)))
+    .returning({ version: schoolData.version });
+  if (updated.length === 0) {
+    return {
+      ok: false,
+      error: "Een collega heeft de gegevens intussen gewijzigd. Herlaad de pagina om verder te werken; je wijzigingen hier gaan dan verloren.",
+    };
+  }
+  revalidatePath(`/scholen/${organizationId}`);
+  return { ok: true, version: updated[0].version };
 }
 
 export async function saveSchedule(input: {

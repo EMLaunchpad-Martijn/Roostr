@@ -50,6 +50,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         organizationId: id,
         dataVersion: stored.version,
         canGenerate,
+        canEdit: can(membership.role, "gegevens", "bewerken"),
         canPublish,
         schedules: visible.map((s) => ({
           id: s.id,

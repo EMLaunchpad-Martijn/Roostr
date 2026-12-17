@@ -1,0 +1,110 @@
+import { z } from "zod";
+import type { School } from "./types";
+
+export type SchoolData = Omit<School, "name">;
+
+// Bovengrenzen: ruim genoeg voor een grote school, klein genoeg om misbruik te stoppen.
+const id = z.string().min(1).max(64);
+const name = z.string().trim().min(1, "Een naam mag niet leeg zijn.").max(80);
+const slot = z.object({ day: z.number().int().min(0).max(6), period: z.number().int().min(0).max(15) });
+
+export const schoolDataSchema = z.object({
+  grid: z.object({
+    days: z.array(name).min(1).max(7),
+    periods: z.array(z.string().trim().min(1).max(20)).min(1).max(16),
+    closed: z.array(slot).max(112),
+    breaks_after: z.array(z.number().int().min(0).max(15)).max(16).optional(),
+    lunch_after: z.number().int().min(0).max(15).optional(),
+  }),
+  teachers: z
+    .array(
+      z.object({
+        id,
+        name,
+        unavailable: z.array(slot).max(112),
+        wishes: z.array(z.object({ slot, weight: z.number().int().min(1).max(10) })).max(112),
+        max_periods_per_day: z.number().int().min(1).max(16).nullish(),
+      }),
+    )
+    .max(400),
+  classes: z.array(z.object({ id, name, size: z.number().int().min(0).max(500) })).max(300),
+  rooms: z
+    .array(z.object({ id, name, type: z.string().trim().min(1).max(30), capacity: z.number().int().min(0).max(2000) }))
+    .max(400),
+  lessons: z
+    .array(
+      z.object({
+        id,
+        subject: name,
+        teacher_ids: z.array(id).min(1, "Een lesopdracht heeft een leerkracht nodig.").max(6),
+        class_ids: z.array(id).min(1, "Een lesopdracht heeft een klas nodig.").max(20),
+        hours: z.number().int().min(1).max(40),
+        room_type: z.string().trim().min(1).max(30),
+        room_ids: z.array(id).max(50).nullish(),
+        size: z.number().int().min(0).max(2000).nullish(),
+        max_per_day: z.number().int().min(1).max(16).nullish(),
+        cluster: z.string().trim().max(40).nullish(),
+      }),
+    )
+    .max(6000),
+});
+
+export type ParseResult = { ok: true; data: SchoolData } | { ok: false; error: string };
+
+const sectionLabels: Record<string, string> = {
+  grid: "Dagindeling",
+  teachers: "Leerkrachten",
+  classes: "Klassen",
+  rooms: "Lokalen",
+  lessons: "Lesopdrachten",
+};
+
+/** Controleert vorm én verwijzingen. De foutmelding is bedoeld voor de gebruiker. */
+export function parseSchoolData(input: unknown): ParseResult {
+  const parsed = schoolDataSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const [section, index] = issue.path;
+    const where = sectionLabels[String(section)] ?? "Gegevens";
+    const row = typeof index === "number" ? `, rij ${index + 1}` : "";
+    const known = /[.!]$/.test(issue.message) && !/^(Invalid|Too|Expected)/.test(issue.message);
+    return { ok: false, error: `${where}${row}: ${known ? issue.message : "een waarde ontbreekt of klopt niet."}` };
+  }
+  const data = parsed.data as SchoolData;
+
+  for (const [label, list] of [
+    ["leerkracht", data.teachers],
+    ["klas", data.classes],
+    ["lokaal", data.rooms],
+    ["lesopdracht", data.lessons],
+  ] as const) {
+    const seen = new Set<string>();
+    for (const item of list) {
+      if (seen.has(item.id)) return { ok: false, error: `Er zijn twee keer dezelfde ${label} (id ${item.id}).` };
+      seen.add(item.id);
+    }
+  }
+  const teacherIds = new Set(data.teachers.map((t) => t.id));
+  const classIds = new Set(data.classes.map((c) => c.id));
+  const roomIds = new Set(data.rooms.map((r) => r.id));
+  for (const lesson of data.lessons) {
+    if (lesson.teacher_ids.some((t) => !teacherIds.has(t))) {
+      return { ok: false, error: `Lesopdracht ${lesson.subject} verwijst naar een leerkracht die niet bestaat.` };
+    }
+    if (lesson.class_ids.some((c) => !classIds.has(c))) {
+      return { ok: false, error: `Lesopdracht ${lesson.subject} verwijst naar een klas die niet bestaat.` };
+    }
+    if (lesson.room_ids?.some((r) => !roomIds.has(r))) {
+      return { ok: false, error: `Lesopdracht ${lesson.subject} verwijst naar een lokaal dat niet bestaat.` };
+    }
+  }
+  const nDays = data.grid.days.length;
+  const nPeriods = data.grid.periods.length;
+  const inGrid = (s: { day: number; period: number }) => s.day < nDays && s.period < nPeriods;
+  const slots = [
+    ...data.grid.closed,
+    ...data.teachers.flatMap((t) => [...t.unavailable, ...t.wishes.map((w) => w.slot)]),
+  ];
+  if (!slots.every(inGrid)) return { ok: false, error: "Een lesuur valt buiten de dagindeling." };
+  return { ok: true, data };
+}

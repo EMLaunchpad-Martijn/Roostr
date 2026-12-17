@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deleteSchedule, publishSchedule, saveSchedule } from "@/app/scholen/actions";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { deleteSchedule, publishSchedule, saveSchedule, saveSchoolData } from "@/app/scholen/actions";
+import type { SchoolData } from "@/lib/school-schema";
 import type { Issue, Pin, Placement, Problem, School, Score, Solution } from "@/lib/types";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { SolvePanel } from "./SolvePanel";
 import { HeaderLogo, PoweredBy } from "./Brand";
+import { DataEditor, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 
@@ -20,6 +22,7 @@ export type SavedContext = {
   organizationId: string;
   dataVersion: number;
   canGenerate: boolean;
+  canEdit: boolean;
   canPublish: boolean;
   schedules: SavedSchedule[];
 };
@@ -33,9 +36,16 @@ type Props = {
 
 const toPin = (p: Placement): Pin => ({ lesson_id: p.lesson_id, slot: { day: p.day, period: p.period }, room_id: p.room_id });
 
-export function Workspace({ school, saved, topBar }: Props) {
+export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const router = useRouter();
   const canGenerate = saved ? saved.canGenerate : true;
+  const canEdit = saved?.canEdit ?? false;
+
+  // De gegevens zoals ze nu op het scherm staan, en zoals ze laatst bewaard zijn.
+  const [school, setSchool] = useState(initialSchool);
+  const [savedSchool, setSavedSchool] = useState(initialSchool);
+  const [dataVersion, setDataVersion] = useState(saved?.dataVersion ?? 0);
+  const dirty = school !== savedSchool;
 
   // Bij het openen van een bewaarde school: de gepubliceerde versie, anders de nieuwste.
   const initial = saved ? (saved.schedules.find((s) => s.status === "gepubliceerd") ?? saved.schedules[0]) : undefined;
@@ -90,14 +100,14 @@ export function Workspace({ school, saved, topBar }: Props) {
     time_limit_s: 20,
   });
 
-  // Bij het openen: de gegevens laten controleren (snel, zonder te puzzelen).
+  // De gegevens laten controleren (snel, zonder te puzzelen): bij het openen en na elke keer bewaren.
   useEffect(() => {
     if (!canGenerate) return;
     let cancelled = false;
     fetch("/api/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...school, pins: [] }),
+      body: JSON.stringify({ ...savedSchool, pins: [] }),
     })
       .then(async (res) => {
         const body = await res.json();
@@ -109,7 +119,7 @@ export function Workspace({ school, saved, topBar }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [school, canGenerate]);
+  }, [savedSchool, canGenerate]);
 
   function showLessons(next: Placement[]) {
     setPlacements(next);
@@ -186,7 +196,7 @@ export function Workspace({ school, saved, topBar }: Props) {
         placements,
         pins: [...pins.values()],
         score,
-        dataVersion: saved.dataVersion,
+        dataVersion,
       });
       if (!result.ok) setError(result.error);
       else {
@@ -195,6 +205,37 @@ export function Workspace({ school, saved, topBar }: Props) {
       }
     });
   }
+
+  const update = useCallback<Update>((fn) => {
+    setSchool((current) => {
+      const { name, ...data } = current;
+      return { name, ...fn(data) };
+    });
+  }, []);
+
+  function saveData() {
+    if (!saved) return;
+    startSaving(async () => {
+      setError(null);
+      const { name: _name, ...data } = school;
+      void _name;
+      const result = await saveSchoolData(saved.organizationId, data satisfies SchoolData, dataVersion);
+      if (!result.ok) setError(result.error);
+      else {
+        setSavedSchool(school);
+        setDataVersion(result.version ?? dataVersion + 1);
+        router.refresh();
+      }
+    });
+  }
+
+  // Waarschuw bij het sluiten van het tabblad als er niet-bewaarde wijzigingen zijn.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   function publish(id: string) {
     if (!saved) return;
@@ -241,7 +282,28 @@ export function Workspace({ school, saved, topBar }: Props) {
             </button>
           ))}
         </nav>
-        {canGenerate && !isEmpty && (
+        {dirty && (
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            <span className="text-ink-soft">Je hebt wijzigingen die nog niet bewaard zijn.</span>
+            <button
+              type="button"
+              onClick={() => setSchool(savedSchool)}
+              disabled={saving}
+              className="font-medium underline underline-offset-2"
+            >
+              Ongedaan maken
+            </button>
+            <button
+              type="button"
+              onClick={saveData}
+              disabled={saving}
+              className="rounded-lg bg-good px-5 py-2 font-medium text-paper disabled:opacity-80"
+            >
+              {saving ? "Bezig…" : "Wijzigingen bewaren"}
+            </button>
+          </div>
+        )}
+        {canGenerate && !isEmpty && !dirty && (
           <button
             type="button"
             onClick={generate}
@@ -312,7 +374,10 @@ export function Workspace({ school, saved, topBar }: Props) {
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <p className="max-w-xs rounded-lg bg-paper/95 px-5 py-4 text-center text-sm leading-relaxed shadow-[0_0_0_1px_var(--color-rule)]">
                     {isEmpty ? (
-                      <>Deze school heeft nog geen lesopdrachten. Gegevens invoeren komt in de volgende versie.</>
+                      <>
+                        Deze school heeft nog geen lesopdrachten.
+                        {canEdit && " Voeg ze toe bij Gegevens."}
+                      </>
                     ) : canGenerate ? (
                       <>
                         Nog geen rooster. Klik op <strong>Rooster maken</strong> en Roostr plaatst alle lesopdrachten.
@@ -331,7 +396,7 @@ export function Workspace({ school, saved, topBar }: Props) {
               <VersionsPanel
                 schedules={saved.schedules}
                 currentId={currentId}
-                dataVersion={saved.dataVersion}
+                dataVersion={dataVersion}
                 hasUnsaved={placements !== null && currentId === null}
                 canGenerate={saved.canGenerate}
                 canPublish={saved.canPublish}
@@ -360,6 +425,15 @@ export function Workspace({ school, saved, topBar }: Props) {
             )}
           </div>
         </div>
+      ) : canEdit ? (
+        <>
+          {error && (
+            <p role="alert" className="mx-6 mt-5 rounded-lg bg-alarm-bg px-4 py-3 text-sm text-alarm">
+              {error}
+            </p>
+          )}
+          <DataEditor data={school} update={update} issues={dirty ? null : checkIssues} />
+        </>
       ) : (
         <DataView school={school} issues={checkIssues} />
       )}

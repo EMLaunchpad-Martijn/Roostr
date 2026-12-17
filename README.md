@@ -24,6 +24,10 @@ berekent, bewaart, publiceert en per klas, leerkracht en lokaal bekijkt.
   | Directie | Alle versies bekijken en een rooster publiceren |
   | Leerkracht | Alleen het gepubliceerde rooster bekijken |
 
+- **Gegevens invoeren**: leerkrachten, klassen, lokalen en lesopdrachten bewerk je in tabellen. Je plakt ze uit
+  Excel of kiest een CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr", "Docent") en maakt bij een lijst
+  lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen klik je aan in een weekraster, en de
+  dagindeling (lesdagen, lesuren, uren zonder les) pas je per school aan.
 - **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde.
 - **Demoschool** op `/demo` (1ste graad, 4 klassen), zonder account te bekijken.
 
@@ -56,9 +60,10 @@ Of alles samen met Docker: `docker compose up --build`.
 | Wat | Commando |
 | --- | --- |
 | Solver | `cd solver && pytest` |
-| Rechten per rol | `cd web && npm test` |
+| Rechten per rol, import en bewerken | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
-| Hele flow in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
+| Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
+| Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 
 ### Database wijzigen
 

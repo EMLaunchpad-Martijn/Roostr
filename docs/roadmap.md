@@ -9,8 +9,9 @@ pull request.
    en roosterversies in PostgreSQL; collega's uitnodigen met rollen (beheerder, roostermaker, directie, leerkracht).
    Nog te doen voor een echte school: e-mails versturen (uitnodiging, e-mailadres bevestigen, wachtwoord vergeten)
    en hosten in de EU.
-3. **Gegevens invoeren.** Tabellen in spreadsheetstijl voor leerkrachten, klassen, lokalen en lesopdrachten;
-   plakken uit Excel; importwizard voor CSV/Excel; beschikbaarheid aanklikken in het rooster.
+3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
+   en CSV importeren met kolomherkenning; beschikbaarheid en wensen aanklikken; dagindeling per school.
+   Nog niet: een .xlsx-bestand rechtstreeks openen, en import uit Untis of aSc.
 4. **Solver uitbreiden.** Blokuren, A/B-weken, max. lesuren per dag voor klassen, verplaatsingstijd tussen campussen,
    minimale verstoring bij aanpassingen, berekenen als achtergrondtaak met voortgang.
 5. **Handmatig plannen.** Slepen en neerzetten met live conflictcontrole en een "Waarom niet?"-knop per cel.

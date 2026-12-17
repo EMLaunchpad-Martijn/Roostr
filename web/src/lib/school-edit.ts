@@ -1,0 +1,148 @@
+// Zuivere hulpfuncties om schoolgegevens te bewerken. Elke functie geeft een nieuwe kopie terug.
+import type { SchoolData } from "./school-schema";
+import type { Lesson, Room, SchoolClass, Slot, Teacher } from "./types";
+
+export function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+export const defaultRoomTypes = ["klas", "labo", "techniek", "computer", "sport"];
+
+export const roomTypeLabels: Record<string, string> = {
+  klas: "Klaslokaal",
+  labo: "Labo",
+  techniek: "Techniek",
+  computer: "Computerklas",
+  sport: "Sport",
+};
+
+/** Alle soorten lokalen die in deze school voorkomen, plus de standaardsoorten. */
+export function roomTypes(data: SchoolData): string[] {
+  const all = new Set([...defaultRoomTypes, ...data.rooms.map((r) => r.type), ...data.lessons.map((l) => l.room_type)]);
+  return [...all];
+}
+
+export const blankTeacher = (name = ""): Teacher => ({ id: newId("lkr"), name, unavailable: [], wishes: [] });
+export const blankClass = (name = "", size = 20): SchoolClass => ({ id: newId("klas"), name, size });
+export const blankRoom = (name = "", type = "klas", capacity = 30): Room => ({ id: newId("lok"), name, type, capacity });
+export const blankLesson = (teacherId: string, classId: string): Lesson => ({
+  id: newId("les"),
+  subject: "",
+  teacher_ids: [teacherId],
+  class_ids: [classId],
+  hours: 1,
+  room_type: "klas",
+});
+
+/** Hoeveel lesopdrachten verdwijnen of veranderen mee als je dit verwijdert? */
+export function lessonsUsing(data: SchoolData, kind: "teacher" | "class", id: string): number {
+  return data.lessons.filter((l) => (kind === "teacher" ? l.teacher_ids : l.class_ids).includes(id)).length;
+}
+
+/** Verwijdert een leerkracht. Lesopdrachten zonder andere leerkracht verdwijnen mee. */
+export function removeTeacher(data: SchoolData, id: string): SchoolData {
+  return {
+    ...data,
+    teachers: data.teachers.filter((t) => t.id !== id),
+    lessons: data.lessons
+      .map((l) => (l.teacher_ids.includes(id) ? { ...l, teacher_ids: l.teacher_ids.filter((t) => t !== id) } : l))
+      .filter((l) => l.teacher_ids.length > 0),
+  };
+}
+
+/** Verwijdert een klas. Lesopdrachten zonder andere klas verdwijnen mee. */
+export function removeClass(data: SchoolData, id: string): SchoolData {
+  return {
+    ...data,
+    classes: data.classes.filter((c) => c.id !== id),
+    lessons: data.lessons
+      .map((l) => (l.class_ids.includes(id) ? { ...l, class_ids: l.class_ids.filter((c) => c !== id) } : l))
+      .filter((l) => l.class_ids.length > 0),
+  };
+}
+
+export function removeRoom(data: SchoolData, id: string): SchoolData {
+  return {
+    ...data,
+    rooms: data.rooms.filter((r) => r.id !== id),
+    lessons: data.lessons.map((l) =>
+      l.room_ids?.includes(id) ? { ...l, room_ids: l.room_ids.filter((r) => r !== id) } : l,
+    ),
+  };
+}
+
+function mapSlots(data: SchoolData, map: (s: Slot) => Slot | null): SchoolData {
+  const many = (slots: Slot[]) => slots.map(map).filter((s): s is Slot => s !== null);
+  return {
+    ...data,
+    grid: { ...data.grid, closed: many(data.grid.closed) },
+    teachers: data.teachers.map((t) => ({
+      ...t,
+      unavailable: many(t.unavailable),
+      wishes: t.wishes
+        .map((w) => ({ ...w, slot: map(w.slot) }))
+        .filter((w): w is { slot: Slot; weight: number } => w.slot !== null),
+    })),
+  };
+}
+
+/**
+ * Zet de lesdagen. Slots (gesloten uren, beschikbaarheid, wensen) verhuizen mee
+ * met de naam van de dag; slots op een geschrapte dag verdwijnen.
+ */
+export function setDays(data: SchoolData, days: string[]): SchoolData {
+  const newIndex = new Map(days.map((d, i) => [d, i]));
+  const old = data.grid.days;
+  const moved = mapSlots(data, (s) => {
+    const idx = newIndex.get(old[s.day]);
+    return idx === undefined ? null : { day: idx, period: s.period };
+  });
+  return { ...moved, grid: { ...moved.grid, days } };
+}
+
+/** Zet de lesuren. Bij minder lesuren verdwijnen de slots die buiten de dag vallen. */
+export function setPeriods(data: SchoolData, periods: string[]): SchoolData {
+  const n = periods.length;
+  const clipped = mapSlots(data, (s) => (s.period < n ? s : null));
+  const { lunch_after, breaks_after } = clipped.grid;
+  return {
+    ...clipped,
+    grid: {
+      ...clipped.grid,
+      periods,
+      breaks_after: breaks_after?.filter((p) => p < n - 1),
+      lunch_after: lunch_after !== undefined && lunch_after < n - 1 ? lunch_after : undefined,
+    },
+  };
+}
+
+export const sameSlot = (a: Slot, b: Slot) => a.day === b.day && a.period === b.period;
+
+export type Availability = "vrij" | "niet" | "liever_niet";
+
+export function availabilityOf(teacher: Teacher, slot: Slot): Availability {
+  if (teacher.unavailable.some((s) => sameSlot(s, slot))) return "niet";
+  if (teacher.wishes.some((w) => sameSlot(w.slot, slot))) return "liever_niet";
+  return "vrij";
+}
+
+/** Klikken wisselt: vrij → niet beschikbaar → liever niet → vrij. */
+export function cycleAvailability(teacher: Teacher, slot: Slot): Teacher {
+  const state = availabilityOf(teacher, slot);
+  const unavailable = teacher.unavailable.filter((s) => !sameSlot(s, slot));
+  const wishes = teacher.wishes.filter((w) => !sameSlot(w.slot, slot));
+  if (state === "vrij") return { ...teacher, unavailable: [...unavailable, slot], wishes };
+  if (state === "niet") return { ...teacher, unavailable, wishes: [...wishes, { slot, weight: 3 }] };
+  return { ...teacher, unavailable, wishes };
+}
+
+export function toggleClosed(data: SchoolData, slot: Slot): SchoolData {
+  const isClosed = data.grid.closed.some((s) => sameSlot(s, slot));
+  return {
+    ...data,
+    grid: {
+      ...data.grid,
+      closed: isClosed ? data.grid.closed.filter((s) => !sameSlot(s, slot)) : [...data.grid.closed, slot],
+    },
+  };
+}
