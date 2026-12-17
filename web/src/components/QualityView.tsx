@@ -30,7 +30,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
         <h1 className="text-2xl font-semibold tracking-tight">Kwaliteit van dit rooster</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
           Hoe lager de cijfers, hoe beter. Springuren zijn lege lesuren tussen twee lessen. Klik op een naam om het
-          rooster te openen.
+          rooster te openen. Een vak dat drie keer of vaker op één dag staat, weegt zwaarder dan twee keer.
           {report.weeks &&
             " Deze school heeft A- en B-weken: de cijfers tellen de twee weken samen, en lesuren, dagen en de langste dag zijn die van de drukste week."}
           {report.campuses && " Een verplaatsing is een dag waarop een leerkracht naar een tweede campus moet."}
@@ -42,6 +42,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
           <Total label="Springuren leerkrachten" value={score.teacher_gaps} />
           <Total label="Wensen niet gehaald" value={score.wishes_broken} />
           <Total label="Vak 2× op een dag" value={score.spread} />
+          <Total label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />
           {report.homeRooms && <Total label="Niet in eigen lokaal" value={score.room_misses} />}
           {report.campuses && <Total label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
         </dl>
@@ -110,6 +111,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
               <Th right>Begint later</Th>
               <Th right>Langste dag</Th>
               <Th right>Vak 2× op een dag</Th>
+              <Th right>Vak 3× op een dag</Th>
               {report.homeRooms && <Th right>Niet in vast lokaal</Th>}
             </tr>
           </thead>
@@ -122,6 +124,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
                 <Num value={c.lateStarts} />
                 <Num value={c.longestDay} plain suffix=" u" />
                 <Num value={c.repeats} />
+                <Num value={c.triples} />
                 {report.homeRooms && <Num value={c.roomMisses} />}
               </tr>
             ))}

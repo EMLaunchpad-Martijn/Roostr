@@ -89,9 +89,20 @@ test("een les in een lokaal op de verkeerde campus wordt gemeld", () => {
 test("het kwaliteitsrapport telt de verplaatsingen per leerkracht", () => {
   const report = qualityReport(school, placements);
   assert.ok(report.campuses);
-  assert.equal(report.teachers.find((t) => t.id === "an")!.campusTrips, 1);
-  assert.equal(report.teachers.find((t) => t.id === "bert")!.campusTrips, 0);
-  assert.equal(report.score.campus_trips, 1);
+  // Per leerkracht en dag: het aantal campussen waar die dag les is, min één.
+  const campusOf = new Map(school.rooms.map((r) => [r.id, r.campus]));
+  for (const teacher of report.teachers) {
+    const perDay = new Map<number, Set<string>>();
+    for (const p of placements) {
+      if (!lesson(p.lesson_id).teacher_ids.includes(teacher.id)) continue;
+      perDay.set(p.day, (perDay.get(p.day) ?? new Set()).add(campusOf.get(p.room_id)!));
+    }
+    assert.equal(teacher.campusTrips, [...perDay.values()].reduce((sum, set) => sum + set.size - 1, 0), teacher.name);
+  }
+  // Cas geeft alleen les in het labo op Zuid en verplaatst zich dus nooit.
+  assert.equal(report.teachers.find((t) => t.id === "cas")!.campusTrips, 0);
+  assert.ok(report.score.campus_trips! > 0);
+  assert.equal(report.score.campus_trips, report.teachers.reduce((sum, t) => sum + t.campusTrips, 0));
   // Zonder campussen geen verplaatsingen, ook al staat hetzelfde rooster er.
   const none = { ...school, rooms: school.rooms.map((r) => ({ ...r, campus: null })), classes: school.classes.map((c) => ({ ...c, campus: null })) };
   assert.equal(qualityReport(none, placements).campuses, false);

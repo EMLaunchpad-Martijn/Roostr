@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from roostr_solver.api import app
-from roostr_solver.models import Problem, Slot, Solution, Status, Wish
+from roostr_solver.models import Placement, Problem, Slot, Solution, Status, Wish
 from roostr_solver.solve import solve
 
 DEMO = Path(__file__).resolve().parents[2] / "web" / "src" / "data" / "demo-school.json"
@@ -932,3 +932,70 @@ def test_campuses_in_stages(monkeypatch):
     # Beter twee keer hetzelfde vak op een dag dan elke dag van campus wisselen.
     assert staged.score.campus_trips == direct.score.campus_trips == 0
     assert staged.score.penalty == direct.score.penalty == 2 * p.weights.spread
+
+
+def spread_school(**overrides) -> Problem:
+    """Twee dagen van vijf lesuren, één klas; An is er dinsdag maar één lesuur."""
+    data = {
+        "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4", "5"], "lunch_after": 2},
+        "teachers": [{"id": "an", "name": "An", "unavailable": [{"day": 1, "period": p} for p in (1, 2, 3, 4)]}],
+        "classes": [{"id": "1a", "name": "1A", "size": 20}],
+        "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}],
+        "lessons": [{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4}],
+        "time_limit_s": 5,
+    }
+    data.update(overrides)
+    return Problem.model_validate(data)
+
+
+def test_third_hour_of_a_subject_on_one_day_weighs_extra():
+    # Vier uur wiskunde, waarvan hoogstens één op dinsdag: drie op maandag is niet te vermijden.
+    p = spread_school()
+    s = solve(p)
+    assert_valid(p, s)
+    assert Counter(pl.day for pl in s.placements) == {0: 3, 1: 1}
+    assert s.score.spread_heavy == 1
+    # Meer uren dan dagen: gewone spreiding telt hier niet, het derde uur wel.
+    assert s.score.spread == 0
+    assert s.score.penalty == p.weights.spread_heavy
+
+
+def test_two_and_two_beats_three_and_one():
+    # An kan beide dagen: twee keer twee uur is beter dan drie en één.
+    p = spread_school()
+    p.teachers[0].unavailable = []
+    s = solve(p)
+    assert_valid(p, s)
+    assert Counter(pl.day for pl in s.placements) == {0: 2, 1: 2}
+    assert s.score.spread_heavy == 0
+
+
+def test_a_block_counts_once_on_a_day_with_three_hours():
+    from roostr_solver.scoring import score_of
+
+    # Drie uur techniek waarvan één blokuur, alleen op maandag: blokuur + los uur telt als twee keer.
+    p = spread_school(lessons=[{"id": "tech", "subject": "Techniek", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3, "double_periods": 1}])
+    p.teachers[0].unavailable = [Slot(day=1, period=n) for n in range(5)]
+    s = solve(p)
+    assert_valid(p, s)
+    assert (s.score.spread, s.score.spread_heavy) == (1, 0)
+
+    def place(day: int, period: int) -> Placement:
+        return Placement(lesson_id="tech", day=day, period=period, room_id="k1")
+
+    # Vijf uur, één blokuur: het blokuur telt op de dag met drie uren, niet op de dag met twee.
+    p = spread_school(lessons=[{"id": "tech", "subject": "Techniek", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 5, "double_periods": 1}])
+    score = score_of(p, [place(0, 0), place(0, 1), place(0, 3), place(1, 0), place(1, 1)])
+    assert (score.spread, score.spread_heavy) == (0, 0)
+    # Zonder blokuur op de volle dag (de uren staan los of over de middag) blijft het derde uur tellen.
+    score = score_of(p, [place(0, 0), place(0, 2), place(0, 4), place(1, 0), place(1, 1)])
+    assert (score.spread, score.spread_heavy) == (0, 1)
+
+
+def test_third_hour_does_not_count_when_two_a_day_cannot_work():
+    # Vijf losse uren in twee dagen: drie op een dag moet, dus geen strafpunt.
+    p = spread_school(lessons=[{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 5}])
+    p.teachers[0].unavailable = []
+    s = solve(p)
+    assert_valid(p, s)
+    assert (s.score.spread, s.score.spread_heavy, s.score.penalty) == (0, 0, 0)

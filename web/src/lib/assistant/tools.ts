@@ -136,7 +136,7 @@ export function overview(ctx: AssistantContext): string {
     const { score } = qualityReport(school, placements);
     const conflicts = findConflicts(school, placements);
     lines.push(
-      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, lesuren niet in het eigen lokaal ${score.room_misses}${
+      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
         usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
       }). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
@@ -233,7 +233,7 @@ export function quality(ctx: AssistantContext): string {
     (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
-    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}`,
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}`,
   );
   const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
   return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;

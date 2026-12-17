@@ -26,6 +26,7 @@ from .feasibility import (
     block_starts,
     can_switch_campus_after,
     check_feasibility,
+    heavy_spread_limit,
     in_week,
     lesson_campus,
     open_slots,
@@ -88,6 +89,7 @@ class _Built:
     class_late_starts: list[cp_model.IntVar] = field(default_factory=list)
     teacher_gaps: list[cp_model.IntVar] = field(default_factory=list)
     spread: list[cp_model.IntVar] = field(default_factory=list)
+    spread_heavy: list[cp_model.IntVar] = field(default_factory=list)
     wish_terms: list[tuple[cp_model.IntVar, int]] = field(default_factory=list)
     # Per lesuur van een les met een eigen lokaal: (x, y in dat lokaal). x=1 en y=0 is een gemiste keer.
     room_terms: list[tuple[cp_model.IntVar, cp_model.IntVar]] = field(default_factory=list)
@@ -455,16 +457,21 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
 
     # Spreiding: per les liefst max. één uur per dag (als er genoeg dagen zijn).
     # Een blokuur telt als één keer: op een blokuurdag zijn twee uren dus in orde.
+    # Drie keer of meer op één dag weegt extra zwaar (als twee per dag kan volstaan).
     for lesson in problem.lessons:
-        if lesson.hours - lesson.double_periods > n_days:
-            continue
+        units = lesson.hours - lesson.double_periods
         for d in range(n_days):
             day_slots = [s for s in slots if s[0] == d]
-            if len(day_slots) < 2:
-                continue
-            excess = model.NewIntVar(0, len(day_slots), f"sp_{lesson.id}_{d}")
-            model.Add(excess >= sum(x[(lesson.id, s)] for s in day_slots) - 1 - block_on_day.get((lesson.id, d), 0))
-            built.spread += [excess] * week_count(problem, lesson)
+            on_day = sum(x[(lesson.id, s)] for s in day_slots)
+            block = block_on_day.get((lesson.id, d), 0)
+            if units <= n_days and len(day_slots) >= 2:
+                excess = model.NewIntVar(0, len(day_slots), f"sp_{lesson.id}_{d}")
+                model.Add(excess >= on_day - 1 - block)
+                built.spread += [excess] * week_count(problem, lesson)
+            if units <= heavy_spread_limit(problem) and len(day_slots) >= 3:
+                heavy = model.NewIntVar(0, len(day_slots), f"sh_{lesson.id}_{d}")
+                model.Add(heavy >= on_day - 2 - block)
+                built.spread_heavy += [heavy] * week_count(problem, lesson)
 
     # Eigen lokaal: een les staat liefst in het lokaal van haar leerkracht of klas.
     for lesson in problem.lessons:
@@ -490,6 +497,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.class_late_start * sum(built.class_late_starts)
         + w.teacher_gap * sum(built.teacher_gaps)
         + w.spread * sum(built.spread)
+        + w.spread_heavy * sum(built.spread_heavy)
         + w.wish * sum(v * weight for v, weight in built.wish_terms)
         + w.home_room * sum(xv - yv for xv, yv in built.room_terms)
         + w.campus_trip * sum(built.campus_trips)

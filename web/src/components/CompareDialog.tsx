@@ -10,6 +10,7 @@ const metrics: [keyof Score, string][] = [
   ["teacher_gaps", "Springuren leerkrachten"],
   ["wishes_broken", "Wensen niet gehaald"],
   ["spread", "Vak 2× op een dag"],
+  ["spread_heavy", "Vak 3× op een dag"],
   ["room_misses", "Niet in eigen lokaal"],
   ["campus_trips", "Verplaatsingen tussen campussen"],
 ];

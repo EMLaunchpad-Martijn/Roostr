@@ -96,6 +96,8 @@ export type Score = {
   class_late_starts: number;
   teacher_gaps: number;
   spread: number;
+  // Bovenop spread: lesuren die het derde of een later uur van een vak op één dag zijn.
+  spread_heavy?: number;
   wishes_broken: number;
   // Lesuren die niet in het eigen lokaal van de leerkracht of de klas staan.
   room_misses: number;

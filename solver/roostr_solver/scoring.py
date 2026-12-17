@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .feasibility import in_week, open_slots, preferred_room, uses_campuses, week_count, weeks_of
+from .feasibility import heavy_spread_limit, in_week, open_slots, preferred_room, uses_campuses, week_count, weeks_of
 from .models import Lesson, Placement, Problem, Score
 
 
@@ -43,6 +43,18 @@ def _spread(problem: Problem, lesson: Lesson, placed: list[Placement]) -> int:
     per_day = Counter(p.day for p in placed)
     excess = sum(max(0, n - 1) for n in per_day.values())
     return max(0, excess - min(lesson.double_periods, _block_days(problem, placed)))
+
+
+def _spread_heavy(problem: Problem, lesson: Lesson, placed: list[Placement]) -> int:
+    """Lesuren die het derde of een later uur van deze les op één dag zijn; een blokuur telt als één keer."""
+    if lesson.hours - lesson.double_periods > heavy_spread_limit(problem):
+        return 0
+    per_day = Counter(p.day for p in placed)
+    heavy = sum(max(0, n - 2) for n in per_day.values())
+    # Een blokuur telt het liefst op een dag waar het een derde uur wegwerkt.
+    blocks = min(lesson.double_periods, _block_days(problem, placed))
+    full_block_days = _block_days(problem, [p for p in placed if per_day[p.day] >= 3])
+    return heavy - min(blocks, full_block_days)
 
 
 def score_of(problem: Problem, placements: list[Placement]) -> Score:
@@ -96,6 +108,8 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
 
     spread = sum(week_count(problem, lesson) * _spread(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
 
+    spread_heavy = sum(week_count(problem, lesson) * _spread_heavy(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
+
     room_misses = 0
     for lesson in problem.lessons:
         home = preferred_room(problem, lesson)
@@ -116,6 +130,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.class_late_start * class_late
             + w.teacher_gap * teacher_gaps
             + w.spread * spread
+            + w.spread_heavy * spread_heavy
             + w.wish * wish_penalty
             + w.home_room * room_misses
             + w.campus_trip * campus_trips
@@ -125,6 +140,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         class_late_starts=class_late,
         teacher_gaps=teacher_gaps,
         spread=spread,
+        spread_heavy=spread_heavy,
         wishes_broken=wishes_broken,
         room_misses=room_misses,
         campus_trips=campus_trips,

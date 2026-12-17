@@ -9,7 +9,7 @@ import { inWeek, weekCount, weeksOf, weeksOverlap, type Week } from "./weeks";
 export type Conflict = { code: string; message: string };
 
 // Dezelfde gewichten als de standaard van de solver (models.py, Weights).
-const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, wish: 1, home_room: 1, campus_trip: 5 };
+const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, spread_heavy: 6, wish: 1, home_room: 1, campus_trip: 5 };
 
 const slotKey = (day: number, period: number) => `${day}-${period}`;
 
@@ -130,6 +130,23 @@ function spreadOf(school: SchoolData, lesson: Lesson, placed: Placement[]): numb
   return Math.max(0, excess - Math.min(blocks, blockDays(school.grid, placed)));
 }
 
+/**
+ * Lesuren die het derde of een later uur van één les op dezelfde dag zijn. Telt alleen als
+ * twee per dag kan volstaan; een blokuur telt als één keer, liefst op een dag met drie uren.
+ */
+function spreadHeavyOf(school: SchoolData, lesson: Lesson, placed: Placement[]): number {
+  const blocks = lesson.double_periods ?? 0;
+  if (lesson.hours - blocks > 2 * school.grid.days.length) return 0;
+  const perDay = new Map<number, number>();
+  for (const p of placed) perDay.set(p.day, (perDay.get(p.day) ?? 0) + 1);
+  let heavy = 0;
+  for (const n of perDay.values()) heavy += Math.max(0, n - 2);
+  if (heavy === 0) return 0;
+  const counted = Math.min(blocks, blockDays(school.grid, placed));
+  const onFullDays = blockDays(school.grid, placed.filter((p) => perDay.get(p.day)! >= 3));
+  return heavy - Math.min(counted, onFullDays);
+}
+
 // ── Kwaliteit ───────────────────────────────────────────────────────────────
 
 export type TeacherReport = {
@@ -155,6 +172,8 @@ export type ClassReport = {
   lateStarts: number;
   longestDay: number;
   repeats: number;
+  // Lesuren die het derde of een later uur van hetzelfde vak op één dag zijn.
+  triples: number;
   // Lesuren die niet in het vaste lokaal van deze klas staan.
   roomMisses: number;
 };
@@ -182,6 +201,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
   );
 
   // Lesuren buiten het eigen lokaal, geteld bij de leerkracht of klas van wie het lokaal is.
+  const spreadHeavy = new Map(
+    school.lessons.map((l) => [l.id, weekCount(school, l) * spreadHeavyOf(school, l, index.byLesson.get(l.id) ?? [])]),
+  );
   const roomMisses = new Map<string, number>();
   for (const lesson of school.lessons) {
     const home = preferredRoom(school, lesson);
@@ -258,6 +280,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       lateStarts: total(perWeek.map((w) => w.lateStarts)),
       longestDay: Math.max(...perWeek.map((w) => w.longestDay)),
       repeats: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (spread.get(l.id) ?? 0), 0),
+      triples: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (spreadHeavy.get(l.id) ?? 0), 0),
       roomMisses: roomMisses.get(`class:${c.id}`) ?? 0,
     };
   });
@@ -285,6 +308,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     class_late_starts: sum(classes, (c) => c.lateStarts),
     teacher_gaps: sum(teachers, (t) => t.gaps),
     spread: [...spread.values()].reduce((a, b) => a + b, 0),
+    spread_heavy: [...spreadHeavy.values()].reduce((a, b) => a + b, 0),
     wishes_broken: sum(teachers, (t) => t.wishesBroken),
     room_misses: [...roomMisses.values()].reduce((a, b) => a + b, 0),
     campus_trips: sum(teachers, (t) => t.campusTrips),
@@ -295,6 +319,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.class_late_start * score.class_late_starts +
     weights.teacher_gap * score.teacher_gaps +
     weights.spread * score.spread +
+    weights.spread_heavy * (score.spread_heavy ?? 0) +
     weights.wish * sum(teachers, (t) => t.wishPenalty) +
     weights.home_room * score.room_misses +
     weights.campus_trip * (score.campus_trips ?? 0);
@@ -595,6 +620,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["teacher_gaps", "springuur voor een leerkracht", "springuren voor leerkrachten"],
   ["wishes_broken", "wens van een leerkracht niet gehaald", "wensen van leerkrachten niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
+  ["spread_heavy", "derde lesuur van een vak op dezelfde dag", "keer een derde lesuur van een vak op dezelfde dag"],
   ["room_misses", "lesuur niet in het eigen lokaal", "lesuren niet in het eigen lokaal"],
   ["campus_trips", "verplaatsing tussen campussen voor een leerkracht", "verplaatsingen tussen campussen voor leerkrachten"],
 ];

@@ -16,8 +16,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
     lesuren na elkaar in hetzelfde lokaal, nooit over de middag), keuzevakken in clusters tegelijk, vastgezette
     lessen, en een maximum aantal dagen per week voor deeltijdse leerkrachten.
   - Zachte regels met strafpunten: geen springuren voor klassen, klassen beginnen het 1ste uur, weinig springuren
-    voor leerkrachten, een vak liefst niet twee keer op een dag, wensen van leerkrachten, en lessen in het eigen
-    lokaal van de leerkracht of het vaste lokaal van de klas.
+    voor leerkrachten, een vak liefst niet twee keer op een dag (en zeker geen drie keer), wensen van
+    leerkrachten, en lessen in het eigen lokaal van de leerkracht of het vaste lokaal van de klas.
   - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan, ook welke regels samen botsen.
   - Opnieuw berekenen met zo weinig mogelijk wijzigingen: het bestaande rooster blijft staan waar het kan.
   - Grote scholen: de solver zoekt eerst de tijdstippen, kiest daarna de lokalen en verbetert dan alles samen.

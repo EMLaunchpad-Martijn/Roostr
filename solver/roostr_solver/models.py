@@ -171,6 +171,11 @@ class Weights(BaseModel):
     class_late_start: int = Field(default=8, ge=0, description="Per leeg lesuur vóór de eerste les van een klas.")
     teacher_gap: int = Field(default=3, ge=0)
     spread: int = Field(default=2, ge=0)
+    spread_heavy: int = Field(
+        default=6,
+        ge=0,
+        description="Bovenop spread: per lesuur dat het derde of een later uur van dezelfde les op één dag is.",
+    )
     wish: int = Field(default=1, ge=0)
     home_room: int = Field(
         default=1,
@@ -236,6 +241,7 @@ class Score(BaseModel):
     class_late_starts: int = 0
     teacher_gaps: int = 0
     spread: int = 0
+    spread_heavy: int = 0
     wishes_broken: int = 0
     room_misses: int = 0
     campus_trips: int = 0

@@ -125,6 +125,30 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Een vak dat drie keer op één dag moet (de leerkracht is er maar anderhalve dag),
+    # en een blokuur op een dag met drie lesuren van dat vak: dat telt als twee keer.
+    out.append((
+        "drie keer op een dag",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4", "5"], "lunch_after": 2},
+            "teachers": [
+                {"id": "an", "name": "An", "unavailable": [{"day": 1, "period": p} for p in (1, 2, 3, 4)]},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": p} for p in range(5)]},
+                {"id": "cas", "name": "Cas", "unavailable": [{"day": 1, "period": p} for p in range(5)]},
+            ],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}],
+            "rooms": [
+                {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+                {"id": "tech", "name": "Technieklokaal", "type": "techniek", "capacity": 25},
+            ],
+            "lessons": [
+                {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+                {"id": "tech", "subject": "Techniek", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 3, "room_type": "techniek", "double_periods": 1},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2},
+            ],
+        }),
+    ))
+
     # Twee leerkrachten die elk maar één lesuur kunnen: de klas krijgt springuren.
     out.append((
         "springuren",

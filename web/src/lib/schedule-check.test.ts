@@ -22,7 +22,7 @@ for (const c of fixtures) {
 }
 
 test("de fixtures raken elke soort strafpunt", () => {
-  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips"] as const) {
+  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy"] as const) {
     assert.ok(fixtures.some((c) => (c.score[metric] ?? 0) > 0), metric);
   }
 });
@@ -307,4 +307,31 @@ test("A- en B-weken: een cluster met lessen in verschillende weken wordt gemeld"
   school.lessons[2].cluster = "keuze";
   const conflicts = findConflicts(school, [on("wis", 0), on("aard", 1), on("gesch", 1, "k2")]);
   assert.ok(conflicts.some((c) => c.code === "cluster_week"));
+});
+
+test("een derde lesuur van hetzelfde vak op één dag telt extra, een blokuur telt als één keer", () => {
+  const { school } = fixtures.find((c) => c.name === "drie keer op een dag")!;
+  const place = (lesson_id: string, day: number, period: number, room_id = "k1"): Placement => ({ lesson_id, day, period, room_id });
+  const only = (id: string, hours: number, blocks = 0): SchoolData => ({
+    ...school,
+    lessons: school.lessons.filter((l) => l.id === id).map((l) => ({ ...l, hours, double_periods: blocks })),
+  });
+  // Vier uur wiskunde in twee dagen: 3 + 1 geeft één derde lesuur, 4 + 0 geeft er twee, 2 + 2 geen.
+  const wis = only("wis", 4);
+  assert.equal(scoreOf(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 0, 3), place("wis", 1, 0)]).spread_heavy, 1);
+  assert.equal(scoreOf(wis, [0, 1, 2, 3].map((p) => place("wis", 0, p))).spread_heavy, 2);
+  assert.equal(scoreOf(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 1, 0), place("wis", 1, 1)]).spread_heavy, 0);
+  // Meer dan vier losse uren in twee dagen: drie op een dag moet, dus geen strafpunt.
+  assert.equal(scoreOf(only("wis", 5), [0, 1, 2].map((p) => place("wis", 0, p)).concat([place("wis", 1, 0), place("wis", 1, 1)])).spread_heavy, 0);
+  // Techniek met één blokuur: blokuur + los uur op één dag telt als twee keer.
+  const tech = only("tech", 3, 1);
+  const blocked = scoreOf(tech, [place("tech", 1, 0, "tech"), place("tech", 1, 1, "tech"), place("tech", 1, 3, "tech")]);
+  assert.deepEqual([blocked.spread, blocked.spread_heavy], [1, 0]);
+  // Staan de drie uren los (of over de middag), dan is er geen blokuur dat het derde uur wegwerkt.
+  const loose = scoreOf(tech, [place("tech", 1, 0, "tech"), place("tech", 1, 2, "tech"), place("tech", 1, 4, "tech")]);
+  assert.deepEqual([loose.spread, loose.spread_heavy], [2, 1]);
+  // Een derde uur kost zes strafpunten: drie en één tegenover twee en twee, telkens zonder springuren.
+  const threeOne = scoreOf(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 0, 2), place("wis", 1, 0)]);
+  const twoTwo = scoreOf(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 1, 0), place("wis", 1, 1)]);
+  assert.equal(threeOne.penalty - twoTwo.penalty, 6);
 });

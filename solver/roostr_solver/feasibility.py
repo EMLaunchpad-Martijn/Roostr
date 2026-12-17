@@ -27,6 +27,11 @@ def week_count(problem: Problem, lesson: Lesson) -> int:
     return 1 if lesson.week else len(weeks_of(problem))
 
 
+def heavy_spread_limit(problem: Problem) -> int:
+    """Tot zoveel losse uren en blokuren kan een les met hoogstens twee keer per dag rond; daarboven telt "drie keer op een dag" niet."""
+    return 2 * len(problem.grid.days)
+
+
 def week_label(week: str | None) -> str:
     return f" in week {week}" if week else ""
 

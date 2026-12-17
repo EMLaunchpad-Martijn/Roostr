@@ -52,6 +52,7 @@ export function SolvePanel({ solution, score, conflicts, changes, onShowQuality,
               <Metric label="Springuren leerkrachten" value={score.teacher_gaps} />
               <Metric label="Wensen niet gehaald" value={score.wishes_broken} />
               <Metric label="Vak 2× op een dag" value={score.spread} />
+              {(score.spread_heavy ?? 0) > 0 && <Metric label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />}
               {(score.room_misses ?? 0) > 0 && <Metric label="Niet in eigen lokaal" value={score.room_misses} />}
               {(score.campus_trips ?? 0) > 0 && <Metric label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
             </dl>
