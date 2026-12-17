@@ -5,7 +5,7 @@ import { findConflicts, slotName } from "../schedule-check";
 import { parseSchoolData, type SchoolData } from "../school-schema";
 import type { Placement } from "../types";
 import { applyDataProposal, describeProposal, isDataProposal } from "./proposals";
-import { checkMoveTool, findSlots, listLessons, overview, propose, quality, viewTimetable, type AssistantContext } from "./tools";
+import { checkMoveTool, failedRun, findSlots, listLessons, overview, propose, quality, viewTimetable, type AssistantContext } from "./tools";
 
 const demo = (cases as unknown as { school: SchoolData; placements: Placement[] }[])[0];
 const ctx: AssistantContext = { schoolName: "Demoschool", school: demo.school, placements: demo.placements, pins: [] };
@@ -231,4 +231,22 @@ test("wat weegt het zwaarst: de assistent ziet de strafpunten en stelt een ander
   assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "verplaatsing_campus", strafpunten: 9 }, "g6").text, /maar één campus/);
   assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", strafpunten: 9 }, "g7").text, /ontbreekt: de regel/);
   assert.match(propose(ctx, { soort: "regel_gewicht", uitleg: "", regel: "springuur_klas" }, "g8").text, /ontbreekt: het aantal strafpunten/);
+});
+
+test("na een berekening zonder rooster staat in de stand van zaken wat er botst", () => {
+  assert.equal(failedRun(ctx), null);
+  const rules = [
+    { code: "regel_beschikbaarheid", message: "Mevr. Peeters is niet beschikbaar op 12 lesuren", refs: ["peeters"], enough: true },
+    { code: "regel_max_per_dag", message: "Wiskunde (1A): max. 1 uur per dag", refs: ["x"], enough: false },
+    { code: "regel_vastgezet", message: "LO (1A) staat vast op maandag, lesuur 1", refs: ["y"], enough: null },
+  ];
+  const failed = { ...noRoster, lastIssues: [{ message: "Deze regels kunnen niet samen: ...", rules }] };
+  const text = overview(failed);
+  assert.match(text, /De laatste berekening vond geen rooster\.\nDeze regels kunnen niet samen:/);
+  assert.match(text, /- Mevr\. Peeters is niet beschikbaar op 12 lesuren \(zonder deze ene regel is er wel een rooster\)/);
+  assert.match(text, /- Wiskunde \(1A\): max\. 1 uur per dag \(alleen deze regel loslaten volstaat niet\)/);
+  assert.match(text, /- LO \(1A\) staat vast op maandag, lesuur 1 \(niet nagekeken of alleen deze regel loslaten volstaat\)/);
+  assert.match(text, /Versoepel een regel waar “loslaten volstaat” bij staat/);
+  // Een melding zonder aparte regels komt er gewoon als zin in.
+  assert.match(failedRun({ ...noRoster, lastIssues: [{ message: "Er bestaat geen rooster dat aan alle harde regels voldoet." }] })!, /geen rooster\.\nEr bestaat geen rooster dat aan alle harde regels voldoet\./);
 });

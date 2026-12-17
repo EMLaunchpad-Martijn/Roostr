@@ -30,9 +30,10 @@ pull request.
    lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).
 6. **AI-assistent (deels klaar).** Klaar: zijpaneel met Claude dat vragen over het rooster en de gegevens
    beantwoordt, uitlegt waarom een verplaatsing niet kan, en voorstellen klaarzet (beschikbaarheid, wensen, maxima,
-   blokuren, een les verplaatsen of vastzetten) die de roostermaker toepast of negeert. Nog te doen: testen met
-   het echte model en de opdracht bijsturen op echte vragen, botsende regels uitleggen als er geen rooster mogelijk
-   is, en meerdere oplossingen naast elkaar voorstellen.
+   blokuren, een les verplaatsen of vastzetten) die de roostermaker toepast of negeert. Is er geen rooster
+   mogelijk, dan toont Roostr zelf welke regels niet samen kunnen en of één regel loslaten volstaat, en de
+   assistent krijgt die uitleg mee. Nog te doen: testen met het echte model en de opdracht bijsturen op echte
+   vragen, en meerdere oplossingen naast elkaar voorstellen.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken, agenda-export (iCal) per klas,
    leerkracht of lokaal, en goedkeuring door de directie met opmerkingen (verplicht als de beheerder dat
    instelt), en vakanties en vrije dagen per school (de Vlaamse schoolvakanties in één klik, eigen vrije dagen

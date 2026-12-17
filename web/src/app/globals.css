@@ -111,3 +111,8 @@ html {
     transform: none;
   }
 }
+
+/* Een rij in de gegevens waar je vanuit een melding naartoe springt, licht even op. */
+tr[data-highlight] {
+  background: color-mix(in srgb, var(--color-marker) 35%, transparent);
+}

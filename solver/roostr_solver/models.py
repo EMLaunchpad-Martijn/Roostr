@@ -233,12 +233,28 @@ class Status(str, Enum):
     INVALID = "ongeldige_gegevens"
 
 
+class RuleCheck(BaseModel):
+    """Eén regel uit een groep regels die niet samen kunnen."""
+
+    code: str
+    message: str
+    refs: list[str] = Field(default_factory=list)
+    # Bij een vastgezette les: het lesuur waarop ze vaststaat.
+    slot: Slot | None = None
+    # True: zonder deze ene regel bestaat er een rooster. False: ook dan niet, er botst nog
+    # meer. None: niet nagekeken, de rekentijd was op.
+    enough: bool | None = None
+
+
 class Issue(BaseModel):
     """Een melding in gewone taal, met verwijzingen naar de betrokken gegevens."""
 
     code: str
     message: str
     refs: list[str] = Field(default_factory=list)
+    slot: Slot | None = None
+    # Alleen bij botsende regels: de regels één voor één.
+    rules: list[RuleCheck] = Field(default_factory=list)
 
 
 class Score(BaseModel):

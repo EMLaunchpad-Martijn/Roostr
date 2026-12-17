@@ -21,6 +21,21 @@ const bodySchema = z.object({
     .max(20000)
     .nullable(),
   pins: z.array(z.object({ lesson_id: z.string().max(64), slot, room_id: z.string().max(64).nullish() })).max(20000),
+  // Wat de rekendienst meldde toen de laatste berekening geen rooster vond.
+  lastIssues: z
+    .array(
+      z.object({
+        code: z.string().max(64),
+        message: z.string().max(4000),
+        refs: z.array(z.string().max(64)).max(200).default([]),
+        rules: z
+          .array(z.object({ code: z.string().max(64), message: z.string().max(500), refs: z.array(z.string().max(64)).max(20).default([]), enough: z.boolean().nullable() }))
+          .max(50)
+          .optional(),
+      }),
+    )
+    .max(20)
+    .nullish(),
 });
 
 // Eenvoudige rem per gebruiker, in het geheugen van deze server: genoeg om een
@@ -79,7 +94,7 @@ export async function POST(request: Request) {
       };
       try {
         const result = await runAssistant({
-          ctx: { schoolName: membership.schoolName, school: school.data, placements: body.placements, pins: body.pins },
+          ctx: { schoolName: membership.schoolName, school: school.data, placements: body.placements, pins: body.pins, lastIssues: body.lastIssues ?? null },
           question: body.question,
           history: body.history,
           checkData: () => checkData(school.data),

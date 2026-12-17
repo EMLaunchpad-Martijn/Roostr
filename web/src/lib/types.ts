@@ -91,7 +91,9 @@ export type Problem = Omit<School, "name"> & {
 
 export type Status = "optimaal" | "goed" | "onmogelijk" | "geen_oplossing_gevonden" | "ongeldige_gegevens";
 
-export type Issue = { code: string; message: string; refs: string[] };
+/** Eén regel uit een groep regels die niet samen kunnen. `enough`: lukt het rooster als je alleen deze loslaat? */
+export type RuleCheck = { code: string; message: string; refs: string[]; slot?: Slot | null; enough: boolean | null };
+export type Issue = { code: string; message: string; refs: string[]; slot?: Slot | null; rules?: RuleCheck[] };
 
 export type Placement = { lesson_id: string; day: number; period: number; room_id: string };
 

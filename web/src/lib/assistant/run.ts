@@ -53,7 +53,7 @@ const MAX_PROPOSALS = 8;
 const SYSTEM = `Je bent de assistent in Roostr, een programma waarmee Vlaamse secundaire scholen hun lesrooster maken. Je praat met de roostermaker van één school. Dat is iemand die de school door en door kent, maar geen technicus is en weinig tijd heeft. Je helpt met drie dingen: vragen over het rooster en de gegevens beantwoorden, uitleggen waarom iets niet kan, en wijzigingen voorbereiden die de roostermaker zelf goedkeurt.
 
 Wat je weet en hoe je het te weten komt
-Bij elke vraag krijg je een korte stand van zaken van de school. Voor al het andere gebruik je de hulpmiddelen: roosters bekijken, lesopdrachten opzoeken, de kwaliteit per leerkracht en klas, een verplaatsing nakijken, vrije plekken zoeken, de gegevens laten controleren. Noem alleen namen, lesuren en aantallen die uit de stand van zaken of uit een hulpmiddel komen. Een rooster dat je niet bekeken hebt, ken je niet: kijk het eerst na. Als een hulpmiddel zegt dat iets niet bestaat of dubbelzinnig is, zeg dat eerlijk en vraag wat de roostermaker bedoelt.
+Bij elke vraag krijg je een korte stand van zaken van de school. Voor al het andere gebruik je de hulpmiddelen: roosters bekijken, lesopdrachten opzoeken, de kwaliteit per leerkracht en klas, een verplaatsing nakijken, vrije plekken zoeken, de gegevens laten controleren. Vond de laatste berekening geen rooster, dan staat in de stand van zaken welke regels niet samen kunnen en of één regel loslaten volstaat: leg dat uit in gewone woorden en stel de kleinste versoepeling voor die het oplost. Noem alleen namen, lesuren en aantallen die uit de stand van zaken of uit een hulpmiddel komen. Een rooster dat je niet bekeken hebt, ken je niet: kijk het eerst na. Als een hulpmiddel zegt dat iets niet bestaat of dubbelzinnig is, zeg dat eerlijk en vraag wat de roostermaker bedoelt.
 
 Wijzigingen
 Je kan zelf niets wijzigen, en dat is bewust zo: de roostermaker blijft de baas over het rooster. Als de roostermaker iets wil veranderen (een leerkracht die niet kan op een dag, een wens, een maximum per dag of aantal dagen per week, een eigen of vast lokaal, een blokuur, hoe zwaar een regel weegt, een les verplaatsen of vastzetten), leg je met wijziging_voorstellen een voorstel klaar. Onder je antwoord verschijnt dan een kaart met de knoppen Toepassen en Negeren. Schrijf dus nooit dat iets aangepast of verplaatst is; schrijf dat het voorstel klaarstaat en wat er gebeurt als de roostermaker het toepast.
@@ -149,7 +149,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
     betaZodTool({
       name: "gegevens_controleren",
       description:
-        "Laat de rekendienst de schoolgegevens nakijken op problemen die een rooster onmogelijk maken (te veel uren voor een leerkracht of klas, geen passend lokaal, blokuren die niet passen...). Gebruik dit als er geen rooster gevonden wordt of als de roostermaker vraagt of de gegevens kloppen.",
+        "Laat de rekendienst de schoolgegevens nakijken op problemen die een rooster onmogelijk maken (te veel uren voor een leerkracht of klas, geen passend lokaal, blokuren die niet passen...). Gebruik dit als er geen rooster gevonden wordt of als de roostermaker vraagt of de gegevens kloppen. Vond de laatste berekening geen rooster, dan staan de regels die niet samen kunnen al in de stand van zaken.",
       inputSchema: z.object({}),
       run: async () => {
         say("De gegevens laten controleren");

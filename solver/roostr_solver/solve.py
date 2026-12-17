@@ -39,7 +39,7 @@ from .feasibility import (
     week_count,
     weeks_of,
 )
-from .models import Issue, Lesson, Placement, Problem, Score, Solution, Status
+from .models import Issue, Lesson, Placement, Problem, RuleCheck, Score, Solution, Status
 from .scoring import score_of
 
 SlotKey = tuple[int, int]
@@ -101,6 +101,7 @@ class _Built:
     kept: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
+    switch_vars: dict[int, cp_model.IntVar] = field(default_factory=dict)
     # (les, eerste lesuur) -> 1 als daar een blokuur van die les begint.
     blocks: dict[tuple[str, SlotKey], cp_model.IntVar] = field(default_factory=dict)
 
@@ -193,6 +194,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             return None
         lit = model.NewBoolVar(f"sw_{len(built.switches)}")
         built.switches[lit.Index()] = issue
+        built.switch_vars[lit.Index()] = lit
         model.AddAssumption(lit)
         return lit
 
@@ -430,7 +432,13 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         key = (pin.lesson_id, pin.slot.key())
         if key not in x:
             continue
-        lit = switch(Issue(code="regel_vastgezet", message=f"Vastgezette les {pin.lesson_id} op {grid.days[pin.slot.day]} {grid.periods[pin.slot.period]}", refs=[pin.lesson_id]))
+        pinned = next((_label(problem, lesson) for lesson in problem.lessons if lesson.id == pin.lesson_id), pin.lesson_id)
+        lit = switch(Issue(
+            code="regel_vastgezet",
+            message=f"{pinned} staat vast op {grid.days[pin.slot.day].lower()}, lesuur {pin.slot.period + 1}",
+            refs=[pin.lesson_id],
+            slot=pin.slot,
+        ))
         add(x[key] == 1, lit)
         if pin.room_id:
             rkey = (pin.lesson_id, pin.slot.key(), pin.room_id)
@@ -510,27 +518,89 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
     return built
 
 
+# Hoogstens zoveel regels worden één voor één nagekeken; bij meer zou het te lang duren.
+MAX_RULES_CHECKED = 24
+
+
 def _explain_infeasible(problem: Problem, time_limit: float) -> list[Issue]:
+    """Zoekt welke versoepelbare regels niet samen kunnen.
+
+    Eerst een groep regels die samen onmogelijk zijn, dan die groep zo klein mogelijk
+    maken (een regel die er niet toe doet, valt weg), en ten slotte per regel nakijken of
+    er een rooster bestaat als je alleen die regel loslaat.
+    """
+    deadline = time.monotonic() + time_limit
     built = _build(problem, with_switches=True)
     if not built.switches:
         return [Issue(code="geen_rooster", message="Er bestaat geen rooster dat aan alle harde regels voldoet. Controleer de lesopdrachten, klassen en lokalen.")]
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = time_limit
-    solver.parameters.num_workers = 1  # nodig om de botsende regels te vinden
-    status = solver.Solve(built.model)
+
+    def check(assumed: list[int], seconds: float, workers: int) -> tuple[int, list[int]]:
+        """Bestaat er een rooster als alleen deze regels gelden? Geeft ook de botsende regels terug."""
+        built.model.ClearAssumptions()
+        built.model.AddAssumptions([built.switch_vars[i] for i in assumed])
+        solver = cp_model.CpSolver()
+        solver.parameters.max_time_in_seconds = max(seconds, 0.2)
+        solver.parameters.num_workers = workers
+        # Eén rooster volstaat als bewijs; het hoeft niet het beste te zijn.
+        solver.parameters.stop_after_first_solution = True
+        status = solver.Solve(built.model)
+        clash = [i for i in solver.SufficientAssumptionsForInfeasibility() if i in built.switches] if status == cp_model.INFEASIBLE and workers == 1 else []
+        return status, clash
+
+    everything = list(built.switches)
+    # Eén rekenkern: alleen dan zegt de solver welke regels botsen.
+    status, core = check(everything, time_limit, 1)
     if status != cp_model.INFEASIBLE:
         return [Issue(code="geen_rooster", message="Er bestaat geen rooster dat aan alle harde regels voldoet.")]
-    core = solver.SufficientAssumptionsForInfeasibility()
-    rules = [built.switches[i] for i in core if i in built.switches]
-    if not rules:
+    if not core:
         return [Issue(code="geen_rooster", message="Er bestaat geen rooster, ook niet als je beschikbaarheden en maxima versoepelt. Kijk naar het aantal uren per klas en per lokaal.")]
+
+    def left() -> float:
+        return deadline - time.monotonic()
+
+    # De groep verkleinen: valt een regel weg en blijft het onmogelijk, dan hoort die er niet bij.
+    core = list(dict.fromkeys(core))
+    if len(core) <= MAX_RULES_CHECKED:
+        for rule in list(core):
+            if left() <= 0 or len(core) == 1:
+                break
+            if rule not in core:
+                continue
+            rest = [i for i in core if i != rule]
+            status, smaller = check(rest, left() / max(1, len(core)), 1)
+            if status == cp_model.INFEASIBLE:
+                core = [i for i in rest if i in smaller] or rest
+
+    # Per regel: lukt het als je alleen die loslaat?
+    enough: dict[int, bool | None] = dict.fromkeys(core)
+    if len(core) <= MAX_RULES_CHECKED:
+        for n, rule in enumerate(core):
+            if left() <= 0:
+                break
+            status, _ = check([i for i in everything if i != rule], left() / (len(core) - n), 8)
+            if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+                enough[rule] = True
+            elif status == cp_model.INFEASIBLE:
+                enough[rule] = False
+
+    rules = [
+        RuleCheck(code=built.switches[i].code, message=built.switches[i].message, refs=built.switches[i].refs, slot=built.switches[i].slot, enough=enough[i])
+        for i in core
+    ]
     listed = "; ".join(r.message for r in rules)
-    refs = [ref for r in rules for ref in r.refs]
-    return [Issue(
-        code="botsende_regels",
-        message=f"Deze regels kunnen niet samen: {listed}. Versoepel er één om een rooster te krijgen.",
-        refs=refs,
-    )]
+    helps = [r.message for r in rules if r.enough]
+    if len(rules) == 1:
+        advice = "Versoepel deze regel om een rooster te krijgen." if helps else "Ook zonder deze regel lukt het nog niet: versoepel ze en bereken opnieuw om te zien wat er nog botst."
+        message = f"Deze regel maakt een rooster onmogelijk: {listed}. {advice}"
+    elif len(helps) == len(rules):
+        message = f"Deze regels kunnen niet samen: {listed}. Versoepel er één om een rooster te krijgen."
+    elif helps:
+        message = f"Deze regels kunnen niet samen: {listed}. Een rooster lukt als je deze versoepelt: {' of '.join(helps)}."
+    elif all(r.enough is False for r in rules):
+        message = f"Deze regels kunnen niet samen: {listed}. Eén regel versoepelen volstaat niet, want er botst nog meer. Versoepel er één en bereken opnieuw om te zien wat er dan nog botst."
+    else:
+        message = f"Deze regels kunnen niet samen: {listed}. Versoepel er één en bereken opnieuw."
+    return [Issue(code="botsende_regels", message=message, refs=[ref for r in rules for ref in r.refs], rules=rules)]
 
 
 # Vanaf zoveel lokaalvariabelen (les x lesuur x passend lokaal) rekent de solver in

@@ -172,6 +172,52 @@ def test_conflicting_rules_are_named():
     assert s.status == Status.INFEASIBLE
     assert s.issues[0].code == "botsende_regels"
     assert "An" in s.issues[0].message and "Bert" in s.issues[0].message
+    # De regels staan er ook één voor één in, en elk van beide loslaten volstaat.
+    rules = s.issues[0].rules
+    assert sorted((r.code, r.refs[0], r.enough) for r in rules) == [
+        ("regel_beschikbaarheid", "an", True),
+        ("regel_beschikbaarheid", "bert", True),
+    ]
+    assert s.issues[0].message.endswith("Versoepel er één om een rooster te krijgen.")
+
+
+def test_a_rule_that_does_not_matter_is_left_out_of_the_clash():
+    # Zelfde botsing, maar An mag ook nog hoogstens twee lesuren per dag geven. Dat maximum
+    # heeft er niets mee te maken: het hoort niet in de lijst.
+    tuesday = [{"day": 1, "period": i} for i in range(3)]
+    p = tiny(teachers=[
+        {"id": "an", "name": "An", "unavailable": tuesday, "max_periods_per_day": 3},
+        {"id": "bert", "name": "Bert", "unavailable": tuesday},
+    ])
+    p.lessons[0].hours = 2
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert sorted(r.code for r in s.issues[0].rules) == ["regel_beschikbaarheid", "regel_beschikbaarheid"]
+
+
+def test_one_rule_is_not_enough_when_two_things_clash():
+    # Twee klassen met elk hun eigen botsing: An en Bert kunnen alleen maandag en hebben samen
+    # vier uur in 1A; Cas en Dirk hetzelfde in 1B. Eén regel loslaten lost maar één botsing op.
+    tuesday = [{"day": 1, "period": i} for i in range(3)]
+    p = tiny(
+        teachers=[{"id": t, "name": t.capitalize(), "unavailable": tuesday} for t in ("an", "bert", "cas", "dirk")],
+        classes=[{"id": "1a", "name": "1A", "size": 20}, {"id": "1b", "name": "1B", "size": 20}],
+        rooms=[{"id": f"k{i}", "name": f"K{i}", "type": "klas", "capacity": 25} for i in range(1, 5)],
+        lessons=[
+            {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2},
+            {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 2},
+            {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["dirk"], "class_ids": ["1b"], "hours": 2},
+        ],
+    )
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    issue = s.issues[0]
+    assert issue.code == "botsende_regels"
+    # De kleinste groep: de twee leerkrachten van één klas, niet alle vier.
+    assert sorted(r.refs[0] for r in issue.rules) in (["an", "bert"], ["cas", "dirk"])
+    assert [r.enough for r in issue.rules] == [False, False]
+    assert "Eén regel versoepelen volstaat niet" in issue.message
 
 
 def test_gaps_are_avoided_when_possible():
@@ -370,6 +416,14 @@ def test_max_days_conflict_with_availability_is_named():
     assert solution.status == Status.INFEASIBLE
     assert solution.issues[0].code == "botsende_regels"
     assert "An: les op hoogstens 1 dag" in solution.issues[0].message
+    # De vastgezette lessen worden bij hun vak genoemd, en elk van de drie regels loslaten volstaat.
+    assert sorted((r.slot.day, r.slot.period) for r in solution.issues[0].rules if r.slot) == [(0, 0), (1, 0)]
+    rules = {r.message: r.enough for r in solution.issues[0].rules}
+    assert rules == {
+        "An: les op hoogstens 1 dag": True,
+        "Wiskunde (1A) staat vast op ma, lesuur 1": True,
+        "Wiskunde (1A) staat vast op di, lesuur 1": True,
+    }
 
 
 def test_home_room_of_class_and_teacher():

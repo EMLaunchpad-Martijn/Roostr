@@ -1,7 +1,8 @@
 "use client";
 
+import { clashAdvice, ruleAdvice, ruleTarget, type RuleTarget } from "@/lib/clash";
 import type { Conflict } from "@/lib/schedule-check";
-import type { Issue, Score, Solution } from "@/lib/types";
+import type { Issue, RuleCheck, School, Score, Slot, Solution } from "@/lib/types";
 
 type Props = {
   solution: Solution | null;
@@ -17,6 +18,12 @@ type Props = {
   pinCount: number;
   onClearPins: () => void;
   hasPlacements: boolean;
+  // Voor botsende regels: de gegevens, en wat de roostermaker er meteen aan kan doen.
+  school: School;
+  // Naar de rij in de gegevens springen; ontbreekt als dit lid de gegevens niet bewerkt.
+  onShowRule?: (target: RuleTarget, rule: RuleCheck) => void;
+  isPinned: (lessonId: string, slot: Slot) => boolean;
+  onUnpin: (lessonId: string, slot: Slot) => void;
 };
 
 const statusText: Record<Solution["status"], string> = {
@@ -27,7 +34,8 @@ const statusText: Record<Solution["status"], string> = {
   ongeldige_gegevens: "De gegevens kloppen niet",
 };
 
-export function SolvePanel({ solution, score, conflicts, changes, onShowQuality, checkIssues, error, pinCount, onClearPins, hasPlacements }: Props) {
+export function SolvePanel(props: Props) {
+  const { solution, score, conflicts, changes, onShowQuality, checkIssues, error, pinCount, onClearPins, hasPlacements } = props;
   const ok = solution && (solution.status === "optimaal" || solution.status === "goed");
 
   return (
@@ -57,7 +65,7 @@ export function SolvePanel({ solution, score, conflicts, changes, onShowQuality,
               {(score.campus_trips ?? 0) > 0 && <Metric label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
             </dl>
           )}
-          {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} />}
+          {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} clash={props} />}
           {score && (
             <button type="button" onClick={onShowQuality} className="mt-4 text-sm font-medium underline underline-offset-2">
               Bekijk per leerkracht en klas
@@ -134,14 +142,74 @@ function Metric({ label, value }: { label: string; value: number }) {
   );
 }
 
-function IssueList({ issues }: { issues: Issue[] }) {
+type ClashProps = Pick<Props, "school" | "onShowRule" | "isPinned" | "onUnpin">;
+
+function IssueList({ issues, clash }: { issues: Issue[]; clash?: ClashProps }) {
   return (
     <ul className="mt-3 flex flex-col gap-2">
-      {issues.map((issue, i) => (
-        <li key={i} className="rounded-md bg-alarm-bg px-3 py-2 text-sm leading-relaxed text-alarm">
-          {issue.message}
-        </li>
-      ))}
+      {issues.map((issue, i) =>
+        clash && issue.rules && issue.rules.length > 0 ? (
+          <li key={i}>
+            <Clash rules={issue.rules} {...clash} />
+          </li>
+        ) : (
+          <li key={i} className="rounded-md bg-alarm-bg px-3 py-2 text-sm leading-relaxed text-alarm">
+            {issue.message}
+          </li>
+        ),
+      )}
     </ul>
+  );
+}
+
+/** De regels die niet samen kunnen, één voor één, met wat je eraan kan doen. */
+function Clash({ rules, school, onShowRule, isPinned, onUnpin }: { rules: RuleCheck[] } & ClashProps) {
+  const link = "text-sm font-medium underline underline-offset-2";
+  return (
+    <div className="text-sm leading-relaxed" data-clash={rules.length}>
+      <p className="font-medium">{rules.length === 1 ? "Deze regel maakt een rooster onmogelijk:" : "Deze regels kunnen niet samen:"}</p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {rules.map((rule, i) => {
+          const target = ruleTarget(rule, school);
+          const slot = rule.code === "regel_vastgezet" ? rule.slot : null;
+          const lessonId = rule.refs[0];
+          return (
+            <li
+              key={i}
+              className="rounded-md bg-alarm-bg px-3 py-2.5"
+              data-clash-rule={rule.code}
+              data-enough={rule.enough === true ? "ja" : rule.enough === false ? "nee" : "onbekend"}
+            >
+              <p className="font-medium text-alarm">{rule.message}</p>
+              {rule.enough === true && rules.length > 1 && (
+                <p className="mt-1.5">
+                  <span className="rounded-full bg-good-bg px-2 py-0.5 text-xs font-medium text-good">Loslaten volstaat</span>
+                </p>
+              )}
+              <p className="mt-1.5 text-ink-soft">{ruleAdvice(rule)}</p>
+              {target && onShowRule && (
+                <button type="button" onClick={() => onShowRule(target, rule)} className={`mt-1.5 ${link}`}>
+                  Bekijken in de gegevens
+                </button>
+              )}
+              {slot && lessonId && (
+                <p className="mt-1.5">
+                  {isPinned(lessonId, slot) ? (
+                    <button type="button" onClick={() => onUnpin(lessonId, slot)} className={link}>
+                      Losmaken
+                    </button>
+                  ) : (
+                    <span className="text-ink-soft">Deze les is losgemaakt.</span>
+                  )}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3" data-clash-advice>
+        {clashAdvice(rules)}
+      </p>
+    </div>
   );
 }

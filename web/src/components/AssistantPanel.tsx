@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { describeProposal, type Proposal } from "@/lib/assistant/proposals";
 import type { AssistantEvent, AssistantTurn } from "@/lib/assistant/run";
-import type { Pin, Placement, School } from "@/lib/types";
+import type { Issue, Pin, Placement, School } from "@/lib/types";
 
 export type ApplyResult = { ok: true; note: string } | { ok: false; error: string };
 
@@ -22,6 +22,8 @@ type Props = {
   school: School;
   placements: Placement[] | null;
   pins: Pin[];
+  // Wat de rekendienst meldde toen de laatste berekening geen rooster vond, of null.
+  lastIssues: Issue[] | null;
   onApply: (proposal: Proposal) => ApplyResult;
 };
 
@@ -38,7 +40,9 @@ function toHistory(school: School, messages: Message[]): AssistantTurn[] {
     });
 }
 
-function suggestionsFor(school: School, hasRoster: boolean): string[] {
+function suggestionsFor(school: School, hasRoster: boolean, failed: boolean): string[] {
+  // Na een berekening zonder rooster is dit de eerste vraag.
+  if (failed) return ["Waarom lukt het rooster niet?", "Wat is de kleinste aanpassing waarmee het wel lukt?"];
   const teacher = school.teachers[0]?.name;
   const cls = school.classes[0]?.name;
   if (school.lessons.length === 0) return ["Wat moet ik invullen voor ik een rooster kan maken?", "Hoe plak ik mijn lesopdrachten uit Excel?"];
@@ -53,7 +57,7 @@ function suggestionsFor(school: School, hasRoster: boolean): string[] {
 }
 
 /** Het zijpaneel van de AI-assistent: vragen stellen, en voorstellen toepassen of negeren. */
-export function AssistantPanel({ open, onClose, enabled, organizationId, school, placements, pins, onApply }: Props) {
+export function AssistantPanel({ open, onClose, enabled, organizationId, school, placements, pins, lastIssues, onApply }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,7 +103,7 @@ export function AssistantPanel({ open, onClose, enabled, organizationId, school,
       const res = await fetch("/api/assistent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, question: q, history, school: data, placements, pins }),
+        body: JSON.stringify({ organizationId, question: q, history, school: data, placements, pins, lastIssues }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -170,7 +174,7 @@ export function AssistantPanel({ open, onClose, enabled, organizationId, school,
     );
   }
 
-  const suggestions = suggestionsFor(school, placements !== null);
+  const suggestions = suggestionsFor(school, placements !== null, (lastIssues?.length ?? 0) > 0);
 
   return (
     <aside

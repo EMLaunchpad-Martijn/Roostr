@@ -28,7 +28,7 @@ import { QualityView } from "./QualityView";
 import { SolvePanel } from "./SolvePanel";
 import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
-import { DataEditor, type Update } from "./DataEditor";
+import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 import { MyWishesDialog, WishRequestsDialog, type MyWishRequest, type OpenWishRequest } from "./Wishes";
@@ -110,6 +110,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // De gekozen klas, leerkracht of lokaal. Bestaat die niet (meer), dan de eerste van de lijst.
   const [chosenId, setEntityId] = useState(startWithMine ? myTeacherId : (school.classes[0]?.id ?? ""));
   const [wishesOpen, setWishesOpen] = useState<"mijn" | "alle" | null>(null);
+  // Een rij in de gegevens waar de roostermaker vanuit een botsende regel naartoe springt.
+  const [dataFocus, setDataFocus] = useState<DataFocus | null>(null);
   const [wishError, setWishError] = useState<string | null>(null);
   const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
@@ -656,7 +658,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             <button
               key={t}
               type="button"
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setDataFocus(null);
+                setTab(t);
+              }}
               aria-current={tab === t ? "page" : undefined}
               className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
                 tab === t ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
@@ -1114,6 +1119,23 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 pinCount={pins.size}
                 onClearPins={() => setPins(new Map())}
                 hasPlacements={placements !== null}
+                school={school}
+                onShowRule={
+                  canEdit
+                    ? (target, rule) => {
+                        setDataFocus({ ...target, open: rule.code === "regel_beschikbaarheid" });
+                        setTab("gegevens");
+                      }
+                    : undefined
+                }
+                isPinned={(lessonId, slot) => pins.has(pinKey({ lesson_id: lessonId, ...slot }))}
+                onUnpin={(lessonId, slot) =>
+                  setPins((current) => {
+                    const next = new Map(current);
+                    next.delete(pinKey({ lesson_id: lessonId, ...slot }));
+                    return next;
+                  })
+                }
               />
             )}
             {!canGenerate && error && (
@@ -1132,7 +1154,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
               {error}
             </p>
           )}
-          <DataEditor data={school} update={update} issues={dirty ? null : checkIssues} />
+          <DataEditor data={school} update={update} issues={dirty ? null : checkIssues} focus={dataFocus} />
         </>
       ) : (
         <DataView school={school} issues={checkIssues} />
@@ -1147,6 +1169,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           school={school}
           placements={placements}
           pins={[...pins.values()]}
+          lastIssues={solution?.status === "onmogelijk" ? solution.issues : null}
           onApply={applyProposal}
         />
       )}

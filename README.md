@@ -19,7 +19,11 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
     voor leerkrachten, een vak liefst niet twee keer op een dag (en zeker geen drie keer), wensen van
     leerkrachten, en lessen in het eigen lokaal van de leerkracht of het vaste lokaal van de klas. Hoe zwaar
     elke regel weegt, kiest de school zelf (`weights`); wat ze niet kiest, krijgt de standaardwaarde.
-  - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan, ook welke regels samen botsen.
+  - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan. Botsen er regels, dan zoekt de
+    solver de kleinste groep regels die niet samen kunnen en kijkt per regel na of er een rooster bestaat als
+    je alleen die loslaat. Het scherm toont ze als lijst ("Loslaten volstaat"), met wat je eraan kan doen en
+    een link naar de juiste rij in de gegevens; een vastgezette les maak je er meteen los. De AI-assistent
+    krijgt dezelfde uitleg mee.
   - Opnieuw berekenen met zo weinig mogelijk wijzigingen: het bestaande rooster blijft staan waar het kan.
   - Grote scholen: de solver zoekt eerst de tijdstippen, kiest daarna de lokalen en verbetert dan alles samen.
     Een school met 20 klassen (640 lesuren) heeft zo na een minuut een beter rooster dan vroeger na vijf minuten.
@@ -140,6 +144,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
 | Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, een heel blok verplaatsen bij zelf plannen, de uitleg als het niet kan, en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
+| Botsende regels in de browser: geen rooster mogelijk, de twee regels die niet samen kunnen met "Loslaten volstaat", doorklikken naar de leerkracht, de beschikbaarheid aanpassen en dan wel een rooster; de assistent krijgt de uitleg mee | `cd web && node e2e/botsing.mjs`, zelfde voorwaarden |
 | Voorkeuren in de browser: de strafpunten per regel kiezen, Kwaliteit die er meteen mee telt, een nieuw rooster waarin de wens van de leerkracht voorgaat, en de keuze die bewaard blijft | `cd web && node e2e/voorkeuren.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |

@@ -15,7 +15,8 @@ import {
   type MoveCheck,
 } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
-import type { Lesson, Pin, Placement, Slot } from "../types";
+import { clashAdvice } from "../clash";
+import type { Issue, Lesson, Pin, Placement, Slot } from "../types";
 import { defaultWeights, maxWeight, ownWeights, weightRules, weightsOf, type WeightKey } from "../weights";
 import { describeProposal, type Proposal } from "./proposals";
 
@@ -24,6 +25,8 @@ export type AssistantContext = {
   school: SchoolData;
   placements: Placement[] | null;
   pins: Pin[];
+  // Wat de rekendienst meldde toen de laatste berekening geen rooster vond, of niets.
+  lastIssues?: Pick<Issue, "message" | "rules">[] | null;
 };
 
 export type ToolError = { error: string };
@@ -103,6 +106,35 @@ function weightLine(school: SchoolData): string {
   }`;
 }
 
+/**
+ * De laatste berekening vond geen rooster: welke regels niet samen kunnen, en per regel of
+ * het lukt als alleen die losgelaten wordt. Null als er niets te melden is.
+ */
+export function failedRun(ctx: AssistantContext): string | null {
+  const issues = ctx.lastIssues ?? [];
+  if (issues.length === 0) return null;
+  const lines = ["De laatste berekening vond geen rooster."];
+  for (const issue of issues.slice(0, 10)) {
+    const rules = issue.rules ?? [];
+    if (rules.length === 0) {
+      lines.push(issue.message);
+      continue;
+    }
+    lines.push(rules.length === 1 ? "Deze regel maakt een rooster onmogelijk:" : "Deze regels kunnen niet samen:");
+    for (const rule of rules.slice(0, 30)) {
+      const verdict =
+        rule.enough === true
+          ? "zonder deze ene regel is er wel een rooster"
+          : rule.enough === false
+            ? "alleen deze regel loslaten volstaat niet"
+            : "niet nagekeken of alleen deze regel loslaten volstaat";
+      lines.push(`- ${rule.message} (${verdict})`);
+    }
+    lines.push(clashAdvice(rules));
+  }
+  return lines.join("\n");
+}
+
 export function overview(ctx: AssistantContext): string {
   const { school, placements } = ctx;
   // Met A- en B-weken: de uren van de drukste week.
@@ -148,6 +180,8 @@ export function overview(ctx: AssistantContext): string {
       }`,
     );
   }
+  const failed = failedRun(ctx);
+  if (failed) lines.push(failed);
   if (!placements) lines.push("Rooster: er staat nog geen rooster op het scherm.");
   else {
     const { score } = qualityReport(school, placements);

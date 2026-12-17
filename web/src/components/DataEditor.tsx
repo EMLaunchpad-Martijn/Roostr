@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { downloadBlob, fetchLogo } from "@/lib/export";
 import type { ImportKind } from "@/lib/import";
 import {
@@ -61,8 +61,24 @@ const toOptional = (raw: string) => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-export function DataEditor({ data, update, issues }: { data: SchoolData; update: Update; issues: Issue[] | null }) {
-  const [section, setSection] = useState<Section>("lesopdrachten");
+/** Een rij om meteen te tonen, bv. de leerkracht uit een botsende regel. `open`: toon ook de beschikbaarheid. */
+export type DataFocus = { section: "lesopdrachten" | "leerkrachten" | "klassen"; id: string; open?: boolean };
+
+export function DataEditor({ data, update, issues, focus }: { data: SchoolData; update: Update; issues: Issue[] | null; focus?: DataFocus | null }) {
+  const [section, setSection] = useState<Section>(focus?.section ?? "lesopdrachten");
+  // De gevraagde rij in beeld brengen en even laten oplichten.
+  useEffect(() => {
+    if (!focus) return;
+    const row = document.querySelector(`[data-row="${CSS.escape(focus.id)}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.setAttribute("data-highlight", "");
+    const timer = setTimeout(() => row.removeAttribute("data-highlight"), 6000);
+    return () => {
+      clearTimeout(timer);
+      row.removeAttribute("data-highlight");
+    };
+  }, [focus]);
   const [importing, setImporting] = useState<ImportKind | null>(null);
   const [workbookOpen, setWorkbookOpen] = useState(false);
 
@@ -128,6 +144,7 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
             update={update}
             onImport={() => setImporting("leerkrachten")}
             onImportAvailability={() => setImporting("beschikbaarheid")}
+            openFirst={focus?.section === "leerkrachten" && focus.open ? focus.id : null}
           />
         )}
         {section === "klassen" && <Classes data={data} update={update} onImport={() => setImporting("klassen")} />}
@@ -313,7 +330,7 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
   const extraTeachers = lesson.teacher_ids.length - 1;
 
   return (
-    <tr className="border-t border-rule">
+    <tr className="border-t border-rule" data-row={lesson.id}>
       <td>
         <input aria-label="Vak" value={lesson.subject} onChange={(e) => patch({ subject: e.target.value })} placeholder="Vak" className={cell} />
       </td>
@@ -458,13 +475,15 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
 
 /* ---------- Leerkrachten ---------- */
 
-function Teachers({ data, update, onImport, onImportAvailability }: {
+function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
   data: SchoolData;
   update: Update;
   onImport: () => void;
   onImportAvailability: () => void;
+  // De leerkracht van wie de beschikbaarheid meteen open staat.
+  openFirst: string | null;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openFirst);
   const open = data.teachers.find((t) => t.id === openId);
   const hoursOf = useMemo(() => {
     const own = new Map<string, Lesson[]>();
@@ -508,7 +527,7 @@ function Teachers({ data, update, onImport, onImportAvailability }: {
             </thead>
             <tbody>
               {data.teachers.map((t) => (
-                <tr key={t.id} className="border-t border-rule">
+                <tr key={t.id} className="border-t border-rule" data-row={t.id}>
                   <td>
                     <input aria-label="Naam" value={t.name} onChange={(e) => patch(t.id, (x) => ({ ...x, name: e.target.value }))} placeholder="Naam" className={cell} />
                   </td>
@@ -661,7 +680,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
             {data.classes.map((c) => {
               const hours = hoursOf(c.id);
               return (
-                <tr key={c.id} className="border-t border-rule">
+                <tr key={c.id} className="border-t border-rule" data-row={c.id}>
                   <td>
                     <input aria-label="Naam" value={c.name} onChange={(e) => patch(c.id, { name: e.target.value })} placeholder="Naam" className={cell} />
                   </td>
