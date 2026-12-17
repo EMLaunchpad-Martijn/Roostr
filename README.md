@@ -204,7 +204,9 @@ De webapp praat als enige met de rekendienst. Staat de rekendienst op een adres 
 zet dan in beide omgevingen hetzelfde geheim in `ROOSTR_SOLVER_TOKEN`; de rekendienst weigert dan elk verzoek zonder
 dat geheim (`/health` blijft open). Zonder account (de demo) berekent de webapp alleen kleine scholen, hoogstens
 30 seconden. Met `ROOSTR_SOLVER_WORKERS` (standaard 2) kies je hoeveel berekeningen de rekendienst tegelijk op de
-achtergrond draait; wie daarna komt, wacht op zijn beurt. De rekendienst houdt lopende berekeningen in het
+achtergrond draait; wie daarna komt, wacht op zijn beurt. `ROOSTR_SOLVER_THREADS` (standaard 8) is het aantal
+zoekdraden per berekening: zet het lager op een kleine machine, want elke draad houdt een eigen kopie van het
+model bij (gemeten met 2 draden: 4 klassen 185 MB, 10 klassen 360 MB, 20 klassen 420 MB; met 8 draden 540 MB). De rekendienst houdt lopende berekeningen in het
 geheugen: draai er dus één, of zet een gedeelde wachtrij ervoor zodra er meer nodig zijn.
 
 ### Database wijzigen

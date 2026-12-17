@@ -21,6 +21,14 @@ adres van de rekendienst door. `web/start.sh` zet `BETTER_AUTH_URL` op het adres
 
 Elke push naar de branch zet automatisch een nieuwe versie online.
 
+## Hoe groot mag een school zijn
+
+De rekendienst heeft in dit formaat een halve processor en 512 MB. Daarom rekent ze met twee zoekdraden
+(`ROOSTR_SOLVER_THREADS`) en één berekening tegelijk (`ROOSTR_SOLVER_WORKERS`). Gemeten op een gewone computer
+met twee draden: een school van 4 klassen gebruikt ongeveer 185 MB, 10 klassen 360 MB en 20 klassen 420 MB.
+Een school van 20 klassen of meer zit dus tegen de grens: kies daarvoor een groter formaat (1 GB of meer) en
+zet het aantal draden weer hoger. Met een halve processor duurt rekenen ook merkbaar langer dan lokaal.
+
 ## Wat (nog) niet ingesteld is
 
 - Geen mailserver (`SMTP_*`): aanmelden werkt zonder e-mail te bevestigen, en uitnodigingen kopieer je als link.

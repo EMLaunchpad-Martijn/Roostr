@@ -17,6 +17,7 @@ Werkwijze:
 
 from __future__ import annotations
 
+import os
 import random
 import threading
 import time
@@ -582,7 +583,7 @@ def _explain_infeasible(problem: Problem, time_limit: float) -> list[Issue]:
         for n, rule in enumerate(core):
             if left() <= 0:
                 break
-            status, _ = check([i for i in everything if i != rule], left() / (len(core) - n), 8)
+            status, _ = check([i for i in everything if i != rule], left() / (len(core) - n), _threads())
             if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
                 enough[rule] = True
             elif status == cp_model.INFEASIBLE:
@@ -615,10 +616,23 @@ STAGED_FROM = 20_000
 TIMES_SHARE = 0.8
 
 
+def _threads() -> int:
+    """Hoeveel zoekdraden CP-SAT tegelijk gebruikt: standaard 8.
+
+    Op een kleine machine (een halve processor, weinig geheugen) zet je ROOSTR_SOLVER_THREADS lager:
+    elke draad houdt een eigen kopie van het model bij.
+    """
+    try:
+        threads = int(os.environ.get("ROOSTR_SOLVER_THREADS", "8"))
+    except ValueError:
+        threads = 8
+    return max(1, min(32, threads))
+
+
 def _new_solver(seconds: float) -> cp_model.CpSolver:
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = max(seconds, 0.1)
-    solver.parameters.num_workers = 8
+    solver.parameters.num_workers = _threads()
     return solver
 
 

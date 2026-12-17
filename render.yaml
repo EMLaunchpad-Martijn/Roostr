@@ -51,6 +51,9 @@ services:
         generateValue: true
       - key: ROOSTR_SOLVER_WORKERS
         value: "1"
+      # Twee zoekdraden in plaats van acht: elke draad kost geheugen, en dit formaat heeft 512 MB.
+      - key: ROOSTR_SOLVER_THREADS
+        value: "2"
 
 databases:
   # Gratis database: verloopt na 30 dagen (daarna 14 dagen om op te waarderen, anders gewist).
