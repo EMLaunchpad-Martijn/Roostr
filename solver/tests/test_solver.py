@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -555,6 +556,27 @@ def test_solver_token_guards_the_service(client, monkeypatch):
     assert client.post("/jobs", json=body, headers={"Authorization": "Bearer fout"}).status_code == 401
     assert client.post("/check", json=body, headers={"Authorization": "Bearer geheim"}).status_code == 200
     assert client.get("/health").status_code == 200
+
+
+def test_api_pages_are_hidden_when_a_token_is_set():
+    """Online heeft de rekendienst een openbaar adres: met een token staan /docs en /openapi.json uit."""
+    import importlib
+
+    api = sys.modules["roostr_solver.api"]
+    previous = os.environ.get("ROOSTR_SOLVER_TOKEN")
+    try:
+        os.environ["ROOSTR_SOLVER_TOKEN"] = "geheim"
+        hidden = TestClient(importlib.reload(api).app)
+        assert [hidden.get(p).status_code for p in ("/docs", "/openapi.json", "/health")] == [404, 404, 200]
+        del os.environ["ROOSTR_SOLVER_TOKEN"]
+        shown = TestClient(importlib.reload(api).app)
+        assert shown.get("/openapi.json").status_code == 200
+    finally:
+        if previous is None:
+            os.environ.pop("ROOSTR_SOLVER_TOKEN", None)
+        else:
+            os.environ["ROOSTR_SOLVER_TOKEN"] = previous
+        importlib.reload(api)
 
 
 # ── Grote scholen: rekenen in stappen (eerst tijdstippen, dan lokalen) ────────

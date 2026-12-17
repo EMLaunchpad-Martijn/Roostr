@@ -14,7 +14,15 @@ from .jobs import Busy, JobStatus, JobStore
 from .models import Issue, Problem, Solution
 from .solve import solve
 
-app = FastAPI(title="Roostr solver", version="0.2.0")
+# Met een token (online, met een openbaar adres) staan de automatische API-pagina's (/docs, /openapi.json) uit.
+_public = not os.environ.get("ROOSTR_SOLVER_TOKEN")
+app = FastAPI(
+    title="Roostr solver",
+    version="0.2.0",
+    docs_url="/docs" if _public else None,
+    redoc_url="/redoc" if _public else None,
+    openapi_url="/openapi.json" if _public else None,
+)
 
 origins = [o for o in os.environ.get("ROOSTR_CORS_ORIGINS", "http://localhost:3000").split(",") if o]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
