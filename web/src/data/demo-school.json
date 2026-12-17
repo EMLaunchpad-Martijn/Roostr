@@ -1,0 +1,1044 @@
+{
+  "name": "Demoschool De Linde – 1ste graad",
+  "grid": {
+    "days": [
+      "Maandag",
+      "Dinsdag",
+      "Woensdag",
+      "Donderdag",
+      "Vrijdag"
+    ],
+    "periods": [
+      "8.25",
+      "9.15",
+      "10.20",
+      "11.10",
+      "12.55",
+      "13.45",
+      "14.45",
+      "15.35"
+    ],
+    "closed": [
+      {
+        "day": 2,
+        "period": 4
+      },
+      {
+        "day": 2,
+        "period": 5
+      },
+      {
+        "day": 2,
+        "period": 6
+      },
+      {
+        "day": 2,
+        "period": 7
+      }
+    ]
+  },
+  "teachers": [
+    {
+      "id": "peeters",
+      "name": "Mevr. Peeters",
+      "unavailable": [],
+      "wishes": [
+        {
+          "slot": {
+            "day": 0,
+            "period": 7
+          },
+          "weight": 5
+        },
+        {
+          "slot": {
+            "day": 1,
+            "period": 7
+          },
+          "weight": 5
+        },
+        {
+          "slot": {
+            "day": 3,
+            "period": 7
+          },
+          "weight": 5
+        },
+        {
+          "slot": {
+            "day": 4,
+            "period": 7
+          },
+          "weight": 5
+        }
+      ]
+    },
+    {
+      "id": "janssens",
+      "name": "Dhr. Janssens",
+      "unavailable": [],
+      "wishes": [
+        {
+          "slot": {
+            "day": 4,
+            "period": 4
+          },
+          "weight": 3
+        },
+        {
+          "slot": {
+            "day": 4,
+            "period": 5
+          },
+          "weight": 3
+        },
+        {
+          "slot": {
+            "day": 4,
+            "period": 6
+          },
+          "weight": 3
+        },
+        {
+          "slot": {
+            "day": 4,
+            "period": 7
+          },
+          "weight": 3
+        }
+      ]
+    },
+    {
+      "id": "maes",
+      "name": "Mevr. Maes",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "jacobs",
+      "name": "Mevr. Jacobs",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "willems",
+      "name": "Dhr. Willems",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "claes",
+      "name": "Mevr. Claes",
+      "unavailable": [
+        {
+          "day": 2,
+          "period": 0
+        },
+        {
+          "day": 2,
+          "period": 1
+        },
+        {
+          "day": 2,
+          "period": 2
+        },
+        {
+          "day": 2,
+          "period": 3
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "goossens",
+      "name": "Dhr. Goossens",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "wouters",
+      "name": "Mevr. Wouters",
+      "unavailable": [
+        {
+          "day": 0,
+          "period": 0
+        },
+        {
+          "day": 0,
+          "period": 1
+        },
+        {
+          "day": 0,
+          "period": 2
+        },
+        {
+          "day": 0,
+          "period": 3
+        },
+        {
+          "day": 0,
+          "period": 4
+        },
+        {
+          "day": 0,
+          "period": 5
+        },
+        {
+          "day": 0,
+          "period": 6
+        },
+        {
+          "day": 0,
+          "period": 7
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "desmet",
+      "name": "Dhr. De Smet",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "mertens",
+      "name": "Mevr. Mertens",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "dubois",
+      "name": "Dhr. Dubois",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "lambrechts",
+      "name": "Mevr. Lambrechts",
+      "unavailable": [],
+      "wishes": []
+    }
+  ],
+  "classes": [
+    {
+      "id": "1a",
+      "name": "1A",
+      "size": 24
+    },
+    {
+      "id": "1b",
+      "name": "1B",
+      "size": 24
+    },
+    {
+      "id": "2a",
+      "name": "2A",
+      "size": 24
+    },
+    {
+      "id": "2b",
+      "name": "2B",
+      "size": 24
+    }
+  ],
+  "rooms": [
+    {
+      "id": "a101",
+      "name": "A101",
+      "type": "klas",
+      "capacity": 28
+    },
+    {
+      "id": "a102",
+      "name": "A102",
+      "type": "klas",
+      "capacity": 28
+    },
+    {
+      "id": "a103",
+      "name": "A103",
+      "type": "klas",
+      "capacity": 28
+    },
+    {
+      "id": "a104",
+      "name": "A104",
+      "type": "klas",
+      "capacity": 28
+    },
+    {
+      "id": "a105",
+      "name": "A105",
+      "type": "klas",
+      "capacity": 28
+    },
+    {
+      "id": "a106",
+      "name": "A106",
+      "type": "klas",
+      "capacity": 28
+    },
+    {
+      "id": "labo",
+      "name": "Labo wetenschappen",
+      "type": "labo",
+      "capacity": 26
+    },
+    {
+      "id": "techniek",
+      "name": "Techniekklas",
+      "type": "techniek",
+      "capacity": 26
+    },
+    {
+      "id": "pc",
+      "name": "Computerklas",
+      "type": "computer",
+      "capacity": 26
+    },
+    {
+      "id": "sporthal",
+      "name": "Sporthal",
+      "type": "sport",
+      "capacity": 60
+    }
+  ],
+  "lessons": [
+    {
+      "id": "nederlands-1a",
+      "subject": "Nederlands",
+      "teacher_ids": [
+        "janssens"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 5,
+      "room_type": "klas"
+    },
+    {
+      "id": "frans-1a",
+      "subject": "Frans",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 3,
+      "room_type": "klas"
+    },
+    {
+      "id": "engels-1a",
+      "subject": "Engels",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "wiskunde-1a",
+      "subject": "Wiskunde",
+      "teacher_ids": [
+        "peeters"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 4,
+      "room_type": "klas",
+      "max_per_day": 2
+    },
+    {
+      "id": "geschiedenis-1a",
+      "subject": "Geschiedenis",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "aardrijkskunde-1a",
+      "subject": "Aardrijkskunde",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "natuurwetenschappen-1a",
+      "subject": "Natuurwetenschappen",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "labo"
+    },
+    {
+      "id": "techniek-1a",
+      "subject": "Techniek",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "techniek"
+    },
+    {
+      "id": "ict-1a",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "computer"
+    },
+    {
+      "id": "lo-1a",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "muziek-1a",
+      "subject": "Muziek",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "beeld-1a",
+      "subject": "Beeld",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "godsdienst-1a",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "mens-en-samenleving-1a",
+      "subject": "Mens & samenleving",
+      "teacher_ids": [
+        "lambrechts"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "nederlands-1b",
+      "subject": "Nederlands",
+      "teacher_ids": [
+        "janssens"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 5,
+      "room_type": "klas"
+    },
+    {
+      "id": "frans-1b",
+      "subject": "Frans",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 3,
+      "room_type": "klas"
+    },
+    {
+      "id": "engels-1b",
+      "subject": "Engels",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "wiskunde-1b",
+      "subject": "Wiskunde",
+      "teacher_ids": [
+        "peeters"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 4,
+      "room_type": "klas",
+      "max_per_day": 2
+    },
+    {
+      "id": "geschiedenis-1b",
+      "subject": "Geschiedenis",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "aardrijkskunde-1b",
+      "subject": "Aardrijkskunde",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "natuurwetenschappen-1b",
+      "subject": "Natuurwetenschappen",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 2,
+      "room_type": "labo"
+    },
+    {
+      "id": "techniek-1b",
+      "subject": "Techniek",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 2,
+      "room_type": "techniek"
+    },
+    {
+      "id": "ict-1b",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "computer"
+    },
+    {
+      "id": "lo-1b",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "muziek-1b",
+      "subject": "Muziek",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "beeld-1b",
+      "subject": "Beeld",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "godsdienst-1b",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "mens-en-samenleving-1b",
+      "subject": "Mens & samenleving",
+      "teacher_ids": [
+        "lambrechts"
+      ],
+      "class_ids": [
+        "1b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "nederlands-2a",
+      "subject": "Nederlands",
+      "teacher_ids": [
+        "janssens"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 4,
+      "room_type": "klas"
+    },
+    {
+      "id": "frans-2a",
+      "subject": "Frans",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 4,
+      "room_type": "klas"
+    },
+    {
+      "id": "engels-2a",
+      "subject": "Engels",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "wiskunde-2a",
+      "subject": "Wiskunde",
+      "teacher_ids": [
+        "peeters"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 4,
+      "room_type": "klas",
+      "max_per_day": 2
+    },
+    {
+      "id": "geschiedenis-2a",
+      "subject": "Geschiedenis",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "aardrijkskunde-2a",
+      "subject": "Aardrijkskunde",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "natuurwetenschappen-2a",
+      "subject": "Natuurwetenschappen",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "labo"
+    },
+    {
+      "id": "techniek-2a",
+      "subject": "Techniek",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 2,
+      "room_type": "techniek"
+    },
+    {
+      "id": "ict-2a",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "computer"
+    },
+    {
+      "id": "lo-2a",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "muziek-2a",
+      "subject": "Muziek",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "beeld-2a",
+      "subject": "Beeld",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "godsdienst-2a",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "mens-en-samenleving-2a",
+      "subject": "Mens & samenleving",
+      "teacher_ids": [
+        "lambrechts"
+      ],
+      "class_ids": [
+        "2a"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "nederlands-2b",
+      "subject": "Nederlands",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 4,
+      "room_type": "klas"
+    },
+    {
+      "id": "frans-2b",
+      "subject": "Frans",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 4,
+      "room_type": "klas"
+    },
+    {
+      "id": "engels-2b",
+      "subject": "Engels",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "wiskunde-2b",
+      "subject": "Wiskunde",
+      "teacher_ids": [
+        "peeters"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 4,
+      "room_type": "klas",
+      "max_per_day": 2
+    },
+    {
+      "id": "geschiedenis-2b",
+      "subject": "Geschiedenis",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "aardrijkskunde-2b",
+      "subject": "Aardrijkskunde",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "natuurwetenschappen-2b",
+      "subject": "Natuurwetenschappen",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "labo"
+    },
+    {
+      "id": "techniek-2b",
+      "subject": "Techniek",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 2,
+      "room_type": "techniek"
+    },
+    {
+      "id": "ict-2b",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "computer"
+    },
+    {
+      "id": "lo-2b",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "muziek-2b",
+      "subject": "Muziek",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "beeld-2b",
+      "subject": "Beeld",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "godsdienst-2b",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "mens-en-samenleving-2b",
+      "subject": "Mens & samenleving",
+      "teacher_ids": [
+        "lambrechts"
+      ],
+      "class_ids": [
+        "2b"
+      ],
+      "hours": 1,
+      "room_type": "klas"
+    },
+    {
+      "id": "latijn-1a-1b",
+      "subject": "Latijn",
+      "teacher_ids": [
+        "mertens"
+      ],
+      "class_ids": [
+        "1a",
+        "1b"
+      ],
+      "hours": 5,
+      "room_type": "klas",
+      "size": 22,
+      "cluster": "keuze-1"
+    },
+    {
+      "id": "stem-1a-1b",
+      "subject": "STEM",
+      "teacher_ids": [
+        "dubois"
+      ],
+      "class_ids": [
+        "1a",
+        "1b"
+      ],
+      "hours": 5,
+      "room_type": "techniek",
+      "size": 26,
+      "cluster": "keuze-1"
+    },
+    {
+      "id": "latijn-2a-2b",
+      "subject": "Latijn",
+      "teacher_ids": [
+        "mertens"
+      ],
+      "class_ids": [
+        "2a",
+        "2b"
+      ],
+      "hours": 5,
+      "room_type": "klas",
+      "size": 22,
+      "cluster": "keuze-2"
+    },
+    {
+      "id": "stem-2a-2b",
+      "subject": "STEM",
+      "teacher_ids": [
+        "dubois"
+      ],
+      "class_ids": [
+        "2a",
+        "2b"
+      ],
+      "hours": 5,
+      "room_type": "techniek",
+      "size": 26,
+      "cluster": "keuze-2"
+    }
+  ]
+}

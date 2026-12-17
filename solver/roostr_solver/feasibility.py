@@ -1,0 +1,215 @@
+"""Haalbaarheidscheck: snelle tellingen vóór de solver start.
+
+Elke melding is in gewone taal, zodat de roostermaker meteen ziet wat er
+niet kan ("Klas 2B heeft 33 lesuren, maar de week telt 32 slots").
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+from .models import Issue, Lesson, Problem
+
+
+def open_slots(problem: Problem) -> set[tuple[int, int]]:
+    closed = {s.key() for s in problem.grid.closed}
+    return {
+        (d, p)
+        for d in range(len(problem.grid.days))
+        for p in range(len(problem.grid.periods))
+        if (d, p) not in closed
+    }
+
+
+def lesson_size(problem: Problem, lesson: Lesson) -> int:
+    if lesson.size is not None:
+        return lesson.size
+    sizes = {c.id: c.size for c in problem.classes}
+    return sum(sizes.get(cid, 0) for cid in lesson.class_ids)
+
+
+def suitable_rooms(problem: Problem, lesson: Lesson) -> list[str]:
+    size = lesson_size(problem, lesson)
+    allowed = set(lesson.room_ids) if lesson.room_ids else None
+    return [
+        r.id
+        for r in problem.rooms
+        if r.type == lesson.room_type
+        and r.capacity >= size
+        and (allowed is None or r.id in allowed)
+    ]
+
+
+def validate_references(problem: Problem) -> list[Issue]:
+    """Controleert of elke verwijzing naar een bestaande leerkracht, klas of lokaal gaat."""
+    issues: list[Issue] = []
+    teacher_ids = {t.id for t in problem.teachers}
+    class_ids = {c.id for c in problem.classes}
+    room_ids = {r.id for r in problem.rooms}
+    lesson_ids = [lesson.id for lesson in problem.lessons]
+    n_days, n_periods = len(problem.grid.days), len(problem.grid.periods)
+
+    for kind, ids in (
+        ("leerkracht", [t.id for t in problem.teachers]),
+        ("klas", [c.id for c in problem.classes]),
+        ("lokaal", [r.id for r in problem.rooms]),
+        ("lesopdracht", lesson_ids),
+    ):
+        seen: set[str] = set()
+        for i in ids:
+            if i in seen:
+                issues.append(Issue(code="dubbele_id", message=f"De {kind} met id '{i}' bestaat twee keer.", refs=[i]))
+            seen.add(i)
+
+    for lesson in problem.lessons:
+        for tid in lesson.teacher_ids:
+            if tid not in teacher_ids:
+                issues.append(Issue(code="onbekende_leerkracht", message=f"Lesopdracht {lesson.subject} verwijst naar een onbekende leerkracht '{tid}'.", refs=[lesson.id, tid]))
+        for cid in lesson.class_ids:
+            if cid not in class_ids:
+                issues.append(Issue(code="onbekende_klas", message=f"Lesopdracht {lesson.subject} verwijst naar een onbekende klas '{cid}'.", refs=[lesson.id, cid]))
+        for rid in lesson.room_ids or []:
+            if rid not in room_ids:
+                issues.append(Issue(code="onbekend_lokaal", message=f"Lesopdracht {lesson.subject} verwijst naar een onbekend lokaal '{rid}'.", refs=[lesson.id, rid]))
+
+    known_lessons = set(lesson_ids)
+    for pin in problem.pins:
+        if pin.lesson_id not in known_lessons:
+            issues.append(Issue(code="onbekende_les", message=f"Een vastgezette les verwijst naar een onbekende lesopdracht '{pin.lesson_id}'.", refs=[pin.lesson_id]))
+        if pin.room_id and pin.room_id not in room_ids:
+            issues.append(Issue(code="onbekend_lokaal", message=f"Een vastgezette les verwijst naar een onbekend lokaal '{pin.room_id}'.", refs=[pin.lesson_id, pin.room_id]))
+
+    all_slots = [s for t in problem.teachers for s in t.unavailable] + [w.slot for t in problem.teachers for w in t.wishes]
+    all_slots += problem.grid.closed + [p.slot for p in problem.pins]
+    for s in all_slots:
+        if s.day >= n_days or s.period >= n_periods:
+            issues.append(Issue(code="ongeldig_slot", message=f"Het slot dag {s.day + 1}, lesuur {s.period + 1} valt buiten de dagindeling."))
+            break
+    return issues
+
+
+def check_feasibility(problem: Problem) -> list[Issue]:
+    """Zoekt problemen die je zonder solver al kan zien. Lege lijst = niets gevonden."""
+    issues: list[Issue] = []
+    slots = open_slots(problem)
+    n_open = len(slots)
+    teachers = {t.id: t for t in problem.teachers}
+    classes = {c.id: c for c in problem.classes}
+    grid = problem.grid
+
+    # Clusters: lessen in dezelfde cluster moeten evenveel uren hebben.
+    clusters: dict[str, list[Lesson]] = defaultdict(list)
+    for lesson in problem.lessons:
+        if lesson.cluster:
+            clusters[lesson.cluster].append(lesson)
+    for name, members in clusters.items():
+        if len({m.hours for m in members}) > 1:
+            issues.append(Issue(
+                code="cluster_uren_verschillen",
+                message=f"De lessen in cluster '{name}' hebben een verschillend aantal uren; ze moeten altijd tegelijk staan, dus evenveel uren hebben.",
+                refs=[m.id for m in members],
+            ))
+
+    # Klassen: niet meer uren dan open slots. Een cluster telt één keer.
+    for cls in problem.classes:
+        seen_clusters: set[str] = set()
+        hours = 0
+        for lesson in problem.lessons:
+            if cls.id not in lesson.class_ids:
+                continue
+            if lesson.cluster:
+                if lesson.cluster in seen_clusters:
+                    continue
+                seen_clusters.add(lesson.cluster)
+            hours += lesson.hours
+        if hours > n_open:
+            issues.append(Issue(
+                code="klas_te_veel_uren",
+                message=f"Klas {cls.name} heeft {hours} lesuren, maar de week telt maar {n_open} open slots.",
+                refs=[cls.id],
+            ))
+
+    # Leerkrachten: niet meer uren dan beschikbare slots.
+    for teacher in problem.teachers:
+        available = slots - {s.key() for s in teacher.unavailable}
+        hours = sum(lesson.hours for lesson in problem.lessons if teacher.id in lesson.teacher_ids)
+        if hours > len(available):
+            issues.append(Issue(
+                code="leerkracht_te_veel_uren",
+                message=f"{teacher.name} heeft {hours} lesuren opdracht, maar is maar {len(available)} lesuren beschikbaar.",
+                refs=[teacher.id],
+            ))
+        if teacher.max_periods_per_day is not None:
+            per_day = defaultdict(int)
+            for d, _ in available:
+                per_day[d] += 1
+            cap = sum(min(n, teacher.max_periods_per_day) for n in per_day.values())
+            if hours > cap:
+                issues.append(Issue(
+                    code="leerkracht_max_per_dag",
+                    message=f"{teacher.name} heeft {hours} lesuren, maar met max. {teacher.max_periods_per_day} per dag passen er maar {cap}.",
+                    refs=[teacher.id],
+                ))
+
+    # Lesopdrachten: lokaal nodig, en genoeg gemeenschappelijke vrije slots.
+    for lesson in problem.lessons:
+        names = ", ".join(classes[c].name for c in lesson.class_ids if c in classes)
+        label = f"{lesson.subject} ({names})"
+        if not suitable_rooms(problem, lesson):
+            size = lesson_size(problem, lesson)
+            issues.append(Issue(
+                code="geen_lokaal",
+                message=f"Er is geen lokaal van type '{lesson.room_type}' met plaats voor {size} leerlingen voor {label}.",
+                refs=[lesson.id],
+            ))
+        free = set(slots)
+        for tid in lesson.teacher_ids:
+            if tid in teachers:
+                free -= {s.key() for s in teachers[tid].unavailable}
+        if lesson.hours > len(free):
+            issues.append(Issue(
+                code="te_weinig_gemeenschappelijke_slots",
+                message=f"{label} heeft {lesson.hours} uur nodig, maar er zijn maar {len(free)} slots waarin alle leerkrachten kunnen.",
+                refs=[lesson.id, *lesson.teacher_ids],
+            ))
+        if lesson.max_per_day is not None:
+            days_free = defaultdict(int)
+            for d, _ in free:
+                days_free[d] += 1
+            cap = sum(min(n, lesson.max_per_day) for n in days_free.values())
+            if lesson.hours > cap:
+                issues.append(Issue(
+                    code="max_per_dag_te_streng",
+                    message=f"{label} heeft {lesson.hours} uur, maar met max. {lesson.max_per_day} per dag passen er maar {cap}.",
+                    refs=[lesson.id],
+                ))
+
+    # Lokaaltypes: totale vraag per slot-uur tegenover aanbod.
+    demand: dict[str, int] = defaultdict(int)
+    for lesson in problem.lessons:
+        demand[lesson.room_type] += lesson.hours
+    for room_type, hours in demand.items():
+        n_rooms = sum(1 for r in problem.rooms if r.type == room_type)
+        supply = n_rooms * n_open
+        if n_rooms and hours > supply:
+            issues.append(Issue(
+                code="lokaaltype_overvraagd",
+                message=f"Er zijn {hours} lesuren in een lokaal van type '{room_type}' nodig, maar er zijn maar {supply} beschikbaar ({n_rooms} lokalen × {n_open} slots).",
+                refs=[room_type],
+            ))
+
+    # Vastgezette lessen in een gesloten slot of als de leerkracht niet kan.
+    lessons = {lesson.id: lesson for lesson in problem.lessons}
+    for pin in problem.pins:
+        lesson = lessons.get(pin.lesson_id)
+        if lesson is None:
+            continue
+        where = f"{grid.days[pin.slot.day]} {grid.periods[pin.slot.period]}" if pin.slot.day < len(grid.days) and pin.slot.period < len(grid.periods) else "dat slot"
+        if pin.slot.key() not in slots:
+            issues.append(Issue(code="vast_in_gesloten_slot", message=f"{lesson.subject} staat vast op {where}, maar dan is er geen les.", refs=[lesson.id]))
+        for tid in lesson.teacher_ids:
+            t = teachers.get(tid)
+            if t and pin.slot.key() in {s.key() for s in t.unavailable}:
+                issues.append(Issue(code="vast_leerkracht_afwezig", message=f"{lesson.subject} staat vast op {where}, maar {t.name} is dan niet beschikbaar.", refs=[lesson.id, tid]))
+
+    return issues

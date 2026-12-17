@@ -1,0 +1,162 @@
+"""Gegevensmodel van een roosterprobleem en de oplossing.
+
+De namen volgen de kernbegrippen uit de brainstorm: leerkrachten, klassen,
+lokalen en lesopdrachten die in tijdslots (dag + lesuur) geplaatst worden.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class Slot(BaseModel):
+    """Eén lesuur in de week: dag-index (0 = maandag) en lesuur-index (0 = 1ste uur)."""
+
+    day: int = Field(ge=0)
+    period: int = Field(ge=0)
+
+    def key(self) -> tuple[int, int]:
+        return (self.day, self.period)
+
+
+class Wish(BaseModel):
+    """Een zachte wens van een leerkracht: liever geen les in dit slot."""
+
+    slot: Slot
+    weight: int = Field(default=1, ge=1, le=10)
+
+
+class TimeGrid(BaseModel):
+    """De dagindeling: welke dagen, welke lesuren, en welke slots dicht zijn."""
+
+    days: list[str] = Field(min_length=1)
+    periods: list[str] = Field(min_length=1)
+    closed: list[Slot] = Field(
+        default_factory=list,
+        description="Slots waarin nooit les is, bv. woensdagnamiddag.",
+    )
+
+
+class Teacher(BaseModel):
+    id: str
+    name: str
+    unavailable: list[Slot] = Field(
+        default_factory=list, description="Harde regel: hier kan de leerkracht nooit."
+    )
+    wishes: list[Wish] = Field(
+        default_factory=list, description="Zachte regel: hier liever geen les."
+    )
+    max_periods_per_day: int | None = Field(default=None, ge=1)
+
+
+class SchoolClass(BaseModel):
+    """Een klas: een basisgroep leerlingen die samen les volgt."""
+
+    id: str
+    name: str
+    size: int = Field(default=20, ge=0)
+
+
+class Room(BaseModel):
+    id: str
+    name: str
+    type: str = Field(default="klas", description="bv. klas, labo, sport, computer")
+    capacity: int = Field(default=30, ge=0)
+
+
+class Lesson(BaseModel):
+    """Een lesopdracht: wie geeft welk vak aan welke klas(sen), hoeveel uur per week."""
+
+    id: str
+    subject: str
+    teacher_ids: list[str] = Field(min_length=1)
+    class_ids: list[str] = Field(min_length=1)
+    hours: int = Field(ge=1)
+    room_type: str = "klas"
+    room_ids: list[str] | None = Field(
+        default=None, description="Optioneel: alleen deze lokalen zijn toegelaten."
+    )
+    size: int | None = Field(
+        default=None,
+        ge=0,
+        description="Groepsgrootte. Standaard de som van de klassen.",
+    )
+    max_per_day: int | None = Field(
+        default=None, ge=1, description="Harde regel: max. uren van deze les per dag."
+    )
+    cluster: str | None = Field(
+        default=None,
+        description=(
+            "Lessen met dezelfde cluster (bv. keuzevakken Latijn en Grieks uit 3A+3B) "
+            "staan altijd tegelijk en tellen samen als één les voor de klassen."
+        ),
+    )
+
+
+class Pin(BaseModel):
+    """Een vastgezette les: dit uur van deze lesopdracht staat vast in dit slot."""
+
+    lesson_id: str
+    slot: Slot
+    room_id: str | None = None
+
+
+class Weights(BaseModel):
+    """Gewichten van de zachte regels (strafpunten per overtreding)."""
+
+    class_gap: int = Field(default=10, ge=0)
+    teacher_gap: int = Field(default=3, ge=0)
+    spread: int = Field(default=2, ge=0)
+    wish: int = Field(default=1, ge=0)
+
+
+class Problem(BaseModel):
+    grid: TimeGrid
+    teachers: list[Teacher]
+    classes: list[SchoolClass]
+    rooms: list[Room]
+    lessons: list[Lesson]
+    pins: list[Pin] = Field(default_factory=list)
+    weights: Weights = Field(default_factory=Weights)
+    time_limit_s: float = Field(default=20.0, gt=0, le=600)
+
+
+class Status(str, Enum):
+    OPTIMAL = "optimaal"
+    FEASIBLE = "goed"
+    INFEASIBLE = "onmogelijk"
+    UNKNOWN = "geen_oplossing_gevonden"
+    INVALID = "ongeldige_gegevens"
+
+
+class Issue(BaseModel):
+    """Een melding in gewone taal, met verwijzingen naar de betrokken gegevens."""
+
+    code: str
+    message: str
+    refs: list[str] = Field(default_factory=list)
+
+
+class Placement(BaseModel):
+    lesson_id: str
+    day: int
+    period: int
+    room_id: str
+
+
+class Score(BaseModel):
+    penalty: int = 0
+    class_gaps: int = 0
+    teacher_gaps: int = 0
+    spread: int = 0
+    wishes_broken: int = 0
+
+
+class Solution(BaseModel):
+    status: Status
+    placements: list[Placement] = Field(default_factory=list)
+    score: Score | None = None
+    issues: list[Issue] = Field(default_factory=list)
+    wall_time_s: float = 0.0
