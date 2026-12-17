@@ -97,7 +97,7 @@ html {
 
 @media (prefers-reduced-motion: no-preference) {
   .lesson-in {
-    animation: lesson-in 260ms ease-out both;
+    animation: lesson-in 260ms ease-out backwards;
   }
 }
 
