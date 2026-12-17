@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { blockLabel, blockSize } from "./blocks";
+import { checkSitePlan, dropMissingRooms, sitePlanSchema, type SitePlan } from "./site-plan";
 import type { School } from "./types";
 import { maxWeight, weightRules, type WeightKey } from "./weights";
 
@@ -98,6 +99,7 @@ export const schoolDataSchema = z.object({
     .object(Object.fromEntries(weightRules.map((rule) => [rule.key, z.number().int().min(0).max(maxWeight)])) as Record<WeightKey, z.ZodNumber>)
     .partial()
     .nullish(),
+  site: sitePlanSchema.nullish(),
 });
 
 export type ParseResult = { ok: true; data: SchoolData } | { ok: false; error: string };
@@ -109,6 +111,7 @@ const sectionLabels: Record<string, string> = {
   rooms: "Lokalen",
   lessons: "Lesopdrachten",
   weights: "Voorkeuren",
+  site: "Plattegrond",
 };
 
 /** Controleert vorm én verwijzingen. De foutmelding is bedoeld voor de gebruiker. */
@@ -123,6 +126,12 @@ export function parseSchoolData(input: unknown): ParseResult {
     return { ok: false, error: `${where}${row}: ${known ? issue.message : "een waarde ontbreekt of klopt niet."}` };
   }
   const data = parsed.data as SchoolData;
+  if (data.site) {
+    // Een verwijderd lokaal verdwijnt ook van de plattegrond; de plaats blijft staan.
+    data.site = dropMissingRooms(data.site as SitePlan, data.rooms);
+    const problem = checkSitePlan(data.site, data.rooms);
+    if (problem) return { ok: false, error: `Plattegrond: ${problem}` };
+  }
 
   for (const [label, list] of [
     ["leerkracht", data.teachers],

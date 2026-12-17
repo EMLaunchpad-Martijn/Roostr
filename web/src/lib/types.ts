@@ -1,4 +1,5 @@
 // Dezelfde vorm als het gegevensmodel van de solver (solver/roostr_solver/models.py).
+import type { SitePlan } from "./site-plan";
 import type { Weights } from "./weights";
 
 export type Slot = { day: number; period: number };
@@ -90,9 +91,11 @@ export type School = {
   lessons: Lesson[];
   // Strafpunten per zachte regel, als de school ze zelf koos (zie weights.ts).
   weights?: Partial<Weights> | null;
+  // De plattegrond van de school (gebouwen, verdiepingen, lokalen). Alleen voor de webapp, niet voor de solver.
+  site?: SitePlan | null;
 };
 
-export type Problem = Omit<School, "name"> & {
+export type Problem = Omit<School, "name" | "site"> & {
   pins: Pin[];
   // Het vorige rooster: de solver wijzigt er dan zo weinig mogelijk aan.
   previous?: Placement[];

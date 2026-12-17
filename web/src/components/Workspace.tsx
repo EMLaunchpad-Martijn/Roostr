@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
@@ -38,9 +39,15 @@ import { VariantsDialog } from "./VariantsDialog";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 import { MyWishesDialog, WishRequestsDialog, type MyWishRequest, type OpenWishRequest } from "./Wishes";
 
-type Tab = "rooster" | "kwaliteit" | "gegevens";
+type Tab = "rooster" | "kwaliteit" | "gegevens" | "plattegrond";
 
-const tabLabels: Record<Tab, string> = { rooster: "Rooster", kwaliteit: "Kwaliteit", gegevens: "Gegevens" };
+const tabLabels: Record<Tab, string> = { rooster: "Rooster", kwaliteit: "Kwaliteit", gegevens: "Gegevens", plattegrond: "Plattegrond" };
+
+// De 3D-plattegrond laadt three.js pas als iemand het tabblad opent.
+const SitePlanView = dynamic(() => import("./SitePlanView").then((m) => m.SitePlanView), {
+  ssr: false,
+  loading: () => <p className="px-6 py-5 text-sm text-ink-soft">De plattegrond wordt geladen…</p>,
+});
 
 /** Wat er terugkomt als je een verplaatsing ongedaan maakt. */
 type Snapshot = { placements: Placement[]; pins: Map<string, Pin>; currentId: string | null };
@@ -724,7 +731,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         })
       : null;
   const guideOpen = guide !== null && currentStep(guide) !== null;
-  const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens"] : ["rooster", "gegevens"];
+  const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens", "plattegrond"] : ["rooster", "gegevens", "plattegrond"];
 
   const selectedLesson = selected ? school.lessons.find((l) => l.id === selected.lesson_id) : undefined;
   const selectedText =
@@ -746,7 +753,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       {topBar ?? <DemoBar schoolName={school.name} />}
 
       <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
-        <nav className="flex gap-1 rounded-lg bg-paper p-1" aria-label="Onderdelen">
+        <nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-paper p-1" aria-label="Onderdelen">
           {tabs.map((t) => (
             <button
               key={t}
@@ -756,7 +763,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 setTab(t);
               }}
               aria-current={tab === t ? "page" : undefined}
-              className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 ${
                 tab === t ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
               }`}
             >
@@ -1347,6 +1354,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             )}
           </div>
         </div>
+      ) : tab === "plattegrond" ? (
+        <SitePlanView school={school} placements={placements} canEdit={canEdit} update={update} onOpenRoom={(id) => openEntity("lokaal", id)} />
       ) : tab === "kwaliteit" ? (
         <QualityView report={report} conflicts={conflicts} own={ownWeights(school)} onOpen={openEntity} />
       ) : canEdit ? (
