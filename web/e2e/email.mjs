@@ -1,0 +1,160 @@
+// End-to-end controle van e-mail: e-mailadres bevestigen, uitnodiging per mail
+// en een nieuw wachtwoord kiezen. De mails komen aan bij een nagebootste
+// mailserver (e2e/smtp-stub.mjs) die dit script zelf start.
+//
+// Vereist een webapp die met die mailserver praat, op een eigen poort:
+//   SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_FROM="Roostr <roostr@example.com>" \
+//   BETTER_AUTH_URL=http://localhost:3001 npx next start -p 3001
+//   BASE_URL=http://localhost:3001 node e2e/email.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { startSmtpStub } from "./smtp-stub.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3001";
+const shots = process.argv[2];
+const stamp = Date.now();
+const ria = { name: "Ria Roostermaker", email: `ria-mail-${stamp}@example.com`, password: "geheim-wachtwoord-1" };
+const tom = { name: "Tom Leerkracht", email: `tom-mail-${stamp}@example.com`, password: "geheim-wachtwoord-2" };
+
+const mailbox = await startSmtpStub(2525);
+const browser = await chromium.launch();
+const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+const newPage = async () => (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+
+async function register(page, person, next) {
+  await page.goto(`${base}/login?mode=registreren${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+  await page.getByLabel("Naam").fill(person.name);
+  await page.getByLabel("E-mailadres").fill(person.email);
+  await page.getByLabel("Wachtwoord").fill(person.password);
+  await page.getByRole("button", { name: "Account maken" }).click();
+  await page.locator("[data-verify-email]").waitFor();
+}
+
+// 1. Registreren: eerst het e-mailadres bevestigen, pas dan kom je binnen.
+const page = await newPage();
+await register(page, ria);
+await page.getByText(ria.email).waitFor();
+await shot(page, "1-bevestig-je-adres");
+const verify = await mailbox.waitFor(ria.email);
+assert.equal(verify.subject, "Bevestig je e-mailadres voor Roostr");
+assert.match(verify.text, /Dag Ria Roostermaker,/);
+
+// Zonder bevestiging kom je er niet in; aanmelden stuurt wel een nieuwe mail.
+await page.goto(`${base}/scholen`);
+await page.waitForURL(/\/login/);
+await page.getByLabel("E-mailadres").fill(ria.email);
+await page.getByLabel("Wachtwoord").fill(ria.password);
+await page.getByRole("button", { name: "Aanmelden" }).click();
+await page.locator("[data-verify-email]").waitFor();
+const again = await mailbox.waitFor(ria.email);
+assert.equal(again.subject, "Bevestig je e-mailadres voor Roostr");
+
+// De link uit de mail bevestigt het adres en meldt meteen aan.
+await page.goto(mailbox.linkIn(again, `${base}/api/auth/verify-email`));
+await page.waitForURL(/\/scholen$/);
+await page.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+const schoolUrl = page.url();
+
+// 2. Een collega uitnodigen: de uitnodiging komt per e-mail.
+await page.goto(`${schoolUrl}/team`);
+await page.getByLabel("E-mailadres").fill(tom.email);
+await page.getByRole("button", { name: "Uitnodiging maken" }).click();
+await page.getByText("Je collega kreeg een e-mail met deze link.").waitFor();
+const invitation = await mailbox.waitFor(tom.email);
+assert.equal(invitation.subject, "Werk mee aan het rooster van Sint-Jozefscollege");
+assert.match(invitation.text, /Ria Roostermaker nodigt je uit/);
+const inviteLink = mailbox.linkIn(invitation, `${base}/uitnodiging/`);
+await shot(page, "2-uitnodiging-verstuurd");
+
+// Tom volgt de link, maakt een account, bevestigt zijn adres en komt terug bij de uitnodiging.
+const tp = await newPage();
+await tp.goto(inviteLink);
+await tp.waitForURL(/\/login\?next=/);
+await register(tp, tom, new URL(inviteLink).pathname);
+const verifyTom = await mailbox.waitFor(tom.email);
+await tp.goto(mailbox.linkIn(verifyTom, `${base}/api/auth/verify-email`));
+await tp.waitForURL(/\/uitnodiging\//);
+await tp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await tp.waitForURL(/\/scholen\/[^/]+$/);
+assert.equal(tp.url(), schoolUrl);
+
+// Tom geeft wensen door; Ria neemt ze over en Tom krijgt daar een mail over.
+await page.reload();
+const linkSelect = page.getByLabel(`Leerkracht in het rooster voor ${tom.name}`);
+await linkSelect.selectOption({ label: "Dhr. Janssens" });
+await linkSelect.and(page.locator(":not([disabled])")).waitFor();
+await tp.reload();
+await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await tp.getByRole("button", { name: "Donderdag, lesuur 8: vrij" }).click();
+await tp.getByRole("button", { name: "Doorgeven aan de roostermaker" }).click();
+await tp.getByRole("dialog").waitFor({ state: "detached" });
+await page.goto(schoolUrl);
+await page.locator("[data-wish-requests]").getByRole("button", { name: "Bekijken" }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Overnemen", exact: true }).click();
+const decision = await mailbox.waitFor(tom.email);
+assert.equal(decision.subject, "Je wensen voor het rooster zijn overgenomen");
+assert.match(decision.text, /Dag Tom Leerkracht,/);
+
+// 3. Wachtwoord vergeten: een link per mail, een nieuw wachtwoord, en het oude werkt niet meer.
+const fp = await newPage();
+await fp.goto(`${base}/login`);
+await fp.getByRole("link", { name: "Wachtwoord vergeten?" }).click();
+await fp.waitForURL(/\/wachtwoord-vergeten$/);
+// Next houdt de vorige pagina verborgen in de DOM: kies telkens het zichtbare veld.
+const shown = (locator) => locator.locator("visible=true");
+await shown(fp.getByLabel("E-mailadres")).fill(tom.email);
+await fp.getByRole("button", { name: "Stuur me een link" }).click();
+await fp.locator("[data-reset-sent]").waitFor();
+await shot(fp, "3-bekijk-je-mailbox");
+const reset = await mailbox.waitFor(tom.email);
+assert.equal(reset.subject, "Kies een nieuw wachtwoord voor Roostr");
+await fp.goto(mailbox.linkIn(reset, `${base}/api/auth/reset-password/`));
+await fp.waitForURL(/\/wachtwoord-herstellen\?token=/);
+const resetUrl = fp.url();
+await fp.getByLabel("Nieuw wachtwoord").fill("een-heel-nieuw-wachtwoord");
+await fp.getByLabel("Nog een keer").fill("iets-anders-getypt");
+await fp.getByRole("button", { name: "Wachtwoord bewaren" }).click();
+await fp.getByText("De twee wachtwoorden zijn niet hetzelfde.").waitFor();
+await fp.getByLabel("Nog een keer").fill("een-heel-nieuw-wachtwoord");
+await fp.getByRole("button", { name: "Wachtwoord bewaren" }).click();
+await fp.locator("[data-reset-done]").waitFor();
+await shot(fp, "4-wachtwoord-aangepast");
+
+// Tom was aangemeld in een ander venster: die sessie is nu ongeldig.
+await tp.goto(schoolUrl);
+await tp.waitForURL(/\/login/);
+
+await fp.getByRole("link", { name: "Aanmelden" }).click();
+await fp.waitForURL(/\/login$/);
+await shown(fp.getByLabel("E-mailadres")).fill(tom.email);
+await shown(fp.getByLabel("Wachtwoord", { exact: true })).fill(tom.password);
+await shown(fp.getByRole("button", { name: "Aanmelden" })).click();
+await fp.getByText("Dat e-mailadres of wachtwoord klopt niet.").waitFor();
+await shown(fp.getByLabel("Wachtwoord", { exact: true })).fill("een-heel-nieuw-wachtwoord");
+await shown(fp.getByRole("button", { name: "Aanmelden" })).click();
+await fp.waitForURL(/\/scholen/);
+
+// Dezelfde link werkt geen tweede keer.
+const reuse = await newPage();
+await reuse.goto(resetUrl);
+await reuse.getByLabel("Nieuw wachtwoord").fill("nog-een-ander-wachtwoord");
+await reuse.getByLabel("Nog een keer").fill("nog-een-ander-wachtwoord");
+await reuse.getByRole("button", { name: "Wachtwoord bewaren" }).click();
+await reuse.getByText("Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.").waitFor();
+
+// Een onbekend adres krijgt hetzelfde scherm te zien, maar er vertrekt geen mail.
+const unknown = `niemand-${stamp}@example.com`;
+await reuse.goto(`${base}/wachtwoord-vergeten`);
+await reuse.getByLabel("E-mailadres").fill(unknown);
+await reuse.getByRole("button", { name: "Stuur me een link" }).click();
+await reuse.locator("[data-reset-sent]").waitFor();
+await new Promise((resolve) => setTimeout(resolve, 1500));
+assert.ok(!mailbox.mails.some((m) => m.to.includes(unknown)), "er vertrok een mail naar een onbekend adres");
+
+await browser.close();
+await mailbox.close();
+console.log("Alle controles geslaagd.");

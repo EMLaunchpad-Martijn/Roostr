@@ -17,6 +17,8 @@ type Props = {
   // Mag dit lid collega's koppelen aan een leerkracht uit de gegevens?
   canLink: boolean;
   teachers: { id: string; name: string }[];
+  // Verstuurt Roostr de uitnodiging zelf per e-mail?
+  mailEnabled: boolean;
   members: Member[];
   invitations: Invitation[];
 };
@@ -24,7 +26,7 @@ type Props = {
 const roleNames = Object.keys(roleLabels) as RoleName[];
 const label = (role: string) => roleLabels[role as RoleName] ?? role;
 
-export function TeamManager({ organizationId, origin, myMemberId, invitableRoles, isAdmin, canLink, teachers, members, invitations }: Props) {
+export function TeamManager({ organizationId, origin, myMemberId, invitableRoles, isAdmin, canLink, teachers, mailEnabled, members, invitations }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -197,7 +199,9 @@ export function TeamManager({ organizationId, origin, myMemberId, invitableRoles
             <>
               <h3 className="mt-6 text-sm font-semibold">Openstaande uitnodigingen</h3>
               <p className="mt-1 text-sm text-ink-soft">
-                Roostr verstuurt nog geen e-mails. Kopieer de link en bezorg die zelf aan je collega.
+                {mailEnabled
+                  ? "Je collega kreeg een e-mail met deze link. Je kan de link ook zelf kopiëren en bezorgen."
+                  : "Roostr verstuurt nog geen e-mails. Kopieer de link en bezorg die zelf aan je collega."}
               </p>
               <ul className="mt-3 flex flex-col">
                 {invitations.map((i) => (

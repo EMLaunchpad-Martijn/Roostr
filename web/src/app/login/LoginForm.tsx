@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { use, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { dutchError } from "@/lib/errors";
@@ -7,11 +8,13 @@ import { dutchError } from "@/lib/errors";
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   providers: ("microsoft" | "google")[];
+  // Kan Roostr e-mails versturen? Dan bevestig je je e-mailadres en kan je een nieuw wachtwoord aanvragen.
+  mailEnabled: boolean;
 };
 
 const providerLabels = { microsoft: "Verder met Microsoft", google: "Verder met Google" };
 
-export function LoginForm({ searchParams, providers }: Props) {
+export function LoginForm({ searchParams, providers, mailEnabled }: Props) {
   const params = use(searchParams);
   const rawNext = typeof params.next === "string" ? params.next : "/scholen";
   // Alleen interne paden, zodat de link niet naar een andere site kan sturen.
@@ -19,6 +22,9 @@ export function LoginForm({ searchParams, providers }: Props) {
   const [mode, setMode] = useState<"aanmelden" | "registreren">(params.mode === "registreren" ? "registreren" : "aanmelden");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Na het registreren met een mailserver: wachten tot het e-mailadres bevestigd is.
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -29,14 +35,47 @@ export function LoginForm({ searchParams, providers }: Props) {
     const password = String(form.get("password"));
     const result =
       mode === "aanmelden"
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ email, password, name: String(form.get("name")).trim() });
+        ? await authClient.signIn.email({ email, password, callbackURL: next })
+        : await authClient.signUp.email({ email, password, name: String(form.get("name")).trim(), callbackURL: next });
     if (result.error) {
-      setError(dutchError(result.error.code, "Aanmelden lukte niet. Probeer het opnieuw."));
+      if (result.error.code === "EMAIL_NOT_VERIFIED") {
+        // Bij het aanmelden stuurt Roostr vanzelf een nieuwe bevestigingsmail.
+        setSentTo(email);
+      } else {
+        setError(dutchError(result.error.code, "Aanmelden lukte niet. Probeer het opnieuw."));
+      }
+      setBusy(false);
+      return;
+    }
+    if (mode === "registreren" && mailEnabled && !result.data?.token) {
+      setSentTo(email);
       setBusy(false);
       return;
     }
     window.location.assign(next);
+  }
+
+  if (sentTo) {
+    return (
+      <div data-verify-email>
+        <h1 className="text-3xl font-semibold tracking-tight">Bevestig je e-mailadres</h1>
+        <p className="mt-4 leading-relaxed text-ink-soft">
+          We stuurden een e-mail naar <span className="font-medium text-ink">{sentTo}</span>. Klik op de link in die mail
+          om verder te gaan. Kijk ook even bij ongewenste mail.
+        </p>
+        <button
+          type="button"
+          disabled={resent}
+          onClick={async () => {
+            await authClient.sendVerificationEmail({ email: sentTo, callbackURL: next });
+            setResent(true);
+          }}
+          className="mt-6 font-medium underline underline-offset-2 disabled:no-underline disabled:opacity-70"
+        >
+          {resent ? "Een nieuwe mail is onderweg." : "Stuur de mail opnieuw"}
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -85,6 +124,11 @@ export function LoginForm({ searchParams, providers }: Props) {
           minLength={8}
           required
         />
+        {mode === "aanmelden" && mailEnabled && (
+          <Link href="/wachtwoord-vergeten" className="-mt-2 self-start text-sm font-medium underline underline-offset-2">
+            Wachtwoord vergeten?
+          </Link>
+        )}
         {error && (
           <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
             {error}

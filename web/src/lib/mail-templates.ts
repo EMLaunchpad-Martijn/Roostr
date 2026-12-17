@@ -1,0 +1,82 @@
+// De e-mails die Roostr verstuurt: uitnodiging, e-mailadres bevestigen en nieuw wachtwoord.
+// Elke mail bestaat als gewone tekst en als eenvoudige HTML met één knop.
+
+export type Mail = { subject: string; text: string; html: string };
+
+const escape = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function layout(parts: { subject: string; greeting: string; lines: string[]; button: string; url: string; footer: string }): Mail {
+  const text = [parts.greeting, "", ...parts.lines, "", `${parts.button}: ${parts.url}`, "", parts.footer, "", "Roostr"].join("\n");
+  const html = `<!doctype html>
+<html lang="nl">
+  <body style="margin:0;padding:32px 16px;background:#eef1f8;font-family:Lexend,Verdana,Arial,sans-serif;color:#00195e;">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
+      <p style="margin:0 0 24px;font-size:22px;font-weight:600;">Roostr</p>
+      <p style="margin:0 0 16px;font-size:16px;">${escape(parts.greeting)}</p>
+      ${parts.lines.map((line) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;">${escape(line)}</p>`).join("\n      ")}
+      <p style="margin:24px 0;">
+        <a href="${escape(parts.url)}" style="display:inline-block;background:#00195e;color:#ffffff;text-decoration:none;font-weight:500;padding:12px 22px;border-radius:8px;">${escape(parts.button)}</a>
+      </p>
+      <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#4a5a8c;">Werkt de knop niet? Kopieer dan deze link naar je browser:<br><span style="word-break:break-all;">${escape(parts.url)}</span></p>
+      <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#4a5a8c;">${escape(parts.footer)}</p>
+    </div>
+  </body>
+</html>`;
+  return { subject: parts.subject, text, html };
+}
+
+const hello = (name?: string | null) => (name?.trim() ? `Dag ${name.trim()},` : "Dag,");
+
+export function invitationMail(input: { schoolName: string; inviterName?: string | null; roleLabel: string; url: string }): Mail {
+  const who = input.inviterName?.trim() || "Een collega";
+  return layout({
+    subject: `Werk mee aan het rooster van ${input.schoolName}`,
+    greeting: "Dag,",
+    lines: [
+      `${who} nodigt je uit om mee te werken aan het lessenrooster van ${input.schoolName}, als ${input.roleLabel.toLowerCase()}.`,
+      "Maak een account met dit e-mailadres of meld je aan, en aanvaard de uitnodiging.",
+    ],
+    button: "Uitnodiging bekijken",
+    url: input.url,
+    footer: "Ken je deze school niet? Dan mag je deze mail negeren; er gebeurt niets.",
+  });
+}
+
+export function wishDecisionMail(input: { name?: string | null; schoolName: string; accepted: boolean; url: string }): Mail {
+  return layout({
+    subject: input.accepted ? "Je wensen voor het rooster zijn overgenomen" : "Je wensen voor het rooster zijn niet overgenomen",
+    greeting: hello(input.name),
+    lines: input.accepted
+      ? [`De roostermaker van ${input.schoolName} heeft je wensen overgenomen. Ze tellen mee bij de volgende berekening van het rooster.`]
+      : [
+          `De roostermaker van ${input.schoolName} heeft je wensen bekeken en ze niet overgenomen.`,
+          "Spreek hem of haar gerust aan als je wil weten waarom, of geef nieuwe wensen door.",
+        ],
+    button: "Rooster openen",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat je wensen doorgaf voor het rooster van ${input.schoolName}.`,
+  });
+}
+
+export function verificationMail(input: { name?: string | null; url: string }): Mail {
+  return layout({
+    subject: "Bevestig je e-mailadres voor Roostr",
+    greeting: hello(input.name),
+    lines: ["Je hebt een account gemaakt bij Roostr. Bevestig je e-mailadres om verder te gaan."],
+    button: "E-mailadres bevestigen",
+    url: input.url,
+    footer: "De link werkt één uur. Heb je geen account gemaakt? Dan mag je deze mail negeren.",
+  });
+}
+
+export function resetPasswordMail(input: { name?: string | null; url: string }): Mail {
+  return layout({
+    subject: "Kies een nieuw wachtwoord voor Roostr",
+    greeting: hello(input.name),
+    lines: ["Je vroeg een nieuw wachtwoord aan voor je account bij Roostr."],
+    button: "Nieuw wachtwoord kiezen",
+    url: input.url,
+    footer: "De link werkt één uur. Heb je dit niet gevraagd? Dan mag je deze mail negeren; je wachtwoord blijft hetzelfde.",
+  });
+}

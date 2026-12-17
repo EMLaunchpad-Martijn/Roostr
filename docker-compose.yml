@@ -32,6 +32,12 @@ services:
       BETTER_AUTH_URL: http://localhost:3000
       # Alleen voor lokaal gebruik. Zet in productie een eigen geheim (openssl rand -base64 32).
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-lokaal-ontwikkelgeheim-niet-voor-productie}
+      # Optioneel: e-mail versturen. Zonder SMTP_HOST verstuurt Roostr geen mails.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       # Optioneel: de AI-assistent. Zonder sleutel staat de assistent uit.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:

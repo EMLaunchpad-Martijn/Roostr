@@ -17,6 +17,9 @@ const messages: Record<string, string> = {
   YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "Je mag deze collega niet verwijderen.",
   YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER: "Een school heeft altijd minstens één beheerder nodig.",
   YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER: "Een school heeft altijd minstens één beheerder nodig.",
+  EMAIL_NOT_VERIFIED: "Bevestig eerst je e-mailadres via de link in de mail die we stuurden.",
+  INVALID_TOKEN: "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.",
+  PASSWORD_TOO_LONG: "Kies een korter wachtwoord.",
   ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "Deze school heeft het maximum aantal leden bereikt.",
 };
 

@@ -7,6 +7,7 @@ import { TopBar } from "@/components/TopBar";
 import { auth } from "@/lib/auth";
 import { can, invitableRoles, isAdmin } from "@/lib/permissions";
 import { getSchoolData } from "@/lib/server/schools";
+import { mailEnabled } from "@/lib/server/mail";
 import { listTeacherLinks } from "@/lib/server/teachers";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { TeamManager } from "./TeamManager";
@@ -53,6 +54,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
           isAdmin={isAdmin(membership.role)}
           canLink={can(membership.role, "gegevens", "bewerken")}
           teachers={teachers}
+          mailEnabled={mailEnabled()}
           members={org.members.map((m) => {
             const teacherId = linkOf.get(m.userId);
             return {

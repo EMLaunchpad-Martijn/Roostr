@@ -23,7 +23,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   - Berekenen op de achtergrond: een bewaarde school kiest de rekentijd (20 seconden, 2 of 5 minuten), ziet het
     beste rooster tot nu toe verbeteren en kan stoppen om met dat rooster verder te werken.
 - **Accounts en scholen** (`web/`): aanmelden met e-mail en wachtwoord (Microsoft en Google zodra de sleutels
-  ingesteld zijn). Elke school is een werkruimte waarin je collega's uitnodigt met een rol:
+  ingesteld zijn). Met een mailserver ingesteld bevestig je je e-mailadres, krijgt een collega de uitnodiging per
+  mail en kan je een nieuw wachtwoord aanvragen. Elke school is een werkruimte waarin je collega's uitnodigt met een rol:
 
   | Rol | Mag |
   | --- | --- |
@@ -91,6 +92,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
 | Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
+| E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |
@@ -130,6 +132,23 @@ niet in de database en niet bij de API (geen message threads).
 
 De tests gebruiken een nagebootste API (`web/e2e/claude-stub.mjs`) die vooraf opgegeven antwoorden teruggeeft. Ze
 testen dus de koppeling, de hulpmiddelen en het scherm, niet de kwaliteit van de antwoorden van het echte model.
+
+### E-mail versturen
+
+Roostr verstuurt e-mail via een gewone mailserver (SMTP): die van de school, of een dienst als Brevo of Postmark.
+Zet `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` en `SMTP_FROM` in `web/.env.local` (zie `.env.example`).
+Daarna:
+
+- moet wie een account maakt eerst het e-mailadres bevestigen via een link in een mail;
+- krijgt een uitgenodigde collega de uitnodiging per mail (de link staat ook nog op de teampagina);
+- staat op de aanmeldpagina "Wachtwoord vergeten?"; een nieuw wachtwoord meldt alle andere toestellen af;
+- krijgt een leerkracht een mail als de roostermaker over de doorgegeven wensen beslist.
+
+Zonder `SMTP_HOST` verstuurt Roostr niets en werken accounts zonder bevestiging. Dat is handig om uit te proberen,
+maar niet geschikt voor een echte school: iedereen kan dan een account maken op andermans e-mailadres.
+
+De test `web/e2e/email.mjs` gebruikt een nagebootste mailserver (`web/e2e/smtp-stub.mjs`) die de mails opvangt in
+plaats van ze te versturen. Hoe je de webapp daarvoor start, staat bovenaan dat bestand.
 
 ### Inloggen met Microsoft of Google
 

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { member, schedule, schoolData, teacherLink, wishRequest } from "@/db/schema";
+import { member, schedule, schoolData, teacherLink, user, wishRequest } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
 import { can, invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
@@ -14,6 +14,8 @@ import { parseSchoolData, type SchoolData } from "@/lib/school-schema";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { demoSchoolData, emptySchoolData, getSchoolData } from "@/lib/server/schools";
 import { getTeacherLink } from "@/lib/server/teachers";
+import { wishDecisionMail } from "@/lib/mail-templates";
+import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import type { Pin, Placement, Score } from "@/lib/types";
 
@@ -347,6 +349,7 @@ export async function handleWishRequest(
 
   if (!accept) {
     await db.update(wishRequest).set({ status: "geweigerd", ...handled }).where(eq(wishRequest.id, requestId));
+    await tellTeacher(organizationId, ok.membership.schoolName, request.userId, false);
     revalidatePath(`/scholen/${organizationId}`);
     return { ok: true };
   }
@@ -370,6 +373,21 @@ export async function handleWishRequest(
   if (version === null) {
     return { ok: false, error: "De gegevens zijn intussen gewijzigd. Herlaad de pagina en probeer het opnieuw." };
   }
+  await tellTeacher(organizationId, ok.membership.schoolName, request.userId, true);
   revalidatePath(`/scholen/${organizationId}`);
   return { ok: true, data: parsed.data, version };
+}
+
+/** Laat de leerkracht per e-mail weten wat er met de wensen gebeurd is (als er een mailserver is). */
+async function tellTeacher(organizationId: string, schoolName: string, userId: string | null, accepted: boolean) {
+  if (!userId || !mailEnabled()) return;
+  try {
+    const rows = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId)).limit(1);
+    if (!rows[0]) return;
+    const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+    await sendMail(rows[0].email, wishDecisionMail({ name: rows[0].name, schoolName, accepted, url: `${origin}/scholen/${organizationId}` }));
+  } catch (e) {
+    // De beslissing is genomen; ze mislukt niet omdat de mailserver hapert.
+    console.error("De leerkracht verwittigen per e-mail lukte niet:", e);
+  }
 }

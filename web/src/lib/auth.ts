@@ -4,7 +4,9 @@ import { nextCookies } from "better-auth/next-js";
 import { organization } from "better-auth/plugins";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { ac, roles } from "./permissions";
+import { invitationMail, resetPasswordMail, verificationMail } from "./mail-templates";
+import { ac, roleLabels, roles, type RoleName } from "./permissions";
+import { mailEnabled, sendMail } from "./server/mail";
 
 const socialProviders: Parameters<typeof betterAuth>[0]["socialProviders"] = {};
 if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
@@ -27,15 +29,48 @@ export const enabledSocialProviders = Object.keys(socialProviders) as ("microsof
 export const auth = betterAuth({
   appName: "Roostr",
   database: drizzleAdapter(db, { provider: "pg", schema }),
-  emailAndPassword: { enabled: true, minPasswordLength: 8 },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    // Met een mailserver moet je je e-mailadres bevestigen voor je verder kan.
+    requireEmailVerification: mailEnabled(),
+    revokeSessionsOnPasswordReset: true,
+    async sendResetPassword({ user, url }) {
+      await sendMail(user.email, resetPasswordMail({ name: user.name, url }));
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: mailEnabled(),
+    sendOnSignIn: mailEnabled(),
+    autoSignInAfterVerification: true,
+    async sendVerificationEmail({ user, url }) {
+      await sendMail(user.email, verificationMail({ name: user.name, url }));
+    },
+  },
   socialProviders,
   plugins: [
     organization({
       ac,
       roles,
       creatorRole: "beheerder",
-      // Er is nog geen mailserver: de uitnodigingslink verschijnt in Roostr om te kopiëren.
-      async sendInvitationEmail() {},
+      // Met een mailserver gaat de uitnodiging per e-mail; de link staat ook altijd in Roostr om te kopiëren.
+      async sendInvitationEmail(data) {
+        const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+        try {
+          await sendMail(
+            data.email,
+            invitationMail({
+              schoolName: data.organization.name,
+              inviterName: data.inviter.user.name,
+              roleLabel: roleLabels[data.role as RoleName] ?? data.role,
+              url: `${origin}/uitnodiging/${data.id}`,
+            }),
+          );
+        } catch (e) {
+          // De uitnodiging bestaat al; ze mislukt niet omdat de mailserver hapert.
+          console.error("Uitnodiging per e-mail versturen lukte niet:", e);
+        }
+      },
     }),
     nextCookies(), // moet de laatste plugin zijn
   ],

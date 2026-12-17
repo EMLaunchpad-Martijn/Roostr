@@ -7,8 +7,8 @@ pull request.
    roosterweergaven en lessen vastzetten.
 2. **Accounts en database (klaar).** Inloggen met e-mail, Microsoft of Google; een werkruimte per school; gegevens
    en roosterversies in PostgreSQL; collega's uitnodigen met rollen (beheerder, roostermaker, directie, leerkracht).
-   Nog te doen voor een echte school: e-mails versturen (uitnodiging, e-mailadres bevestigen, wachtwoord vergeten)
-   en hosten in de EU.
+   Met een mailserver (SMTP) ingesteld: e-mailadres bevestigen, uitnodiging per mail en wachtwoord vergeten.
+   Nog te doen voor een echte school: hosten in de EU en een mailserver kiezen.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
    en CSV importeren met kolomherkenning; beschikbaarheid en wensen aanklikken; dagindeling per school.
    Nog niet: een .xlsx-bestand rechtstreeks openen, en import uit Untis of aSc.
@@ -28,8 +28,8 @@ pull request.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken en agenda-export (iCal) per klas,
    leerkracht of lokaal. Nog te doen: goedkeuring door directie, en vakanties overslaan in de agenda.
 8. **Leerkrachten betrekken (deels klaar).** Klaar: een leerkracht met een account ziet "Mijn rooster" en geeft
-   zelf wensen door; de roostermaker neemt ze over of niet. Nog te doen: een bericht (e-mail) als het rooster
-   gepubliceerd is of als er op wensen beslist is, en een vaste periode waarin wensen ingediend kunnen worden.
+   zelf wensen door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over. Nog te
+   doen: een bericht als het rooster gepubliceerd is, en een vaste periode waarin wensen ingediend kunnen worden.
 
 Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.
