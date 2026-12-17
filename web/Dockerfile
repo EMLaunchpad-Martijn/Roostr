@@ -10,5 +10,5 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app ./
 EXPOSE 3000
-# Werkt eerst de database bij en start dan de webapp.
-CMD ["sh", "-c", "npm run db:migrate && npm start"]
+# Werkt eerst de database bij en start dan de webapp (zie start.sh).
+CMD ["sh", "./start.sh"]
