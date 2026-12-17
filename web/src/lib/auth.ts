@@ -1,11 +1,14 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { organization } from "better-auth/plugins";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { accountExit, exitBlockMessage } from "./account";
 import { invitationMail, resetPasswordMail, verificationMail } from "./mail-templates";
 import { ac, roleLabels, roles, type RoleName } from "./permissions";
+import { deleteSchools, listExitMemberships } from "./server/account";
 import { mailEnabled, sendMail } from "./server/mail";
 
 const socialProviders: Parameters<typeof betterAuth>[0]["socialProviders"] = {};
@@ -48,6 +51,17 @@ export const auth = betterAuth({
     },
   },
   socialProviders,
+  user: {
+    deleteUser: {
+      enabled: true,
+      // Een school blijft nooit achter zonder beheerder; een school zonder andere leden verdwijnt mee.
+      async beforeDelete(user) {
+        const exit = accountExit(await listExitMemberships(user.id));
+        if (exit.blocked.length > 0) throw new APIError("BAD_REQUEST", { code: "ONLY_ADMIN_OF_A_SCHOOL", message: exitBlockMessage(exit.blocked) });
+        await deleteSchools(exit.removed.map((m) => m.schoolId));
+      },
+    },
+  },
   plugins: [
     organization({
       ac,

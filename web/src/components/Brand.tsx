@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 /** Het compacte logo voor de bovenbalk: beeldmerk met woordmerk. */
 export function HeaderLogo() {
@@ -42,7 +43,7 @@ export function WideLogo({ className = "", eager = false }: { className?: string
 /** Voettekst onder de werkschermen, waar alleen het compacte logo staat. */
 export function PoweredBy() {
   return (
-    <footer className="mt-auto flex justify-center px-6 py-6">
+    <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 py-6">
       <Image
         src="/powered-by-em-launchpad.png"
         alt="powered by EM Launchpad"
@@ -50,6 +51,9 @@ export function PoweredBy() {
         height={14}
         className="h-3.5 w-auto opacity-80"
       />
+      <Link href="/privacy" className="text-xs text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+        Privacy en gegevens
+      </Link>
     </footer>
   );
 }

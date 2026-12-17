@@ -52,6 +52,11 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
 - **Op een telefoon**: het rooster toont één dag tegelijk, vandaag eerst, met knoppen voor de andere dagen en voor
   de hele week. De lijst van klassen, leerkrachten en lokalen wordt een keuzelijst, zodat het rooster bovenaan
   blijft staan.
+- **School en account beheren**: een beheerder geeft de school een andere naam of verwijdert ze met al haar
+  gegevens (na het overtypen van de naam); elk lid kan de school verlaten, behalve de enige beheerder. Bij
+  "Mijn account" wijzig je je naam en wachtwoord (andere toestellen worden afgemeld) en verwijder je je account.
+  Een school blijft nooit achter zonder beheerder, en een school waar niemand anders aan meewerkt verdwijnt mee.
+  De pagina "Privacy en gegevens" zegt in gewone taal wat Roostr bewaart, wie het ziet en hoe je het weghaalt.
 - **Aan de slag**: een nieuwe school ziet bovenaan vijf stappen, van gegevens invoeren tot publiceren, met bij de
   stap waar ze staat wat er te doen is en een knop naar het juiste tabblad. De gids volgt vanzelf wat er al
   gebeurd is, je kan ze verbergen, en ze verdwijnt zodra er een rooster gepubliceerd is.
@@ -161,6 +166,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen, en de periode waarin dat kan (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, oproep en herinnering voor wensen, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
+| Beheer in de browser (2 gebruikers): de school hernoemen, verlaten en verwijderen, naam en wachtwoord wijzigen (een tweede toestel wordt afgemeld), een account dat niet weg kan zolang het de enige beheerder is, een account verwijderen met de school erbij, en de pagina over privacy | `cd web && node e2e/beheer.mjs`, zelfde voorwaarden |
 | De gids "Aan de slag" in de browser: een lege school van stap 1 tot een gepubliceerd rooster, verbergen en terughalen, en een smal scherm | `cd web && node e2e/gids.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen (ook bij één les), afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, een vrije namiddag, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen en dagdelen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |

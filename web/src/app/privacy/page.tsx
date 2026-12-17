@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PoweredBy } from "@/components/Brand";
+import { TopBar } from "@/components/TopBar";
+
+export const metadata: Metadata = {
+  title: "Privacy en gegevens · Roostr",
+  description: "Wat Roostr bewaart, wie het ziet en hoe je het weghaalt.",
+};
+
+function Part({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-10">
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      <div className="mt-3 flex flex-col gap-3 leading-relaxed">{children}</div>
+    </section>
+  );
+}
+
+const list = "flex list-disc flex-col gap-2 pl-5";
+
+export default function PrivacyPage() {
+  return (
+    <>
+      <TopBar />
+      <main className="mx-auto w-full max-w-[68ch] px-6 py-10">
+        <h1 className="text-4xl font-semibold tracking-tight">Privacy en gegevens</h1>
+        <p className="mt-4 text-lg leading-relaxed text-ink-soft">
+          Roostr bewaart wat nodig is om samen een lessenrooster te maken, en niet meer. Hier lees je wat dat is, wie
+          het ziet en hoe je het meeneemt of weghaalt.
+        </p>
+
+        <Part title="Wat Roostr bewaart">
+          <p>Van je account:</p>
+          <ul className={list}>
+            <li>je naam en je e-mailadres;</li>
+            <li>
+              je wachtwoord, in een vorm waaruit het niet terug te lezen is. Meld je je aan via Microsoft of Google,
+              dan bewaart Roostr geen wachtwoord, wel de koppeling met dat account;
+            </li>
+            <li>bij elke aanmelding het tijdstip, het IP-adres en het soort browser.</li>
+          </ul>
+          <p>Van een school, alles wat de school zelf invoert of maakt:</p>
+          <ul className={list}>
+            <li>de namen van leerkrachten, klassen en lokalen, de lesopdrachten, de dagindeling en de vrije dagen;</li>
+            <li>de beschikbaarheid en de wensen van leerkrachten, ook de wensen die ze zelf doorgeven;</li>
+            <li>de roosters en hun bewaarde versies, met wie ze bewaarde en goedkeurde;</li>
+            <li>opmerkingen bij een rooster, en uitnodigingen met het e-mailadres en de rol van de collega.</li>
+          </ul>
+          <p>
+            Roostr werkt met klassen en hun aantal leerlingen. Namen of andere gegevens van leerlingen vraagt Roostr
+            niet en heeft het niet nodig.
+          </p>
+          <p>
+            In je browser staat een cookie om aangemeld te blijven. Daarnaast onthoudt je browser of je de gids
+            &quot;Aan de slag&quot; verborgen hebt. Roostr gebruikt geen cookies om je te volgen of voor reclame.
+          </p>
+        </Part>
+
+        <Part title="Wie het ziet">
+          <p>
+            De gegevens van een school zijn alleen zichtbaar voor wie door die school is uitgenodigd. Elk lid kan de
+            gegevens van de school lezen. Wat iemand kan wijzigen, hangt af van de rol:
+          </p>
+          <ul className={list}>
+            <li>een beheerder en een roostermaker bewerken de gegevens en maken roosters;</li>
+            <li>de directie bekijkt alles, schrijft opmerkingen en keurt een rooster goed of af;</li>
+            <li>een leerkracht ziet het gepubliceerde rooster en geeft eigen wensen door.</li>
+          </ul>
+          <p>
+            De <Link href="/demo" className="underline underline-offset-2">demoschool</Link> werkt zonder account. Wat
+            je daar wijzigt, wordt niet bewaard.
+          </p>
+        </Part>
+
+        <Part title="Wat buiten Roostr gaat">
+          <ul className={list}>
+            <li>
+              <span className="font-medium">De rekendienst</span> is een onderdeel van Roostr. Ze krijgt de gegevens
+              van de school om het rooster te berekenen en houdt ze alleen bij tijdens de berekening en nog ongeveer
+              een kwartier erna.
+            </li>
+            <li>
+              <span className="font-medium">De assistent</span> werkt met Claude, een taalmodel van Anthropic. Alleen
+              als iemand van de school de assistent een vraag stelt, gaan die vraag en de gegevens van de school die
+              voor het antwoord nodig zijn naar Anthropic. Daar horen de namen van leerkrachten en het rooster bij.
+              Wie de assistent niet gebruikt, stuurt niets.
+            </li>
+            <li>
+              <span className="font-medium">E-mail</span>: uitnodigingen, bevestigingen en meldingen gaan via een
+              mailserver naar het adres van de ontvanger.
+            </li>
+            <li>
+              <span className="font-medium">Aanmelden via Microsoft of Google</span>: die dienst weet dan dat je je
+              bij Roostr aanmeldt.
+            </li>
+          </ul>
+        </Part>
+
+        <Part title="Meenemen en weghalen">
+          <ul className={list}>
+            <li>
+              Bij Gegevens download je alle gegevens van de school als Excel-werkmap. Een rooster download je als
+              Excel, CSV, agenda of pdf.
+            </li>
+            <li>
+              Een beheerder verwijdert op de teampagina een collega uit de school, of de hele school met al haar
+              gegevens en roosters.
+            </li>
+            <li>
+              Je eigen account verwijder je bij{" "}
+              <Link href="/account" className="underline underline-offset-2">
+                Mijn account
+              </Link>
+              . Roosters en opmerkingen die je in een school maakte, blijven bij die school staan, zonder je naam.
+            </li>
+          </ul>
+        </Part>
+
+        <Part title="Vragen">
+          <p>
+            Roostr is een product van EM Launchpad. Met een vraag over de gegevens van je school kan je terecht bij
+            de beheerder van je school; met een vraag over Roostr zelf bij EM Launchpad.
+          </p>
+        </Part>
+      </main>
+      <PoweredBy />
+    </>
+  );
+}

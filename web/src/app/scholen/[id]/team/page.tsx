@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
+import { canLeave } from "@/lib/account";
 import { auth } from "@/lib/auth";
 import { can, invitableRoles, isAdmin } from "@/lib/permissions";
 import { getSchoolData } from "@/lib/server/schools";
@@ -12,6 +13,7 @@ import { listTeacherLinks, listWishRequestDates } from "@/lib/server/teachers";
 import { dayOf, wishProgress } from "@/lib/wish-period";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { ApprovalSetting } from "./ApprovalSetting";
+import { SchoolSettings } from "./SchoolSettings";
 import { TeamManager } from "./TeamManager";
 import { WishPeriodSetting } from "./WishPeriodSetting";
 
@@ -94,6 +96,17 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             approvers={org.members.filter((m) => can(m.role, "rooster", "goedkeuren")).map((m) => m.user.name)}
           />
         ) : null}
+        <SchoolSettings
+          organizationId={id}
+          schoolName={membership.schoolName}
+          isAdmin={isAdmin(membership.role)}
+          canLeave={canLeave({
+            admin: isAdmin(membership.role),
+            otherMembers: org.members.length - 1,
+            otherAdmins: org.members.filter((m) => m.userId !== session.user.id && isAdmin(m.role)).length,
+          })}
+          otherMembers={org.members.length - 1}
+        />
       </main>
       <PoweredBy />
     </>

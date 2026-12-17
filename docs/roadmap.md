@@ -9,7 +9,10 @@ pull request.
    en roosterversies in PostgreSQL; collega's uitnodigen met rollen (beheerder, roostermaker, directie, leerkracht).
    Met een mailserver (SMTP) ingesteld: e-mailadres bevestigen, uitnodiging per mail en wachtwoord vergeten.
    Een nieuwe school krijgt de gids "Aan de slag": vijf stappen van gegevens invoeren tot publiceren.
-   Nog te doen voor een echte school: hosten in de EU en een mailserver kiezen.
+   Beheer: de school hernoemen, verlaten of verwijderen, naam en wachtwoord wijzigen, het account verwijderen,
+   en een pagina die zegt wat Roostr bewaart.
+   Nog te doen voor een echte school: hosten in de EU, een mailserver kiezen, en een juridische
+   privacyverklaring met verwerkersovereenkomst.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
    en Excel- of CSV-bestanden importeren met kolomherkenning; een hele school inlezen uit één Excel-werkmap en
    alle gegevens weer downloaden als werkmap; beschikbaarheid en wensen aanklikken of inlezen; dagindeling per

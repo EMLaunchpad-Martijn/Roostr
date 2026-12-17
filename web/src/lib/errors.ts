@@ -21,6 +21,12 @@ const messages: Record<string, string> = {
   INVALID_TOKEN: "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.",
   PASSWORD_TOO_LONG: "Kies een korter wachtwoord.",
   ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "Deze school heeft het maximum aantal leden bereikt.",
+  INVALID_PASSWORD: "Dat wachtwoord klopt niet.",
+  SESSION_EXPIRED: "Meld je opnieuw aan en probeer het daarna nog eens.",
+  SESSION_NOT_FRESH: "Meld je opnieuw aan en probeer het daarna nog eens.",
+  CREDENTIAL_ACCOUNT_NOT_FOUND: "Dit account heeft geen wachtwoord: je meldt je aan via Microsoft of Google.",
+  YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION: "Alleen een beheerder mag de school verwijderen.",
+  YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION: "Alleen een beheerder mag de naam van de school wijzigen.",
 };
 
 export function dutchError(code: string | undefined, fallback: string): string {

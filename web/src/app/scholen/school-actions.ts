@@ -1,0 +1,81 @@
+"use server";
+
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { db } from "@/db";
+import { teacherLink } from "@/db/schema";
+import { canLeave } from "@/lib/account";
+import { auth } from "@/lib/auth";
+import { dutchError } from "@/lib/errors";
+import { isAdmin } from "@/lib/permissions";
+import { listExitMemberships } from "@/lib/server/account";
+import { getMembership, requireSession } from "@/lib/server/session";
+
+export type SchoolResult = { ok: true; message?: string } | { ok: false; error: string };
+
+function errorMessage(e: unknown, fallback: string) {
+  const body = e && typeof e === "object" && "body" in e ? (e as { body?: { code?: string } }).body : undefined;
+  return dutchError(body?.code, fallback);
+}
+
+/** Namen vergelijken zoals een mens ze overtypt: hoofdletters en spaties aan de rand tellen niet. */
+const same = (a: string, b: string) => a.trim().toLocaleLowerCase("nl") === b.trim().toLocaleLowerCase("nl");
+
+export async function renameSchool(organizationId: string, _prev: SchoolResult | null, form: FormData): Promise<SchoolResult> {
+  const session = await requireSession(`/scholen/${organizationId}/team`);
+  const membership = await getMembership(organizationId, session.user.id);
+  if (!isAdmin(membership?.role)) return { ok: false, error: "Alleen een beheerder mag de naam van de school wijzigen." };
+  const name = String(form.get("name") ?? "").trim();
+  if (name.length < 2) return { ok: false, error: "Geef de school een naam van minstens 2 tekens." };
+  if (name.length > 80) return { ok: false, error: "Kies een naam van hoogstens 80 tekens." };
+  try {
+    await auth.api.updateOrganization({ headers: await headers(), body: { organizationId, data: { name } } });
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "De naam kon niet aangepast worden.") };
+  }
+  revalidatePath("/scholen", "layout");
+  return { ok: true, message: "De naam is aangepast." };
+}
+
+/** Verwijdert de school met alles erin. Wie dat vraagt, typt eerst de naam van de school over. */
+export async function deleteSchool(organizationId: string, _prev: SchoolResult | null, form: FormData): Promise<SchoolResult> {
+  const session = await requireSession(`/scholen/${organizationId}/team`);
+  const membership = await getMembership(organizationId, session.user.id);
+  if (!membership || !isAdmin(membership.role)) return { ok: false, error: "Alleen een beheerder mag de school verwijderen." };
+  if (!same(String(form.get("confirm") ?? ""), membership.schoolName)) {
+    return { ok: false, error: `Typ de naam van de school over om te bevestigen: ${membership.schoolName}` };
+  }
+  try {
+    await auth.api.deleteOrganization({ headers: await headers(), body: { organizationId } });
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "De school kon niet verwijderd worden.") };
+  }
+  revalidatePath("/scholen", "layout");
+  redirect("/scholen");
+}
+
+/** De school verlaten: je ziet ze niet meer en bent niet langer aan een leerkracht gekoppeld. */
+export async function leaveSchool(organizationId: string): Promise<SchoolResult> {
+  const session = await requireSession(`/scholen/${organizationId}/team`);
+  const mine = (await listExitMemberships(session.user.id)).find((m) => m.schoolId === organizationId);
+  if (!mine) return { ok: false, error: "Je werkt niet mee aan deze school." };
+  if (!canLeave(mine)) {
+    return {
+      ok: false,
+      error:
+        mine.otherMembers === 0
+          ? "Je bent het enige lid van deze school. Verwijder de school als je ze niet meer nodig hebt."
+          : "Een school heeft altijd minstens één beheerder nodig. Maak eerst een collega beheerder.",
+    };
+  }
+  try {
+    await auth.api.leaveOrganization({ headers: await headers(), body: { organizationId } });
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "De school verlaten lukte niet.") };
+  }
+  await db.delete(teacherLink).where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, session.user.id)));
+  revalidatePath("/scholen", "layout");
+  redirect("/scholen");
+}

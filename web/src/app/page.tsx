@@ -24,6 +24,11 @@ export default function Home() {
             Bekijk eerst de demoschool
           </Link>
         </div>
+        <p className="mt-16 text-sm text-ink-soft">
+          <Link href="/privacy" className="underline-offset-2 hover:text-ink hover:underline">
+            Privacy en gegevens
+          </Link>
+        </p>
       </div>
     </main>
   );

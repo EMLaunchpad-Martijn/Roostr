@@ -5,7 +5,7 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "team";
+  active?: "rooster" | "team" | "account";
   children?: React.ReactNode;
 };
 
@@ -28,11 +28,25 @@ export function TopBar({ userName, school, active, children }: Props) {
           </nav>
         </>
       )}
+      {userName && !school && active === "account" && (
+        <nav className="flex gap-1 text-sm" aria-label="Roostr">
+          <NavLink href="/scholen" current={false}>
+            Mijn scholen
+          </NavLink>
+        </nav>
+      )}
       <div className="ml-auto flex items-center gap-4">
         {children}
         {userName && (
           <form action={signOut} className="flex items-center gap-3 text-sm">
-            <span className="text-ink-soft">{userName}</span>
+            <Link
+              href="/account"
+              aria-current={active === "account" ? "page" : undefined}
+              title="Mijn account"
+              className="text-ink-soft underline-offset-2 hover:text-ink hover:underline aria-[current=page]:text-ink"
+            >
+              {userName}
+            </Link>
             <button type="submit" className="font-medium underline underline-offset-2">
               Afmelden
             </button>

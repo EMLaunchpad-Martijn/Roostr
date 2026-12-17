@@ -47,6 +47,7 @@ const servers = [
 
 const tests = [
   { name: "accounts", base: MAIN },
+  { name: "beheer", base: MAIN },
   { name: "gegevens", base: MAIN },
   { name: "gids", base: MAIN },
   { name: "plannen", base: MAIN },
