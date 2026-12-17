@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
+import type { Absence, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -127,4 +128,23 @@ export const wishRequest = pgTable(
     handledBy: text("handled_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [index("wish_request_organization_idx").on(t.organizationId)],
+);
+
+/**
+ * De vervangingen van één schooldag: welke leerkrachten afwezig zijn en wat er met hun lessen
+ * gebeurt (een vervanger, opvang of de les valt weg). Eén rij per school en dag.
+ */
+export const substitutionDay = pgTable(
+  "substitution_day",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    absences: jsonb("absences").$type<Absence[]>().notNull().default([]),
+    substitutions: jsonb("substitutions").$type<Substitution[]>().notNull().default([]),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.date] })],
 );

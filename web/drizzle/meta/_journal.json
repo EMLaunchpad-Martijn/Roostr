@@ -29,6 +29,13 @@
       "when": 1797524282788,
       "tag": "0003_wensperiode",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797548303934,
+      "tag": "0004_vervangingen",
+      "breakpoints": true
     }
   ]
 }

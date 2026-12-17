@@ -5,13 +5,13 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "team" | "account";
+  active?: "rooster" | "vervangingen" | "team" | "account";
   children?: React.ReactNode;
 };
 
 export function TopBar({ userName, school, active, children }: Props) {
   return (
-    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3">
+    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3 print:hidden">
       <Link href={userName ? "/scholen" : "/"} className="flex items-center gap-2.5" aria-label="Roostr, naar je scholen">
         <HeaderLogo />
       </Link>
@@ -21,6 +21,9 @@ export function TopBar({ userName, school, active, children }: Props) {
           <nav className="flex gap-1 text-sm" aria-label="School">
             <NavLink href={`/scholen/${school.id}`} current={active === "rooster"}>
               Rooster
+            </NavLink>
+            <NavLink href={`/scholen/${school.id}/vervangingen`} current={active === "vervangingen"}>
+              Vervangingen
             </NavLink>
             <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>
               Team

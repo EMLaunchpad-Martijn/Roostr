@@ -53,6 +53,12 @@ pull request.
    door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een mail als het
    rooster gepubliceerd is. De roostermaker kiest een vaste periode waarin wensen doorgegeven kunnen worden, ziet
    wie al iets doorgaf en stuurt een oproep of herinnering per mail.
+9. **Vervangingen (klaar, na de MVP).** Per dag melden wie afwezig is (de hele dag of een halve dag). Roostr
+   toont welke lessen van het gepubliceerde rooster daardoor zonder leerkracht vallen en wie ze kan overnemen
+   (aanwezig, niet zelf aan het lesgeven, liefst met een springuur, iemand die de klas kent of het vak geeft, of de
+   begeleider die al in de klas staat). Per lesuur: een vervanger, opvang of de les valt weg, met een opmerking.
+   Een dagoverzicht om af te drukken, en een leerkracht ziet bij "Mijn vervangingen" wat er de komende twee weken
+   aan de eigen lessen verandert.
 
-Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
+Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

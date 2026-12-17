@@ -70,6 +70,8 @@ export type SavedContext = {
   // De leerkracht uit de gegevens die bij deze gebruiker hoort, en wat die het laatst doorgaf.
   myTeacherId: string | null;
   myRequest: MyWishRequest | null;
+  // Hoeveel lesuren van deze leerkracht de komende twee weken veranderen door vervangingen.
+  mySubstitutions?: number;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
   wishRequests: OpenWishRequest[];
   // De periode waarin leerkrachten wensen kunnen doorgeven (null: altijd), en de dag van vandaag op school.
@@ -1038,6 +1040,17 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 >
                   Mijn wensen doorgeven
                 </button>
+                {saved && (
+                  <Link
+                    href={`/scholen/${saved.organizationId}/vervangingen`}
+                    className="rounded-md px-3 py-1.5 text-sm font-medium underline decoration-rule underline-offset-4 hover:bg-paper"
+                    data-my-substitutions={saved.mySubstitutions ?? 0}
+                  >
+                    {saved.mySubstitutions
+                      ? `Mijn vervangingen (${saved.mySubstitutions})`
+                      : "Mijn vervangingen"}
+                  </Link>
+                )}
               </div>
             )}
             {/* Onder elkaar naast het rooster; op een smal scherm naast elkaar erboven. */}

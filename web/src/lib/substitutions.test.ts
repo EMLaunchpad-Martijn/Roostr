@@ -1,0 +1,273 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { SchoolData } from "./school-schema";
+import {
+  absentAt,
+  affectedLessons,
+  candidatesFor,
+  cleanSubstitutionDay,
+  dayIndexOf,
+  lessonsOn,
+  nextSchoolDay,
+  relevantSubstitutions,
+  schoolOpen,
+  substitutionClashes,
+  substitutionsFor,
+  suggestSubstitutions,
+  weekOn,
+  type Substitution,
+} from "./substitutions";
+import type { Lesson, Placement, Teacher } from "./types";
+
+const teacher = (id: string, name: string, extra: Partial<Teacher> = {}): Teacher => ({ id, name, unavailable: [], wishes: [], ...extra });
+const lesson = (id: string, subject: string, teacher_ids: string[], class_ids: string[], extra: Partial<Lesson> = {}): Lesson => ({
+  id,
+  subject,
+  teacher_ids,
+  class_ids,
+  hours: 1,
+  room_type: "klas",
+  ...extra,
+});
+
+// Maandag 2027-03-01 tot vrijdag 2027-03-05; voormiddag = lesuren 0-3, namiddag 4-6.
+function school(extra: Partial<SchoolData> = {}): SchoolData {
+  return {
+    grid: {
+      days: ["ma", "di", "wo", "do", "vr"],
+      periods: ["1", "2", "3", "4", "5", "6", "7"],
+      closed: [{ day: 2, period: 4 }, { day: 2, period: 5 }, { day: 2, period: 6 }],
+      lunch_after: 3,
+      holidays: [],
+    },
+    teachers: [
+      teacher("an", "An"),
+      teacher("bert", "Bert"),
+      teacher("chris", "Chris"),
+      teacher("dirk", "Dirk", { role: "begeleider" }),
+      teacher("els", "Els"),
+    ],
+    classes: [
+      { id: "1a", name: "1A", size: 8, unavailable: [] },
+      { id: "1b", name: "1B", size: 8, unavailable: [] },
+    ],
+    rooms: [{ id: "r1", name: "Lokaal 1", capacity: 20, type: "klas" }],
+    lessons: [
+      lesson("wisk1a", "Wiskunde", ["an"], ["1a"]),
+      lesson("frans1a", "Frans", ["an", "dirk"], ["1a"]),
+      lesson("wisk1b", "Wiskunde", ["bert"], ["1b"]),
+      lesson("ned1b", "Nederlands", ["chris"], ["1b"]),
+      lesson("lo1a", "LO", ["els"], ["1a"]),
+    ],
+    ...extra,
+  } as SchoolData;
+}
+
+const monday = "2027-03-01";
+const placements: Placement[] = [
+  { lesson_id: "wisk1a", day: 0, period: 0, room_id: "r1" },
+  { lesson_id: "frans1a", day: 0, period: 1, room_id: "r1" },
+  { lesson_id: "wisk1b", day: 0, period: 1, room_id: "r1" },
+  { lesson_id: "ned1b", day: 0, period: 0, room_id: "r1" },
+  { lesson_id: "ned1b", day: 0, period: 2, room_id: "r1" },
+  { lesson_id: "lo1a", day: 0, period: 5, room_id: "r1" },
+  { lesson_id: "wisk1a", day: 1, period: 0, room_id: "r1" },
+];
+
+test("de dag van de week volgt de dagindeling; het weekend valt erbuiten", () => {
+  const data = school();
+  assert.equal(dayIndexOf(data.grid, monday), 0);
+  assert.equal(dayIndexOf(data.grid, "2027-03-05"), 4);
+  assert.equal(dayIndexOf(data.grid, "2027-03-06"), null);
+  assert.equal(dayIndexOf(data.grid, "geen datum"), null);
+});
+
+test("op een vrije namiddag, in een vakantie of op een gesloten lesuur is er geen les", () => {
+  const data = school({ grid: { ...school().grid, holidays: [{ name: "Studiedag", start: "2027-03-02", end: "2027-03-02", part: "namiddag" }] } });
+  assert.equal(schoolOpen(data, monday, 5), true);
+  assert.equal(schoolOpen(data, "2027-03-03", 5), false, "woensdagnamiddag is gesloten");
+  assert.equal(schoolOpen(data, "2027-03-02", 1), true);
+  assert.equal(schoolOpen(data, "2027-03-02", 5), false, "studiedag in de namiddag");
+});
+
+test("de lessen van een datum: alleen die weekdag, in volgorde, en alleen de juiste week", () => {
+  const data = school({ lessons: [...school().lessons, lesson("bio1a", "Biologie", ["chris"], ["1a"], { week: "B" })] });
+  const withB = [...placements, { lesson_id: "bio1a", day: 0, period: 6, room_id: "r1" }];
+  const grid = { ...data.grid, a_week_start: monday };
+  const a = { ...data, grid };
+  assert.equal(weekOn(a, monday), "A");
+  assert.equal(weekOn(a, "2027-03-08"), "B");
+  assert.deepEqual(
+    lessonsOn(a, withB, monday).map((x) => `${x.lesson.id}@${x.placement.period}`),
+    ["wisk1a@0", "ned1b@0", "frans1a@1", "wisk1b@1", "ned1b@2", "lo1a@5"],
+  );
+  assert.ok(lessonsOn(a, withB, "2027-03-08").some((x) => x.lesson.id === "bio1a"), "in week B staat biologie er wel bij");
+  assert.equal(weekOn(school(), monday), null, "zonder A- en B-weken");
+});
+
+test("een afwezigheid in de voormiddag raakt alleen de lessen van de voormiddag", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: "voormiddag" as const, note: "" }];
+  assert.equal(absentAt(data.grid, absences, "an", 3), true);
+  assert.equal(absentAt(data.grid, absences, "an", 4), false);
+  const affected = affectedLessons(data, placements, monday, absences);
+  assert.deepEqual(
+    affected.map((a) => `${a.lesson.id}@${a.period}`),
+    ["wisk1a@0", "frans1a@1"],
+  );
+  assert.deepEqual(affected[1].othersPresent, ["dirk"], "de begeleider blijft bij Frans");
+  const els = affectedLessons(data, placements, monday, [{ teacherId: "els", part: "voormiddag", note: "" }]);
+  assert.equal(els.length, 0, "LO staat in de namiddag");
+});
+
+test("kandidaten: wie dan lesgeeft of afwezig is valt weg, wie de klas kent en een springuur heeft staat bovenaan", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const [wisk] = affectedLessons(data, placements, monday, absences);
+  const list = candidatesFor(data, placements, monday, wisk, absences, []);
+  const names = list.map((c) => c.teacher.name);
+  assert.ok(!names.includes("An"), "An is afwezig");
+  assert.ok(!names.includes("Chris"), "Chris geeft dan les in 1B");
+  // Dirk kent 1A (Frans), Els kent 1A (LO), Bert geeft wiskunde.
+  assert.equal(list[0].teacher.name, "Dirk");
+  assert.deepEqual(list.find((c) => c.teacher.id === "bert")?.reasons, ["is die dag op school", "geeft dit vak"]);
+  assert.deepEqual(list.find((c) => c.teacher.id === "els")?.reasons, ["is die dag op school", "kent de klas"]);
+});
+
+test("de begeleider die al bij de les staat, kan de klas meteen overnemen", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const frans = affectedLessons(data, placements, monday, absences).find((a) => a.lesson.id === "frans1a")!;
+  const [first] = candidatesFor(data, placements, monday, frans, absences, []);
+  assert.equal(first.teacher.id, "dirk");
+  assert.ok(first.reasons.includes("staat al bij deze les"));
+});
+
+test("een springuur telt mee, en wie vandaag al vervangt zakt", () => {
+  const data = school();
+  // Chris heeft les op uur 0 en 2: op uur 1 een springuur.
+  const absences = [{ teacherId: "bert", part: null, note: "" }];
+  const [wisk1b] = affectedLessons(data, placements, monday, absences);
+  const list = candidatesFor(data, placements, monday, wisk1b, absences, []);
+  const chris = list.find((c) => c.teacher.id === "chris")!;
+  assert.ok(chris.reasons.includes("heeft dan een springuur"));
+  assert.equal(list[0].teacher.id, "chris");
+  const busy: Substitution[] = [{ lessonId: "x", period: 4, kind: "vervanger", substituteId: "chris", note: "" }];
+  const after = candidatesFor(data, placements, monday, wisk1b, absences, busy).find((c) => c.teacher.id === "chris")!;
+  assert.equal(after.score, chris.score - 2);
+  assert.ok(after.reasons.includes("doet vandaag al 1 vervanging"));
+  // Op hetzelfde uur al ergens anders ingezet: geen kandidaat meer.
+  const sameHour: Substitution[] = [{ lessonId: "x", period: 1, kind: "vervanger", substituteId: "chris", note: "" }];
+  assert.ok(!candidatesFor(data, placements, monday, wisk1b, absences, sameHour).some((c) => c.teacher.id === "chris"));
+});
+
+test("onbeschikbaar of liever niet: wie niet kan valt weg, een wens kost punten", () => {
+  const base = school();
+  const data = {
+    ...base,
+    teachers: base.teachers.map((t) =>
+      t.id === "els" ? { ...t, unavailable: [{ day: 0, period: 0 }] } : t.id === "bert" ? { ...t, wishes: [{ slot: { day: 0, period: 0 }, weight: 1 }] } : t,
+    ),
+  } as SchoolData;
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const [wisk] = affectedLessons(data, placements, monday, absences);
+  const list = candidatesFor(data, placements, monday, wisk, absences, []);
+  assert.ok(!list.some((c) => c.teacher.id === "els"));
+  assert.ok(list.find((c) => c.teacher.id === "bert")!.reasons.includes("liever niet op dit uur"));
+});
+
+test("beslissingen voor lessen die niet meer geraakt worden, vallen weg", () => {
+  const data = school();
+  const affected = affectedLessons(data, placements, monday, [{ teacherId: "an", part: null, note: "" }]);
+  const decided: Substitution[] = [
+    { lessonId: "wisk1a", period: 0, kind: "opvang", substituteId: null, note: "" },
+    { lessonId: "wisk1b", period: 1, kind: "vervalt", substituteId: null, note: "" },
+  ];
+  assert.deepEqual(relevantSubstitutions(affected, decided).map((s) => s.lessonId), ["wisk1a"]);
+});
+
+test("de volgende lesdag slaat het weekend en vakanties over", () => {
+  const data = school({ grid: { ...school().grid, holidays: [{ name: "Krokus", start: "2027-03-08", end: "2027-03-12" }] } });
+  assert.equal(nextSchoolDay(data, "2027-03-05"), "2027-03-15");
+  assert.equal(nextSchoolDay(data, "2027-03-15", -1), "2027-03-05");
+  assert.equal(nextSchoolDay(data, monday), "2027-03-02");
+});
+
+test("wat de browser stuurt, wordt nagekeken", () => {
+  const data = school();
+  const ok = cleanSubstitutionDay(data, {
+    absences: [
+      { teacherId: "an", part: "voormiddag", note: " ziek " },
+      { teacherId: "an", part: null, note: "dubbel" },
+    ],
+    substitutions: [
+      { lessonId: "wisk1a", period: 0, kind: "vervanger", substituteId: "bert", note: "" },
+      { lessonId: "frans1a", period: 1, kind: "vervalt", substituteId: "dirk", note: "" },
+    ],
+  });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.value.absences, [{ teacherId: "an", part: "voormiddag", note: "ziek" }]);
+  assert.equal(ok.value.substitutions[1].substituteId, null, "een les die wegvalt heeft geen vervanger");
+
+  const bad = (input: unknown) => {
+    const r = cleanSubstitutionDay(data, input);
+    return r.ok ? null : r.error;
+  };
+  assert.equal(bad(null), "De vervangingen konden niet gelezen worden.");
+  assert.equal(bad({ absences: [{ teacherId: "zoe" }] }), "Een van de afwezige leerkrachten bestaat niet meer.");
+  assert.equal(bad({ substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervanger" }] }), "Kies wie de les overneemt.");
+  assert.equal(bad({ substitutions: [{ lessonId: "weg", period: 0, kind: "opvang" }] }), "Die les bestaat niet meer.");
+  assert.equal(bad({ substitutions: [{ lessonId: "wisk1a", period: 9, kind: "opvang" }] }), "Dat lesuur bestaat niet.");
+  assert.equal(bad({ substitutions: [{ lessonId: "wisk1a", period: 0, kind: "toString" }] }), "Kies een vervanger, opvang of dat de les wegvalt.");
+  assert.equal(bad({ absences: [{ teacherId: "an", note: "x".repeat(201) }] }), "Een opmerking is langer dan 200 tekens.");
+});
+
+test("botsingen: een vervanger die zelf lesgeeft, afwezig is of twee keer op hetzelfde uur staat", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: null, note: "" }, { teacherId: "els", part: null, note: "" }];
+  const clashes = substitutionClashes(data, placements, monday, {
+    absences,
+    substitutions: [
+      { lessonId: "wisk1a", period: 0, kind: "vervanger", substituteId: "chris", note: "" },
+      { lessonId: "frans1a", period: 1, kind: "vervanger", substituteId: "els", note: "" },
+      { lessonId: "lo1a", period: 5, kind: "vervanger", substituteId: "bert", note: "" },
+    ],
+  });
+  assert.equal(clashes.get("wisk1a@0"), "Chris geeft dan zelf les.");
+  assert.equal(clashes.get("frans1a@1"), "Els is zelf afwezig.");
+  assert.equal(clashes.has("lo1a@5"), false);
+  const twice = substitutionClashes(data, placements, monday, {
+    absences: [{ teacherId: "an", part: null, note: "" }, { teacherId: "bert", part: null, note: "" }],
+    substitutions: [
+      { lessonId: "frans1a", period: 1, kind: "vervanger", substituteId: "els", note: "" },
+      { lessonId: "wisk1b", period: 1, kind: "opvang", substituteId: "els", note: "" },
+    ],
+  });
+  assert.equal(twice.get("frans1a@1"), "Els staat dan al bij een andere les.");
+});
+
+test("wat een leerkracht zelf ziet: de lessen die hij of zij overneemt of die wegvallen", () => {
+  const data = school();
+  const day = {
+    absences: [{ teacherId: "an", part: null, note: "" }],
+    substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervanger" as const, substituteId: "els", note: "" }],
+  };
+  const affected = affectedLessons(data, placements, monday, day.absences);
+  assert.deepEqual(substitutionsFor("els", affected, day).map((x) => x.affected.lesson.id), ["wisk1a"]);
+  assert.deepEqual(substitutionsFor("an", affected, day).map((x) => x.affected.lesson.id), ["wisk1a", "frans1a"]);
+  assert.deepEqual(substitutionsFor("dirk", affected, day).map((x) => x.affected.lesson.id), ["frans1a"]);
+  assert.deepEqual(substitutionsFor("bert", affected, day), []);
+});
+
+test("voorstellen invullen: de beste kandidaat per lesuur, nooit twee keer dezelfde op hetzelfde uur", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: null, note: "" }, { teacherId: "bert", part: null, note: "" }];
+  const kept: Substitution = { lessonId: "wisk1a", period: 0, kind: "opvang", substituteId: null, note: "studie" };
+  const day = suggestSubstitutions(data, placements, monday, { absences, substitutions: [kept] });
+  assert.deepEqual(day.substitutions[0], kept, "een beslissing blijft staan");
+  const atOne = day.substitutions.filter((s) => s.period === 1);
+  assert.equal(atOne.length, 2);
+  assert.notEqual(atOne[0].substituteId, atOne[1].substituteId);
+  assert.equal(day.substitutions.find((s) => s.lessonId === "frans1a")?.substituteId, "dirk", "de begeleider neemt Frans over");
+  assert.equal(substitutionClashes(data, placements, monday, day).size, 0);
+});

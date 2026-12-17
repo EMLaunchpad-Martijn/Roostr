@@ -1,0 +1,466 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import { saveSubstitutionDay } from "@/app/scholen/substitution-actions";
+import { longDate, shortDate } from "@/lib/holidays";
+import { ordinal } from "@/lib/lesson-table";
+import type { SchoolData } from "@/lib/school-schema";
+import {
+  absencePartLabels,
+  affectedLessons,
+  candidatesFor,
+  relevantSubstitutions,
+  substitutionClashes,
+  substitutionKindLabels,
+  suggestSubstitutions,
+  type AffectedLesson,
+  type MineItem,
+  type Substitution,
+  type SubstitutionDay,
+  type SubstitutionKind,
+} from "@/lib/substitutions";
+import type { DayPart, Placement } from "@/lib/types";
+
+export type { MineItem };
+
+type Props = {
+  organizationId: string;
+  school: SchoolData & { name: string };
+  placements: Placement[];
+  published: { name: string } | null;
+  date: string;
+  today: string;
+  isSchoolDay: boolean;
+  prev: string;
+  next: string;
+  initial: SubstitutionDay;
+  canEdit: boolean;
+  myTeacherId: string | null;
+  mine: MineItem[];
+};
+
+const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
+const keyOf = (s: { lessonId: string; period: number } | AffectedLesson) =>
+  "lesson" in s ? `${s.lesson.id}@${s.period}` : `${s.lessonId}@${s.period}`;
+
+export function SubstitutionPlanner(props: Props) {
+  const { organizationId, school, placements, published, date, today, canEdit } = props;
+  const router = useRouter();
+  const [day, setDay] = useState<SubstitutionDay>(props.initial);
+  const [saved, setSaved] = useState(() => JSON.stringify(props.initial));
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const teacherName = useMemo(() => new Map(school.teachers.map((t) => [t.id, t.name])), [school.teachers]);
+  const className = useMemo(() => new Map(school.classes.map((c) => [c.id, c.name])), [school.classes]);
+  const roomName = useMemo(() => new Map(school.rooms.map((r) => [r.id, r.name])), [school.rooms]);
+  const lessonById = useMemo(() => new Map(school.lessons.map((l) => [l.id, l])), [school.lessons]);
+  const name = (id: string | null) => (id ? (teacherName.get(id) ?? "?") : "");
+  const classesOf = (ids: string[]) => ids.map((c) => className.get(c) ?? "?").join(", ");
+  const periodName = (p: number) => `${ordinal(String(p + 1))} lesuur (${school.grid.periods[p] ?? ""})`;
+
+  const affected = useMemo(() => affectedLessons(school, placements, date, day.absences), [school, placements, date, day.absences]);
+  const decisions = useMemo(() => new Map(relevantSubstitutions(affected, day.substitutions).map((s) => [keyOf(s), s])), [affected, day.substitutions]);
+  const clashes = useMemo(() => substitutionClashes(school, placements, date, day), [school, placements, date, day]);
+  const dirty = JSON.stringify(day) !== saved;
+  const open = affected.filter((a) => !decisions.has(keyOf(a))).length;
+
+  const leave = (e: React.MouseEvent) => {
+    if (dirty && !window.confirm("Je wijzigingen voor deze dag zijn nog niet bewaard. Toch verdergaan?")) e.preventDefault();
+  };
+  const goTo = (value: string) => {
+    if (!value || value === date) return;
+    if (dirty && !window.confirm("Je wijzigingen voor deze dag zijn nog niet bewaard. Toch verdergaan?")) return;
+    router.push(`/scholen/${organizationId}/vervangingen?datum=${value}`);
+  };
+
+  const update = (next: SubstitutionDay) => {
+    setDay(next);
+    setMessage(null);
+  };
+  const addAbsence = (teacherId: string) => {
+    if (!teacherId || day.absences.some((a) => a.teacherId === teacherId)) return;
+    update({ ...day, absences: [...day.absences, { teacherId, part: null, note: "" }] });
+  };
+  const changeAbsence = (teacherId: string, change: { part?: DayPart | null; note?: string }) =>
+    update({ ...day, absences: day.absences.map((a) => (a.teacherId === teacherId ? { ...a, ...change } : a)) });
+  const removeAbsence = (teacherId: string) => update({ ...day, absences: day.absences.filter((a) => a.teacherId !== teacherId) });
+
+  const decide = (a: AffectedLesson, change: Partial<Substitution> | null) => {
+    const key = keyOf(a);
+    const rest = day.substitutions.filter((s) => keyOf(s) !== key);
+    if (change === null) return update({ ...day, substitutions: rest });
+    const current = decisions.get(key) ?? { lessonId: a.lesson.id, period: a.period, kind: "vervanger" as const, substituteId: null, note: "" };
+    const merged = { ...current, ...change };
+    if (merged.kind === "vervalt") merged.substituteId = null;
+    update({ ...day, substitutions: [...rest, merged] });
+  };
+
+  const save = () =>
+    startTransition(async () => {
+      const result = await saveSubstitutionDay(organizationId, date, day);
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      const clean = { absences: day.absences, substitutions: relevantSubstitutions(affected, day.substitutions) };
+      setDay(clean);
+      setSaved(JSON.stringify(clean));
+      setMessage({ ok: true, text: "De vervangingen zijn bewaard." });
+      router.refresh();
+    });
+
+  const absentIds = new Set(day.absences.map((a) => a.teacherId));
+  const present = school.teachers.filter((t) => !absentIds.has(t.id)).sort((a, b) => a.name.localeCompare(b.name, "nl"));
+
+  return (
+    <div data-substitutions data-date={date}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Vervangingen</h1>
+          <p className="mt-1 text-lg first-letter:uppercase" data-day-title>
+            {longDate(date)}
+            {date === today && <span className="ml-2 text-base text-ink-soft print:hidden">(vandaag)</span>}
+          </p>
+        </div>
+        <nav className="flex flex-wrap items-center gap-2 text-sm print:hidden" aria-label="Dag kiezen">
+          <Link href={`?datum=${props.prev}`} onClick={leave} className="rounded-lg px-3 py-1.5 font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist">
+            Vorige lesdag
+          </Link>
+          {date !== today && (
+            <Link href={`?datum=${today}`} onClick={leave} className="rounded-lg px-3 py-1.5 font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist">
+              Vandaag
+            </Link>
+          )}
+          <Link href={`?datum=${props.next}`} onClick={leave} className="rounded-lg px-3 py-1.5 font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist">
+            Volgende lesdag
+          </Link>
+          <label className="flex items-center gap-2">
+            <span className="sr-only">Datum</span>
+            <input type="date" value={date} onChange={(e) => goTo(e.target.value)} className={field} aria-label="Datum" />
+          </label>
+        </nav>
+      </div>
+
+      {props.myTeacherId && <Mine items={props.mine} name={name} classesOf={classesOf} lessonById={lessonById} periodName={periodName} organizationId={organizationId} />}
+
+      {!published ? (
+        <p className="mt-8 max-w-prose rounded-xl bg-paper p-6" data-no-published>
+          Er is nog geen gepubliceerd rooster. Vervangingen gaan over de lessen van het gepubliceerde rooster:{" "}
+          <Link href={`/scholen/${organizationId}`} className="font-medium underline underline-offset-2">
+            publiceer eerst een rooster
+          </Link>
+          .
+        </p>
+      ) : !props.isSchoolDay ? (
+        <p className="mt-8 rounded-xl bg-paper p-6" data-no-school>
+          Op deze dag is er geen les.
+        </p>
+      ) : (
+        <>
+          <section className="mt-8 rounded-xl bg-paper p-6 print:mt-4 print:p-0" aria-labelledby="absent-title">
+            <h2 id="absent-title" className="text-lg font-semibold">
+              Afwezig
+            </h2>
+            {day.absences.length === 0 && (
+              <p className="mt-2 text-sm text-ink-soft">{canEdit ? "Niemand. Kies hieronder wie er afwezig is." : "Niemand is afwezig."}</p>
+            )}
+            <ul className="mt-3 flex flex-col gap-2">
+              {day.absences.map((a) => (
+                <li key={a.teacherId} className="flex flex-wrap items-center gap-3 rounded-lg bg-mist px-3 py-2 print:bg-transparent print:p-0" data-absent={name(a.teacherId)}>
+                  <span className="min-w-32 font-medium">{name(a.teacherId)}</span>
+                  {canEdit ? (
+                    <>
+                      <select
+                        value={a.part ?? "dag"}
+                        onChange={(e) => changeAbsence(a.teacherId, { part: e.target.value === "dag" ? null : (e.target.value as DayPart) })}
+                        className={`${field} print:hidden`}
+                        aria-label={`Wanneer ${name(a.teacherId)} afwezig is`}
+                      >
+                        {(["dag", "voormiddag", "namiddag"] as const).map((p) => (
+                          <option key={p} value={p}>
+                            {absencePartLabels[p]}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        value={a.note}
+                        maxLength={200}
+                        onChange={(e) => changeAbsence(a.teacherId, { note: e.target.value })}
+                        placeholder="Opmerking (bv. nascholing, uitstap)"
+                        className={`${field} min-w-56 flex-1 print:hidden`}
+                        aria-label={`Opmerking bij de afwezigheid van ${name(a.teacherId)}`}
+                      />
+                      <span className="hidden text-sm print:inline">
+                        {absencePartLabels[a.part ?? "dag"]}
+                        {a.note && `: ${a.note}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeAbsence(a.teacherId)}
+                        className="text-sm font-medium underline underline-offset-2 print:hidden"
+                        aria-label={`${name(a.teacherId)} is toch aanwezig`}
+                      >
+                        Toch aanwezig
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-sm text-ink-soft">
+                      {absencePartLabels[a.part ?? "dag"]}
+                      {a.note && `: ${a.note}`}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {canEdit && present.length > 0 && (
+              <label className="mt-4 flex flex-wrap items-center gap-3 text-sm print:hidden">
+                <span className="font-medium">Afwezig melden</span>
+                <select value="" onChange={(e) => addAbsence(e.target.value)} className={field} aria-label="Afwezige leerkracht toevoegen" data-add-absent>
+                  <option value="">Kies een leerkracht…</option>
+                  {present.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </section>
+
+          {day.absences.length > 0 && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="lessons-title">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 id="lessons-title" className="text-lg font-semibold">
+                  Lessen zonder leerkracht
+                </h2>
+                {affected.length > 0 && (
+                  <p className="text-sm text-ink-soft print:hidden" data-open-count={open}>
+                    {open === 0 ? "Alles is geregeld." : open === 1 ? "Nog 1 lesuur te regelen." : `Nog ${open} lesuren te regelen.`}
+                  </p>
+                )}
+              </div>
+              {affected.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-soft">Op deze dag vallen er geen lessen weg.</p>
+              ) : (
+                <>
+                  {canEdit && open > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => update(suggestSubstitutions(school, placements, date, day))}
+                      className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] print:hidden"
+                      data-suggest
+                    >
+                      Vul de beste vervangers in
+                    </button>
+                  )}
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-rule text-ink-soft">
+                          <th className="py-2 pr-3 font-medium">Lesuur</th>
+                          <th className="py-2 pr-3 font-medium">Klas</th>
+                          <th className="py-2 pr-3 font-medium">Vak</th>
+                          <th className="py-2 pr-3 font-medium">Lokaal</th>
+                          <th className="py-2 pr-3 font-medium">Afwezig</th>
+                          <th className="py-2 font-medium">Wat gebeurt er</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {affected.map((a) => (
+                          <Row
+                            key={keyOf(a)}
+                            affected={a}
+                            decision={decisions.get(keyOf(a)) ?? null}
+                            clash={clashes.get(keyOf(a)) ?? null}
+                            canEdit={canEdit}
+                            periodName={periodName(a.period)}
+                            classes={classesOf(a.lesson.class_ids)}
+                            room={roomName.get(a.roomId) ?? ""}
+                            name={name}
+                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a))) : []}
+                            onDecide={(change) => decide(a, change)}
+                          />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
+            {canEdit && (
+              <button type="button" onClick={save} disabled={pending || !dirty} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+                {pending ? "Bezig met bewaren…" : "Vervangingen bewaren"}
+              </button>
+            )}
+            {day.absences.length > 0 && (
+              <button type="button" onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+                Afdrukken
+              </button>
+            )}
+            {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}
+          </div>
+          {message && (
+            <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm print:hidden ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
+              {message.text}
+            </p>
+          )}
+          <p className="mt-8 hidden text-xs print:block">
+            {school.name}, vervangingen van {longDate(date)}, volgens het rooster &ldquo;{published.name}&rdquo;.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Row(props: {
+  affected: AffectedLesson;
+  decision: Substitution | null;
+  clash: string | null;
+  canEdit: boolean;
+  periodName: string;
+  classes: string;
+  room: string;
+  name: (id: string | null) => string;
+  candidates: ReturnType<typeof candidatesFor>;
+  onDecide: (change: Partial<Substitution> | null) => void;
+}) {
+  const { affected: a, decision, clash, canEdit, name, candidates } = props;
+  const label = `${a.lesson.subject} ${props.classes}, ${props.periodName}`;
+  const summary = decision
+    ? decision.kind === "vervanger"
+      ? `${name(decision.substituteId)} neemt over`
+      : decision.kind === "opvang"
+        ? decision.substituteId
+          ? `Opvang door ${name(decision.substituteId)}`
+          : "Opvang of studie"
+        : "Les valt weg"
+    : a.othersPresent.length > 0
+      ? `Nog niet beslist (${a.othersPresent.map(name).join(", ")} is er wel)`
+      : "Nog niet beslist";
+  // Een gekozen persoon die geen kandidaat meer is (bv. intussen zelf ingezet), blijft zichtbaar in de lijst.
+  const options = decision?.substituteId && !candidates.some((c) => c.teacher.id === decision.substituteId)
+    ? [{ teacher: { id: decision.substituteId, name: name(decision.substituteId) }, reasons: [] as string[] }, ...candidates]
+    : candidates;
+
+  return (
+    <tr className="border-b border-rule align-top" data-affected={`${a.lesson.subject} ${props.classes}`} data-period={a.period} data-decided={decision ? decision.kind : ""}>
+      <td className="py-2.5 pr-3 whitespace-nowrap">{props.periodName}</td>
+      <td className="py-2.5 pr-3 font-medium">{props.classes}</td>
+      <td className="py-2.5 pr-3">{a.lesson.subject}</td>
+      <td className="py-2.5 pr-3">{props.room}</td>
+      <td className="py-2.5 pr-3">{a.absent.map(name).join(", ")}</td>
+      <td className="py-2.5">
+        {canEdit ? (
+          <div className="flex flex-col gap-2 print:hidden">
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={decision?.kind ?? ""}
+                onChange={(e) => props.onDecide(e.target.value ? { kind: e.target.value as SubstitutionKind } : null)}
+                className={field}
+                aria-label={`Wat gebeurt er met ${label}`}
+              >
+                <option value="">Nog niet beslist</option>
+                {(Object.keys(substitutionKindLabels) as SubstitutionKind[]).map((k) => (
+                  <option key={k} value={k}>
+                    {substitutionKindLabels[k]}
+                  </option>
+                ))}
+              </select>
+              {decision && decision.kind !== "vervalt" && (
+                <select
+                  value={decision.substituteId ?? ""}
+                  onChange={(e) => props.onDecide({ substituteId: e.target.value || null })}
+                  className={`${field} max-w-[22rem]`}
+                  aria-label={`${decision.kind === "vervanger" ? "Vervanger" : "Opvang"} voor ${label}`}
+                  data-substitute
+                >
+                  <option value="">{decision.kind === "vervanger" ? "Kies wie overneemt…" : "Zonder naam"}</option>
+                  {options.map((c) => (
+                    <option key={c.teacher.id} value={c.teacher.id}>
+                      {c.reasons.length ? `${c.teacher.name}: ${c.reasons.join(", ")}` : c.teacher.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            {decision && (
+              <input
+                value={decision.note}
+                maxLength={200}
+                onChange={(e) => props.onDecide({ note: e.target.value })}
+                placeholder="Opmerking (bv. taak in de map)"
+                className={field}
+                aria-label={`Opmerking bij ${label}`}
+              />
+            )}
+            {clash && (
+              <p className="text-sm font-medium text-alarm" role="alert" data-substitution-clash>
+                {clash}
+              </p>
+            )}
+          </div>
+        ) : null}
+        <span className={canEdit ? "hidden print:inline" : ""} data-summary>
+          {summary}
+          {decision?.note && <span className="text-ink-soft">: {decision.note}</span>}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+function Mine(props: {
+  items: MineItem[];
+  name: (id: string | null) => string;
+  classesOf: (ids: string[]) => string;
+  lessonById: Map<string, SchoolData["lessons"][number]>;
+  periodName: (p: number) => string;
+  organizationId: string;
+}) {
+  const { items, name } = props;
+  return (
+    <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="mine-title" data-mine>
+      <h2 id="mine-title" className="text-lg font-semibold">
+        Voor jou, de komende twee weken
+      </h2>
+      {items.length === 0 ? (
+        <p className="mt-2 text-sm text-ink-soft">Er verandert niets aan jouw lessen.</p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+          {items.map((item) => {
+            const lesson = props.lessonById.get(item.lessonId);
+            const what = lesson ? `${lesson.subject} ${props.classesOf(lesson.class_ids)}` : "Een les";
+            const text =
+              item.role === "overnemen"
+                ? item.kind === "opvang"
+                  ? `Je doet de opvang van ${what}.`
+                  : `Je neemt ${what} over.`
+                : item.kind === "vervanger"
+                  ? `${name(item.substituteId)} neemt ${what} over.`
+                  : item.kind === "opvang"
+                    ? `${what}: opvang${item.substituteId ? ` door ${name(item.substituteId)}` : ""}.`
+                    : item.kind === "vervalt"
+                      ? `${what} valt weg.`
+                      : `${what}: nog niet geregeld.`;
+            return (
+              <li key={`${item.date}-${item.lessonId}-${item.period}`} data-mine-item={item.role}>
+                <Link href={`?datum=${item.date}`} className="font-medium underline underline-offset-2">
+                  {shortDate(item.date)}
+                </Link>
+                , {props.periodName(item.period)}: {text}
+                {item.note && <span className="text-ink-soft"> ({item.note})</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

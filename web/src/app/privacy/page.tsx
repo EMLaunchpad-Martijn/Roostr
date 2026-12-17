@@ -45,6 +45,10 @@ export default function PrivacyPage() {
             <li>de namen van leerkrachten, klassen en lokalen, de lesopdrachten, de dagindeling en de vrije dagen;</li>
             <li>de beschikbaarheid en de wensen van leerkrachten, ook de wensen die ze zelf doorgeven;</li>
             <li>de roosters en hun bewaarde versies, met wie ze bewaarde en goedkeurde;</li>
+            <li>
+              afwezige leerkrachten per dag, met een korte opmerking als de school die invult, en wie hun lessen
+              overneemt. Een reden zoals een ziekte hoort daar niet in, en Roostr vraagt er ook niet naar;
+            </li>
             <li>opmerkingen bij een rooster, en uitnodigingen met het e-mailadres en de rol van de collega.</li>
           </ul>
           <p>
@@ -65,6 +69,7 @@ export default function PrivacyPage() {
           <ul className={list}>
             <li>een beheerder en een roostermaker bewerken de gegevens en maken roosters;</li>
             <li>de directie bekijkt alles, schrijft opmerkingen en keurt een rooster goed of af;</li>
+            <li>beheerder, roostermaker en directie plannen de vervangingen, die elk lid van de school kan bekijken;</li>
             <li>een leerkracht ziet het gepubliceerde rooster en geeft eigen wensen door.</li>
           </ul>
           <p>
