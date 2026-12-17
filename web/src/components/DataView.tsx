@@ -28,7 +28,7 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
         </ul>
       )}
 
-      <Section title="Lesopdrachten" note={`${school.lessons.length} lesopdrachten. Bewerken komt in de volgende stap.`}>
+      <Section title="Lesopdrachten" note={`${school.lessons.length} lesopdrachten`}>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-ink-soft">
@@ -77,6 +77,7 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
                 <Th>Naam</Th>
                 <Th className="text-right">Uren</Th>
                 <Th>Niet beschikbaar</Th>
+                <Th>Regels</Th>
               </tr>
             </thead>
             <tbody>
@@ -88,6 +89,15 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
                     <Td>{t.name}</Td>
                     <Td className="text-right">{hours}</Td>
                     <Td className="text-ink-soft">{offDays.join(", ")}</Td>
+                    <Td className="text-ink-soft">
+                      {[
+                        t.max_periods_per_day ? `max. ${t.max_periods_per_day} u per dag` : null,
+                        t.max_days_per_week ? `max. ${t.max_days_per_week} ${t.max_days_per_week === 1 ? "dag" : "dagen"}` : null,
+                        t.home_room_id ? `lokaal ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "?"}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </Td>
                   </tr>
                 );
               })}

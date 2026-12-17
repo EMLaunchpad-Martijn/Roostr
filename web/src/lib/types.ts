@@ -18,9 +18,20 @@ export type Teacher = {
   unavailable: Slot[];
   wishes: Wish[];
   max_periods_per_day?: number | null;
+  // Op hoogstens zoveel dagen les (deeltijdse leerkrachten).
+  max_days_per_week?: number | null;
+  // Het eigen lokaal (vaklokaal): lessen staan daar liefst, als het lokaal past.
+  home_room_id?: string | null;
 };
 
-export type SchoolClass = { id: string; name: string; size: number; max_periods_per_day?: number | null };
+export type SchoolClass = {
+  id: string;
+  name: string;
+  size: number;
+  max_periods_per_day?: number | null;
+  // Het vaste lokaal van de klas: lessen staan daar liefst, als het lokaal past.
+  home_room_id?: string | null;
+};
 
 export type Room = { id: string; name: string; type: string; capacity: number };
 
@@ -70,6 +81,8 @@ export type Score = {
   teacher_gaps: number;
   spread: number;
   wishes_broken: number;
+  // Lesuren die niet in het eigen lokaal van de leerkracht of de klas staan.
+  room_misses: number;
   // Lesuren die verschoven zijn tegenover het vorige rooster (alleen na herberekenen).
   changes?: number;
 };
@@ -80,4 +93,16 @@ export type Solution = {
   score: Score | null;
   issues: Issue[];
   wall_time_s: number;
+};
+
+/** De stand van een berekening op de achtergrond. */
+export type JobStatus = {
+  id: string;
+  state: "wacht" | "bezig" | "klaar";
+  elapsed_s: number;
+  time_limit_s: number;
+  // Strafpunten van het beste rooster tot nu toe, als er al een is.
+  best_penalty: number | null;
+  solutions: number;
+  solution: Solution | null;
 };

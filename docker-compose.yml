@@ -18,12 +18,16 @@ services:
       retries: 10
   solver:
     build: ./solver
+    environment:
+      # Alleen voor lokaal gebruik. Zet in productie een eigen geheim, hetzelfde als bij web.
+      ROOSTR_SOLVER_TOKEN: ${ROOSTR_SOLVER_TOKEN:-lokaal-rekendienstgeheim}
     ports:
       - "8000:8000"
   web:
     build: ./web
     environment:
       SOLVER_URL: http://solver:8000
+      ROOSTR_SOLVER_TOKEN: ${ROOSTR_SOLVER_TOKEN:-lokaal-rekendienstgeheim}
       DATABASE_URL: postgres://roostr:roostr@db:5432/roostr
       BETTER_AUTH_URL: http://localhost:3000
       # Alleen voor lokaal gebruik. Zet in productie een eigen geheim (openssl rand -base64 32).

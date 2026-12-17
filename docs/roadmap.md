@@ -12,9 +12,11 @@ pull request.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
    en CSV importeren met kolomherkenning; beschikbaarheid en wensen aanklikken; dagindeling per school.
    Nog niet: een .xlsx-bestand rechtstreeks openen, en import uit Untis of aSc.
-4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, en opnieuw berekenen
-   met zo weinig mogelijk wijzigingen. Nog te doen: A/B-weken, verplaatsingstijd tussen campussen, berekenen als
-   achtergrondtaak met voortgang.
+4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, opnieuw berekenen
+   met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
+   leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen
+   in stappen voor grote scholen. Nog te doen: A/B-weken, verplaatsingstijd tussen campussen, en de solver meten
+   op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel.

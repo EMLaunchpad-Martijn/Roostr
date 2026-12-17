@@ -65,6 +65,9 @@ export function removeRoom(data: SchoolData, id: string): SchoolData {
   return {
     ...data,
     rooms: data.rooms.filter((r) => r.id !== id),
+    // Wie dit lokaal als eigen of vast lokaal had, heeft er geen meer.
+    teachers: data.teachers.map((t) => (t.home_room_id === id ? { ...t, home_room_id: null } : t)),
+    classes: data.classes.map((c) => (c.home_room_id === id ? { ...c, home_room_id: null } : c)),
     lessons: data.lessons.map((l) =>
       l.room_ids?.includes(id) ? { ...l, room_ids: l.room_ids.filter((r) => r !== id) } : l,
     ),

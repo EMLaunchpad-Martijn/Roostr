@@ -6,7 +6,7 @@ import { can } from "@/lib/permissions";
 import { parseSchoolData } from "@/lib/school-schema";
 import { getMembership, getSession } from "@/lib/server/session";
 import { assistantEnabled, assistantErrorMessage, runAssistant, type AssistantEvent } from "@/lib/assistant/run";
-import type { Issue } from "@/lib/types";
+import { checkWithSolver } from "@/lib/solver-client";
 
 export const maxDuration = 300;
 
@@ -40,23 +40,11 @@ function allow(userId: string): boolean {
   return true;
 }
 
-const SOLVER_URL = process.env.SOLVER_URL ?? "http://localhost:8000";
-
 async function checkData(school: unknown): Promise<string> {
-  try {
-    const res = await fetch(`${SOLVER_URL}/check`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...(school as object), pins: [] }),
-      cache: "no-store",
-    });
-    if (!res.ok) return "De rekendienst kon de gegevens niet controleren.";
-    const issues = (await res.json()) as Issue[];
-    if (issues.length === 0) return "De rekendienst vindt geen problemen in de gegevens.";
-    return `Problemen in de gegevens (${issues.length}):\n${issues.slice(0, 30).map((i) => `- ${i.message}`).join("\n")}`;
-  } catch {
-    return "De rekendienst is niet bereikbaar, dus de gegevens konden niet gecontroleerd worden.";
-  }
+  const issues = await checkWithSolver({ ...(school as object), pins: [] });
+  if (!issues) return "De rekendienst kon de gegevens niet controleren.";
+  if (issues.length === 0) return "De rekendienst vindt geen problemen in de gegevens.";
+  return `Problemen in de gegevens (${issues.length}):\n${issues.slice(0, 30).map((i) => `- ${i.message}`).join("\n")}`;
 }
 
 const refuse = (error: string, status: number) => Response.json({ error }, { status });

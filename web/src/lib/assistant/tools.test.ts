@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import cases from "../fixtures/solver-parity.json";
-import { findConflicts } from "../schedule-check";
+import { findConflicts, slotName } from "../schedule-check";
 import { parseSchoolData, type SchoolData } from "../school-schema";
 import type { Placement } from "../types";
 import { applyDataProposal, describeProposal, isDataProposal } from "./proposals";
@@ -10,6 +10,16 @@ import { checkMoveTool, findSlots, listLessons, overview, propose, quality, view
 const demo = (cases as unknown as { school: SchoolData; placements: Placement[] }[])[0];
 const ctx: AssistantContext = { schoolName: "Demoschool", school: demo.school, placements: demo.placements, pins: [] };
 const noRoster: AssistantContext = { ...ctx, placements: null };
+
+// Waar een les van 1A in het voorbeeldrooster staat, zodat de tests niet afhangen van één bepaald rooster.
+const dayNames = demo.school.grid.days.map((d) => d.toLowerCase());
+function where(subject: string) {
+  const lesson = demo.school.lessons.find((l) => l.subject === subject && l.class_ids.includes("1a"))!;
+  const placed = demo.placements.filter((p) => p.lesson_id === lesson.id).sort((a, b) => a.day - b.day || a.period - b.period);
+  const [first] = placed;
+  return { lesson, placed, dag: dayNames[first.day], lesuur: first.period + 1, naam: slotName(demo.school.grid, first.day, first.period) };
+}
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test("de stand van zaken noemt de school, de namen en de score", () => {
   const text = overview(ctx);
@@ -26,8 +36,10 @@ test("de stand van zaken noemt de school, de namen en de score", () => {
 test("een rooster bekijken per klas, leerkracht en lokaal", () => {
   const klas = viewTimetable(ctx, { soort: "klas", naam: "1a" });
   assert.match(klas, /^Rooster van 1A/);
-  assert.match(klas, /Maandag: 1 LO \(Dhr\. Willems, Sporthal\); 2 LO/);
-  assert.match(klas, /3 Latijn \(Mevr\. Mertens, A103\) \/ STEM/, "clusterlessen staan samen");
+  const lo = where("LO");
+  const loDay = klas.split("\n").find((line) => line.toLowerCase().startsWith(`${lo.dag}:`))!;
+  assert.match(loDay, new RegExp(`${lo.lesuur} LO \\(Dhr\\. Willems, Sporthal\\); ${lo.lesuur + 1} LO`), "het blokuur LO staat na elkaar");
+  assert.match(klas, /\d Latijn \(Mevr\. Mertens, A\d+\) \/ STEM/, "clusterlessen staan samen");
   assert.match(klas, /Woensdag: .*4 [^;]+$/m, "gesloten lesuren staan er niet bij");
 
   const leerkracht = viewTimetable(ctx, { soort: "leerkracht", naam: "peeters" });
@@ -35,7 +47,7 @@ test("een rooster bekijken per klas, leerkracht en lokaal", () => {
   assert.match(leerkracht, /Liever geen les: ma 8, di 8, do 8, vr 8\./);
   assert.match(leerkracht, /\d vrij/);
 
-  assert.match(viewTimetable(ctx, { soort: "lokaal", naam: "sporthal" }), /Maandag: 1 LO \(Dhr\. Willems, 1A\)/);
+  assert.match(viewTimetable(ctx, { soort: "lokaal", naam: "sporthal" }), new RegExp(`${lo.lesuur} LO \\(Dhr\\. Willems, 1A\\)`));
   assert.match(viewTimetable(noRoster, { soort: "klas", naam: "1A" }), /nog geen rooster/);
 });
 
@@ -43,7 +55,12 @@ test("onbekende en dubbelzinnige namen geven uitleg in plaats van een gok", () =
   assert.match(viewTimetable(ctx, { soort: "klas", naam: "3C" }), /Er is geen klas "3C"\. Bestaande namen: 1A, 1B, 2A, 2B\./);
   assert.match(viewTimetable(ctx, { soort: "leerkracht", naam: "m" }), /past bij meerdere/);
   assert.match(checkMoveTool(ctx, { vak: "Wiskunde", klas: "1A", van_dag: "zaterdag", van_lesuur: 1, naar_dag: "maandag", naar_lesuur: 1 }), /geen lesdag/);
-  assert.match(checkMoveTool(ctx, { vak: "Wiskunde", klas: "1A", van_dag: "maandag", van_lesuur: 1, naar_dag: "dinsdag", naar_lesuur: 1 }), /staat niet op maandag het 1ste uur\. Die les staat op: /);
+  // Op de plek van LO staat geen Wiskunde.
+  const lo = where("LO");
+  assert.match(
+    checkMoveTool(ctx, { vak: "Wiskunde", klas: "1A", van_dag: lo.dag, van_lesuur: lo.lesuur, naar_dag: "dinsdag", naar_lesuur: 1 }),
+    new RegExp(`staat niet op ${escape(lo.naam)}\\. Die les staat op: `),
+  );
   assert.match(checkMoveTool(ctx, { vak: "Chinees", klas: "1A", van_dag: "maandag", van_lesuur: 1, naar_dag: "dinsdag", naar_lesuur: 1 }), /heeft geen les "Chinees"\. Vakken van 1A: /);
 });
 
@@ -57,11 +74,12 @@ test("lesopdrachten en kwaliteit", () => {
 });
 
 test("een verplaatsing nakijken en vrije plekken zoeken", () => {
-  // Muziek van 1A staat donderdag het 5de uur; de klas heeft maandag het 1ste uur LO.
-  const blocked = checkMoveTool(ctx, { vak: "Muziek", klas: "1A", van_dag: "donderdag", van_lesuur: 5, naar_dag: "woensdag", naar_lesuur: 6 });
+  // Woensdagnamiddag is er geen les: daar kan Muziek van 1A niet heen.
+  const muziek = where("Muziek");
+  const blocked = checkMoveTool(ctx, { vak: "Muziek", klas: "1A", van_dag: muziek.dag, van_lesuur: muziek.lesuur, naar_dag: "woensdag", naar_lesuur: 6 });
   assert.match(blocked, /Kan niet\./);
-  const slots = findSlots(ctx, { vak: "Muziek", klas: "1A", van_dag: "do", van_lesuur: 5 });
-  assert.match(slots, /staat nu op donderdag het 5de uur/);
+  const slots = findSlots(ctx, { vak: "Muziek", klas: "1A", van_dag: muziek.dag.slice(0, 2), van_lesuur: muziek.lesuur });
+  assert.match(slots, new RegExp(`staat nu op ${escape(muziek.naam)}`));
   assert.match(slots, /Mogelijke lesuren, de beste eerst \(\d+ in totaal\):\n\w+ het \d\w+ uur: Kan/);
 });
 
@@ -106,23 +124,50 @@ test("voorstellen voor maxima en blokuren", () => {
   assert.match(propose(ctx, { soort: "leerkracht_niet_beschikbaar", uitleg: "", dag: "maandag" }, "v6").text, /ontbreekt: de leerkracht/);
 });
 
+test("voorstellen voor deeltijds werken en eigen lokalen", () => {
+  const days = propose(ctx, { soort: "leerkracht_max_dagen", uitleg: "Ze werkt halftijds.", leerkracht: "Wouters", aantal: 3 }, "v1").proposal;
+  assert.ok(days);
+  assert.equal(describeProposal(ctx.school, days), "Mevr. Wouters: les op hoogstens 3 dagen per week.");
+  assert.equal(applyDataProposal(ctx.school, days).teachers.find((t) => t.id === "wouters")!.max_days_per_week, 3);
+  assert.match(propose(ctx, { soort: "leerkracht_max_dagen", uitleg: "", leerkracht: "Wouters", aantal: 9 }, "v2").text, /tussen 1 en 5/);
+
+  const own = propose(ctx, { soort: "leerkracht_eigen_lokaal", uitleg: "", leerkracht: "Peeters", lokaal: "a102" }, "v3").proposal;
+  assert.ok(own);
+  assert.equal(describeProposal(ctx.school, own), "Mevr. Peeters krijgt A102 als eigen lokaal.");
+  const fixed = propose(ctx, { soort: "klas_vast_lokaal", uitleg: "", klas: "1A", lokaal: "A101" }, "v4").proposal;
+  assert.ok(fixed);
+  assert.equal(describeProposal(ctx.school, fixed), "Klas 1A krijgt A101 als vast lokaal.");
+  const next = applyDataProposal(applyDataProposal(ctx.school, own), fixed);
+  assert.equal(next.teachers.find((t) => t.id === "peeters")!.home_room_id, "a102");
+  assert.equal(next.classes.find((c) => c.id === "1a")!.home_room_id, "a101");
+  assert.equal(parseSchoolData(next).ok, true);
+
+  const none = propose(ctx, { soort: "klas_vast_lokaal", uitleg: "", klas: "1A", lokaal: null }, "v5").proposal;
+  assert.ok(none);
+  assert.equal(describeProposal(ctx.school, none), "Klas 1A heeft geen vast lokaal meer.");
+  assert.match(propose(ctx, { soort: "klas_vast_lokaal", uitleg: "", klas: "1A", lokaal: "Aula" }, "v6").text, /Er is geen lokaal "Aula"/);
+});
+
 test("een verplaatsing die een harde regel breekt, wordt niet voorgesteld", () => {
-  const bad = propose(ctx, { soort: "les_verplaatsen", uitleg: "", vak: "Muziek", klas: "1A", dag: "donderdag", lesuren: [5], naar_dag: "woensdag", naar_lesuur: 6 }, "v1");
+  const muziek = where("Muziek");
+  const from = { vak: "Muziek", klas: "1A", dag: muziek.dag, lesuren: [muziek.lesuur] };
+  const bad = propose(ctx, { soort: "les_verplaatsen", uitleg: "", ...from, naar_dag: "woensdag", naar_lesuur: 6 }, "v1");
   assert.equal(bad.proposal, undefined);
   assert.match(bad.text, /kan niet voorgesteld worden/i);
 
   // Neem een plek die het hulpmiddel zelf als mogelijk opgeeft.
-  const first = findSlots(ctx, { vak: "Muziek", klas: "1A", van_dag: "donderdag", van_lesuur: 5 }).match(/\n(\w+) het (\d)\w+ uur: Kan/);
+  const first = findSlots(ctx, { vak: "Muziek", klas: "1A", van_dag: muziek.dag, van_lesuur: muziek.lesuur }).match(/\n(\w+) het (\d)\w+ uur: Kan/);
   assert.ok(first);
-  const good = propose(ctx, { soort: "les_verplaatsen", uitleg: "Op vraag van de leerkracht.", vak: "Muziek", klas: "1A", dag: "donderdag", lesuren: [5], naar_dag: first[1], naar_lesuur: Number(first[2]) }, "v2");
+  const good = propose(ctx, { soort: "les_verplaatsen", uitleg: "Op vraag van de leerkracht.", ...from, naar_dag: first[1], naar_lesuur: Number(first[2]) }, "v2");
   assert.ok(good.proposal && good.proposal.kind === "verplaats");
   assert.equal(isDataProposal(good.proposal), false);
-  assert.match(describeProposal(ctx.school, good.proposal), /^Muziek.* verplaatsen van donderdag het 5de uur naar /);
+  assert.match(describeProposal(ctx.school, good.proposal), new RegExp(`^Muziek.* verplaatsen van ${escape(muziek.naam)} naar `));
   assert.match(good.text, /Gevolg: Kan/);
   assert.deepEqual(findConflicts(ctx.school, ctx.placements!), [], "het rooster zelf is niet gewijzigd");
 
-  const pin = propose(ctx, { soort: "les_vastzetten", uitleg: "", vak: "LO", klas: "1A", dag: "maandag", lesuren: [1] }, "v3").proposal;
+  const lo = where("LO");
+  const pin = propose(ctx, { soort: "les_vastzetten", uitleg: "", vak: "LO", klas: "1A", dag: lo.dag, lesuren: [lo.lesuur] }, "v3").proposal;
   assert.ok(pin && pin.kind === "zet_vast");
-  assert.match(describeProposal(ctx.school, pin), /vastzetten op maandag het 1ste uur\.$/);
-  assert.match(propose(noRoster, { soort: "les_vastzetten", uitleg: "", vak: "LO", klas: "1A", dag: "maandag", lesuren: [1] }, "v4").text, /nog geen rooster/);
+  assert.ok(describeProposal(ctx.school, pin).endsWith(`vastzetten op ${lo.naam}.`));
+  assert.match(propose(noRoster, { soort: "les_vastzetten", uitleg: "", vak: "LO", klas: "1A", dag: lo.dag, lesuren: [lo.lesuur] }, "v4").text, /nog geen rooster/);
 });

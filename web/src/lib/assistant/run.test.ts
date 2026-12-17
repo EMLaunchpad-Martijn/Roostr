@@ -51,7 +51,7 @@ test("een vraag met een hulpmiddel: het model krijgt de uitkomst en het antwoord
   });
 
   assert.match(result.text, /^Rooster van 1A/);
-  assert.match(result.text, /Maandag: 1 LO \(Dhr\. Willems, Sporthal\)/);
+  assert.match(result.text, /\d LO \(Dhr\. Willems, Sporthal\)/);
   assert.deepEqual(result.proposals, []);
   assert.deepEqual(events.find((e) => e.type === "tool"), { type: "tool", label: "Rooster van 1A bekijken" });
   assert.equal(events.filter((e) => e.type === "delta").map((e) => (e.type === "delta" ? e.text : "")).join(""), result.text);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { checkAllMoves, checkMove, findConflicts, moveLesson, ordinal, qualityReport, scoreOf } from "./schedule-check";
+import { checkAllMoves, checkMove, findConflicts, moveLesson, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -22,7 +22,7 @@ for (const c of fixtures) {
 }
 
 test("de fixtures raken elke soort strafpunt", () => {
-  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken"] as const) {
+  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses"] as const) {
     assert.ok(fixtures.some((c) => c.score[metric] > 0), metric);
   }
 });
@@ -128,4 +128,73 @@ test("het kwaliteitsrapport telt lesuren per leerkracht, klas en lokaal", () => 
   assert.equal(report.teachers.reduce((sum, t) => sum + t.hours, 0), taught);
   assert.equal(report.rooms.reduce((sum, r) => sum + r.used, 0), demoRoster.length);
   assert.equal(report.rooms[0].open, 36);
+});
+
+test("eigen lokalen: de leerkracht gaat voor op de klas, en alleen als het lokaal past", () => {
+  const c = fixtures.find((f) => f.name === "eigen lokalen en deeltijds")!;
+  const lesson = (id: string) => c.school.lessons.find((l) => l.id === id)!;
+  // An heeft K2 als eigen lokaal; klas 1A heeft K1 als vast lokaal.
+  assert.deepEqual(preferredRoom(c.school, lesson("wis-a")), { roomId: "k2", owner: "teacher", ownerId: "an" });
+  assert.deepEqual(preferredRoom(c.school, lesson("ned-a")), { roomId: "k1", owner: "class", ownerId: "1a" });
+  const tooSmall = { ...c.school, rooms: c.school.rooms.map((r) => (r.id === "k1" ? { ...r, capacity: 5 } : r)) };
+  assert.equal(preferredRoom(tooSmall, lesson("ned-a")), null);
+
+  const report = qualityReport(c.school, c.placements);
+  assert.equal(report.homeRooms, true);
+  assert.equal(report.score.room_misses, 6);
+  assert.equal(
+    report.teachers.reduce((n, t) => n + t.roomMisses, 0) + report.classes.reduce((n, k) => n + k.roomMisses, 0),
+    6,
+    "elke gemiste keer staat bij de leerkracht of klas van wie het lokaal is",
+  );
+  assert.equal(qualityReport(demoSchool, demoRoster).homeRooms, false);
+});
+
+test("een deeltijdse leerkracht die op te veel dagen staat, wordt gemeld en een verplaatsing daarheen geweigerd", () => {
+  const c = fixtures.find((f) => f.name === "eigen lokalen en deeltijds")!;
+  const casDays = new Set(c.placements.filter((p) => p.lesson_id.startsWith("fr-")).map((p) => p.day));
+  assert.equal(casDays.size, 2, "Cas komt twee dagen");
+  const other = [0, 1, 2].find((d) => !casDays.has(d))!;
+  const source = c.placements.find((p) => p.lesson_id === "fr-a")!;
+
+  // Zet één les Frans met de hand op de derde dag.
+  const moved = c.placements.map((p) => (p === source ? { ...p, day: other } : p));
+  const conflict = findConflicts(c.school, moved).find((x) => x.code === "leerkracht_max_dagen");
+  assert.equal(conflict?.message, "Cas heeft op 3 dagen les, maar komt maximaal 2 dagen per week.");
+
+  for (const [slot, check] of checkAllMoves(c.school, c.placements, source)) {
+    if (Number(slot.split("-")[0]) !== other) continue;
+    assert.equal(check.kind, "kan_niet", `Frans naar ${slot}`);
+  }
+});
+
+test("een verplaatste les gaat naar haar eigen lokaal als dat daar vrij is", () => {
+  const school: SchoolData = {
+    grid: { days: ["Ma"], periods: ["1", "2", "3"], closed: [] },
+    teachers: [
+      { id: "an", name: "An", unavailable: [], wishes: [] },
+      { id: "bert", name: "Bert", unavailable: [], wishes: [] },
+    ],
+    classes: [
+      { id: "1a", name: "1A", size: 20, home_room_id: "k1" },
+      { id: "1b", name: "1B", size: 20 },
+    ],
+    rooms: [
+      { id: "k1", name: "K1", type: "klas", capacity: 25 },
+      { id: "k2", name: "K2", type: "klas", capacity: 25 },
+    ],
+    lessons: [
+      { id: "wis", subject: "Wiskunde", teacher_ids: ["an"], class_ids: ["1a"], hours: 1, room_type: "klas" },
+      { id: "ned", subject: "Nederlands", teacher_ids: ["bert"], class_ids: ["1b"], hours: 1, room_type: "klas" },
+    ],
+  };
+  // Het 1ste uur zit 1B in K1, dus 1A wijkt uit naar K2. Het 2de uur is K1 vrij.
+  const roster: Placement[] = [
+    { lesson_id: "ned", day: 0, period: 0, room_id: "k1" },
+    { lesson_id: "wis", day: 0, period: 0, room_id: "k2" },
+  ];
+  assert.equal(scoreOf(school, roster).room_misses, 1);
+  const check = checkMove(school, roster, roster[1], { day: 0, period: 1 });
+  assert.equal(check.move?.moved[0].room_id, "k1");
+  assert.ok(check.reasons.includes("1 lesuur niet in het eigen lokaal minder"), check.reasons.join(" | "));
 });

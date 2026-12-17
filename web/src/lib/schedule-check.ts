@@ -7,7 +7,7 @@ import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
 export type Conflict = { code: string; message: string };
 
 // Dezelfde gewichten als de standaard van de solver (models.py, Weights).
-const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, wish: 1 };
+const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, wish: 1, home_room: 1 };
 
 const slotKey = (day: number, period: number) => `${day}-${period}`;
 
@@ -36,6 +36,27 @@ export function roomSuits(school: SchoolData, lesson: Lesson, room: Room): boole
     room.capacity >= lessonSize(school, lesson) &&
     (!lesson.room_ids?.length || lesson.room_ids.includes(room.id))
   );
+}
+
+/**
+ * Het lokaal waar deze les liefst staat, en van wie het is: het eigen lokaal van de
+ * (eerste) leerkracht die er een heeft, anders het vaste lokaal van de klas. Alleen
+ * als dat lokaal bij de les past. Zelfde regel als `preferred_room` in de solver.
+ */
+export function preferredRoom(school: SchoolData, lesson: Lesson): { roomId: string; owner: "teacher" | "class"; ownerId: string } | null {
+  const suits = (roomId: string | null | undefined): roomId is string => {
+    const room = roomId ? school.rooms.find((r) => r.id === roomId) : undefined;
+    return !!room && roomSuits(school, lesson, room);
+  };
+  for (const id of lesson.teacher_ids) {
+    const home = school.teachers.find((t) => t.id === id)?.home_room_id;
+    if (suits(home)) return { roomId: home, owner: "teacher", ownerId: id };
+  }
+  for (const id of lesson.class_ids) {
+    const home = school.classes.find((c) => c.id === id)?.home_room_id;
+    if (suits(home)) return { roomId: home, owner: "class", ownerId: id };
+  }
+  return null;
 }
 
 /** Dagen waarop de les als blokuur staat: twee lesuren na elkaar, zelfde lokaal, niet over de middag. */
@@ -121,6 +142,8 @@ export type TeacherReport = {
   wishes: number;
   wishesBroken: number;
   wishPenalty: number;
+  // Lesuren die niet in het eigen lokaal van deze leerkracht staan.
+  roomMisses: number;
 };
 export type ClassReport = {
   id: string;
@@ -130,13 +153,32 @@ export type ClassReport = {
   lateStarts: number;
   longestDay: number;
   repeats: number;
+  // Lesuren die niet in het vaste lokaal van deze klas staan.
+  roomMisses: number;
 };
 export type RoomReport = { id: string; name: string; type: string; used: number; open: number };
-export type QualityReport = { teachers: TeacherReport[]; classes: ClassReport[]; rooms: RoomReport[]; score: Score };
+export type QualityReport = {
+  teachers: TeacherReport[];
+  classes: ClassReport[];
+  rooms: RoomReport[];
+  score: Score;
+  // Heeft minstens één leerkracht of klas een eigen lokaal? Zo niet, dan is die kolom overbodig.
+  homeRooms: boolean;
+};
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
   const index = indexOf(school, placements);
   const spread = new Map(school.lessons.map((l) => [l.id, spreadOf(school, l, index.byLesson.get(l.id) ?? [])]));
+
+  // Lesuren buiten het eigen lokaal, geteld bij de leerkracht of klas van wie het lokaal is.
+  const roomMisses = new Map<string, number>();
+  for (const lesson of school.lessons) {
+    const home = preferredRoom(school, lesson);
+    if (!home) continue;
+    const missed = (index.byLesson.get(lesson.id) ?? []).filter((p) => p.room_id !== home.roomId).length;
+    const k = `${home.owner}:${home.ownerId}`;
+    roomMisses.set(k, (roomMisses.get(k) ?? 0) + missed);
+  }
 
   const teachers = school.teachers.map((t): TeacherReport => {
     const grid = busyGrid(school, index, "teacher", t.id);
@@ -152,6 +194,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       wishes: t.wishes.length,
       wishesBroken: broken.length,
       wishPenalty: broken.reduce((sum, w) => sum + w.weight, 0),
+      roomMisses: roomMisses.get(`teacher:${t.id}`) ?? 0,
     };
   });
 
@@ -167,6 +210,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       lateStarts: days.reduce((sum, d) => sum + d.late, 0),
       longestDay: Math.max(0, ...perDay),
       repeats: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (spread.get(l.id) ?? 0), 0),
+      roomMisses: roomMisses.get(`class:${c.id}`) ?? 0,
     };
   });
 
@@ -186,6 +230,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     teacher_gaps: sum(teachers, (t) => t.gaps),
     spread: [...spread.values()].reduce((a, b) => a + b, 0),
     wishes_broken: sum(teachers, (t) => t.wishesBroken),
+    room_misses: [...roomMisses.values()].reduce((a, b) => a + b, 0),
     penalty: 0,
   };
   score.penalty =
@@ -193,8 +238,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.class_late_start * score.class_late_starts +
     weights.teacher_gap * score.teacher_gaps +
     weights.spread * score.spread +
-    weights.wish * sum(teachers, (t) => t.wishPenalty);
-  return { teachers, classes, rooms, score };
+    weights.wish * sum(teachers, (t) => t.wishPenalty) +
+    weights.home_room * score.room_misses;
+  return { teachers, classes, rooms, score, homeRooms: roomMisses.size > 0 };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -309,6 +355,14 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
   }
 
   for (const t of school.teachers) {
+    if (t.max_days_per_week == null) continue;
+    const days = busyGrid(school, index, "teacher", t.id).filter((day) => day.some(Boolean)).length;
+    if (days > t.max_days_per_week) {
+      const n = t.max_days_per_week;
+      add("leerkracht_max_dagen", `${t.name} heeft op ${days} dagen les, maar komt maximaal ${n} ${n === 1 ? "dag" : "dagen"} per week.`);
+    }
+  }
+  for (const t of school.teachers) {
     if (t.max_periods_per_day == null) continue;
     busyGrid(school, index, "teacher", t.id).forEach((day, d) => {
       const n = day.filter(Boolean).length;
@@ -349,8 +403,8 @@ export type Move = {
 /**
  * Verplaatst één lesuur naar een ander slot. Lessen uit dezelfde cluster gaan mee.
  * Staat er op de doelplek al een les van dezelfde klas of leerkracht, dan wisselen
- * die van plaats. Een les houdt haar lokaal als dat vrij is; anders krijgt ze een
- * ander passend vrij lokaal.
+ * die van plaats. Een les gaat naar haar eigen lokaal als dat vrij is, houdt anders
+ * haar lokaal, en krijgt een ander passend vrij lokaal als ook dat bezet is.
  */
 export function moveLesson(school: SchoolData, placements: Placement[], source: Placement, to: Slot): Move {
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
@@ -382,7 +436,10 @@ export function moveLesson(school: SchoolData, placements: Placement[], source: 
     const lesson = lessons.get(p.lesson_id);
     const k = slotKey(slot.day, slot.period);
     let room = p.room_id;
-    if (taken.has(`${room}@${k}`) && lesson) {
+    // Het eigen lokaal gaat voor als het vrij is. Een blokuur houdt liever haar lokaal: beide uren horen samen.
+    const home = lesson && !lesson.double_periods ? preferredRoom(school, lesson)?.roomId : undefined;
+    if (home && !taken.has(`${home}@${k}`)) room = home;
+    else if (taken.has(`${room}@${k}`) && lesson) {
       room = school.rooms.find((r) => roomSuits(school, lesson, r) && !taken.has(`${r.id}@${k}`))?.id ?? room;
     }
     taken.add(`${room}@${k}`);
@@ -413,6 +470,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["teacher_gaps", "springuur voor een leerkracht", "springuren voor leerkrachten"],
   ["wishes_broken", "wens van een leerkracht niet gehaald", "wensen van leerkrachten niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
+  ["room_misses", "lesuur niet in het eigen lokaal", "lesuren niet in het eigen lokaal"],
 ];
 
 /** Wat verandert er aan de kwaliteit? Bv. "1 springuur voor een klas erbij". */

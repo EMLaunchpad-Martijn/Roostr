@@ -11,11 +11,17 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
 - **Roostergenerator** (`solver/`): plaatst alle lesopdrachten in tijdslots en lokalen met Google OR-Tools (CP-SAT).
   - Harde regels: niemand staat op twee plaatsen tegelijk, beschikbaarheid van leerkrachten, passend lokaal
     (soort en grootte), alle uren geplaatst, max. uren per dag (per les, leerkracht en klas), blokuren (twee
-    lesuren na elkaar in hetzelfde lokaal, nooit over de middag), keuzevakken in clusters tegelijk, vastgezette lessen.
+    lesuren na elkaar in hetzelfde lokaal, nooit over de middag), keuzevakken in clusters tegelijk, vastgezette
+    lessen, en een maximum aantal dagen per week voor deeltijdse leerkrachten.
   - Zachte regels met strafpunten: geen springuren voor klassen, klassen beginnen het 1ste uur, weinig springuren
-    voor leerkrachten, een vak liefst niet twee keer op een dag, wensen van leerkrachten.
+    voor leerkrachten, een vak liefst niet twee keer op een dag, wensen van leerkrachten, en lessen in het eigen
+    lokaal van de leerkracht of het vaste lokaal van de klas.
   - Haalbaarheidscheck vooraf en uitleg in gewone taal als iets niet kan, ook welke regels samen botsen.
   - Opnieuw berekenen met zo weinig mogelijk wijzigingen: het bestaande rooster blijft staan waar het kan.
+  - Grote scholen: de solver zoekt eerst de tijdstippen, kiest daarna de lokalen en verbetert dan alles samen.
+    Een school met 20 klassen (640 lesuren) heeft zo na een minuut een beter rooster dan vroeger na vijf minuten.
+  - Berekenen op de achtergrond: een bewaarde school kiest de rekentijd (20 seconden, 2 of 5 minuten), ziet het
+    beste rooster tot nu toe verbeteren en kan stoppen om met dat rooster verder te werken.
 - **Accounts en scholen** (`web/`): aanmelden met e-mail en wachtwoord (Microsoft en Google zodra de sleutels
   ingesteld zijn). Elke school is een werkruimte waarin je collega's uitnodigt met een rol:
 
@@ -75,16 +81,27 @@ Of alles samen met Docker: `docker compose up --build`.
 | Wat | Commando |
 | --- | --- |
 | Solver | `cd solver && pytest` |
+| Solver meten op een grote school | `cd solver && python scripts/big_school.py 20 60` (20 klassen, 60 seconden) |
 | Rechten per rol, import, export, agenda, vergelijken, het narekenen van een rooster en de hulpmiddelen van de AI-assistent | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
+| Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |
 | AI-assistent in de browser, tegen een nagebootste Claude API | `cd web && node e2e/assistent.mjs`; start de webapp daarvoor met `ANTHROPIC_BASE_URL=http://127.0.0.1:8790 ANTHROPIC_API_KEY=test` |
 
 De webapp rekent de score van een rooster zelf na (`web/src/lib/schedule-check.ts`), met dezelfde regels als de
 solver. Wijzig je een regel of gewicht in de solver, pas dan ook dat bestand aan en maak de vergelijkingsroosters
 opnieuw met `cd solver && python scripts/parity_fixture.py`; `npm test` faalt zolang beide niet overeenkomen.
+
+### De rekendienst afschermen
+
+De webapp praat als enige met de rekendienst. Staat de rekendienst op een adres dat ook anderen kunnen bereiken,
+zet dan in beide omgevingen hetzelfde geheim in `ROOSTR_SOLVER_TOKEN`; de rekendienst weigert dan elk verzoek zonder
+dat geheim (`/health` blijft open). Zonder account (de demo) berekent de webapp alleen kleine scholen, hoogstens
+30 seconden. Met `ROOSTR_SOLVER_WORKERS` (standaard 2) kies je hoeveel berekeningen de rekendienst tegelijk op de
+achtergrond draait; wie daarna komt, wacht op zijn beurt. De rekendienst houdt lopende berekeningen in het
+geheugen: draai er dus één, of zet een gedeelde wachtrij ervoor zodra er meer nodig zijn.
 
 ### Database wijzigen
 
@@ -118,7 +135,7 @@ Maak een app-registratie bij Microsoft Entra of Google Cloud met als redirect-UR
 
 | Map | Inhoud |
 | --- | --- |
-| `solver/` | Python-rekendienst (FastAPI + OR-Tools): `/solve`, `/check`, `/health` |
+| `solver/` | Python-rekendienst (FastAPI + OR-Tools): `/solve`, `/check`, `/jobs` (berekenen op de achtergrond), `/health` |
 | `web/` | Next.js-webapp met accounts (Better Auth) en database (Drizzle + PostgreSQL); `src/data/demo-school.json` is de demoschool |
 | `docs/` | Aannames en de planning van de volgende stappen |
 

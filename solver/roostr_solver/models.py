@@ -54,6 +54,15 @@ class Teacher(BaseModel):
         default_factory=list, description="Zachte regel: hier liever geen les."
     )
     max_periods_per_day: int | None = Field(default=None, ge=1)
+    max_days_per_week: int | None = Field(
+        default=None,
+        ge=1,
+        description="Harde regel: op hoogstens zoveel dagen les (deeltijdse leerkrachten).",
+    )
+    home_room_id: str | None = Field(
+        default=None,
+        description="Zachte regel: het eigen lokaal (vaklokaal) van de leerkracht, als het past bij de les.",
+    )
 
 
 class SchoolClass(BaseModel):
@@ -64,6 +73,10 @@ class SchoolClass(BaseModel):
     size: int = Field(default=20, ge=0)
     max_periods_per_day: int | None = Field(
         default=None, ge=1, description="Harde regel: max. lesuren per dag voor deze klas."
+    )
+    home_room_id: str | None = Field(
+        default=None,
+        description="Zachte regel: het vaste lokaal van de klas, als het past bij de les.",
     )
 
 
@@ -127,6 +140,11 @@ class Weights(BaseModel):
     teacher_gap: int = Field(default=3, ge=0)
     spread: int = Field(default=2, ge=0)
     wish: int = Field(default=1, ge=0)
+    home_room: int = Field(
+        default=1,
+        ge=0,
+        description="Per lesuur dat niet in het eigen lokaal van de leerkracht of de klas staat.",
+    )
     stability: int = Field(
         default=4,
         ge=0,
@@ -182,6 +200,7 @@ class Score(BaseModel):
     teacher_gaps: int = 0
     spread: int = 0
     wishes_broken: int = 0
+    room_misses: int = 0
     changes: int = 0
 
 

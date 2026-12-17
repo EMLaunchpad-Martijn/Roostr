@@ -391,7 +391,7 @@ function Teachers({ data, update, onImport }: { data: SchoolData; update: Update
     <>
       <Toolbar
         title="Leerkrachten"
-        hint="Klik op de beschikbaarheid om aan te duiden wanneer iemand niet kan of liever niet lesgeeft."
+        hint="Klik op de beschikbaarheid om aan te duiden wanneer iemand niet kan of liever niet lesgeeft. Met een eigen lokaal staan de lessen van die leerkracht daar waar het kan."
         onImport={onImport}
         onAdd={() => update((d) => ({ ...d, teachers: [...d.teachers, blankTeacher()] }))}
         addLabel="Leerkracht toevoegen"
@@ -400,12 +400,14 @@ function Teachers({ data, update, onImport }: { data: SchoolData; update: Update
         <Empty>Nog geen leerkrachten.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full min-w-[56rem] text-sm">
             <thead>
               <tr>
                 <Th>Naam</Th>
                 <Th className="w-24 text-right">Lesuren</Th>
-                <Th className="w-32 text-right">Max. per dag</Th>
+                <Th className="w-28 text-right">Max. per dag</Th>
+                <Th className="w-28 text-right">Max. dagen</Th>
+                <Th className="w-44">Eigen lokaal</Th>
                 <Th>Beschikbaarheid</Th>
                 <Th className="w-8" />
               </tr>
@@ -426,6 +428,27 @@ function Teachers({ data, update, onImport }: { data: SchoolData; update: Update
                       onChange={(e) => patch(t.id, (x) => ({ ...x, max_periods_per_day: toOptional(e.target.value) }))}
                       placeholder="geen"
                       className={num}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label="Maximum dagen per week"
+                      title="Voor deeltijdse leerkrachten: op hoogstens zoveel dagen les."
+                      type="number"
+                      min={1}
+                      max={data.grid.days.length}
+                      value={t.max_days_per_week ?? ""}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, max_days_per_week: toOptional(e.target.value) }))}
+                      placeholder="geen"
+                      className={num}
+                    />
+                  </td>
+                  <td>
+                    <RoomSelect
+                      label="Eigen lokaal"
+                      rooms={data.rooms}
+                      value={t.home_room_id}
+                      onChange={(home_room_id) => patch(t.id, (x) => ({ ...x, home_room_id }))}
                     />
                   </td>
                   <td>
@@ -489,6 +512,20 @@ function Teachers({ data, update, onImport }: { data: SchoolData; update: Update
   );
 }
 
+/** Keuzelijst voor het eigen of vaste lokaal. "geen" haalt de voorkeur weg. */
+function RoomSelect({ label, rooms, value, onChange }: { label: string; rooms: Room[]; value: string | null | undefined; onChange: (id: string | null) => void }) {
+  return (
+    <select aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} className={`${cell} ${value ? "" : "text-ink-soft"}`}>
+      <option value="">geen</option>
+      {rooms.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /* ---------- Klassen ---------- */
 
 function Classes({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
@@ -511,7 +548,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
     <>
       <Toolbar
         title="Klassen"
-        hint={`De week telt ${openSlots} lesuren.`}
+        hint={`De week telt ${openSlots} lesuren. Met een vast lokaal krijgt de klas haar lessen daar waar het kan.`}
         onImport={onImport}
         onAdd={() => update((d) => ({ ...d, classes: [...d.classes, blankClass()] }))}
         addLabel="Klas toevoegen"
@@ -519,13 +556,14 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
       {data.classes.length === 0 ? (
         <Empty>Nog geen klassen.</Empty>
       ) : (
-        <table className="w-full max-w-2xl text-sm">
+        <table className="w-full max-w-3xl text-sm">
           <thead>
             <tr>
               <Th>Naam</Th>
               <Th className="w-32 text-right">Leerlingen</Th>
               <Th className="w-32 text-right">Lesuren</Th>
               <Th className="w-36 text-right">Max. per dag</Th>
+              <Th className="w-44">Vast lokaal</Th>
               <Th className="w-8" />
             </tr>
           </thead>
@@ -553,6 +591,9 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                       placeholder="geen"
                       className={num}
                     />
+                  </td>
+                  <td>
+                    <RoomSelect label="Vast lokaal" rooms={data.rooms} value={c.home_room_id} onChange={(home_room_id) => patch(c.id, { home_room_id })} />
                   </td>
                   <td>
                     <RemoveButton

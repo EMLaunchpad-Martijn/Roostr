@@ -5,7 +5,9 @@ Werkwijze:
 2. Een model bouwen met harde regels (nooit dubbel geboekt, beschikbaarheid,
    passend lokaal, alle uren geplaatst, clusters tegelijk, vastgezette lessen)
    en zachte regels als strafpunten (springuren, spreiding, wensen).
-3. Oplossen binnen de tijdslimiet.
+3. Oplossen binnen de tijdslimiet. Een grote school gaat in stappen: eerst alleen
+   de tijdstippen (een veel kleiner model), dan de lokalen bij die tijdstippen,
+   en daarna met dat rooster als startpunt alles samen verder verbeteren.
 4. Als er geen rooster bestaat: het model opnieuw bouwen met "schakelaars" op
    de regels die een roostermaker kan versoepelen, en CP-SAT vragen welke
    kleine set daarvan samen botst. Die set wordt in gewone taal teruggegeven.
@@ -13,16 +15,61 @@ Werkwijze:
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 
 from ortools.sat.python import cp_model
 
-from .feasibility import block_starts, check_feasibility, open_slots, suitable_rooms, validate_references
+from .feasibility import (
+    block_starts,
+    check_feasibility,
+    open_slots,
+    preferred_room,
+    suitable_rooms,
+    validate_references,
+)
 from .models import Issue, Lesson, Placement, Problem, Score, Solution, Status
 
 SlotKey = tuple[int, int]
+
+
+class Progress:
+    """Voortgang van een lopende berekening, voor wie ze van buitenaf volgt of wil stoppen."""
+
+    def __init__(self) -> None:
+        self.best_penalty: int | None = None
+        self.solutions = 0
+        self._stop = threading.Event()
+        self._solver: cp_model.CpSolver | None = None
+
+    @property
+    def stopped(self) -> bool:
+        return self._stop.is_set()
+
+    def stop(self) -> None:
+        """Stopt het zoeken; het beste rooster tot nu toe wordt het resultaat."""
+        self._stop.set()
+        if self._solver is not None:
+            self._solver.StopSearch()
+
+
+class _Watcher(cp_model.CpSolverSolutionCallback):
+    """Houdt bij elke betere oplossing de voortgang bij."""
+
+    def __init__(self, progress: Progress) -> None:
+        super().__init__()
+        self._progress = progress
+
+    def on_solution_callback(self) -> None:
+        self._progress.solutions += 1
+        # Zoekers melden soms een slechter rooster dan het beste tot nu toe: dat tellen we niet.
+        penalty = int(self.ObjectiveValue())
+        best = self._progress.best_penalty
+        self._progress.best_penalty = penalty if best is None else min(best, penalty)
+        if self._progress.stopped:
+            self.StopSearch()
 
 
 @dataclass
@@ -35,10 +82,14 @@ class _Built:
     teacher_gaps: list[cp_model.IntVar] = field(default_factory=list)
     spread: list[cp_model.IntVar] = field(default_factory=list)
     wish_terms: list[tuple[cp_model.IntVar, int]] = field(default_factory=list)
+    # Per lesuur van een les met een eigen lokaal: (x, y in dat lokaal). x=1 en y=0 is een gemiste keer.
+    room_terms: list[tuple[cp_model.IntVar, cp_model.IntVar]] = field(default_factory=list)
     # x-variabelen van het vorige rooster: 0 betekent dat dat lesuur verschoven is.
     kept: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
+    # (les, eerste lesuur) -> 1 als daar een blokuur van die les begint.
+    blocks: dict[tuple[str, SlotKey], cp_model.IntVar] = field(default_factory=dict)
 
 
 def _gap_vars(
@@ -78,7 +129,11 @@ def _label(problem: Problem, lesson: Lesson) -> str:
     return f"{lesson.subject} ({', '.join(names.get(c, c) for c in lesson.class_ids)})"
 
 
-def _build(problem: Problem, with_switches: bool = False) -> _Built:
+def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True) -> _Built:
+    """Bouwt het model. Met `rooms_too=False` alleen de tijdstippen: lokalen worden
+    dan geteld per groep (nooit meer lessen tegelijk dan er passende lokalen zijn)
+    in plaats van één voor één toegewezen. Dat model is veel kleiner en dient als
+    eerste stap voor grote scholen."""
     model = cp_model.CpModel()
     grid = problem.grid
     n_days, n_periods = len(grid.days), len(grid.periods)
@@ -91,6 +146,9 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
     built = _Built(model=model, x=x, y=y)
     # (les, dag) -> 1 als er die dag een blokuur van die les staat.
     block_on_day: dict[tuple[str, int], cp_model.LinearExpr] = {}
+    # Alleen zonder lokalen: welke lessen precies deze verzameling lokalen kunnen gebruiken.
+    room_sets: dict[frozenset[str], list[Lesson]] = defaultdict(list)
+    suitable: dict[str, list[str]] = {}
 
     def switch(issue: Issue):
         """Een schakelaar voor een versoepelbare regel (of None als we niet zoeken)."""
@@ -109,9 +167,16 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
     # Variabelen: x = les staat in dit slot, y = les staat in dit slot in dit lokaal.
     for lesson in problem.lessons:
         rooms = suitable_rooms(problem, lesson)
+        suitable[lesson.id] = rooms
+        if not rooms_too:
+            room_sets[frozenset(rooms)].append(lesson)
         for s in slots:
             v = model.NewBoolVar(f"x_{lesson.id}_{s[0]}_{s[1]}")
             x[(lesson.id, s)] = v
+            if not rooms_too:
+                if not rooms:
+                    model.Add(v == 0)
+                continue
             room_vars = []
             for r in rooms:
                 rv = model.NewBoolVar(f"y_{lesson.id}_{s[0]}_{s[1]}_{r}")
@@ -140,9 +205,10 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
                 b = model.NewBoolVar(f"b_{lesson.id}_{s[0]}_{s[1]}")
                 model.AddImplication(b, x[(lesson.id, s)])
                 model.AddImplication(b, x[(lesson.id, nxt)])
-                for r in rooms:
+                for r in rooms if rooms_too else ():
                     model.Add(y[(lesson.id, s, r)] == y[(lesson.id, nxt, r)]).OnlyEnforceIf(b)
                 block_vars[s] = b
+                built.blocks[(lesson.id, s)] = b
             if block_vars:
                 add(sum(block_vars.values()) == n, lit)
             else:
@@ -180,6 +246,17 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
             lit = switch(Issue(code="regel_leerkracht_max_per_dag", message=f"{teacher.name}: max. {teacher.max_periods_per_day} lesuren per dag", refs=[tid]))
             for d in range(n_days):
                 add(sum(busy[s] for s in slots if s[0] == d) <= teacher.max_periods_per_day, lit)
+        if teacher.max_days_per_week is not None and teacher.max_days_per_week < n_days:
+            n = teacher.max_days_per_week
+            lit = switch(Issue(code="regel_leerkracht_max_dagen", message=f"{teacher.name}: les op hoogstens {n} {'dag' if n == 1 else 'dagen'}", refs=[tid]))
+            used = []
+            for d in range(n_days):
+                u = model.NewBoolVar(f"td_{tid}_{d}")
+                for s in slots:
+                    if s[0] == d:
+                        model.AddImplication(busy[s], u)
+                used.append(u)
+            add(sum(used) <= n, lit)
         for w in teacher.wishes:
             if w.slot.key() in busy:
                 built.wish_terms.append((busy[w.slot.key()], w.weight))
@@ -228,6 +305,20 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
     for vars_ in by_room_slot.values():
         if len(vars_) > 1:
             model.AddAtMostOne(vars_)
+    # Zonder lokalen: per groep lokalen nooit meer lessen tegelijk dan er lokalen zijn.
+    # Een cluster telt hier elke les apart: elke groep heeft een eigen lokaal nodig.
+    groups = set(room_sets)
+    if not rooms_too:
+        # Ook per soort lokaal: vangt groepen op die elkaar maar half overlappen.
+        by_type: dict[str, set[str]] = defaultdict(set)
+        for room in problem.rooms:
+            by_type[room.type].add(room.id)
+        groups |= {frozenset(ids) for ids in by_type.values()}
+    for group in groups:
+        users = [lesson for other, lessons in room_sets.items() if other <= group for lesson in lessons]
+        if len(users) > len(group):
+            for s in slots:
+                model.Add(sum(x[(lesson.id, s)] for lesson in users) <= len(group))
 
     # Vastgezette lessen.
     for pin in problem.pins:
@@ -240,6 +331,8 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
             rkey = (pin.lesson_id, pin.slot.key(), pin.room_id)
             if rkey in y:
                 add(y[rkey] == 1, lit)
+            elif not rooms_too and pin.room_id in suitable.get(pin.lesson_id, ()):
+                pass  # het lokaal wordt in de tweede stap toegewezen
             else:
                 add(x[key] == 0, lit)  # lokaal past niet: maakt de vastzetting onmogelijk
 
@@ -268,6 +361,14 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
             model.Add(excess >= sum(x[(lesson.id, s)] for s in day_slots) - 1 - block_on_day.get((lesson.id, d), 0))
             built.spread.append(excess)
 
+    # Eigen lokaal: een les staat liefst in het lokaal van haar leerkracht of klas.
+    for lesson in problem.lessons:
+        home = preferred_room(problem, lesson) if rooms_too else None
+        if home is None:
+            continue
+        for s in slots:
+            built.room_terms.append((x[(lesson.id, s)], y[(lesson.id, s, home)]))
+
     # Zo weinig mogelijk wijzigen tegenover het vorige rooster.
     previous = {(p.lesson_id, (p.day, p.period)): p.room_id for p in problem.previous}
     for (lid, s), room in previous.items():
@@ -285,6 +386,7 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
         + w.teacher_gap * sum(built.teacher_gaps)
         + w.spread * sum(built.spread)
         + w.wish * sum(v * weight for v, weight in built.wish_terms)
+        + w.home_room * sum(xv - yv for xv, yv in built.room_terms)
         + w.stability * sum(1 - v for v in built.kept)
     )
     return built
@@ -313,37 +415,35 @@ def _explain_infeasible(problem: Problem, time_limit: float) -> list[Issue]:
     )]
 
 
-def solve(problem: Problem) -> Solution:
-    start = time.monotonic()
+# Vanaf zoveel lokaalvariabelen (les x lesuur x passend lokaal) rekent de solver in
+# stappen: eerst de tijdstippen, dan de lokalen, dan alles samen verder verbeteren.
+STAGED_FROM = 20_000
+# Deel van de rekentijd voor de eerste stap (alleen tijdstippen).
+TIMES_SHARE = 0.8
 
-    invalid = validate_references(problem)
-    if invalid:
-        return Solution(status=Status.INVALID, issues=invalid, wall_time_s=time.monotonic() - start)
 
-    issues = check_feasibility(problem)
-    if issues:
-        return Solution(status=Status.INFEASIBLE, issues=issues, wall_time_s=time.monotonic() - start)
-
-    built = _build(problem)
+def _new_solver(seconds: float) -> cp_model.CpSolver:
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = problem.time_limit_s
+    solver.parameters.max_time_in_seconds = max(seconds, 0.1)
     solver.parameters.num_workers = 8
-    status = solver.Solve(built.model)
+    return solver
 
-    if status == cp_model.INFEASIBLE:
-        remaining = max(1.0, problem.time_limit_s - (time.monotonic() - start))
-        return Solution(
-            status=Status.INFEASIBLE,
-            issues=_explain_infeasible(problem, remaining),
-            wall_time_s=time.monotonic() - start,
-        )
-    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        return Solution(
-            status=Status.UNKNOWN,
-            issues=[Issue(code="tijd_op", message=f"Binnen {problem.time_limit_s:g} seconden is geen rooster gevonden. Probeer een langere rekentijd.")],
-            wall_time_s=time.monotonic() - start,
-        )
 
+def _run(solver: cp_model.CpSolver, model: cp_model.CpModel, progress: Progress | None):
+    """Lost op en houdt de voortgang bij. Stoppen van buitenaf werkt tijdens het zoeken."""
+    if progress is None:
+        return solver.Solve(model)
+    if progress.stopped:
+        return cp_model.UNKNOWN
+    progress._solver = solver
+    try:
+        return solver.Solve(model, _Watcher(progress))
+    finally:
+        progress._solver = None
+
+
+def _read(built: _Built, solver: cp_model.CpSolver) -> tuple[list[Placement], Score, dict[int, int]]:
+    """Het rooster, de score en de waarde van elke x- en y-variabele uit een opgelost model."""
     placements = [
         Placement(lesson_id=lid, day=s[0], period=s[1], room_id=r)
         for (lid, s, r), v in built.y.items()
@@ -357,11 +457,148 @@ def solve(problem: Problem) -> Solution:
         teacher_gaps=sum(solver.Value(v) for v in built.teacher_gaps),
         spread=sum(solver.Value(v) for v in built.spread),
         wishes_broken=sum(1 for v, _ in built.wish_terms if solver.Value(v)),
+        room_misses=sum(1 for xv, yv in built.room_terms if solver.Value(xv) and not solver.Value(yv)),
         changes=sum(1 for v in built.kept if not solver.Value(v)),
     )
-    return Solution(
-        status=Status.OPTIMAL if status == cp_model.OPTIMAL else Status.FEASIBLE,
-        placements=placements,
-        score=score,
-        wall_time_s=time.monotonic() - start,
+    values = {v.Index(): solver.Value(v) for v in list(built.x.values()) + list(built.y.values())}
+    return placements, score, values
+
+
+def _assign_rooms(
+    problem: Problem, placed: list[tuple[str, SlotKey]], blocks: set[tuple[str, SlotKey]], seconds: float
+) -> dict[tuple[str, SlotKey], str] | None:
+    """Kiest lokalen bij vaste tijdstippen: elk lesuur een passend lokaal, nooit twee
+    lessen in hetzelfde lokaal, een blokuur in één lokaal, vastgezette lokalen
+    blijven, en zo vaak mogelijk het eigen lokaal. None als dat niet lukt."""
+    model = cp_model.CpModel()
+    lessons = {lesson.id: lesson for lesson in problem.lessons}
+    y: dict[tuple[str, SlotKey, str], cp_model.IntVar] = {}
+    by_room_slot: dict[tuple[str, SlotKey], list] = defaultdict(list)
+    misses = []
+    suitable = {lid: suitable_rooms(problem, lessons[lid]) for lid in {lid for lid, _ in placed}}
+    homes = {lid: preferred_room(problem, lessons[lid]) for lid in suitable}
+    for lid, s in placed:
+        options = []
+        for r in suitable[lid]:
+            v = model.NewBoolVar(f"y_{lid}_{s[0]}_{s[1]}_{r}")
+            y[(lid, s, r)] = v
+            by_room_slot[(r, s)].append(v)
+            options.append(v)
+        model.AddExactlyOne(options)
+        if homes[lid] is not None:
+            misses.append(1 - y[(lid, s, homes[lid])])
+    for vars_ in by_room_slot.values():
+        if len(vars_) > 1:
+            model.AddAtMostOne(vars_)
+    for lid, s in blocks:
+        nxt = (s[0], s[1] + 1)
+        for r in suitable[lid]:
+            model.Add(y[(lid, s, r)] == y[(lid, nxt, r)])
+    for pin in problem.pins:
+        key = (pin.lesson_id, pin.slot.key(), pin.room_id)
+        if pin.room_id and key in y:
+            model.Add(y[key] == 1)
+    # Het vorige rooster als startpunt: zo blijven lessen ook in hun lokaal staan.
+    for p in problem.previous:
+        if (p.lesson_id, (p.day, p.period), p.room_id) in y:
+            model.AddHint(y[(p.lesson_id, (p.day, p.period), p.room_id)], 1)
+    model.Minimize(sum(misses))
+    solver = _new_solver(seconds)
+    if solver.Solve(model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return None
+    return {(lid, s): r for (lid, s, r), v in y.items() if solver.Value(v)}
+
+
+def _is_large(problem: Problem) -> bool:
+    slots = len(open_slots(problem))
+    return sum(len(suitable_rooms(problem, lesson)) for lesson in problem.lessons) * slots > STAGED_FROM
+
+
+def solve(problem: Problem, progress: Progress | None = None) -> Solution:
+    start = time.monotonic()
+    limit = problem.time_limit_s
+
+    def left() -> float:
+        return limit - (time.monotonic() - start)
+
+    def done(status: Status, **fields) -> Solution:
+        return Solution(status=status, wall_time_s=time.monotonic() - start, **fields)
+
+    invalid = validate_references(problem)
+    if invalid:
+        return done(Status.INVALID, issues=invalid)
+
+    issues = check_feasibility(problem)
+    if issues:
+        return done(Status.INFEASIBLE, issues=issues)
+
+    built = _build(problem)
+    best: tuple[list[Placement], Score, dict[int, int]] | None = None
+    status = cp_model.UNKNOWN
+
+    # Grote school: eerst alleen de tijdstippen zoeken (een veel kleiner model), dan
+    # bij die tijdstippen de lokalen kiezen. Dat geeft snel een goed, volledig rooster.
+    if _is_large(problem):
+        times = _build(problem, rooms_too=False)
+        solver = _new_solver(limit * TIMES_SHARE)
+        status = _run(solver, times.model, progress)
+        if status == cp_model.INFEASIBLE:
+            # Zonder lokalen al onmogelijk, dus met lokalen zeker.
+            return done(Status.INFEASIBLE, issues=_explain_infeasible(problem, max(1.0, left())))
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            placed = [key for key, v in times.x.items() if solver.Value(v)]
+            blocks = {key for key, v in times.blocks.items() if solver.Value(v)}
+            # De lokalen mogen even duren, ook als de rekentijd bijna om is: zonder
+            # lokalen is er geen rooster om terug te geven.
+            rooms = _assign_rooms(problem, placed, blocks, max(10.0, min(30.0, left())))
+            built.model.ClearHints()
+            if rooms is not None:
+                _, score, _ = _read(times, solver)
+                homes = {lesson.id: preferred_room(problem, lesson) for lesson in problem.lessons}
+                score.room_misses = sum(1 for (lid, _), r in rooms.items() if homes[lid] not in (None, r))
+                score.penalty += problem.weights.home_room * score.room_misses
+                placements = sorted(
+                    (Placement(lesson_id=lid, day=s[0], period=s[1], room_id=r) for (lid, s), r in rooms.items()),
+                    key=lambda p: (p.day, p.period, p.lesson_id),
+                )
+                values = {v.Index(): 0 for v in list(built.x.values()) + list(built.y.values())}
+                for (lid, s), r in rooms.items():
+                    values[built.x[(lid, s)].Index()] = 1
+                    values[built.y[(lid, s, r)].Index()] = 1
+                best = (placements, score, values)
+                if progress is not None:
+                    progress.best_penalty = score.penalty
+                # Verder zoeken vanaf dit rooster, nu met tijdstippen en lokalen samen.
+                for v in list(built.x.values()) + list(built.y.values()):
+                    built.model.AddHint(v, values[v.Index()])
+            else:
+                # Lukt het niet met deze tijdstippen (zeldzaam: lokalen die elkaar op een
+                # bijzondere manier overlappen), dan blijven de tijdstippen een startpunt.
+                on = set(placed)
+                for key, v in built.x.items():
+                    built.model.AddHint(v, int(key in on))
+        status = cp_model.UNKNOWN
+
+    stopped = progress is not None and progress.stopped
+    if not (best and (stopped or left() < 1.0)):
+        solver = _new_solver(left() if best else max(left(), limit * (1 - TIMES_SHARE)))
+        status = _run(solver, built.model, progress)
+        if status == cp_model.INFEASIBLE:
+            return done(Status.INFEASIBLE, issues=_explain_infeasible(problem, max(1.0, left())))
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            found = _read(built, solver)
+            if best is None or found[1].penalty <= best[1].penalty:
+                best = found
+
+    if best is None:
+        if progress is not None and progress.stopped:
+            issue = Issue(code="gestopt", message="De berekening is gestopt voor er een rooster gevonden was.")
+        else:
+            issue = Issue(code="tijd_op", message=f"Binnen {limit:g} seconden is geen rooster gevonden. Probeer een langere rekentijd.")
+        return done(Status.UNKNOWN, issues=[issue])
+
+    return done(
+        Status.OPTIMAL if status == cp_model.OPTIMAL else Status.FEASIBLE,
+        placements=best[0],
+        score=best[1],
     )

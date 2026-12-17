@@ -48,6 +48,20 @@ def suitable_rooms(problem: Problem, lesson: Lesson) -> list[str]:
     ]
 
 
+def preferred_room(problem: Problem, lesson: Lesson) -> str | None:
+    """Het lokaal waar deze les liefst staat: het eigen lokaal van de (eerste)
+    leerkracht die er een heeft, anders het vaste lokaal van de klas. Alleen als
+    dat lokaal bij de les past (soort, grootte, toegelaten lokalen)."""
+    rooms = set(suitable_rooms(problem, lesson))
+    teachers = {t.id: t for t in problem.teachers}
+    classes = {c.id: c for c in problem.classes}
+    owners = [teachers.get(t) for t in lesson.teacher_ids] + [classes.get(c) for c in lesson.class_ids]
+    for owner in owners:
+        if owner is not None and owner.home_room_id in rooms:
+            return owner.home_room_id
+    return None
+
+
 def validate_references(problem: Problem) -> list[Issue]:
     """Controleert of elke verwijzing naar een bestaande leerkracht, klas of lokaal gaat."""
     issues: list[Issue] = []
@@ -79,6 +93,10 @@ def validate_references(problem: Problem) -> list[Issue]:
         for rid in lesson.room_ids or []:
             if rid not in room_ids:
                 issues.append(Issue(code="onbekend_lokaal", message=f"Lesopdracht {lesson.subject} verwijst naar een onbekend lokaal '{rid}'.", refs=[lesson.id, rid]))
+
+    for owner in [*problem.teachers, *problem.classes]:
+        if owner.home_room_id and owner.home_room_id not in room_ids:
+            issues.append(Issue(code="onbekend_lokaal", message=f"{owner.name} verwijst naar een onbekend lokaal '{owner.home_room_id}'.", refs=[owner.id, owner.home_room_id]))
 
     known_lessons = set(lesson_ids)
     for pin in problem.pins:
@@ -168,6 +186,22 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 issues.append(Issue(
                     code="leerkracht_max_per_dag",
                     message=f"{teacher.name} heeft {hours} lesuren, maar met max. {teacher.max_periods_per_day} per dag passen er maar {cap}.",
+                    refs=[teacher.id],
+                ))
+
+        if teacher.max_days_per_week is not None:
+            per_day = defaultdict(int)
+            for d, _ in available:
+                per_day[d] += 1
+            day_caps = sorted(
+                (min(n, teacher.max_periods_per_day or n) for n in per_day.values()), reverse=True
+            )
+            cap = sum(day_caps[: teacher.max_days_per_week])
+            if hours > cap:
+                n = teacher.max_days_per_week
+                issues.append(Issue(
+                    code="leerkracht_max_dagen",
+                    message=f"{teacher.name} heeft {hours} lesuren, maar op {n} {'dag' if n == 1 else 'dagen'} passen er maar {cap}.",
                     refs=[teacher.id],
                 ))
 

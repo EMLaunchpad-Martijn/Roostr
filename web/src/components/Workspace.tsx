@@ -10,7 +10,8 @@ import { downloadText, fileSlug, rosterCsv } from "@/lib/export";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { checkAllMoves, checkMove, findConflicts, qualityReport, slotName, type Move } from "@/lib/schedule-check";
-import type { Issue, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
+import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
+import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { MoveBar } from "./MoveBar";
@@ -51,6 +52,16 @@ type Props = {
   topBar?: React.ReactNode;
 };
 
+/** Eén zin over hoe ver de berekening staat. */
+function progressText(progress: JobStatus | null, stopping: boolean): string {
+  if (stopping) return "Het zoeken wordt gestopt…";
+  if (!progress) return "De berekening start…";
+  if (progress.state === "wacht") return "Er zijn andere berekeningen bezig. Die van jou start zo.";
+  if (!progress.solutions || progress.best_penalty === null) return "Nog geen volledig rooster gevonden.";
+  const points = progress.best_penalty === 1 ? "1 strafpunt" : `${progress.best_penalty} strafpunten`;
+  return `Beste rooster tot nu toe: ${points}. Roostr zoekt verder.`;
+}
+
 const toPin = (p: Placement): Pin => ({ lesson_id: p.lesson_id, slot: { day: p.day, period: p.period }, room_id: p.room_id });
 
 export function Workspace({ school: initialSchool, saved, topBar }: Props) {
@@ -71,7 +82,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
 
   const [tab, setTab] = useState<Tab>("rooster");
   const [view, setView] = useState<ViewKind>("klas");
-  const [entityId, setEntityId] = useState(school.classes[0]?.id ?? "");
+  // De gekozen klas, leerkracht of lokaal. Bestaat die niet (meer), dan de eerste van de lijst.
+  const [chosenId, setEntityId] = useState(school.classes[0]?.id ?? "");
   const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
   const [pins, setPins] = useState<Map<string, Pin>>(
@@ -86,6 +98,12 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [animate, setAnimate] = useState(false);
   const [saving, startSaving] = useTransition();
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Een bewaarde school rekent op de achtergrond: met voortgang, en je kunt stoppen.
+  const [depth, setDepth] = useState<Thoroughness>("grondig");
+  const [progress, setProgress] = useState<JobStatus | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const job = useRef<JobHandle | null>(null);
+  useEffect(() => () => job.current?.abandon(), []);
 
   // Handmatig plannen: de gekozen les, of je ze aan het verplaatsen bent, en de weg terug.
   const [selected, setSelected] = useState<Placement | null>(null);
@@ -111,6 +129,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     if (view === "leerkracht") return school.teachers.map((t) => ({ id: t.id, name: t.name }));
     return school.rooms.map((r) => ({ id: r.id, name: r.name }));
   }, [school, view]);
+  const entityId = entities.some((e) => e.id === chosenId) ? chosenId : (entities[0]?.id ?? "");
 
   const hoursFor = (id: string) => {
     const lessons = school.lessons.filter((l) =>
@@ -135,7 +154,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     lessons: school.lessons,
     pins: [...pins.values()],
     previous: keepStable && placements ? placements : undefined,
-    time_limit_s: 20,
+    time_limit_s: saved ? thoroughness[depth].seconds : 20,
   });
 
   // De gegevens laten controleren (snel, zonder te puzzelen): bij het openen en na elke keer bewaren.
@@ -166,25 +185,38 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setTimeout(() => setAnimate(false), 600);
   }
 
+  /** De demo wacht gewoon op het antwoord; een bewaarde school rekent op de achtergrond. */
+  async function solveNow(request: Problem): Promise<Solution> {
+    if (saved) {
+      const handle = startSolveJob({ organizationId: saved.organizationId, problem: request, onProgress: setProgress });
+      job.current = handle;
+      try {
+        return await handle.result;
+      } finally {
+        job.current = null;
+      }
+    }
+    const res = await fetch("/api/solve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new SolveError(body.error ?? "Het rooster kon niet berekend worden.");
+    return body as Solution;
+  }
+
   async function generate() {
     setBusy(true);
     setError(null);
     setElapsed(0);
+    setProgress(null);
+    setStopping(false);
     const started = Date.now();
     const request = problem();
     timer.current = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
     try {
-      const res = await fetch("/api/solve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      const body = await res.json();
-      if (!res.ok) {
-        setError(body.error ?? "Het rooster kon niet berekend worden.");
-        return;
-      }
-      const result = body as Solution;
+      const result = await solveNow(request);
       setSolution(result);
       if (result.placements.length > 0) {
         showLessons(result.placements);
@@ -202,12 +234,21 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           return next;
         });
       }
-    } catch {
-      setError("Het rooster kon niet berekend worden. Controleer of de rekendienst draait.");
+    } catch (e) {
+      setError(
+        e instanceof SolveError ? e.message : "Het rooster kon niet berekend worden. Controleer of de rekendienst draait.",
+      );
     } finally {
       if (timer.current) clearInterval(timer.current);
       setBusy(false);
+      setProgress(null);
+      setStopping(false);
     }
+  }
+
+  function stopSolving() {
+    setStopping(true);
+    void job.current?.stop();
   }
 
   function togglePin(p: Placement) {
@@ -516,6 +557,38 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 <input type="checkbox" checked={keepStable} onChange={(e) => setKeepStable(e.target.checked)} className="h-4 w-4 accent-ink" />
                 Zo weinig mogelijk wijzigen
               </label>
+            )}
+            {saved && !busy && (
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-ink-soft">Rekentijd</span>
+                <select
+                  value={depth}
+                  onChange={(e) => setDepth(e.target.value as Thoroughness)}
+                  title="Vindt Roostr eerder het beste rooster, dan stopt het vanzelf."
+                  className="rounded-md bg-paper px-2 py-1.5 text-sm shadow-[inset_0_0_0_1px_var(--color-rule)]"
+                >
+                  {(Object.keys(thoroughness) as Thoroughness[]).map((k) => (
+                    <option key={k} value={k}>
+                      {thoroughness[k].label} ({thoroughness[k].hint})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {busy && saved && (
+              <div className="flex items-center gap-3 text-sm" data-progress={progress?.state ?? "start"}>
+                <span className="text-ink-soft" aria-live="polite">
+                  {progressText(progress, stopping)}
+                </span>
+                <button
+                  type="button"
+                  onClick={stopSolving}
+                  disabled={stopping}
+                  className="rounded-lg bg-paper px-4 py-2 font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist disabled:opacity-60"
+                >
+                  {progress?.solutions ? "Stop en gebruik dit rooster" : "Stoppen"}
+                </button>
+              </div>
             )}
             <button
               type="button"

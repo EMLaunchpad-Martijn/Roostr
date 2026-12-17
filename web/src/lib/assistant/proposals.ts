@@ -9,6 +9,8 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "weer_beschikbaar"; teacherId: string; slots: Slot[] }
   | { kind: "wens"; teacherId: string; slots: Slot[]; weight: number }
   | { kind: "leerkracht_max_per_dag"; teacherId: string; max: number | null }
+  | { kind: "leerkracht_max_dagen"; teacherId: string; max: number | null }
+  | { kind: "eigen_lokaal"; owner: "teacher" | "class"; ownerId: string; roomId: string | null }
   | { kind: "klas_max_per_dag"; classId: string; max: number | null }
   | { kind: "blokuren"; lessonId: string; count: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
@@ -54,6 +56,14 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
       return `${teacher(p.teacherId)} heeft liever geen les op ${slotsText(school, p.slots)}.`;
     case "leerkracht_max_per_dag":
       return `${teacher(p.teacherId)}: ${max(p.max)}.`;
+    case "leerkracht_max_dagen":
+      return `${teacher(p.teacherId)}: ${p.max === null ? "geen maximum aantal dagen meer" : `les op hoogstens ${p.max} ${p.max === 1 ? "dag" : "dagen"} per week`}.`;
+    case "eigen_lokaal": {
+      const who = p.owner === "teacher" ? teacher(p.ownerId) : `Klas ${school.classes.find((c) => c.id === p.ownerId)?.name ?? "?"}`;
+      const room = school.rooms.find((r) => r.id === p.roomId)?.name;
+      const what = p.owner === "teacher" ? "eigen lokaal" : "vast lokaal";
+      return room ? `${who} krijgt ${room} als ${what}.` : `${who} heeft geen ${what} meer.`;
+    }
     case "klas_max_per_dag":
       return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${max(p.max)}.`;
     case "blokuren":
@@ -95,6 +105,11 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       }));
     case "leerkracht_max_per_dag":
       return teacher(p.teacherId, (t) => ({ ...t, max_periods_per_day: p.max }));
+    case "leerkracht_max_dagen":
+      return teacher(p.teacherId, (t) => ({ ...t, max_days_per_week: p.max }));
+    case "eigen_lokaal":
+      if (p.owner === "teacher") return teacher(p.ownerId, (t) => ({ ...t, home_room_id: p.roomId }));
+      return { ...data, classes: data.classes.map((c) => (c.id === p.ownerId ? { ...c, home_room_id: p.roomId } : c)) };
     case "klas_max_per_dag":
       return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, max_periods_per_day: p.max } : c)) };
     case "blokuren":

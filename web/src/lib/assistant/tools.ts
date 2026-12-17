@@ -105,7 +105,7 @@ export function overview(ctx: AssistantContext): string {
     const { score } = qualityReport(school, placements);
     const conflicts = findConflicts(school, placements);
     lines.push(
-      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}). Vastgezette lessen: ${ctx.pins.length}.`,
+      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, lesuren niet in het eigen lokaal ${score.room_misses}). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
     );
   }
@@ -159,7 +159,7 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
       ? (() => {
           const t = school.teachers.find((x) => x.id === entity.id)!;
           const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
-          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}.`;
+          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
         })()
       : "";
   return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
@@ -196,10 +196,10 @@ export function quality(ctx: AssistantContext): string {
   if (!ctx.placements) return NO_ROSTER;
   const report = qualityReport(ctx.school, ctx.placements);
   const teachers = report.teachers.map(
-    (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}`,
+    (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
-    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}`,
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}`,
   );
   const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
   return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;
@@ -269,6 +269,9 @@ export type ProposalInput = {
     | "leerkracht_weer_beschikbaar"
     | "leerkracht_liever_niet"
     | "leerkracht_max_per_dag"
+    | "leerkracht_max_dagen"
+    | "leerkracht_eigen_lokaal"
+    | "klas_vast_lokaal"
     | "klas_max_per_dag"
     | "les_blokuren"
     | "les_max_per_dag"
@@ -278,6 +281,7 @@ export type ProposalInput = {
   leerkracht?: string;
   klas?: string;
   vak?: string;
+  lokaal?: string | null;
   dag?: string;
   lesuren?: number[];
   gewicht?: number;
@@ -331,6 +335,30 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.aantal === undefined) return need("het aantal (of null om het maximum weg te halen)");
       if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.periods.length)) return { text: "Het maximum moet tussen 1 en het aantal lesuren per dag liggen." };
       return done({ ...base, kind: "leerkracht_max_per_dag", teacherId: t.id, max: input.aantal });
+    }
+    case "leerkracht_max_dagen": {
+      if (!input.leerkracht) return need("de leerkracht");
+      const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+      if (isError(t)) return { text: t.error };
+      if (input.aantal === undefined) return need("het aantal dagen (of null om het maximum weg te halen)");
+      if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.days.length)) return { text: `Het aantal dagen moet tussen 1 en ${school.grid.days.length} liggen.` };
+      return done({ ...base, kind: "leerkracht_max_dagen", teacherId: t.id, max: input.aantal });
+    }
+    case "leerkracht_eigen_lokaal":
+    case "klas_vast_lokaal": {
+      const isTeacher = input.soort === "leerkracht_eigen_lokaal";
+      const name = isTeacher ? input.leerkracht : input.klas;
+      if (!name) return need(isTeacher ? "de leerkracht" : "de klas");
+      const owner = isTeacher ? findByName(school.teachers, name, "leerkracht") : findByName(school.classes, name, "klas");
+      if (isError(owner)) return { text: owner.error };
+      if (input.lokaal === undefined) return need("het lokaal (of null om het weg te halen)");
+      let roomId: string | null = null;
+      if (input.lokaal !== null) {
+        const room = findByName(school.rooms, input.lokaal, "lokaal");
+        if (isError(room)) return { text: room.error };
+        roomId = room.id;
+      }
+      return done({ ...base, kind: "eigen_lokaal", owner: isTeacher ? "teacher" : "class", ownerId: owner.id, roomId });
     }
     case "klas_max_per_dag": {
       if (!input.klas) return need("de klas");

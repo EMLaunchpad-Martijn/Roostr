@@ -107,6 +107,38 @@ def scenarios() -> list[tuple[str, Problem]]:
             ],
         }),
     ))
+
+    # Eigen lokalen die botsen (twee klassen met hetzelfde vaste lokaal, een leerkracht
+    # met een vaklokaal) en een deeltijdse leerkracht die maar twee dagen komt.
+    out.append((
+        "eigen lokalen en deeltijds",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
+            "teachers": [
+                {"id": "an", "name": "An", "home_room_id": "k2"},
+                {"id": "bert", "name": "Bert"},
+                {"id": "cas", "name": "Cas", "max_days_per_week": 2},
+                {"id": "dirk", "name": "Dirk"},
+            ],
+            "classes": [
+                {"id": "1a", "name": "1A", "size": 20, "home_room_id": "k1"},
+                {"id": "1b", "name": "1B", "size": 20, "home_room_id": "k1"},
+            ],
+            "rooms": [
+                {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+                {"id": "k2", "name": "K2", "type": "klas", "capacity": 25},
+                {"id": "k3", "name": "K3", "type": "klas", "capacity": 25},
+            ],
+            "lessons": [
+                {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+                {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 4},
+                {"id": "fr-a", "subject": "Frans", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 3},
+                {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["dirk"], "class_ids": ["1b"], "hours": 4},
+                {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 4},
+                {"id": "fr-b", "subject": "Frans", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 3},
+            ],
+        }),
+    ))
     return out
 
 

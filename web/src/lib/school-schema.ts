@@ -24,11 +24,21 @@ export const schoolDataSchema = z.object({
         unavailable: z.array(slot).max(112),
         wishes: z.array(z.object({ slot, weight: z.number().int().min(1).max(10) })).max(112),
         max_periods_per_day: z.number().int().min(1).max(16).nullish(),
+        max_days_per_week: z.number().int().min(1).max(7).nullish(),
+        home_room_id: id.nullish(),
       }),
     )
     .max(400),
   classes: z
-    .array(z.object({ id, name, size: z.number().int().min(0).max(500), max_periods_per_day: z.number().int().min(1).max(16).nullish() }))
+    .array(
+      z.object({
+        id,
+        name,
+        size: z.number().int().min(0).max(500),
+        max_periods_per_day: z.number().int().min(1).max(16).nullish(),
+        home_room_id: id.nullish(),
+      }),
+    )
     .max(300),
   rooms: z
     .array(z.object({ id, name, type: z.string().trim().min(1).max(30), capacity: z.number().int().min(0).max(2000) }))
@@ -99,6 +109,11 @@ export function parseSchoolData(input: unknown): ParseResult {
     }
     if (lesson.room_ids?.some((r) => !roomIds.has(r))) {
       return { ok: false, error: `Lesopdracht ${lesson.subject} verwijst naar een lokaal dat niet bestaat.` };
+    }
+  }
+  for (const owner of [...data.teachers, ...data.classes]) {
+    if (owner.home_room_id && !roomIds.has(owner.home_room_id)) {
+      return { ok: false, error: `${owner.name} verwijst naar een lokaal dat niet bestaat.` };
     }
   }
   for (const lesson of data.lessons) {

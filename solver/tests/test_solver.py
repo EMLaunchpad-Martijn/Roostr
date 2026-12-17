@@ -1,4 +1,5 @@
 import json
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from roostr_solver.api import app
-from roostr_solver.models import Problem, Slot, Solution, Status
+from roostr_solver.models import Problem, Slot, Solution, Status, Wish
 from roostr_solver.solve import solve
 
 DEMO = Path(__file__).resolve().parents[2] / "web" / "src" / "data" / "demo-school.json"
@@ -297,3 +298,318 @@ def test_recalculating_keeps_previous_timetable_where_possible():
     before = {(pl.lesson_id, pl.day, pl.period) for pl in first.placements}
     after = {(pl.lesson_id, pl.day, pl.period) for pl in moved.placements}
     assert len(before - after) == moved.score.changes
+
+
+def test_teacher_max_days_per_week():
+    # Vier dagen van twee lesuren; An geeft 4 uur en mag op hoogstens 2 dagen les hebben.
+    problem = tiny(
+        grid={"days": ["Ma", "Di", "Wo", "Do"], "periods": ["1", "2"]},
+        teachers=[{"id": "an", "name": "An", "max_days_per_week": 2}, {"id": "bert", "name": "Bert"}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "max_per_day": 2},
+            {"id": "ned", "subject": "Nederlands", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "max_per_day": 2},
+            {"id": "fr", "subject": "Frans", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 4},
+        ],
+    )
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    days = {p.day for p in solution.placements if p.lesson_id in ("wis", "ned")}
+    assert len(days) == 2
+
+    # Zonder de regel spreidt de solver de vakken liever over de dagen.
+    problem.teachers[0].max_days_per_week = None
+    free = solve(problem)
+    assert len({p.day for p in free.placements if p.lesson_id in ("wis", "ned")}) > 2
+
+
+def test_teacher_max_days_too_strict_is_explained():
+    problem = tiny(teachers=[{"id": "an", "name": "An", "max_days_per_week": 1, "max_periods_per_day": 2}, {"id": "bert", "name": "Bert"}])
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    assert [i.code for i in solution.issues] == ["leerkracht_max_dagen"]
+    assert solution.issues[0].message == "An heeft 3 lesuren, maar op 1 dag passen er maar 2."
+
+
+def test_max_days_conflict_with_availability_is_named():
+    # An kan alleen het 1ste uur, heeft 2 uur en mag maar 1 dag komen: de telling vooraf
+    # ziet dat; met een vastgezette les op de andere dag moet de solver het uitleggen.
+    problem = tiny(
+        teachers=[{"id": "an", "name": "An", "max_days_per_week": 1}, {"id": "bert", "name": "Bert"}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "nw", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2, "room_type": "labo"},
+        ],
+        pins=[{"lesson_id": "wis", "slot": {"day": 0, "period": 0}}, {"lesson_id": "wis", "slot": {"day": 1, "period": 0}}],
+    )
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    assert solution.issues[0].code == "botsende_regels"
+    assert "An: les op hoogstens 1 dag" in solution.issues[0].message
+
+
+def test_home_room_of_class_and_teacher():
+    rooms = [
+        {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+        {"id": "k2", "name": "K2", "type": "klas", "capacity": 25},
+        {"id": "k3", "name": "K3", "type": "klas", "capacity": 25},
+        {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25},
+    ]
+    # De klas heeft K2 als vast lokaal; Bert geeft Frans in zijn eigen lokaal K3.
+    problem = tiny(
+        rooms=rooms,
+        classes=[{"id": "1a", "name": "1A", "size": 20, "home_room_id": "k2"}],
+        teachers=[{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert", "home_room_id": "k3"}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3},
+            {"id": "fr", "subject": "Frans", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2},
+            # Het vaste lokaal past niet bij een labo-les: die telt niet mee.
+            {"id": "nw", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1, "room_type": "labo"},
+        ],
+    )
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    assert {p.room_id for p in solution.placements if p.lesson_id == "wis"} == {"k2"}
+    assert {p.room_id for p in solution.placements if p.lesson_id == "fr"} == {"k3"}
+    assert solution.score.room_misses == 0
+
+    # Twee klassen met hetzelfde vaste lokaal en les op hetzelfde moment: één van beide wijkt uit.
+    clash = tiny(
+        grid={"days": ["Ma"], "periods": ["1"]},
+        rooms=rooms,
+        classes=[
+            {"id": "1a", "name": "1A", "size": 20, "home_room_id": "k1"},
+            {"id": "1b", "name": "1B", "size": 20, "home_room_id": "k1"},
+        ],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1},
+            {"id": "fr", "subject": "Frans", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 1},
+        ],
+    )
+    solution = solve(clash)
+    assert_valid(clash, solution)
+    assert solution.score.room_misses == 1
+    assert solution.score.penalty == clash.weights.home_room
+
+    unknown = tiny(classes=[{"id": "1a", "name": "1A", "size": 20, "home_room_id": "bestaat-niet"}])
+    assert solve(unknown).status == Status.INVALID
+
+
+def wait_for_job(client, job_id: str, timeout: float = 30.0) -> dict:
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = client.get(f"/jobs/{job_id}").json()
+        if status["state"] == "klaar":
+            return status
+        time.sleep(0.1)
+    raise AssertionError("de berekening werd niet klaar")
+
+
+def test_background_job_reports_progress_and_result(client):
+    started = client.post("/jobs", json=tiny().model_dump(mode="json")).json()
+    assert started["state"] in ("wacht", "bezig")
+    assert started["solution"] is None
+    done = wait_for_job(client, started["id"])
+    assert done["solution"]["status"] == "optimaal"
+    assert done["solutions"] >= 1
+    assert done["best_penalty"] == done["solution"]["score"]["penalty"]
+    assert len(done["solution"]["placements"]) == 5
+    assert client.get("/jobs/bestaat-niet").status_code == 404
+    assert client.post("/jobs/bestaat-niet/stop").status_code == 404
+
+
+def test_background_job_can_be_stopped_with_best_so_far(client):
+    # De demoschool met een onbereikbare wens: de solver zou lang blijven zoeken naar beter.
+    problem = demo()
+    problem.time_limit_s = 120
+    for teacher in problem.teachers:
+        teacher.wishes = [
+            Wish(slot=Slot(day=d, period=p), weight=3)
+            for d in range(5)
+            for p in range(8)
+            if (d + p) % 2 == 0 and not (d == 2 and p >= 4)
+        ]
+    job = client.post("/jobs", json=problem.model_dump(mode="json")).json()
+
+    import time
+
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        status = client.get(f"/jobs/{job['id']}").json()
+        if status["solutions"] >= 1 or status["state"] == "klaar":
+            break
+        time.sleep(0.2)
+    assert status["solutions"] >= 1, "er is een eerste rooster"
+    assert status["best_penalty"] is not None
+
+    assert status["state"] == "bezig", "de solver zoekt nog naar een beter rooster"
+
+    stopped_at = time.monotonic()
+    client.post(f"/jobs/{job['id']}/stop")
+    done = wait_for_job(client, job["id"], timeout=20)
+    assert time.monotonic() - stopped_at < 20, "stoppen wacht de volledige rekentijd niet af"
+    assert done["elapsed_s"] < 100
+    solution = Solution.model_validate(done["solution"])
+    assert solution.status == Status.FEASIBLE, "gestopt met het beste rooster tot dan toe"
+    assert_valid(problem, solution)
+
+
+def test_solver_token_guards_the_service(client, monkeypatch):
+    monkeypatch.setenv("ROOSTR_SOLVER_TOKEN", "geheim")
+    body = tiny().model_dump(mode="json")
+    assert client.post("/check", json=body).status_code == 401
+    assert client.post("/jobs", json=body, headers={"Authorization": "Bearer fout"}).status_code == 401
+    assert client.post("/check", json=body, headers={"Authorization": "Bearer geheim"}).status_code == 200
+    assert client.get("/health").status_code == 200
+
+
+# ── Grote scholen: rekenen in stappen (eerst tijdstippen, dan lokalen) ────────
+
+
+def test_large_school_is_solved_in_stages(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+    from roostr_solver.sample import make_school
+
+    problem = make_school(8, time_limit_s=12)
+    assert solver_module._is_large(problem)
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    # Techniek en LO staan als blokuur, in één lokaal.
+    for lesson in problem.lessons:
+        if lesson.double_periods:
+            assert blocks_of(problem, solution, lesson.id) >= lesson.double_periods
+
+    # De score klopt: alles vastzetten en in één keer narekenen geeft dezelfde strafpunten.
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 10**9)
+    fixed = Problem.model_validate({
+        **problem.model_dump(),
+        "pins": [
+            {"lesson_id": p.lesson_id, "slot": {"day": p.day, "period": p.period}, "room_id": p.room_id}
+            for p in solution.placements
+        ],
+    })
+    again = solve(fixed)
+    assert again.status == Status.OPTIMAL
+    assert again.score.model_dump() == solution.score.model_dump()
+
+
+def test_staged_result_without_final_step_has_correct_score(monkeypatch):
+    """Stopt de gebruiker na de eerste stap, dan komt de score uit tijdstippen en lokalen samen."""
+    from roostr_solver.solve import Progress
+
+    solver_module = sys.modules["roostr_solver.solve"]
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    run = solver_module._run
+
+    def run_then_stop(solver, model, progress):
+        status = run(solver, model, progress)
+        progress.stop()
+        return status
+
+    monkeypatch.setattr(solver_module, "_run", run_then_stop)
+    problem = demo()
+    # Een vast lokaal dat niet altijd vrij kan zijn: twee klassen delen het.
+    problem.classes[0].home_room_id = problem.rooms[0].id
+    problem.classes[1].home_room_id = problem.rooms[0].id
+    solution = solve(problem, Progress())
+    assert_valid(problem, solution)
+    assert solution.status == Status.FEASIBLE
+    assert solution.score.room_misses > 0
+
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 10**9)
+    monkeypatch.setattr(solver_module, "_run", run)
+    fixed = Problem.model_validate({
+        **problem.model_dump(),
+        "pins": [
+            {"lesson_id": p.lesson_id, "slot": {"day": p.day, "period": p.period}, "room_id": p.room_id}
+            for p in solution.placements
+        ],
+    })
+    again = solve(fixed)
+    assert again.score.model_dump() == solution.score.model_dump()
+
+
+def test_staged_and_direct_agree_on_small_schools(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+
+    direct = solve(demo())
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    staged = solve(demo())
+    assert_valid(demo(), staged)
+    assert staged.status == direct.status == Status.OPTIMAL
+    assert staged.score.penalty == direct.score.penalty
+
+    # Vastgezette les met lokaal en een blokuur blijven ook in stappen gerespecteerd.
+    problem = tiny(
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "nw", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "double_periods": 1},
+        ],
+        pins=[{"lesson_id": "wis", "slot": {"day": 1, "period": 2}, "room_id": "k1"}],
+    )
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    assert any(p.lesson_id == "wis" and (p.day, p.period, p.room_id) == (1, 2, "k1") for p in solution.placements)
+    assert blocks_of(problem, solution, "nw") == 1
+
+
+def test_staged_falls_back_when_rooms_do_not_fit(monkeypatch):
+    """Passen de lokalen niet bij de gevonden tijdstippen, dan zoekt de solver alles samen."""
+    solver_module = sys.modules["roostr_solver.solve"]
+
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    monkeypatch.setattr(solver_module, "_assign_rooms", lambda *args, **kwargs: None)
+    solution = solve(demo())
+    assert_valid(demo(), solution)
+
+
+def test_room_step_reports_when_rooms_cannot_be_assigned():
+    from roostr_solver.solve import _assign_rooms
+
+    # Twee lessen op hetzelfde lesuur die allebei alleen in het labo kunnen.
+    problem = tiny(lessons=[
+        {"id": "a", "subject": "Chemie", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1, "room_type": "labo"},
+        {"id": "b", "subject": "Fysica", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1, "room_type": "labo"},
+    ])
+    assert _assign_rooms(problem, [("a", (0, 0)), ("b", (0, 0))], set(), 5) is None
+    assert _assign_rooms(problem, [("a", (0, 0)), ("b", (0, 1))], set(), 5) == {("a", (0, 0)): "lab", ("b", (0, 1)): "lab"}
+
+
+def test_staged_infeasible_school_is_explained(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    problem = tiny(
+        teachers=[
+            {"id": "an", "name": "An", "unavailable": [{"day": 0, "period": p} for p in range(3)], "max_periods_per_day": 2},
+            {"id": "bert", "name": "Bert"},
+        ],
+    )
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    assert solution.issues
+
+
+def test_stopping_a_large_school_returns_a_complete_timetable():
+    import threading
+    import time
+
+    from roostr_solver.sample import make_school
+    from roostr_solver.solve import Progress
+
+    problem = make_school(10, time_limit_s=120)
+    progress = Progress()
+    result: list[Solution] = []
+    worker = threading.Thread(target=lambda: result.append(solve(problem, progress)))
+    started = time.monotonic()
+    worker.start()
+    while progress.solutions == 0 and time.monotonic() - started < 60:
+        time.sleep(0.2)
+    assert progress.solutions > 0
+    progress.stop()
+    worker.join(timeout=45)
+    assert not worker.is_alive()
+    assert time.monotonic() - started < 100
+    assert_valid(problem, result[0])
+    assert result[0].status == Status.FEASIBLE

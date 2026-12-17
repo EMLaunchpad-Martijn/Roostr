@@ -39,6 +39,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
           <Total label="Springuren leerkrachten" value={score.teacher_gaps} />
           <Total label="Wensen niet gehaald" value={score.wishes_broken} />
           <Total label="Vak 2× op een dag" value={score.spread} />
+          {report.homeRooms && <Total label="Niet in eigen lokaal" value={score.room_misses} />}
         </dl>
         {conflicts.length > 0 && (
           <div className="mt-6">
@@ -66,6 +67,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
               <Th right>Springuren</Th>
               <Th right>Langste dag</Th>
               <Th right>Wensen niet gehaald</Th>
+              {report.homeRooms && <Th right>Niet in eigen lokaal</Th>}
             </tr>
           </thead>
           <tbody>
@@ -85,6 +87,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
                     </span>
                   )}
                 </td>
+                {report.homeRooms && <Num value={t.roomMisses} />}
               </tr>
             ))}
           </tbody>
@@ -101,6 +104,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
               <Th right>Begint later</Th>
               <Th right>Langste dag</Th>
               <Th right>Vak 2× op een dag</Th>
+              {report.homeRooms && <Th right>Niet in vast lokaal</Th>}
             </tr>
           </thead>
           <tbody>
@@ -112,6 +116,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
                 <Num value={c.lateStarts} />
                 <Num value={c.longestDay} plain suffix=" u" />
                 <Num value={c.repeats} />
+                {report.homeRooms && <Num value={c.roomMisses} />}
               </tr>
             ))}
           </tbody>

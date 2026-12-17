@@ -50,7 +50,10 @@ test("agenda van een klas: wekelijkse afspraken vanaf deze week, een blokuur is 
   const [, from] = /DTSTART[^:]*:\d{8}T(\d{4})/.exec(lo)!;
   const [, to] = /DTEND[^:]*:\d{8}T(\d{4})/.exec(lo)!;
   const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(2));
-  assert.equal(minutes(to) - minutes(from), 100);
+  const loAt = placements.filter((p) => p.lesson_id === school.lessons.find((l) => l.subject === "LO" && l.class_ids.includes("1a"))!.id);
+  const times = periodTimes(school.grid.periods);
+  const [first, second] = loAt.map((p) => p.period).sort((a, b) => a - b);
+  assert.equal(minutes(to) - minutes(from), times[second]!.end - times[first]!.start);
   assert.ok(ics.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75));
 });
 

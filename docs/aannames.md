@@ -16,7 +16,11 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Klassen en clusters | Een klas volgt alle lessen samen; keuzevakken (Latijn/STEM) zijn een cluster die tegelijk staat | `cluster` op een lesopdracht |
 | Lokalen | Een lesopdracht vraagt een soort lokaal (klas, labo, techniek, computer, sport) en past op capaciteit | `room_type`, `room_ids` |
 | Gewichten zachte regels | Springuur klas 10, klas begint later 8, springuur leerkracht 3, vak 2× op een dag 2, wens 1 × gewicht | `weights` |
-| Rekentijd | Max. 20 seconden per berekening | `time_limit_s` |
+| Rekentijd | De demo rekent hoogstens 20 seconden. Een bewaarde school kiest snel (20 seconden), grondig (2 minuten, de standaard) of zeer grondig (5 minuten); vindt de solver eerder het beste rooster, dan stopt hij vanzelf | `time_limit_s`, `web/src/lib/solve-job.ts` |
+| Grote scholen | Vanaf ongeveer 7 klassen zoekt de solver eerst de tijdstippen (80% van de rekentijd), kiest dan de lokalen en verbetert daarna alles samen. Gemeten op een verzonnen school van 20 klassen; nog niet op echte gegevens | `STAGED_FROM`, `TIMES_SHARE` in `solver/roostr_solver/solve.py` |
+| Deeltijds | Per leerkracht een maximum aantal dagen per week met les (harde regel). Welke dagen kiest de solver, tenzij de beschikbaarheid het vastlegt | `max_days_per_week` |
+| Eigen lokaal | Een les staat liefst in het eigen lokaal van haar leerkracht, anders in het vaste lokaal van de klas, als dat lokaal bij de les past (soort en grootte). Elk lesuur elders kost 1 strafpunt | `home_room_id`, `weights.home_room` |
+| Rekendienst | Berekeningen op de achtergrond leven in het geheugen van één rekendienst (2 tegelijk, 8 in de wachtrij). Een berekening waar 60 seconden niemand naar vraagt, stopt vanzelf. Zonder account alleen kleine scholen (tot 120 lesopdrachten) | `solver/roostr_solver/jobs.py`, `web/src/lib/solver-client.ts` |
 | Taal | Alles in het Nederlands (Vlaams), ook foutmeldingen van de solver | – |
 | Privacy | Demoschool met verzonnen namen. Accounts bewaren naam en e-mailadres; e-mailadressen worden nog niet bevestigd, dus nog niet geschikt voor een echte school | roadmap |
 | Accounts | Better Auth met e-mail en wachtwoord; Microsoft en Google staan klaar maar vragen sleutels | `web/.env.example` |
