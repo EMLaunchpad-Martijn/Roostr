@@ -26,6 +26,7 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Bewerken | Wie als tweede bewaart terwijl een collega intussen iets wijzigde, krijgt een melding en overschrijft niets; samen tegelijk bewerken komt later | `saveSchoolData` in `web/src/app/scholen/actions.ts` |
 | Importeren | Plakken uit Excel of CSV; namen die al bestaan worden hergebruikt, niet verdubbeld | `web/src/lib/import.ts` |
 | Opslag | De gegevens van een school staan als één document in PostgreSQL; aparte tabellen komen bij het bewerken | `web/src/db/schema.ts` |
+| AI-assistent | Claude via de Messages API met eigen hulpmiddelen, niet via een gehoste agent: de schoolgegevens blijven zo in onze app en er blijft geen gesprek bij Anthropic bewaard. De assistent doet alleen voorstellen; toepassen doet de roostermaker. Alleen wie het rooster mag maken, kan de assistent gebruiken (30 vragen per 5 minuten). Bij elke vraag gaan de namen van leerkrachten, klassen en lokalen mee naar Anthropic; dat staat onder het invoerveld | `web/src/lib/assistant/`, `web/src/app/api/assistent/route.ts` |
 | Techniek | Next.js + TypeScript voor de webapp, Python + OR-Tools CP-SAT voor de solver, volgens de brainstorm | – |
 
 ## Nog na te vragen bij de testschool

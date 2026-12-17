@@ -9,9 +9,10 @@
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.mts",
-    "test": "tsx --test src/lib/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts src/lib/assistant/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource-variable/lexend": "^5.3.1",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",

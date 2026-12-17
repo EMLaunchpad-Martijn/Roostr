@@ -1,0 +1,375 @@
+// De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
+// het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
+// wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import {
+  checkAllMoves,
+  checkMove,
+  findConflicts,
+  lessonLabel,
+  qualityReport,
+  slotName,
+  type MoveCheck,
+} from "../schedule-check";
+import type { SchoolData } from "../school-schema";
+import type { Lesson, Pin, Placement, Slot } from "../types";
+import { describeProposal, type Proposal } from "./proposals";
+
+export type AssistantContext = {
+  schoolName: string;
+  school: SchoolData;
+  placements: Placement[] | null;
+  pins: Pin[];
+};
+
+export type ToolError = { error: string };
+const fail = (error: string): ToolError => ({ error });
+const isError = (v: unknown): v is ToolError => typeof v === "object" && v !== null && "error" in v;
+
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\b(mevr|dhr|mevrouw|meneer|juf|meester|klas|lokaal)\b\.?/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Zoekt een naam: eerst exact, dan als begin, dan als deel. Meerdere of geen treffers geven een uitleg terug. */
+function findByName<T extends { name: string }>(list: T[], query: string, what: string): T | ToolError {
+  const q = norm(query);
+  if (!q) return fail(`Geef de naam van ${what}.`);
+  const exact = list.filter((x) => norm(x.name) === q);
+  const starts = list.filter((x) => norm(x.name).startsWith(q));
+  const part = list.filter((x) => norm(x.name).includes(q));
+  const hits = exact.length ? exact : starts.length ? starts : part;
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) return fail(`"${query}" past bij meerdere: ${hits.map((h) => h.name).join(", ")}. Welke bedoel je?`);
+  return fail(`Er is geen ${what} "${query}". Bestaande namen: ${list.map((x) => x.name).join(", ") || "geen"}.`);
+}
+
+function findDay(school: SchoolData, query: string | number): number | ToolError {
+  const { days } = school.grid;
+  if (typeof query === "number") return query >= 1 && query <= days.length ? query - 1 : fail(`Dag ${query} bestaat niet.`);
+  const q = norm(query);
+  const hits = days.map((d, i) => [norm(d), i] as const).filter(([d]) => q.length >= 2 && (d === q || d.startsWith(q)));
+  return hits.length === 1 ? hits[0][1] : fail(`"${query}" is geen lesdag. De lesdagen zijn: ${days.join(", ")}.`);
+}
+
+function findPeriod(school: SchoolData, n: number): number | ToolError {
+  return Number.isInteger(n) && n >= 1 && n <= school.grid.periods.length
+    ? n - 1
+    : fail(`Lesuur ${n} bestaat niet. Er zijn ${school.grid.periods.length} lesuren per dag.`);
+}
+
+function findLesson(school: SchoolData, subject: string, className: string, teacherName?: string): Lesson | ToolError {
+  const cls = findByName(school.classes, className, "klas");
+  if (isError(cls)) return cls;
+  const q = norm(subject);
+  let hits = school.lessons.filter((l) => l.class_ids.includes(cls.id) && norm(l.subject) === q);
+  if (hits.length === 0) hits = school.lessons.filter((l) => l.class_ids.includes(cls.id) && norm(l.subject).includes(q));
+  if (teacherName && hits.length > 1) {
+    const t = findByName(school.teachers, teacherName, "leerkracht");
+    if (isError(t)) return t;
+    hits = hits.filter((l) => l.teacher_ids.includes(t.id));
+  }
+  if (hits.length === 1) return hits[0];
+  const all = school.lessons.filter((l) => l.class_ids.includes(cls.id));
+  if (hits.length === 0) {
+    return fail(`Klas ${cls.name} heeft geen les "${subject}". Vakken van ${cls.name}: ${[...new Set(all.map((l) => l.subject))].join(", ")}.`);
+  }
+  const teachers = hits.map((l) => l.teacher_ids.map((id) => school.teachers.find((t) => t.id === id)?.name ?? id).join("+"));
+  return fail(`Klas ${cls.name} heeft meerdere lessen ${subject} (${teachers.join("; ")}). Geef ook de leerkracht.`);
+}
+
+const NO_ROSTER = "Er is nog geen rooster op het scherm. De roostermaker moet eerst op 'Rooster maken' klikken.";
+
+/** De stand van de school in een notendop; gaat bij elke vraag mee als context. */
+export function overview(ctx: AssistantContext): string {
+  const { school, placements } = ctx;
+  const teacherHours = (id: string) => school.lessons.filter((l) => l.teacher_ids.includes(id)).reduce((s, l) => s + l.hours, 0);
+  const closed = school.grid.closed.length
+    ? `Geen les op: ${school.grid.closed.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ")}.`
+    : "";
+  const lines = [
+    `School: ${ctx.schoolName}.`,
+    `Lesdagen: ${school.grid.days.join(", ")}. ${school.grid.periods.length} lesuren per dag (beginuren: ${school.grid.periods.join(", ")})${
+      school.grid.lunch_after != null ? `, middagpauze na lesuur ${school.grid.lunch_after + 1}` : ""
+    }. ${closed}`,
+    `Klassen (${school.classes.length}): ${school.classes.map((c) => c.name).join(", ")}.`,
+    `Leerkrachten (${school.teachers.length}): ${school.teachers.map((t) => `${t.name} (${teacherHours(t.id)} u)`).join(", ")}.`,
+    `Lokalen (${school.rooms.length}): ${school.rooms.map((r) => `${r.name} (${r.type})`).join(", ")}.`,
+    `Lesopdrachten: ${school.lessons.length}, samen ${school.lessons.reduce((s, l) => s + l.hours, 0)} lesuren per week.`,
+  ];
+  if (!placements) lines.push("Rooster: er staat nog geen rooster op het scherm.");
+  else {
+    const { score } = qualityReport(school, placements);
+    const conflicts = findConflicts(school, placements);
+    lines.push(
+      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}). Vastgezette lessen: ${ctx.pins.length}.`,
+      conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
+    );
+  }
+  return lines.join("\n");
+}
+
+type Kind = "klas" | "leerkracht" | "lokaal";
+
+function entityOf(school: SchoolData, kind: Kind, name: string) {
+  if (kind === "klas") return findByName(school.classes, name, "klas");
+  if (kind === "leerkracht") return findByName(school.teachers, name, "leerkracht");
+  return findByName(school.rooms, name, "lokaal");
+}
+
+export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam: string }): string {
+  const { school, placements } = ctx;
+  if (!placements) return NO_ROSTER;
+  const entity = entityOf(school, input.soort, input.naam);
+  if (isError(entity)) return entity.error;
+  const lessons = new Map(school.lessons.map((l) => [l.id, l]));
+  const name = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? id;
+  const mine = placements.filter((p) => {
+    const l = lessons.get(p.lesson_id);
+    if (!l) return false;
+    if (input.soort === "klas") return l.class_ids.includes(entity.id);
+    if (input.soort === "leerkracht") return l.teacher_ids.includes(entity.id);
+    return p.room_id === entity.id;
+  });
+  const pinned = new Set(ctx.pins.map((p) => `${p.lesson_id}@${p.slot.day}-${p.slot.period}`));
+  const lines = school.grid.days.map((day, d) => {
+    const cells = school.grid.periods.map((_, p) => {
+      if (school.grid.closed.some((s) => s.day === d && s.period === p)) return null;
+      const here = mine.filter((x) => x.day === d && x.period === p);
+      if (here.length === 0) return `${p + 1} vrij`;
+      return `${p + 1} ${here
+        .map((x) => {
+          const l = lessons.get(x.lesson_id)!;
+          const who =
+            input.soort === "leerkracht"
+              ? l.class_ids.map((c) => name(school.classes, c)).join("+")
+              : l.teacher_ids.map((t) => name(school.teachers, t)).join("+");
+          const extra = input.soort === "lokaal" ? l.class_ids.map((c) => name(school.classes, c)).join("+") : name(school.rooms, x.room_id);
+          return `${l.subject} (${who}, ${extra}${pinned.has(`${x.lesson_id}@${d}-${p}`) ? ", vastgezet" : ""})`;
+        })
+        .join(" / ")}`;
+    });
+    return `${day}: ${cells.filter(Boolean).join("; ") || "geen les"}`;
+  });
+  const extra =
+    input.soort === "leerkracht"
+      ? (() => {
+          const t = school.teachers.find((x) => x.id === entity.id)!;
+          const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
+          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}.`;
+        })()
+      : "";
+  return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
+}
+
+export function listLessons(ctx: AssistantContext, input: { klas?: string; leerkracht?: string }): string {
+  const { school } = ctx;
+  let lessons = school.lessons;
+  if (input.klas) {
+    const c = findByName(school.classes, input.klas, "klas");
+    if (isError(c)) return c.error;
+    lessons = lessons.filter((l) => l.class_ids.includes(c.id));
+  }
+  if (input.leerkracht) {
+    const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+    if (isError(t)) return t.error;
+    lessons = lessons.filter((l) => l.teacher_ids.includes(t.id));
+  }
+  if (lessons.length === 0) return "Geen lesopdrachten gevonden.";
+  const shown = lessons.slice(0, 80);
+  const lines = shown.map((l) => {
+    const teachers = l.teacher_ids.map((id) => school.teachers.find((t) => t.id === id)?.name ?? id).join("+");
+    const rules = [
+      l.double_periods ? `${l.double_periods} blokuur` : null,
+      l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
+      l.cluster ? `cluster ${l.cluster}` : null,
+    ].filter(Boolean);
+    return `${lessonLabel(school, l)}: ${l.hours} u per week, ${teachers}, lokaal van soort ${l.room_type}${rules.length ? `, ${rules.join(", ")}` : ""}`;
+  });
+  return lines.join("\n") + (lessons.length > shown.length ? `\n(en nog ${lessons.length - shown.length} andere; vraag per klas of leerkracht)` : "");
+}
+
+export function quality(ctx: AssistantContext): string {
+  if (!ctx.placements) return NO_ROSTER;
+  const report = qualityReport(ctx.school, ctx.placements);
+  const teachers = report.teachers.map(
+    (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}`,
+  );
+  const classes = report.classes.map(
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}`,
+  );
+  const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
+  return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;
+}
+
+type MoveInput = { vak: string; klas: string; leerkracht?: string; van_dag: string; van_lesuur: number };
+
+function findPlacement(ctx: AssistantContext, input: MoveInput): { lesson: Lesson; source: Placement } | ToolError {
+  if (!ctx.placements) return fail(NO_ROSTER);
+  const lesson = findLesson(ctx.school, input.vak, input.klas, input.leerkracht);
+  if (isError(lesson)) return lesson;
+  const day = findDay(ctx.school, input.van_dag);
+  if (isError(day)) return day;
+  const period = findPeriod(ctx.school, input.van_lesuur);
+  if (isError(period)) return period;
+  const source = ctx.placements.find((p) => p.lesson_id === lesson.id && p.day === day && p.period === period);
+  if (source) return { lesson, source };
+  const where = ctx.placements
+    .filter((p) => p.lesson_id === lesson.id)
+    .map((p) => slotName(ctx.school.grid, p.day, p.period))
+    .join(", ");
+  return fail(`${lessonLabel(ctx.school, lesson)} staat niet op ${slotName(ctx.school.grid, day, period)}. Die les staat op: ${where || "nergens"}.`);
+}
+
+const pinnedKeys = (ctx: AssistantContext) => new Set(ctx.pins.map((p) => `${p.lesson_id}@${p.slot.day}-${p.slot.period}`));
+
+function verdict(check: MoveCheck): string {
+  const lead = check.kind === "kan_niet" ? "Kan niet" : check.kind === "minder" ? `Kan, maar het rooster wordt minder goed (${check.delta} strafpunten erbij)` : "Kan";
+  return `${lead}.${check.reasons.length ? ` ${check.reasons.slice(0, 4).join(" ")}` : ""}`;
+}
+
+export function checkMoveTool(ctx: AssistantContext, input: MoveInput & { naar_dag: string; naar_lesuur: number }): string {
+  const found = findPlacement(ctx, input);
+  if (isError(found)) return found.error;
+  const day = findDay(ctx.school, input.naar_dag);
+  if (isError(day)) return day.error;
+  const period = findPeriod(ctx.school, input.naar_lesuur);
+  if (isError(period)) return period.error;
+  if (day === found.source.day && period === found.source.period) return "De les staat daar al.";
+  const check = checkMove(ctx.school, ctx.placements!, found.source, { day, period }, pinnedKeys(ctx));
+  return `${lessonLabel(ctx.school, found.lesson)} naar ${slotName(ctx.school.grid, day, period)}: ${verdict(check)}`;
+}
+
+export function findSlots(ctx: AssistantContext, input: MoveInput): string {
+  const found = findPlacement(ctx, input);
+  if (isError(found)) return found.error;
+  const checks = [...checkAllMoves(ctx.school, ctx.placements!, found.source, pinnedKeys(ctx))].map(([key, check]) => {
+    const [day, period] = key.split("-").map(Number);
+    return { day, period, check };
+  });
+  const open = checks.filter((c) => c.check.kind !== "kan_niet").sort((a, b) => a.check.delta - b.check.delta);
+  const blocked = checks.filter((c) => c.check.kind === "kan_niet" && c.check.reasons[0] !== "Op dat lesuur is er geen les.");
+  const lines = open.slice(0, 12).map((c) => `${slotName(ctx.school.grid, c.day, c.period)}: ${verdict(c.check)}`);
+  const why = blocked.slice(0, 4).map((c) => `${slotName(ctx.school.grid, c.day, c.period)}: ${c.check.reasons[0]}`);
+  return [
+    `${lessonLabel(ctx.school, found.lesson)} staat nu op ${slotName(ctx.school.grid, found.source.day, found.source.period)}.`,
+    open.length ? `Mogelijke lesuren, de beste eerst (${open.length} in totaal):\n${lines.join("\n")}` : "Er is geen enkel lesuur waar deze les naartoe kan.",
+    blocked.length ? `Op ${blocked.length} andere lesuren kan het niet, bijvoorbeeld:\n${why.join("\n")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export type ProposalInput = {
+  soort:
+    | "leerkracht_niet_beschikbaar"
+    | "leerkracht_weer_beschikbaar"
+    | "leerkracht_liever_niet"
+    | "leerkracht_max_per_dag"
+    | "klas_max_per_dag"
+    | "les_blokuren"
+    | "les_max_per_dag"
+    | "les_verplaatsen"
+    | "les_vastzetten";
+  uitleg: string;
+  leerkracht?: string;
+  klas?: string;
+  vak?: string;
+  dag?: string;
+  lesuren?: number[];
+  gewicht?: number;
+  aantal?: number | null;
+  naar_dag?: string;
+  naar_lesuur?: number;
+};
+
+/** Legt een voorstel klaar. Geeft de tekst voor het model terug en, als het lukt, het voorstel zelf. */
+export function propose(ctx: AssistantContext, input: ProposalInput, id: string): { text: string; proposal?: Proposal } {
+  const { school } = ctx;
+  const base = { id, reason: input.uitleg.slice(0, 300) };
+  const done = (proposal: Proposal) => ({
+    text: `Voorstel klaargezet voor de roostermaker: "${describeProposal(school, proposal)}" Het is nog niet toegepast; de roostermaker beslist.`,
+    proposal,
+  });
+  const need = (what: string) => ({ text: `Voor dit voorstel ontbreekt: ${what}.` });
+
+  const slotsOf = (): Slot[] | ToolError => {
+    if (!input.dag) return fail("Geef de dag.");
+    const day = findDay(school, input.dag);
+    if (isError(day)) return day;
+    const periods = input.lesuren?.length ? input.lesuren : school.grid.periods.map((_, i) => i + 1);
+    const out: Slot[] = [];
+    for (const n of periods) {
+      const period = findPeriod(school, n);
+      if (isError(period)) return period;
+      if (!school.grid.closed.some((s) => s.day === day && s.period === period)) out.push({ day, period });
+    }
+    return out.length ? out : fail("Op die lesuren is er sowieso geen les.");
+  };
+
+  switch (input.soort) {
+    case "leerkracht_niet_beschikbaar":
+    case "leerkracht_weer_beschikbaar":
+    case "leerkracht_liever_niet": {
+      if (!input.leerkracht) return need("de leerkracht");
+      const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+      if (isError(t)) return { text: t.error };
+      const slots = slotsOf();
+      if (isError(slots)) return { text: slots.error };
+      if (input.soort === "leerkracht_liever_niet") {
+        return done({ ...base, kind: "wens", teacherId: t.id, slots, weight: Math.min(10, Math.max(1, Math.round(input.gewicht ?? 3))) });
+      }
+      return done({ ...base, kind: input.soort === "leerkracht_niet_beschikbaar" ? "niet_beschikbaar" : "weer_beschikbaar", teacherId: t.id, slots });
+    }
+    case "leerkracht_max_per_dag": {
+      if (!input.leerkracht) return need("de leerkracht");
+      const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+      if (isError(t)) return { text: t.error };
+      if (input.aantal === undefined) return need("het aantal (of null om het maximum weg te halen)");
+      if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.periods.length)) return { text: "Het maximum moet tussen 1 en het aantal lesuren per dag liggen." };
+      return done({ ...base, kind: "leerkracht_max_per_dag", teacherId: t.id, max: input.aantal });
+    }
+    case "klas_max_per_dag": {
+      if (!input.klas) return need("de klas");
+      const c = findByName(school.classes, input.klas, "klas");
+      if (isError(c)) return { text: c.error };
+      if (input.aantal === undefined) return need("het aantal (of null om het maximum weg te halen)");
+      if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.periods.length)) return { text: "Het maximum moet tussen 1 en het aantal lesuren per dag liggen." };
+      return done({ ...base, kind: "klas_max_per_dag", classId: c.id, max: input.aantal });
+    }
+    case "les_blokuren":
+    case "les_max_per_dag": {
+      if (!input.vak || !input.klas) return need("het vak en de klas");
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      if (isError(l)) return { text: l.error };
+      if (input.aantal === undefined) return need("het aantal");
+      if (input.soort === "les_blokuren") {
+        const count = input.aantal ?? 0;
+        if (count < 0 || count * 2 > l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur per week; daar passen hoogstens ${Math.floor(l.hours / 2)} blokuren in.` };
+        return done({ ...base, kind: "blokuren", lessonId: l.id, count });
+      }
+      if (input.aantal !== null && input.aantal < 1) return { text: "Het maximum per dag is minstens 1." };
+      return done({ ...base, kind: "les_max_per_dag", lessonId: l.id, max: input.aantal });
+    }
+    case "les_verplaatsen":
+    case "les_vastzetten": {
+      if (!input.vak || !input.klas || !input.dag || !input.lesuren?.length) return need("het vak, de klas, en de dag en het lesuur waar de les nu staat");
+      const found = findPlacement(ctx, { vak: input.vak, klas: input.klas, leerkracht: input.leerkracht, van_dag: input.dag, van_lesuur: input.lesuren[0] });
+      if (isError(found)) return { text: found.error };
+      if (input.soort === "les_vastzetten") return done({ ...base, kind: "zet_vast", placement: found.source });
+      if (!input.naar_dag || !input.naar_lesuur) return need("de dag en het lesuur waar de les naartoe moet");
+      const day = findDay(school, input.naar_dag);
+      if (isError(day)) return { text: day.error };
+      const period = findPeriod(school, input.naar_lesuur);
+      if (isError(period)) return { text: period.error };
+      const check = checkMove(school, ctx.placements!, found.source, { day, period }, pinnedKeys(ctx));
+      // Een verplaatsing die een harde regel breekt, wordt niet voorgesteld.
+      if (check.kind === "kan_niet") return { text: `Dit kan niet voorgesteld worden. ${verdict(check)}` };
+      const result = done({ ...base, kind: "verplaats", source: found.source, to: { day, period } });
+      return { ...result, text: `${result.text} Gevolg: ${verdict(check)}` };
+    }
+  }
+}

@@ -1,0 +1,108 @@
+// Voorstellen van de AI-assistent. De assistent wijzigt zelf niets: elk voorstel
+// staat klaar in het scherm tot de roostermaker het toepast of negeert.
+import { lessonLabel, slotName } from "../schedule-check";
+import type { SchoolData } from "../school-schema";
+import type { Placement, Slot } from "../types";
+
+export type Proposal = { id: string; reason: string } & (
+  | { kind: "niet_beschikbaar"; teacherId: string; slots: Slot[] }
+  | { kind: "weer_beschikbaar"; teacherId: string; slots: Slot[] }
+  | { kind: "wens"; teacherId: string; slots: Slot[]; weight: number }
+  | { kind: "leerkracht_max_per_dag"; teacherId: string; max: number | null }
+  | { kind: "klas_max_per_dag"; classId: string; max: number | null }
+  | { kind: "blokuren"; lessonId: string; count: number }
+  | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
+  | { kind: "verplaats"; source: Placement; to: Slot }
+  | { kind: "zet_vast"; placement: Placement }
+);
+
+export type ProposalKind = Proposal["kind"];
+
+/** Voorstellen die de schoolgegevens wijzigen (de andere wijzigen het rooster op het scherm). */
+export const isDataProposal = (p: Proposal) => p.kind !== "verplaats" && p.kind !== "zet_vast";
+
+const same = (a: Slot, b: Slot) => a.day === b.day && a.period === b.period;
+const max = (value: number | null) => (value === null ? "geen maximum meer" : `maximaal ${value} lesuren per dag`);
+
+function slotsText(school: SchoolData, slots: Slot[]): string {
+  const byDay = new Map<number, number[]>();
+  for (const s of slots) byDay.set(s.day, [...(byDay.get(s.day) ?? []), s.period + 1]);
+  return [...byDay]
+    .sort(([a], [b]) => a - b)
+    .map(([day, periods]) => {
+      const sorted = periods.sort((a, b) => a - b);
+      const name = (school.grid.days[day] ?? `dag ${day + 1}`).toLowerCase();
+      if (sorted.length === school.grid.periods.length) return `${name} de hele dag`;
+      return `${name} lesuur ${sorted.join(", ")}`;
+    })
+    .join("; ");
+}
+
+/** Het voorstel in één zin, zoals het op de kaart in het scherm staat. Door code gemaakt, niet door het model. */
+export function describeProposal(school: SchoolData, p: Proposal): string {
+  const teacher = (id: string) => school.teachers.find((t) => t.id === id)?.name ?? "een leerkracht";
+  const lesson = (id: string) => {
+    const l = school.lessons.find((x) => x.id === id);
+    return l ? lessonLabel(school, l) : "een les";
+  };
+  switch (p.kind) {
+    case "niet_beschikbaar":
+      return `${teacher(p.teacherId)} is niet beschikbaar op ${slotsText(school, p.slots)}.`;
+    case "weer_beschikbaar":
+      return `${teacher(p.teacherId)} is weer beschikbaar op ${slotsText(school, p.slots)}.`;
+    case "wens":
+      return `${teacher(p.teacherId)} heeft liever geen les op ${slotsText(school, p.slots)}.`;
+    case "leerkracht_max_per_dag":
+      return `${teacher(p.teacherId)}: ${max(p.max)}.`;
+    case "klas_max_per_dag":
+      return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${max(p.max)}.`;
+    case "blokuren":
+      return `${lesson(p.lessonId)}: ${p.count === 0 ? "geen blokuren meer" : p.count === 1 ? "1 blokuur" : `${p.count} blokuren`}.`;
+    case "les_max_per_dag":
+      return `${lesson(p.lessonId)}: ${p.max === null ? "geen maximum per dag meer" : `maximaal ${p.max} keer per dag`}.`;
+    case "verplaats":
+      return `${lesson(p.source.lesson_id)} verplaatsen van ${slotName(school.grid, p.source.day, p.source.period)} naar ${slotName(school.grid, p.to.day, p.to.period)}.`;
+    case "zet_vast":
+      return `${lesson(p.placement.lesson_id)} vastzetten op ${slotName(school.grid, p.placement.day, p.placement.period)}.`;
+  }
+}
+
+/** Past een voorstel toe op de schoolgegevens. Voorstellen over het rooster laten de gegevens ongemoeid. */
+export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
+  const teacher = (id: string, fn: (t: SchoolData["teachers"][number]) => SchoolData["teachers"][number]) => ({
+    ...data,
+    teachers: data.teachers.map((t) => (t.id === id ? fn(t) : t)),
+  });
+  const lesson = (id: string, patch: Partial<SchoolData["lessons"][number]>) => ({
+    ...data,
+    lessons: data.lessons.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+  });
+  switch (p.kind) {
+    case "niet_beschikbaar":
+      return teacher(p.teacherId, (t) => ({
+        ...t,
+        unavailable: [...t.unavailable, ...p.slots.filter((s) => !t.unavailable.some((u) => same(u, s)))],
+        // Een lesuur is niet tegelijk "kan niet" en "liever niet".
+        wishes: t.wishes.filter((w) => !p.slots.some((s) => same(w.slot, s))),
+      }));
+    case "weer_beschikbaar":
+      return teacher(p.teacherId, (t) => ({ ...t, unavailable: t.unavailable.filter((u) => !p.slots.some((s) => same(u, s))) }));
+    case "wens":
+      return teacher(p.teacherId, (t) => ({
+        ...t,
+        unavailable: t.unavailable.filter((u) => !p.slots.some((s) => same(u, s))),
+        wishes: [...t.wishes.filter((w) => !p.slots.some((s) => same(w.slot, s))), ...p.slots.map((slot) => ({ slot, weight: p.weight }))],
+      }));
+    case "leerkracht_max_per_dag":
+      return teacher(p.teacherId, (t) => ({ ...t, max_periods_per_day: p.max }));
+    case "klas_max_per_dag":
+      return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, max_periods_per_day: p.max } : c)) };
+    case "blokuren":
+      return lesson(p.lessonId, { double_periods: p.count });
+    case "les_max_per_dag":
+      return lesson(p.lessonId, { max_per_day: p.max });
+    case "verplaats":
+    case "zet_vast":
+      return data;
+  }
+}

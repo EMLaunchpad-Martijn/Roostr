@@ -8,8 +8,10 @@ import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
 import { downloadText, fileSlug, rosterCsv } from "@/lib/export";
 import { rosterIcs } from "@/lib/ical";
-import { checkAllMoves, findConflicts, qualityReport, slotName } from "@/lib/schedule-check";
+import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
+import { checkAllMoves, checkMove, findConflicts, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import type { Issue, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
+import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { MoveBar } from "./MoveBar";
 import { PrintSheets, type PrintScope } from "./PrintSheets";
@@ -37,6 +39,8 @@ export type SavedContext = {
   canGenerate: boolean;
   canEdit: boolean;
   canPublish: boolean;
+  // Is de AI-assistent ingeschakeld (staat er een sleutel voor Claude op de server)?
+  assistantEnabled: boolean;
   schedules: SavedSchedule[];
 };
 
@@ -94,6 +98,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [printScope, setPrintScope] = useState<PrintScope | null>(null);
   const printMenu = useRef<HTMLDetailsElement>(null);
   const [compareWith, setCompareWith] = useState<SavedSchedule | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   function clearSelection() {
     setSelected(null);
@@ -236,19 +241,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   );
   const hoverCheck = hoverSlot ? targets?.get(`${hoverSlot.day}-${hoverSlot.period}`) : undefined;
 
-  function moveTo(slot: Slot) {
-    const check = targets?.get(`${slot.day}-${slot.period}`);
-    if (!check || !selected || !placements) return;
-    setHoverSlot(slot);
-    if (!check.move) return; // kan niet: de uitleg blijft in de balk staan
-    const { move } = check;
+  /** Voert een nagekeken verplaatsing uit en onthoudt de weg terug. */
+  function applyMove(source: Placement, move: Move) {
+    if (!placements) return;
     setHistory((h) => [...h, { placements, pins, currentId }]);
     setPlacements(move.placements);
     // Een les die je zelf verplaatst, staat daarna vast op haar nieuwe plek.
     setPins((current) => {
       const next = new Map(current);
       for (const p of move.moved) {
-        next.delete(pinKey({ lesson_id: p.lesson_id, day: selected.day, period: selected.period }));
+        next.delete(pinKey({ lesson_id: p.lesson_id, day: source.day, period: source.period }));
         next.set(pinKey(p), toPin(p));
       }
       return next;
@@ -256,9 +258,47 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setCurrentId(null);
     setSolution(null);
     setChanges(null);
-    setSelected(move.moved.find((p) => p.lesson_id === selected.lesson_id) ?? null);
+    setSelected(move.moved.find((p) => p.lesson_id === source.lesson_id) ?? null);
     setMoving(false);
     setHoverSlot(null);
+  }
+
+  function moveTo(slot: Slot) {
+    const check = targets?.get(`${slot.day}-${slot.period}`);
+    if (!check || !selected || !placements) return;
+    setHoverSlot(slot);
+    if (!check.move) return; // kan niet: de uitleg blijft in de balk staan
+    applyMove(selected, check.move);
+  }
+
+  /** Past een voorstel van de assistent toe. Alleen hier verandert er iets; de assistent zelf wijzigt niets. */
+  function applyProposal(p: Proposal): ApplyResult {
+    if (isDataProposal(p)) {
+      if (!canEdit) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
+      update((data) => applyDataProposal(data, p));
+      return { ok: true, note: "Klik bovenaan op Wijzigingen bewaren en daarna op Opnieuw berekenen." };
+    }
+    const outdated = { ok: false as const, error: "Het rooster is intussen veranderd; dit voorstel past niet meer." };
+    if (!placements) return outdated;
+    const source = p.kind === "verplaats" ? p.source : p.kind === "zet_vast" ? p.placement : null;
+    const current = source && placements.find((x) => pinKey(x) === pinKey(source));
+    const lesson = current && school.lessons.find((l) => l.id === current.lesson_id);
+    if (!current || !lesson) return outdated;
+    // Toon het rooster van de klas waar het over gaat, zodat je ziet wat er verandert.
+    setTab("rooster");
+    setView("klas");
+    setEntityId(lesson.class_ids[0] ?? entityId);
+    if (p.kind === "zet_vast") {
+      setPins((pinned) => new Map(pinned).set(pinKey(current), toPin(current)));
+      setSelected(current);
+      setMoving(false);
+      return { ok: true, note: "De les staat vast en blijft op haar plaats als je opnieuw berekent." };
+    }
+    if (p.kind !== "verplaats") return outdated;
+    const check = checkMove(school, placements, current, p.to, pinnedKeys);
+    if (!check.move) return { ok: false, error: `Dit kan niet meer. ${check.reasons[0] ?? ""}`.trim() };
+    applyMove(current, check.move);
+    return { ok: true, note: "Verplaatst. Boven het rooster kan je dit ongedaan maken." };
   }
 
   function undoMove() {
@@ -417,7 +457,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
 
   return (
     <>
-    <div className="flex min-h-screen flex-col print:hidden">
+    <div className={`flex min-h-screen flex-col print:hidden ${assistantOpen ? "lg:pr-[25rem]" : ""}`}>
       {topBar ?? <DemoBar schoolName={school.name} />}
 
       <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
@@ -436,6 +476,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             </button>
           ))}
         </nav>
+        {saved && canGenerate && (
+          <button
+            type="button"
+            onClick={() => setAssistantOpen((o) => !o)}
+            aria-expanded={assistantOpen}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              assistantOpen ? "bg-ink text-paper" : "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist"
+            }`}
+          >
+            Vraag het de assistent
+          </button>
+        )}
         {dirty && (
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="text-ink-soft">Je hebt wijzigingen die nog niet bewaard zijn.</span>
@@ -478,7 +530,12 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       </div>
 
       {tab === "rooster" ? (
-        <div className="grid flex-1 grid-cols-1 gap-6 p-6 lg:grid-cols-[13rem_1fr] xl:grid-cols-[13rem_1fr_18rem]">
+        <div
+          className={`grid flex-1 grid-cols-1 gap-6 p-6 lg:grid-cols-[13rem_1fr] ${
+            // Met de assistent open is er minder breedte: de zijkolom schuift dan onder het rooster.
+            assistantOpen ? "min-[1800px]:grid-cols-[13rem_1fr_18rem]" : "xl:grid-cols-[13rem_1fr_18rem]"
+          }`}
+        >
           <aside className="flex flex-col gap-4">
             <div className="flex flex-col gap-1" role="tablist" aria-label="Rooster bekijken per">
               {(Object.keys(viewLabels) as ViewKind[]).map((v) => (
@@ -618,7 +675,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             </div>
           </section>
 
-          <div className="flex flex-col gap-5 lg:col-span-2 xl:col-span-1">
+          <div className={`flex flex-col gap-5 lg:col-span-2 ${assistantOpen ? "min-[1800px]:col-span-1" : "xl:col-span-1"}`}>
             {saved && (
               <VersionsPanel
                 schedules={saved.schedules}
@@ -672,6 +729,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         <DataView school={school} issues={checkIssues} />
       )}
       <PoweredBy />
+      {saved && canGenerate && (
+        <AssistantPanel
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          enabled={saved.assistantEnabled}
+          organizationId={saved.organizationId}
+          school={school}
+          placements={placements}
+          pins={[...pins.values()]}
+          onApply={applyProposal}
+        />
+      )}
     </div>
     {compareWith && placements && (
       <CompareDialog

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { user } from "@/db/schema";
 import { TopBar } from "@/components/TopBar";
 import { Workspace } from "@/components/Workspace";
+import { assistantEnabled } from "@/lib/assistant/run";
 import { can } from "@/lib/permissions";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -52,6 +53,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         canGenerate,
         canEdit: can(membership.role, "gegevens", "bewerken"),
         canPublish,
+        assistantEnabled: assistantEnabled(),
         schedules: visible.map((s) => ({
           id: s.id,
           name: s.name,

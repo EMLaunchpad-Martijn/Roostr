@@ -28,6 +28,8 @@ services:
       BETTER_AUTH_URL: http://localhost:3000
       # Alleen voor lokaal gebruik. Zet in productie een eigen geheim (openssl rand -base64 32).
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-lokaal-ontwikkelgeheim-niet-voor-productie}
+      # Optioneel: de AI-assistent. Zonder sleutel staat de assistent uit.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "3000:3000"
     depends_on:

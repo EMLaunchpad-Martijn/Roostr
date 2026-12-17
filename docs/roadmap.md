@@ -18,8 +18,11 @@ pull request.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel.
-6. **AI-assistent.** Zijpaneel met Claude: regels opstellen in gewone taal, botsende regels uitleggen en opties
-   voorstellen. De AI doet alleen voorstellen; de roostermaker bevestigt.
+6. **AI-assistent (deels klaar).** Klaar: zijpaneel met Claude dat vragen over het rooster en de gegevens
+   beantwoordt, uitlegt waarom een verplaatsing niet kan, en voorstellen klaarzet (beschikbaarheid, wensen, maxima,
+   blokuren, een les verplaatsen of vastzetten) die de roostermaker toepast of negeert. Nog te doen: testen met
+   het echte model en de opdracht bijsturen op echte vragen, botsende regels uitleggen als er geen rooster mogelijk
+   is, en meerdere oplossingen naast elkaar voorstellen.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken en agenda-export (iCal) per klas,
    leerkracht of lokaal. Nog te doen: goedkeuring door directie, en vakanties overslaan in de agenda.
 

@@ -39,6 +39,11 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   Excel (CSV), en het rooster van één klas, leerkracht of lokaal naar de agenda (iCal, wekelijks tot 30 juni).
 - **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde. Het rooster op
   het scherm vergelijk je met een bewaarde versie: welk is beter en welke lessen staan anders.
+- **AI-assistent** (Claude): een zijpaneel waarin de roostermaker in gewone taal vragen stelt ("Wanneer is
+  mevrouw Peeters vrij?", "Kan Muziek van 1A op een ander moment?") of zegt wat er moet veranderen ("Peeters kan
+  niet meer op vrijdagnamiddag"). De assistent zoekt het op in het rooster en legt een voorstel klaar; er verandert
+  pas iets als de roostermaker op Toepassen klikt. Staat uit zolang er geen sleutel voor de Claude API is ingesteld
+  (zie hieronder).
 - **Demoschool** op `/demo` (1ste graad, 4 klassen), zonder account te bekijken.
 
 ## Lokaal starten
@@ -70,11 +75,12 @@ Of alles samen met Docker: `docker compose up --build`.
 | Wat | Commando |
 | --- | --- |
 | Solver | `cd solver && pytest` |
-| Rechten per rol, import, export, agenda, vergelijken en het narekenen van een rooster | `cd web && npm test` |
+| Rechten per rol, import, export, agenda, vergelijken, het narekenen van een rooster en de hulpmiddelen van de AI-assistent | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
+| AI-assistent in de browser, tegen een nagebootste Claude API | `cd web && node e2e/assistent.mjs`; start de webapp daarvoor met `ANTHROPIC_BASE_URL=http://127.0.0.1:8790 ANTHROPIC_API_KEY=test` |
 
 De webapp rekent de score van een rooster zelf na (`web/src/lib/schedule-check.ts`), met dezelfde regels als de
 solver. Wijzig je een regel of gewicht in de solver, pas dan ook dat bestand aan en maak de vergelijkingsroosters
@@ -85,6 +91,22 @@ opnieuw met `cd solver && python scripts/parity_fixture.py`; `npm test` faalt zo
 Pas `web/src/db/schema.ts` aan, draai `npm run db:generate` (maakt een SQL-migratie in `web/drizzle/`) en daarna
 `npm run db:migrate`. `web/src/db/auth-schema.ts` wordt gemaakt door Better Auth
 (`npx @better-auth/cli generate`) en pas je niet met de hand aan.
+
+### AI-assistent inschakelen
+
+De assistent gebruikt de Claude API van Anthropic. Zet in `web/.env.local` (of in de omgeving van de server)
+`ANTHROPIC_API_KEY`; zonder sleutel toont het paneel dat de assistent nog niet ingeschakeld is en werkt al de rest
+gewoon. Het model kies je met `ROOSTR_AI_MODEL` (standaard `claude-opus-5-5`). De server moet `api.anthropic.com`
+kunnen bereiken.
+
+Hoe het werkt (`web/src/lib/assistant/`): de server stuurt de vraag, een korte stand van zaken van de school en
+een reeks hulpmiddelen naar Claude (rooster bekijken, lesopdrachten, kwaliteit, een verplaatsing nakijken, vrije
+plekken zoeken, gegevens controleren, een wijziging voorstellen). De hulpmiddelen zijn gewone functies die met
+dezelfde regels rekenen als de rest van de app; het model kan zelf niets wijzigen. Gesprekken worden niet bewaard,
+niet in de database en niet bij de API (geen message threads).
+
+De tests gebruiken een nagebootste API (`web/e2e/claude-stub.mjs`) die vooraf opgegeven antwoorden teruggeeft. Ze
+testen dus de koppeling, de hulpmiddelen en het scherm, niet de kwaliteit van de antwoorden van het echte model.
 
 ### Inloggen met Microsoft of Google
 
