@@ -15,7 +15,7 @@ import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } 
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
-import { ownWeights } from "@/lib/weights";
+import { ownWeights, type Weights } from "@/lib/weights";
 import { inWishPeriod, wishPeriodForPlanner, wishPeriodForTeacher, wishPeriodRefusal, wishPeriodState, type WishPeriod } from "@/lib/wish-period";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
@@ -30,6 +30,7 @@ import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
+import { VariantsDialog } from "./VariantsDialog";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 import { MyWishesDialog, WishRequestsDialog, type MyWishRequest, type OpenWishRequest } from "./Wishes";
 
@@ -112,6 +113,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [wishesOpen, setWishesOpen] = useState<"mijn" | "alle" | null>(null);
   // Een rij in de gegevens waar de roostermaker vanuit een botsende regel naartoe springt.
   const [dataFocus, setDataFocus] = useState<DataFocus | null>(null);
+  const [variantsOpen, setVariantsOpen] = useState(false);
   const [wishError, setWishError] = useState<string | null>(null);
   const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
@@ -263,6 +265,50 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     return body as Solution;
   }
 
+  /** Eén berekening voor een variant: dezelfde gegevens en vastgezette lessen, andere gewichten. */
+  function runVariant(weights: Weights, onProgress: (status: JobStatus) => void): JobHandle {
+    const request: Problem = { ...problem(), weights, previous: undefined };
+    if (saved) return startSolveJob({ organizationId: saved.organizationId, problem: request, onProgress });
+    // De demo wacht gewoon op het antwoord; stoppen breekt het verzoek af.
+    const controller = new AbortController();
+    const result = fetch("/api/solve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+      signal: controller.signal,
+    }).then(
+      async (res) => {
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body) throw new SolveError(body?.error ?? "Het rooster kon niet berekend worden.");
+        return body as Solution;
+      },
+      () => {
+        throw new SolveError("De berekening is afgebroken.");
+      },
+    );
+    return { result, stop: async () => controller.abort(), abandon: () => controller.abort() };
+  }
+
+  /** Zet een berekend rooster op het scherm als nieuw, nog niet bewaard rooster. */
+  function adopt(result: Solution, moved: number | null) {
+    setSolution(result);
+    if (result.placements.length === 0) return;
+    showLessons(result.placements);
+    setChanges(moved);
+    setCurrentId(null); // nieuw, nog niet bewaard
+    setHistory([]);
+    clearSelection();
+    // Vastgezette lessen krijgen hun (mogelijk nieuwe) lokaal mee.
+    setPins((current) => {
+      const next = new Map<string, Pin>();
+      for (const p of result.placements) {
+        const k = pinKey(p);
+        if (current.has(k)) next.set(k, toPin(p));
+      }
+      return next;
+    });
+  }
+
   async function generate() {
     setBusy(true);
     setError(null);
@@ -274,23 +320,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     timer.current = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
     try {
       const result = await solveNow(request);
-      setSolution(result);
-      if (result.placements.length > 0) {
-        showLessons(result.placements);
-        setChanges(request.previous ? (result.score?.changes ?? null) : null);
-        setCurrentId(null); // nieuw, nog niet bewaard
-        setHistory([]);
-        clearSelection();
-        // Vastgezette lessen krijgen hun (mogelijk nieuwe) lokaal mee.
-        setPins((current) => {
-          const next = new Map<string, Pin>();
-          for (const p of result.placements) {
-            const k = pinKey(p);
-            if (current.has(k)) next.set(k, toPin(p));
-          }
-          return next;
-        });
-      }
+      adopt(result, request.previous ? (result.score?.changes ?? null) : null);
     } catch (e) {
       setError(
         e instanceof SolveError ? e.message : "Het rooster kon niet berekend worden. Controleer of de rekendienst draait.",
@@ -744,6 +774,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 </button>
               </div>
             )}
+            {!busy && (
+              <button
+                type="button"
+                onClick={() => setVariantsOpen(true)}
+                title="Drie roosters met een andere nadruk laten berekenen en ze naast elkaar leggen."
+                className="rounded-lg bg-paper px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist"
+              >
+                Varianten vergelijken
+              </button>
+            )}
             <button
               type="button"
               onClick={generate}
@@ -796,6 +836,21 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             Bekijken
           </button>
         </div>
+      )}
+
+      {variantsOpen && (
+        <VariantsDialog
+          school={school}
+          seconds={saved ? thoroughness[depth].seconds : 20}
+          run={runVariant}
+          onUse={(result) => {
+            setVariantsOpen(false);
+            setError(null);
+            setTab("rooster");
+            adopt(result, null);
+          }}
+          onClose={() => setVariantsOpen(false)}
+        />
       )}
 
       {wishCall && (

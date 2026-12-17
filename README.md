@@ -82,6 +82,10 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
 - **Voorkeuren**: bij Gegevens kiest de school wat het zwaarst weegt: de strafpunten per regel, van 0 (telt niet
   mee) tot 100. De rekendienst rekent ermee, Kwaliteit telt er meteen mee, en de assistent kan een ander gewicht
   voorstellen als je zegt wat jullie belangrijk vinden.
+- **Varianten vergelijken**: naast "Rooster maken" laat je drie roosters met een andere nadruk berekenen
+  (evenwicht, klassen eerst, leerkrachten eerst). Een tabel legt ze naast elkaar, met strafpunten volgens je
+  eigen voorkeuren, de cijfers per regel en hoeveel lesuren anders staan. Je kiest er één; dat komt op het
+  scherm als nieuw rooster dat je als versie bewaart.
 - **Kwaliteit**: per leerkracht, klas en lokaal zie je lesuren, springuren, late starts, wensen en bezetting. Past
   een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
 - **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), het hele rooster naar
@@ -145,6 +149,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
 | Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, een heel blok verplaatsen bij zelf plannen, de uitleg als het niet kan, en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
 | Botsende regels in de browser: geen rooster mogelijk, de twee regels die niet samen kunnen met "Loslaten volstaat", doorklikken naar de leerkracht, de beschikbaarheid aanpassen en dan wel een rooster; de assistent krijgt de uitleg mee | `cd web && node e2e/botsing.mjs`, zelfde voorwaarden |
+| Varianten in de browser: drie roosters met een andere nadruk, de gewichten die elke berekening meekrijgt, de tabel met cijfers volgens de eigen voorkeuren, en een variant kiezen en bewaren | `cd web && node e2e/varianten.mjs`, zelfde voorwaarden |
 | Voorkeuren in de browser: de strafpunten per regel kiezen, Kwaliteit die er meteen mee telt, een nieuw rooster waarin de wens van de leerkracht voorgaat, en de keuze die bewaard blijft | `cd web && node e2e/voorkeuren.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
