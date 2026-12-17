@@ -10,7 +10,16 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .feasibility import heavy_spread_limit, in_week, open_slots, preferred_room, uses_campuses, week_count, weeks_of
+from .feasibility import (
+    heavy_spread_limit,
+    in_week,
+    loose_units,
+    open_slots,
+    preferred_room,
+    uses_campuses,
+    week_count,
+    weeks_of,
+)
 from .models import Lesson, Placement, Problem, Score
 
 
@@ -23,38 +32,46 @@ def _gaps_of_day(busy: list[bool]) -> tuple[int, int]:
     return sum(1 for p in range(first + 1, last) if not busy[p]), first
 
 
-def _block_days(problem: Problem, placed: list[Placement]) -> int:
-    """Dagen waarop de les als blokuur staat: twee lesuren na elkaar, zelfde lokaal, niet over de middag."""
+def _block_days(problem: Problem, lesson: Lesson, placed: list[Placement]) -> list[int]:
+    """Dagen waarop de les als blok staat: twee (of drie, vier) lesuren na elkaar, zelfde lokaal, niet over de middag."""
     by_day: dict[int, dict[int, str]] = defaultdict(dict)
     for p in placed:
         by_day[p.day][p.period] = p.room_id
     lunch = problem.grid.lunch_after
-    return sum(
-        1
-        for periods in by_day.values()
-        if any(period != lunch and periods.get(period + 1) == room for period, room in periods.items())
-    )
+    size = lesson.block_size
+    return [
+        day
+        for day, periods in by_day.items()
+        if any(
+            all(periods.get(period + i) == room for i in range(1, size)) and all(period + i != lunch for i in range(size - 1))
+            for period, room in periods.items()
+        )
+    ]
 
 
 def _spread(problem: Problem, lesson: Lesson, placed: list[Placement]) -> int:
-    """Keren te veel op één dag; een blokuur telt als één keer."""
-    if lesson.hours - lesson.double_periods > len(problem.grid.days):
+    """Keren te veel op één dag; een blok telt als één keer."""
+    if loose_units(lesson) > len(problem.grid.days):
         return 0
     per_day = Counter(p.day for p in placed)
     excess = sum(max(0, n - 1) for n in per_day.values())
-    return max(0, excess - min(lesson.double_periods, _block_days(problem, placed)))
+    counted = min(lesson.double_periods, len(_block_days(problem, lesson, placed)))
+    return max(0, excess - (lesson.block_size - 1) * counted)
 
 
 def _spread_heavy(problem: Problem, lesson: Lesson, placed: list[Placement]) -> int:
-    """Lesuren die het derde of een later uur van deze les op één dag zijn; een blokuur telt als één keer."""
-    if lesson.hours - lesson.double_periods > heavy_spread_limit(problem):
+    """Lesuren die het derde of een later uur van deze les op één dag zijn; een blok telt als één keer."""
+    if loose_units(lesson) > heavy_spread_limit(problem):
         return 0
     per_day = Counter(p.day for p in placed)
     heavy = sum(max(0, n - 2) for n in per_day.values())
-    # Een blokuur telt het liefst op een dag waar het een derde uur wegwerkt.
-    blocks = min(lesson.double_periods, _block_days(problem, placed))
-    full_block_days = _block_days(problem, [p for p in placed if per_day[p.day] >= 3])
-    return heavy - min(blocks, full_block_days)
+    # Een blok telt het liefst op de dag waar het de meeste derde uren wegwerkt.
+    size = lesson.block_size
+    saved = sorted(
+        (max(0, per_day[day] - 2) - max(0, per_day[day] - 1 - size) for day in _block_days(problem, lesson, placed)),
+        reverse=True,
+    )
+    return heavy - sum(saved[: lesson.double_periods])
 
 
 def score_of(problem: Problem, placements: list[Placement]) -> Score:

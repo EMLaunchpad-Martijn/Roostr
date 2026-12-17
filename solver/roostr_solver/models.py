@@ -135,9 +135,15 @@ class Lesson(BaseModel):
         default=0,
         ge=0,
         description=(
-            "Aantal blokuren: twee lesuren na elkaar op dezelfde dag in hetzelfde "
-            "lokaal. De overige uren staan los."
+            "Aantal blokken: lesuren na elkaar op dezelfde dag in hetzelfde lokaal "
+            "(een blokuur is een blok van twee). De overige uren staan los."
         ),
+    )
+    block_size: int = Field(
+        default=2,
+        ge=2,
+        le=4,
+        description="Hoeveel lesuren elk blok telt: 2 (blokuur), 3 of 4.",
     )
     cluster: str | None = Field(
         default=None,

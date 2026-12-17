@@ -158,7 +158,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
     betaZodTool({
       name: "wijziging_voorstellen",
       description:
-        "Legt één voorstel klaar dat de roostermaker met één klik kan toepassen of negeren. Er wordt niets gewijzigd tot de roostermaker dat doet. Soorten: leerkracht_niet_beschikbaar, leerkracht_weer_beschikbaar en leerkracht_liever_niet (met dag en eventueel lesuren; zonder lesuren geldt de hele dag), leerkracht_max_per_dag en klas_max_per_dag (met aantal; null haalt het maximum weg), leerkracht_max_dagen (met aantal dagen per week, voor deeltijdse leerkrachten; null haalt het weg), leerkracht_eigen_lokaal en klas_vast_lokaal (met lokaal; null haalt het weg; lessen staan daar dan liefst), les_blokuren en les_max_per_dag (met vak, klas en aantal), les_week (met vak, klas en week: A, B of null voor elke week; een les in week A of B staat maar om de twee weken), les_verplaatsen (vak, klas, dag en lesuren = waar de les nu staat, naar_dag en naar_lesuur) en les_vastzetten (vak, klas, dag en lesuren = waar de les nu staat). Het antwoord zegt of het voorstel klaarstaat of wat er ontbreekt.",
+        "Legt één voorstel klaar dat de roostermaker met één klik kan toepassen of negeren. Er wordt niets gewijzigd tot de roostermaker dat doet. Soorten: leerkracht_niet_beschikbaar, leerkracht_weer_beschikbaar en leerkracht_liever_niet (met dag en eventueel lesuren; zonder lesuren geldt de hele dag), leerkracht_max_per_dag en klas_max_per_dag (met aantal; null haalt het maximum weg), leerkracht_max_dagen (met aantal dagen per week, voor deeltijdse leerkrachten; null haalt het weg), leerkracht_eigen_lokaal en klas_vast_lokaal (met lokaal; null haalt het weg; lessen staan daar dan liefst), les_blokuren (met vak, klas en aantal blokken; lesuren_per_blok 2, 3 of 4, standaard een blokuur van 2) en les_max_per_dag (met vak, klas en aantal), les_week (met vak, klas en week: A, B of null voor elke week; een les in week A of B staat maar om de twee weken), les_verplaatsen (vak, klas, dag en lesuren = waar de les nu staat, naar_dag en naar_lesuur) en les_vastzetten (vak, klas, dag en lesuren = waar de les nu staat). Het antwoord zegt of het voorstel klaarstaat of wat er ontbreekt.",
       inputSchema: z.object({
         soort: z.enum([
           "leerkracht_niet_beschikbaar",
@@ -184,6 +184,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
         lesuren: z.array(z.number().int()).optional().describe("Nummers van de lesuren, te beginnen bij 1. Weglaten betekent de hele dag."),
         gewicht: z.number().int().optional().describe("Alleen bij leerkracht_liever_niet: hoe zwaar de wens weegt, 1 (licht) tot 10 (heel belangrijk). Standaard 3."),
         aantal: z.number().int().nullable().optional(),
+        lesuren_per_blok: z.number().int().optional().describe("Alleen bij les_blokuren: hoeveel lesuren elk blok telt, 2 (blokuur, standaard), 3 of 4."),
         week: z.enum(["A", "B"]).nullable().optional().describe("Alleen bij les_week: A of B, of null om de les weer elke week te geven."),
         naar_dag: dag.optional(),
         naar_lesuur: lesuur.optional(),

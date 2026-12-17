@@ -1,4 +1,5 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
+import { maxBlocks, parseBlocks } from "./blocks";
 import { holidaysOf, parseDate } from "./holidays";
 import { blankClass, blankRoom, blankTeacher, newId, sameSlot } from "./school-edit";
 import { parseWeek, type Week } from "./weeks";
@@ -16,7 +17,8 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "klas", label: "Klas", required: true, synonyms: ["klas", "klassen", "groep", "klasgroep", "lesgroep", "class"] },
     { key: "uren", label: "Uren per week", required: true, synonyms: ["uren", "uur", "lesuren", "u", "aantal uren", "uren per week", "lestijden", "hours"] },
     { key: "lokaal", label: "Soort lokaal", synonyms: ["lokaal", "soort lokaal", "lokaaltype", "type lokaal", "vaklokaal", "room"] },
-    { key: "blokuren", label: "Blokuren", synonyms: ["blokuren", "blokuur", "blok", "dubbele uren", "dubbel uur"] },
+    { key: "blokuren", label: "Blokuren", synonyms: ["blokuren", "blokuur", "blok", "blokken", "dubbele uren", "dubbel uur"] },
+    { key: "bloklengte", label: "Lesuren per blok", synonyms: ["bloklengte", "lesuren per blok", "uren per blok", "lengte blok", "blokgrootte"] },
     { key: "max", label: "Max. per dag", synonyms: ["max", "max per dag", "maximum per dag"] },
     { key: "cluster", label: "Cluster", synonyms: ["cluster", "clustergroep", "keuzegroep"] },
     { key: "vastlokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "vaste lokalen", "lokalen", "in lokaal", "lokaalnaam"] },
@@ -343,6 +345,15 @@ export function applyImport(
       if (namedRoom && fixed.length === 0) fixed.push(namedRoom);
       const roomType = namedRoom ? namedRoom.type : typeCell || fixed.length === 0 ? normalizeRoomType(typeCell) : fixed[0].type;
 
+      // Blokken: "2" is twee blokuren, "1x3" één blok van drie lesuren; of de lengte in een eigen kolom.
+      const blocks = parseBlocks(get(row, "blokuren"));
+      if (!blocks) warn(`blokken "${get(row, "blokuren")}" niet begrepen (bv. 2 of 1x3), dus zonder blokken ingelezen`);
+      const lengthCell = get(row, "bloklengte");
+      const length = lengthCell ? toInt(lengthCell) : null;
+      if (lengthCell && (length === null || length < 2 || length > 4)) warn(`een blok telt 2, 3 of 4 lesuren, niet "${lengthCell}"`);
+      const blockLength = length !== null && length >= 2 && length <= 4 ? length : (blocks?.size ?? 2);
+      const blockCount = Math.min(blocks?.count ?? 0, maxBlocks(hours, blockLength), 20);
+
       next.lessons.push({
         id: newId("les"),
         subject,
@@ -353,7 +364,8 @@ export function applyImport(
         ...(fixed.length > 0 ? { room_ids: [...new Set(fixed.map((r) => r.id))] } : {}),
         ...(upTo(get(row, "leerlingen"), 2000) !== null ? { size: upTo(get(row, "leerlingen"), 2000) } : {}),
         max_per_day: upTo(get(row, "max"), 16),
-        double_periods: Math.min(toInt(get(row, "blokuren")) ?? 0, Math.floor(hours / 2), 20),
+        double_periods: blockCount,
+        ...(blockCount > 0 && blockLength !== 2 ? { block_size: blockLength } : {}),
         cluster: get(row, "cluster").slice(0, 40) || null,
         ...(week ? { week } : {}),
       });

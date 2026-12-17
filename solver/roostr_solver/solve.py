@@ -24,11 +24,13 @@ from ortools.sat.python import cp_model
 
 from .feasibility import (
     block_starts,
+    block_word,
     can_switch_campus_after,
     check_feasibility,
     heavy_spread_limit,
     in_week,
     lesson_campus,
+    loose_units,
     open_slots,
     preferred_room,
     suitable_rooms,
@@ -164,7 +166,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
     n_days, n_periods = len(grid.days), len(grid.periods)
     slots = sorted(open_slots(problem))
     teachers = {t.id: t for t in problem.teachers}
-    starts = sorted(block_starts(problem))
+    starts_by_size = {size: sorted(block_starts(problem, size)) for size in {lesson.block_size for lesson in problem.lessons}}
     # Eén gewone week, of een A- en een B-week zodra een les maar om de twee weken valt.
     weeks = weeks_of(problem)
     week_of = {lesson.id: lesson.week for lesson in problem.lessons}
@@ -230,18 +232,19 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 day_slots = [s for s in slots if s[0] == d]
                 add(sum(x[(lesson.id, s)] for s in day_slots) <= lesson.max_per_day, lit)
 
-        # Blokuren: twee lesuren na elkaar, zelfde dag, zelfde lokaal, niet over de middag.
+        # Blokken: twee (blokuur), drie of vier lesuren na elkaar, zelfde dag, zelfde lokaal, niet over de middag.
         if lesson.double_periods:
             n = lesson.double_periods
-            lit = switch(Issue(code="regel_blokuur", message=f"{_label(problem, lesson)}: {n} {'blokuur' if n == 1 else 'blokuren'}", refs=[lesson.id]))
+            lit = switch(Issue(code="regel_blokuur", message=f"{_label(problem, lesson)}: {n} {block_word(lesson)}", refs=[lesson.id]))
             block_vars: dict[SlotKey, cp_model.IntVar] = {}
-            for s in starts:
-                nxt = (s[0], s[1] + 1)
+            for s in starts_by_size[lesson.block_size]:
+                run = [(s[0], s[1] + i) for i in range(lesson.block_size)]
                 b = model.NewBoolVar(f"b_{lesson.id}_{s[0]}_{s[1]}")
-                model.AddImplication(b, x[(lesson.id, s)])
-                model.AddImplication(b, x[(lesson.id, nxt)])
-                for r in rooms if rooms_too else ():
-                    model.Add(y[(lesson.id, s, r)] == y[(lesson.id, nxt, r)]).OnlyEnforceIf(b)
+                for part in run:
+                    model.AddImplication(b, x[(lesson.id, part)])
+                for part in run[1:] if rooms_too else ():
+                    for r in rooms:
+                        model.Add(y[(lesson.id, s, r)] == y[(lesson.id, part, r)]).OnlyEnforceIf(b)
                 block_vars[s] = b
                 built.blocks[(lesson.id, s)] = b
             if block_vars:
@@ -459,11 +462,12 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
     # Een blokuur telt als één keer: op een blokuurdag zijn twee uren dus in orde.
     # Drie keer of meer op één dag weegt extra zwaar (als twee per dag kan volstaan).
     for lesson in problem.lessons:
-        units = lesson.hours - lesson.double_periods
+        units = loose_units(lesson)
         for d in range(n_days):
             day_slots = [s for s in slots if s[0] == d]
             on_day = sum(x[(lesson.id, s)] for s in day_slots)
-            block = block_on_day.get((lesson.id, d), 0)
+            # Een blok telt als één keer: het neemt al zijn lesuren op één na voor zijn rekening.
+            block = (lesson.block_size - 1) * block_on_day.get((lesson.id, d), 0)
             if units <= n_days and len(day_slots) >= 2:
                 excess = model.NewIntVar(0, len(day_slots), f"sp_{lesson.id}_{d}")
                 model.Add(excess >= on_day - 1 - block)
@@ -597,9 +601,10 @@ def _assign_rooms(
     for entries in by_room_slot.values():
         _one_per_week(model, entries, weeks_of(problem))
     for lid, s in blocks:
-        nxt = (s[0], s[1] + 1)
-        for r in suitable[lid]:
-            model.Add(y[(lid, s, r)] == y[(lid, nxt, r)])
+        for i in range(1, lessons[lid].block_size):
+            nxt = (s[0], s[1] + i)
+            for r in suitable[lid]:
+                model.Add(y[(lid, s, r)] == y[(lid, nxt, r)])
     for pin in problem.pins:
         key = (pin.lesson_id, pin.slot.key(), pin.room_id)
         if pin.room_id and key in y:

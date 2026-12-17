@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { blockLabel, blockSize, maxBlocks } from "../blocks";
 import { campusesOf, usesCampuses } from "../campuses";
 import { describePeriod, holidaysOf } from "../holidays";
 import { busiestWeekHours, usesWeeks } from "../weeks";
@@ -216,7 +217,7 @@ export function listLessons(ctx: AssistantContext, input: { klas?: string; leerk
   const lines = shown.map((l) => {
     const teachers = l.teacher_ids.map((id) => school.teachers.find((t) => t.id === id)?.name ?? id).join("+");
     const rules = [
-      l.double_periods ? `${l.double_periods} blokuur` : null,
+      l.double_periods ? blockLabel(l.double_periods, blockSize(l)) : null,
       l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
       l.cluster ? `cluster ${l.cluster}` : null,
       l.week ? `alleen in week ${l.week} (om de twee weken)` : null,
@@ -321,6 +322,7 @@ export type ProposalInput = {
   lesuren?: number[];
   gewicht?: number;
   aantal?: number | null;
+  lesuren_per_blok?: number;
   week?: "A" | "B" | null;
   naar_dag?: string;
   naar_lesuur?: number;
@@ -412,8 +414,12 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.aantal === undefined) return need("het aantal");
       if (input.soort === "les_blokuren") {
         const count = input.aantal ?? 0;
-        if (count < 0 || count * 2 > l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur per week; daar passen hoogstens ${Math.floor(l.hours / 2)} blokuren in.` };
-        return done({ ...base, kind: "blokuren", lessonId: l.id, count });
+        const size = input.lesuren_per_blok ?? blockSize(l);
+        if (size < 2 || size > 4) return { text: "Een blok telt 2, 3 of 4 lesuren." };
+        if (count < 0 || count * size > l.hours) {
+          return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur per week; daar passen hoogstens ${blockLabel(maxBlocks(l.hours, size), size)} in.` };
+        }
+        return done({ ...base, kind: "blokuren", lessonId: l.id, count, size });
       }
       if (input.aantal !== null && input.aantal < 1) return { text: "Het maximum per dag is minstens 1." };
       return done({ ...base, kind: "les_max_per_dag", lessonId: l.id, max: input.aantal });

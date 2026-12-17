@@ -22,6 +22,7 @@ import {
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
+import { blockSize, blockSizes, maxBlocks } from "@/lib/blocks";
 import { campusesOf, usesCampuses } from "@/lib/campuses";
 import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, schoolYearStart } from "@/lib/holidays";
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
@@ -264,7 +265,9 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
                 <Th className="w-20 text-right">Uren</Th>
                 <Th className="w-28">Week</Th>
                 <Th>Lokaal</Th>
-                <Th className="w-24 text-right">Blokuren</Th>
+                <Th className="w-36">
+                  <span title="Lesuren na elkaar op dezelfde dag en in hetzelfde lokaal. Een blokuur is een blok van 2 lesuren.">Blokken</span>
+                </Th>
                 <Th className="w-24 text-right">Max. per dag</Th>
                 <Th className="w-32">Cluster</Th>
                 <Th className="w-8" />
@@ -278,7 +281,7 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
           </table>
           <p className="mt-3 text-xs text-ink-soft">
             {shown.length} lesopdrachten, samen {hours} lesuren{abWeeks ? "" : " per week"}. Lessen met dezelfde cluster staan altijd
-            tegelijk (bv. keuzevakken). Een blokuur is twee lesuren na elkaar in hetzelfde lokaal.
+            tegelijk (bv. keuzevakken). Een blok is twee, drie of vier lesuren na elkaar in hetzelfde lokaal, nooit over de middag.
           </p>
           <p className="mt-1 text-xs text-ink-soft" data-week-hint>
             {abWeeks
@@ -361,8 +364,8 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
           value={lesson.hours}
           onChange={(e) => {
             const hours = Math.max(1, toNumber(e.target.value, 1));
-            // Minder uren: er passen dan ook minder blokuren in.
-            patch({ hours, double_periods: Math.min(lesson.double_periods ?? 0, Math.floor(hours / 2)) });
+            // Minder uren: er passen dan ook minder blokken in.
+            patch({ hours, double_periods: Math.min(lesson.double_periods ?? 0, maxBlocks(hours, blockSize(lesson))) });
           }}
           className={num}
         />
@@ -389,16 +392,39 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
         </select>
       </td>
       <td>
-        <input
-          aria-label="Aantal blokuren"
-          type="number"
-          min={0}
-          max={Math.floor(lesson.hours / 2)}
-          value={lesson.double_periods || ""}
-          onChange={(e) => patch({ double_periods: Math.min(Math.floor(lesson.hours / 2), toNumber(e.target.value, 0)) })}
-          placeholder="geen"
-          className={num}
-        />
+        <div className="flex items-center gap-1">
+          <input
+            aria-label="Aantal blokken"
+            type="number"
+            min={0}
+            max={maxBlocks(lesson.hours, blockSize(lesson))}
+            value={lesson.double_periods || ""}
+            onChange={(e) => patch({ double_periods: Math.min(maxBlocks(lesson.hours, blockSize(lesson)), toNumber(e.target.value, 0)) })}
+            placeholder="geen"
+            className={`${num} w-14`}
+          />
+          {(lesson.double_periods ?? 0) > 0 && (
+            <select
+              aria-label="Lesuren per blok"
+              title="Hoeveel lesuren na elkaar elk blok telt"
+              value={blockSize(lesson)}
+              onChange={(e) => {
+                const size = Number(e.target.value);
+                // Langere blokken: er passen er dan minder in de uren van de les.
+                patch({ block_size: size === 2 ? undefined : size, double_periods: Math.min(lesson.double_periods ?? 0, maxBlocks(lesson.hours, size)) });
+              }}
+              className={`${cell} w-auto`}
+            >
+              {blockSizes
+                .filter((size) => size <= lesson.hours)
+                .map((size) => (
+                  <option key={size} value={size}>
+                    × {size} u
+                  </option>
+                ))}
+            </select>
+          )}
+        </div>
       </td>
       <td>
         <input

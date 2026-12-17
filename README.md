@@ -12,8 +12,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
 
 - **Roostergenerator** (`solver/`): plaatst alle lesopdrachten in tijdslots en lokalen met Google OR-Tools (CP-SAT).
   - Harde regels: niemand staat op twee plaatsen tegelijk, beschikbaarheid van leerkrachten, passend lokaal
-    (soort en grootte), alle uren geplaatst, max. uren per dag (per les, leerkracht en klas), blokuren (twee
-    lesuren na elkaar in hetzelfde lokaal, nooit over de middag), keuzevakken in clusters tegelijk, vastgezette
+    (soort en grootte), alle uren geplaatst, max. uren per dag (per les, leerkracht en klas), blokuren en blokken
+    van drie of vier lesuren (na elkaar in hetzelfde lokaal, nooit over de middag), keuzevakken in clusters tegelijk, vastgezette
     lessen, en een maximum aantal dagen per week voor deeltijdse leerkrachten.
   - Zachte regels met strafpunten: geen springuren voor klassen, klassen beginnen het 1ste uur, weinig springuren
     voor leerkrachten, een vak liefst niet twee keer op een dag (en zeker geen drie keer), wensen van
@@ -130,6 +130,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen, afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
+| Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, de uitleg bij zelf plannen en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |

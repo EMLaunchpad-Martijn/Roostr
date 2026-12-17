@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { blockLabel, blockSize } from "./blocks";
 import type { School } from "./types";
 
 export type SchoolData = Omit<School, "name">;
@@ -81,6 +82,7 @@ export const schoolDataSchema = z.object({
         size: z.number().int().min(0).max(2000).nullish(),
         max_per_day: z.number().int().min(1).max(16).nullish(),
         double_periods: z.number().int().min(0).max(20).optional(),
+        block_size: z.number().int().min(2).max(4).optional(),
         cluster: z.string().trim().max(40).nullish(),
         week: z.enum(["A", "B"]).nullish(),
       }),
@@ -143,8 +145,9 @@ export function parseSchoolData(input: unknown): ParseResult {
     }
   }
   for (const lesson of data.lessons) {
-    if ((lesson.double_periods ?? 0) * 2 > lesson.hours) {
-      return { ok: false, error: `${lesson.subject} heeft ${lesson.hours} uur per week; daar passen geen ${lesson.double_periods} blokuren in.` };
+    const blocks = lesson.double_periods ?? 0;
+    if (blocks * blockSize(lesson) > lesson.hours) {
+      return { ok: false, error: `${lesson.subject} heeft ${lesson.hours} uur per week; daar passen geen ${blockLabel(blocks, blockSize(lesson))} in.` };
     }
   }
   const nDays = data.grid.days.length;

@@ -22,7 +22,7 @@ const examples: Record<ImportKind, string> = {
 };
 
 const hints: Record<ImportKind, string> = {
-  lesopdrachten: "Leerkrachten en klassen die nog niet bestaan, maakt Roostr zelf aan. Meerdere klassen of leerkrachten in één cel scheid je met een plusteken.",
+  lesopdrachten: "Leerkrachten en klassen die nog niet bestaan, maakt Roostr zelf aan. Meerdere klassen of leerkrachten in één cel scheid je met een plusteken. Een blok van drie of vier lesuren schrijf je bij Blokuren als 1x3 of 2x4.",
   leerkrachten: "",
   klassen: "Heeft de school meer dan één campus? Zet dan een kolom Campus erbij.",
   lokalen: "Heeft de school meer dan één campus? Zet dan een kolom Campus erbij.",

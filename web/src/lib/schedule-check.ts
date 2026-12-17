@@ -1,6 +1,7 @@
 // Een rooster narekenen in de browser: harde regels (conflicten), de kwaliteitsscore
 // en het verplaatsen van een les. De regels en de score volgen de solver
 // (solver/roostr_solver/solve.py); de test schedule-check.test.ts bewaakt dat.
+import { blockLabel, blockSize, blockWord, looseUnits, sizeWord } from "./blocks";
 import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
@@ -59,17 +60,19 @@ export function preferredRoom(school: SchoolData, lesson: Lesson): { roomId: str
 }
 
 /** Dagen waarop de les als blokuur staat: twee lesuren na elkaar, zelfde lokaal, niet over de middag. */
-function blockDays(grid: TimeGrid, placed: Placement[]): number {
+function blockDays(grid: TimeGrid, placed: Placement[], size: number): number[] {
   const byDay = new Map<number, Map<number, string>>();
   for (const p of placed) {
     if (!byDay.has(p.day)) byDay.set(p.day, new Map());
     byDay.get(p.day)!.set(p.period, p.room_id);
   }
-  let days = 0;
-  for (const periods of byDay.values()) {
+  const days: number[] = [];
+  for (const [day, periods] of byDay) {
     for (const [period, room] of periods) {
-      if (period !== grid.lunch_after && periods.get(period + 1) === room) {
-        days++;
+      let run = true;
+      for (let i = 1; i < size && run; i++) run = periods.get(period + i) === room && period + i - 1 !== grid.lunch_after;
+      if (run) {
+        days.push(day);
         break;
       }
     }
@@ -122,12 +125,13 @@ function busyGrid(school: SchoolData, index: Index, kind: "teacher" | "class", i
 /** Strafpunten voor spreiding van één les: meer dan één keer per dag, een blokuur telt als één keer. */
 function spreadOf(school: SchoolData, lesson: Lesson, placed: Placement[]): number {
   const blocks = lesson.double_periods ?? 0;
-  if (lesson.hours - blocks > school.grid.days.length) return 0;
+  const size = blockSize(lesson);
+  if (looseUnits(lesson) > school.grid.days.length) return 0;
   const perDay = new Map<number, number>();
   for (const p of placed) perDay.set(p.day, (perDay.get(p.day) ?? 0) + 1);
   let excess = 0;
   for (const n of perDay.values()) excess += Math.max(0, n - 1);
-  return Math.max(0, excess - Math.min(blocks, blockDays(school.grid, placed)));
+  return Math.max(0, excess - (size - 1) * Math.min(blocks, blockDays(school.grid, placed, size).length));
 }
 
 /**
@@ -136,15 +140,18 @@ function spreadOf(school: SchoolData, lesson: Lesson, placed: Placement[]): numb
  */
 function spreadHeavyOf(school: SchoolData, lesson: Lesson, placed: Placement[]): number {
   const blocks = lesson.double_periods ?? 0;
-  if (lesson.hours - blocks > 2 * school.grid.days.length) return 0;
+  const size = blockSize(lesson);
+  if (looseUnits(lesson) > 2 * school.grid.days.length) return 0;
   const perDay = new Map<number, number>();
   for (const p of placed) perDay.set(p.day, (perDay.get(p.day) ?? 0) + 1);
   let heavy = 0;
   for (const n of perDay.values()) heavy += Math.max(0, n - 2);
-  if (heavy === 0) return 0;
-  const counted = Math.min(blocks, blockDays(school.grid, placed));
-  const onFullDays = blockDays(school.grid, placed.filter((p) => perDay.get(p.day)! >= 3));
-  return heavy - Math.min(counted, onFullDays);
+  if (heavy === 0 || blocks === 0) return heavy;
+  // Een blok telt het liefst op de dag waar het de meeste derde uren wegwerkt.
+  const saved = blockDays(school.grid, placed, size)
+    .map((day) => Math.max(0, perDay.get(day)! - 2) - Math.max(0, perDay.get(day)! - 1 - size))
+    .sort((a, b) => b - a);
+  return heavy - saved.slice(0, blocks).reduce((a, b) => a + b, 0);
 }
 
 // ── Kwaliteit ───────────────────────────────────────────────────────────────
@@ -438,10 +445,11 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       }
     }
     const blocks = lesson.double_periods ?? 0;
-    if (blocks > 0 && placed.length === lesson.hours && blockDays(grid, placed) < blocks) {
+    const size = blockSize(lesson);
+    if (blocks > 0 && placed.length === lesson.hours && blockDays(grid, placed, size).length < blocks) {
       add(
         "blokuur",
-        `${label(lesson)} heeft ${blocks === 1 ? "een blokuur" : `${blocks} blokuren`} nodig: twee lesuren na elkaar in hetzelfde lokaal, niet over de middag.`,
+        `${label(lesson)} heeft ${blocks === 1 ? `een ${blockWord(1, size)}` : blockLabel(blocks, size)} nodig: ${sizeWord(size)} lesuren na elkaar in hetzelfde lokaal, niet over de middag.`,
       );
     }
   }

@@ -230,16 +230,20 @@ def test_demo_school_has_no_gaps_or_late_starts():
 
 
 def blocks_of(problem: Problem, solution: Solution, lesson_id: str) -> int:
-    """Telt de dagen waarop de les twee lesuren na elkaar in hetzelfde lokaal staat."""
+    """Telt de dagen waarop de les als blok staat: twee (of drie, vier) lesuren na elkaar in hetzelfde lokaal."""
     by_day = defaultdict(dict)
     for p in solution.placements:
         if p.lesson_id == lesson_id:
             by_day[p.day][p.period] = p.room_id
     lunch = problem.grid.lunch_after
+    size = next(lesson.block_size for lesson in problem.lessons if lesson.id == lesson_id)
     return sum(
         1
         for periods in by_day.values()
-        if any(p + 1 in periods and periods[p] == periods[p + 1] and p != lunch for p in periods)
+        if any(
+            all(periods.get(p + i) == periods[p] for i in range(1, size)) and all(p + i != lunch for i in range(size - 1))
+            for p in periods
+        )
     )
 
 
@@ -999,3 +1003,109 @@ def test_third_hour_does_not_count_when_two_a_day_cannot_work():
     s = solve(p)
     assert_valid(p, s)
     assert (s.score.spread, s.score.spread_heavy, s.score.penalty) == (0, 0, 0)
+
+
+def block_school(**overrides) -> Problem:
+    """Drie dagen van acht lesuren met de middag na het 4de; één klas, een werkplaats en een klaslokaal."""
+    data = {
+        "grid": {"days": ["Ma", "Di", "Wo"], "periods": [str(n) for n in range(1, 9)], "lunch_after": 3, "breaks_after": [1, 5]},
+        "teachers": [{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert"}],
+        "classes": [{"id": "3a", "name": "3A", "size": 16}],
+        "rooms": [
+            {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+            {"id": "w1", "name": "Werkplaats 1", "type": "techniek", "capacity": 20},
+            {"id": "w2", "name": "Werkplaats 2", "type": "techniek", "capacity": 20},
+        ],
+        "lessons": [
+            {"id": "prak", "subject": "Praktijk", "teacher_ids": ["an"], "class_ids": ["3a"], "hours": 8, "room_type": "techniek", "double_periods": 2, "block_size": 4},
+            {"id": "tech", "subject": "Technologie", "teacher_ids": ["bert"], "class_ids": ["3a"], "hours": 3, "double_periods": 1, "block_size": 3},
+            {"id": "ned", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["3a"], "hours": 3},
+        ],
+        "time_limit_s": 10,
+    }
+    data.update(overrides)
+    return Problem.model_validate(data)
+
+
+def runs_of(solution: Solution, lesson_id: str) -> dict[int, list[int]]:
+    days: dict[int, list[int]] = defaultdict(list)
+    for p in solution.placements:
+        if p.lesson_id == lesson_id:
+            days[p.day].append(p.period)
+    return {day: sorted(periods) for day, periods in days.items()}
+
+
+def test_blocks_of_three_and_four_periods():
+    p = block_school()
+    s = solve(p)
+    assert_valid(p, s)
+    # Praktijk: twee halve dagen van vier lesuren, elk in één werkplaats, nooit over de middag.
+    assert sorted(runs_of(s, "prak").values()) in ([[0, 1, 2, 3], [0, 1, 2, 3]], [[0, 1, 2, 3], [4, 5, 6, 7]], [[4, 5, 6, 7], [4, 5, 6, 7]])
+    assert blocks_of(p, s, "prak") == 2
+    # Technologie: drie lesuren na elkaar op één dag, niet over de middag.
+    (periods,) = runs_of(s, "tech").values()
+    assert periods in ([0, 1, 2], [1, 2, 3], [4, 5, 6], [5, 6, 7])
+    assert blocks_of(p, s, "tech") == 1
+    # Een blok telt als één keer: geen strafpunten voor spreiding.
+    assert (s.score.spread, s.score.spread_heavy) == (0, 0)
+
+
+def test_block_of_three_in_stages(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+    direct = solve(block_school())
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    p = block_school()
+    staged = solve(p)
+    assert_valid(p, staged)
+    assert blocks_of(p, staged, "prak") == 2 and blocks_of(p, staged, "tech") == 1
+    assert staged.score.penalty == direct.score.penalty
+
+
+def test_block_of_three_that_cannot_fit_is_explained():
+    # De middag na het 2de lesuur van vier: nergens drie lesuren na elkaar.
+    p = block_school(grid={"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1})
+    p.lessons = [lesson for lesson in p.lessons if lesson.id == "tech"]
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokuur_past_niet"
+    assert "1 blok van 3 lesuren" in s.issues[0].message and "drie lesuren na elkaar" in s.issues[0].message
+
+
+def test_too_many_blocks_of_three_and_a_strict_maximum_are_explained():
+    p = block_school()
+    p.lessons = [lesson for lesson in p.lessons if lesson.id == "tech"]
+    p.lessons[0].double_periods = 2
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokuren_te_veel"
+    assert "2 blokken van 3 lesuren" in s.issues[0].message
+
+    p.lessons[0].double_periods = 1
+    p.lessons[0].max_per_day = 2
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokuur_max_per_dag"
+    assert "Zet het maximum per dag op 3" in s.issues[0].message
+
+
+def test_block_of_three_counts_once_in_the_score():
+    from roostr_solver.scoring import score_of
+
+    p = block_school()
+    p.lessons = [lesson for lesson in p.lessons if lesson.id == "tech"]
+    p.lessons[0].hours = 4
+
+    def place(day: int, period: int, room: str = "k1") -> Placement:
+        return Placement(lesson_id="tech", day=day, period=period, room_id=room)
+
+    # Blok van drie en het losse uur op een andere dag: niets te veel.
+    score = score_of(p, [place(0, 0), place(0, 1), place(0, 2), place(1, 0)])
+    assert (score.spread, score.spread_heavy) == (0, 0)
+    # Het losse uur op dezelfde dag als het blok: twee keer op een dag, geen derde keer.
+    score = score_of(p, [place(0, 0), place(0, 1), place(0, 2), place(0, 4)])
+    assert (score.spread, score.spread_heavy) == (1, 0)
+    # Drie uren na elkaar maar over de middag, of in twee lokalen: dat is geen blok.
+    score = score_of(p, [place(0, 2), place(0, 3), place(0, 4), place(1, 0)])
+    assert (score.spread, score.spread_heavy) == (2, 1)
+    score = score_of(p, [place(0, 0), place(0, 1), place(0, 2, "w1"), place(1, 0)])
+    assert (score.spread, score.spread_heavy) == (2, 1)

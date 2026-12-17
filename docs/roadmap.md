@@ -20,8 +20,9 @@ pull request.
    week B; een A-les en een B-les delen een lesuur; vakantieweken tellen mee of niet, naar keuze van de school),
    en campussen (een lokaal ligt op een campus, een klas heeft er een; niemand wisselt van campus tussen twee
    lesuren na elkaar, en verplaatsingen van leerkrachten kosten strafpunten).
-   Een vak dat drie keer op één dag staat, weegt zwaarder dan twee keer.
-   Nog te doen: blokken van drie lesuren, de school zelf laten kiezen wat zwaarst weegt, en de solver meten op de echte gegevens van de testschool.
+   Een vak dat drie keer op één dag staat, weegt zwaarder dan twee keer. Blokken van drie en vier lesuren
+   (bv. een halve dag praktijk), in te vullen als "2x4" of met een keuzelijst.
+   Nog te doen: de school zelf laten kiezen wat zwaarst weegt, en de solver meten op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).

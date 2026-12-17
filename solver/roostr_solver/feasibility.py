@@ -46,12 +46,29 @@ def open_slots(problem: Problem) -> set[tuple[int, int]]:
     }
 
 
-def block_starts(problem: Problem) -> set[tuple[int, int]]:
-    """Slots waar een blokuur kan beginnen: dit lesuur en het volgende zijn open,
+def block_starts(problem: Problem, size: int = 2) -> set[tuple[int, int]]:
+    """Slots waar een blok van `size` lesuren kan beginnen: al die lesuren zijn open,
     en de middagpauze valt er niet tussen."""
     slots = open_slots(problem)
     lunch = problem.grid.lunch_after
-    return {(d, p) for (d, p) in slots if (d, p + 1) in slots and p != lunch}
+    return {
+        (d, p)
+        for (d, p) in slots
+        if all((d, p + i) in slots for i in range(1, size)) and all(p + i != lunch for i in range(size - 1))
+    }
+
+
+def loose_units(lesson: Lesson) -> int:
+    """Hoe vaak de les in een week staat als elk blok als één keer telt."""
+    return lesson.hours - lesson.double_periods * (lesson.block_size - 1)
+
+
+def block_word(lesson: Lesson, n: int | None = None) -> str:
+    """'blokuur', 'blokuren', 'blok van 3 lesuren' of 'blokken van 3 lesuren'."""
+    n = lesson.double_periods if n is None else n
+    if lesson.block_size == 2:
+        return "blokuur" if n == 1 else "blokuren"
+    return f"{'blok' if n == 1 else 'blokken'} van {lesson.block_size} lesuren"
 
 
 def lesson_size(problem: Problem, lesson: Lesson) -> int:
@@ -182,7 +199,6 @@ def check_feasibility(problem: Problem) -> list[Issue]:
     teachers = {t.id: t for t in problem.teachers}
     classes = {c.id: c for c in problem.classes}
     grid = problem.grid
-    starts = block_starts(problem)
     weeks = weeks_of(problem)
 
     # Clusters: lessen in dezelfde cluster moeten evenveel uren hebben.
@@ -344,25 +360,33 @@ def check_feasibility(problem: Problem) -> list[Issue]:
 
         if lesson.double_periods:
             n = lesson.double_periods
-            word = "blokuur" if n == 1 else "blokuren"
-            if 2 * n > lesson.hours:
+            size = lesson.block_size
+            word = block_word(lesson)
+            if size * n > lesson.hours:
                 issues.append(Issue(
                     code="blokuren_te_veel",
-                    message=f"{label} heeft {lesson.hours} uur per week; daar passen geen {n} {word} van twee lesuren in.",
+                    message=(
+                        f"{label} heeft {lesson.hours} uur per week; daar passen geen {n} {word}"
+                        f"{' van twee lesuren' if size == 2 else ''} in."
+                    ),
                     refs=[lesson.id],
                 ))
-            elif lesson.max_per_day == 1:
+            elif lesson.max_per_day is not None and lesson.max_per_day < size:
                 issues.append(Issue(
                     code="blokuur_max_per_dag",
-                    message=f"{label} heeft een blokuur, maar mag maar 1 uur per dag staan. Zet het maximum per dag op 2 of haal het blokuur weg.",
+                    message=(
+                        f"{label} heeft een {block_word(lesson, 1)}, maar mag maar {lesson.max_per_day} uur per dag staan. "
+                        f"Zet het maximum per dag op {size} of haal het {'blokuur' if size == 2 else 'blok'} weg."
+                    ),
                     refs=[lesson.id],
                 ))
             else:
-                block_days = {d for (d, p) in starts if (d, p) in free and (d, p + 1) in free}
+                block_days = {d for (d, p) in block_starts(problem, size) if all((d, p + i) in free for i in range(size))}
                 if n > len(block_days):
+                    count = {2: "twee", 3: "drie", 4: "vier"}[size]
                     issues.append(Issue(
                         code="blokuur_past_niet",
-                        message=f"{label} heeft {n} {word} nodig, maar er zijn maar {len(block_days)} dagen waarop twee lesuren na elkaar kunnen.",
+                        message=f"{label} heeft {n} {word} nodig, maar er zijn maar {len(block_days)} dagen waarop {count} lesuren na elkaar kunnen.",
                         refs=[lesson.id, *lesson.teacher_ids],
                     ))
 

@@ -1,0 +1,149 @@
+// End-to-end controle van blokken van drie en vier lesuren: inlezen ("2x4"), met de hand
+// instellen, een rooster waarin de blokken na elkaar in één lokaal staan en niet over de
+// middag lopen, de uitleg bij zelf plannen, en de werkmap die de bloklengte bewaart.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/blokken.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { openData } from "./lib.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: shots ? 2 : 1 });
+const page = await context.newPage();
+const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+page.on("dialog", (d) => d.accept());
+const save = async () => {
+  await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+};
+const paste = async (text, button, done) => {
+  await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
+  await page.getByLabel("Geplakte gegevens").fill(text);
+  await page.getByRole("button", { name: button }).click();
+  await page.getByText(done).waitFor();
+  await page.getByRole("button", { name: "Sluiten" }).click();
+};
+
+await page.goto(`${base}/login?mode=registreren`);
+await page.getByLabel("Naam").fill("Bob Blok");
+await page.getByLabel("E-mailadres").fill(`bob-blok-${stamp}@example.com`);
+await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
+await page.getByRole("button", { name: "Account maken" }).click();
+await page.waitForURL(/\/scholen$/);
+await page.getByLabel("Naam van de school").fill("Technisch Instituut De Werf");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+
+// 1. Lokalen en lesopdrachten plakken; "2x4" is twee blokken van vier lesuren.
+await page.getByRole("button", { name: /^Lokalen/ }).click();
+await paste("Lokaal\tSoort\tPlaatsen\nK1\tKlas\t28\nWerkplaats\tTechniek\t20\nSporthal\tSport\t60", "3 rijen importeren", "3 lokalen toegevoegd");
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+await paste(
+  [
+    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren",
+    "Praktijk\tAerts\t3A\t8\tTechniek\t2x4",
+    "Technologie\tBogaert\t3A\t3\t\t",
+    "LO\tWillems\t3A\t2\tSport\t1",
+    "Nederlands\tJanssens\t3A\t4\t\t",
+    "Wiskunde\tPeeters\t3A\t4\t\t",
+    "Engels\tMaes\t3A\t2\t\t",
+  ].join("\n"),
+  "6 rijen importeren",
+  "6 lesopdrachten toegevoegd",
+);
+const lessonRow = (subject) => page.locator("tbody tr", { has: page.locator(`input[aria-label="Vak"][value="${subject}"]`) });
+assert.equal(await lessonRow("Praktijk").getByLabel("Aantal blokken").inputValue(), "2");
+assert.equal(await lessonRow("Praktijk").getByLabel("Lesuren per blok").inputValue(), "4");
+assert.equal(await lessonRow("LO").getByLabel("Lesuren per blok").inputValue(), "2");
+assert.equal(await lessonRow("Nederlands").getByLabel("Lesuren per blok").count(), 0, "zonder blokken geen keuze voor de lengte");
+
+// 2. Technologie met de hand: één blok van drie lesuren. Vier lesuren passen niet in drie uur.
+await lessonRow("Technologie").getByLabel("Aantal blokken").fill("1");
+const size = lessonRow("Technologie").getByLabel("Lesuren per blok");
+assert.deepEqual(await size.locator("option").allInnerTexts(), ["× 2 u", "× 3 u"]);
+await size.selectOption("3");
+await shot("1-lesopdrachten");
+await save();
+await page.reload();
+await openData(page);
+assert.equal(await lessonRow("Technologie").getByLabel("Lesuren per blok").inputValue(), "3");
+assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
+
+// 3. Rooster maken: praktijk twee halve dagen, technologie drie uur na elkaar, nooit over de middag.
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByLabel("Rekentijd").selectOption("snel");
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText(/^(Beste rooster|Rooster) gevonden$/).waitFor({ timeout: 90_000 });
+await page.locator("[data-lesson]").first().waitFor();
+assert.equal(await page.locator("[data-conflicts]").count(), 0, "het rooster overtreedt geen regels");
+const where = async (subject) => {
+  const cells = await page
+    .locator("[role=gridcell]", { has: page.locator("[data-lesson]", { hasText: new RegExp(`^\\s*${subject}`) }) })
+    .evaluateAll((list) => list.map((c) => [c.dataset.slot, c.innerText]));
+  const days = new Map();
+  for (const [slot, text] of cells) {
+    const [day, period] = slot.split("-").map(Number);
+    days.set(day, [...(days.get(day) ?? []), { period, text }]);
+  }
+  return [...days.values()].map((list) => list.sort((a, b) => a.period - b.period));
+};
+const praktijk = await where("Praktijk");
+assert.equal(praktijk.length, 2, "praktijk staat op twee dagen");
+for (const day of praktijk) {
+  const periods = day.map((x) => x.period).join(",");
+  assert.ok(periods === "0,1,2,3" || periods === "4,5,6,7", `praktijk staat op lesuren ${periods}`);
+  assert.ok(day.every((x) => x.text.includes("Werkplaats")));
+}
+const [technologie, ...rest] = await where("Technologie");
+assert.equal(rest.length, 0, "technologie staat op één dag");
+assert.ok(["0,1,2", "1,2,3", "4,5,6", "5,6,7"].includes(technologie.map((x) => x.period).join(",")), "technologie staat drie lesuren na elkaar, niet over de middag");
+const [lo] = await where("LO");
+assert.equal(lo.length, 2);
+assert.equal(lo[1].period - lo[0].period, 1);
+await shot("2-rooster");
+
+// 4. Zelf plannen: één uur uit een blok van vier halen kan niet, met uitleg.
+await page.locator("button[data-lesson]", { hasText: "Praktijk" }).first().click();
+await page.getByRole("button", { name: "Verplaatsen" }).click();
+const refused = await page.locator("[data-target=kan_niet]").evaluateAll((cells) => cells.map((c) => c.dataset.slot));
+let explained = null;
+for (const slot of refused) {
+  await page.locator(`[data-target=kan_niet][data-slot="${slot}"]`).click();
+  const why = await page.locator("[data-explain=kan_niet]").innerText();
+  if (/2 blokken van 4 lesuren nodig/.test(why)) {
+    explained = why;
+    await shot("3-waarom-niet");
+    break;
+  }
+}
+assert.ok(explained, `geen enkele geweigerde plek (${refused.length}) noemt het blok`);
+await page.keyboard.press("Escape");
+
+// 5. De werkmap met de gegevens bewaart de lengte van de blokken.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Gegevens downloaden als Excel" }).click()]);
+const file = await download.path();
+const { default: readExcelFile } = createRequire(import.meta.url)("read-excel-file/node");
+const rows = (await readExcelFile(file)).find((s) => s.sheet === "Lesopdrachten").data;
+const column = rows[0].indexOf("Blokuren");
+assert.deepEqual(
+  rows.slice(1).map((row) => [row[0], row[column]]),
+  [
+    ["Praktijk", "2x4"],
+    ["Technologie", "1x3"],
+    ["LO", 1],
+    ["Nederlands", null],
+    ["Wiskunde", null],
+    ["Engels", null],
+  ],
+);
+
+await browser.close();
+console.log("Alle controles geslaagd.");

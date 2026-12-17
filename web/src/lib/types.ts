@@ -61,6 +61,8 @@ export type Lesson = {
   max_per_day?: number | null;
   // Aantal blokuren: twee lesuren na elkaar in hetzelfde lokaal.
   double_periods?: number;
+  // Hoeveel lesuren elk blok telt: 2 (blokuur, standaard), 3 of 4.
+  block_size?: number;
   cluster?: string | null;
   // Alleen in de A-week of de B-week; leeg = elke week. `hours` is het aantal uren in zo'n week.
   week?: "A" | "B" | null;

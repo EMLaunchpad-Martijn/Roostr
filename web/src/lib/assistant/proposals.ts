@@ -1,5 +1,6 @@
 // Voorstellen van de AI-assistent. De assistent wijzigt zelf niets: elk voorstel
 // staat klaar in het scherm tot de roostermaker het toepast of negeert.
+import { blockLabel } from "../blocks";
 import { lessonLabel, slotName } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
 import type { Placement, Slot } from "../types";
@@ -12,7 +13,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "leerkracht_max_dagen"; teacherId: string; max: number | null }
   | { kind: "eigen_lokaal"; owner: "teacher" | "class"; ownerId: string; roomId: string | null }
   | { kind: "klas_max_per_dag"; classId: string; max: number | null }
-  | { kind: "blokuren"; lessonId: string; count: number }
+  | { kind: "blokuren"; lessonId: string; count: number; size?: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
   | { kind: "les_week"; lessonId: string; week: "A" | "B" | null }
   | { kind: "verplaats"; source: Placement; to: Slot }
@@ -68,7 +69,7 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
     case "klas_max_per_dag":
       return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${max(p.max)}.`;
     case "blokuren":
-      return `${lesson(p.lessonId)}: ${p.count === 0 ? "geen blokuren meer" : p.count === 1 ? "1 blokuur" : `${p.count} blokuren`}.`;
+      return `${lesson(p.lessonId)}: ${p.count === 0 ? "geen blokken meer" : blockLabel(p.count, p.size ?? 2)}.`;
     case "les_max_per_dag":
       return `${lesson(p.lessonId)}: ${p.max === null ? "geen maximum per dag meer" : `maximaal ${p.max} keer per dag`}.`;
     case "les_week":
@@ -116,7 +117,7 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
     case "klas_max_per_dag":
       return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, max_periods_per_day: p.max } : c)) };
     case "blokuren":
-      return lesson(p.lessonId, { double_periods: p.count });
+      return lesson(p.lessonId, { double_periods: p.count, block_size: p.size && p.size !== 2 && p.count > 0 ? p.size : undefined });
     case "les_max_per_dag":
       return lesson(p.lessonId, { max_per_day: p.max });
     case "les_week":

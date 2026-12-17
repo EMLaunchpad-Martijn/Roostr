@@ -1,5 +1,6 @@
 "use client";
 
+import { blockLabel, blockSize } from "@/lib/blocks";
 import { busiestWeekHours } from "@/lib/weeks";
 import type { Issue, School } from "@/lib/types";
 import { subjectTone } from "@/lib/subjects";
@@ -57,7 +58,7 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
                 <Td>{roomTypeLabel[l.room_type] ?? l.room_type}</Td>
                 <Td className="text-ink-soft">
                   {[
-                    l.double_periods ? (l.double_periods === 1 ? "1 blokuur" : `${l.double_periods} blokuren`) : null,
+                    l.double_periods ? blockLabel(l.double_periods, blockSize(l)) : null,
                     l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
                     l.cluster ? `tegelijk met cluster ${l.cluster}` : null,
                     l.week ? `alleen in week ${l.week}` : null,

@@ -108,7 +108,7 @@ await shot("5-rooster");
 
 // Muziek wordt een blokuur: het bestaande rooster past dan niet meer, en dat wordt gemeld.
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
-await page.locator("tbody tr").last().getByLabel("Aantal blokuren").fill("1");
+await page.locator("tbody tr").last().getByLabel("Aantal blokken").fill("1");
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
 await page.getByRole("button", { name: "Rooster", exact: true }).first().click();

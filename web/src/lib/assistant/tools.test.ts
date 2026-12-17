@@ -120,6 +120,15 @@ test("voorstellen voor maxima en blokuren", () => {
   assert.equal(applyDataProposal(ctx.school, blok).lessons.find((l) => l.id === blok.lessonId)!.double_periods, 1);
 
   assert.match(propose(ctx, { soort: "les_blokuren", uitleg: "", vak: "Muziek", klas: "1A", aantal: 3 }, "v4").text, /hoogstens 0 blokuren/);
+
+  // Een blok van drie lesuren voor wiskunde (4 uur): één past, twee niet.
+  const drie = propose(ctx, { soort: "les_blokuren", uitleg: "", vak: "Wiskunde", klas: "1A", aantal: 1, lesuren_per_blok: 3 }, "v4b").proposal;
+  assert.ok(drie && drie.kind === "blokuren");
+  assert.match(describeProposal(ctx.school, drie), /: 1 blok van 3 lesuren\.$/);
+  const applied = applyDataProposal(ctx.school, drie).lessons.find((l) => l.id === drie.lessonId)!;
+  assert.deepEqual([applied.double_periods, applied.block_size], [1, 3]);
+  assert.match(propose(ctx, { soort: "les_blokuren", uitleg: "", vak: "Wiskunde", klas: "1A", aantal: 2, lesuren_per_blok: 3 }, "v4c").text, /hoogstens 1 blok van 3 lesuren/);
+  assert.match(propose(ctx, { soort: "les_blokuren", uitleg: "", vak: "Wiskunde", klas: "1A", aantal: 1, lesuren_per_blok: 6 }, "v4d").text, /2, 3 of 4 lesuren/);
   assert.match(propose(ctx, { soort: "leerkracht_max_per_dag", uitleg: "", leerkracht: "Janssens", aantal: 40 }, "v5").text, /tussen 1 en/);
   assert.match(propose(ctx, { soort: "leerkracht_niet_beschikbaar", uitleg: "", dag: "maandag" }, "v6").text, /ontbreekt: de leerkracht/);
 });
