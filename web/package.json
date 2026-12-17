@@ -15,6 +15,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource-variable/lexend": "^5.3.1",
+    "@types/three": "^0.187.0",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.4",
@@ -25,6 +26,7 @@
     "react-dom": "19.3.1",
     "read-excel-file": "^9.3.29",
     "server-only": "^0.0.1",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
