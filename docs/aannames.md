@@ -8,7 +8,7 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Doelgroep | Vlaams secundair onderwijs, te beginnen met één school | – |
 | Week | Maandag tot vrijdag, 8 lesuren van 50 minuten, woensdagnamiddag vrij | `grid` in de schoolgegevens |
 | Pauzes | Speeltijd na het 2de en 6de uur, middag na het 4de uur. Een blokuur mag over een speeltijd lopen, niet over de middag | `grid.breaks_after`, `grid.lunch_after` |
-| Lessen per week | Vast weekrooster, geen A/B-weken of semesters | later, zie roadmap |
+| Lessen per week | Vast weekrooster, of A- en B-weken die elke kalenderweek afwisselen (de school kiest welke week een A-week is; zonder keuze de week van 1 september). Vakanties tellen gewoon mee in die afwisseling. Geen semesters. | hoe telt de testschool A- en B-weken rond vakanties? |
 | Lesuren | Per lesopdracht kies je hoeveel blokuren (2 lesuren na elkaar, zelfde lokaal) ze heeft; de overige uren staan los. Langere blokken (3 uur) kunnen nog niet | `double_periods` op een lesopdracht |
 | Zelf plannen | Een les die je zelf verplaatst, wordt vastgezet. Een verplaatsing die een harde regel breekt, wordt geweigerd met uitleg; er is geen knop om ze toch door te drukken | `web/src/lib/schedule-check.ts` |
 | Agenda-export | Het label van een lesuur is het beginuur (bv. 8.25). Een les duurt tot het volgende lesuur, of 50 minuten vóór een pauze. Afspraken herhalen wekelijks tot 30 juni, in de tijdzone Europe/Brussels; vakanties worden nog niet overgeslagen | `web/src/lib/ical.ts` |

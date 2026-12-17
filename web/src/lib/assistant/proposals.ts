@@ -14,6 +14,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "klas_max_per_dag"; classId: string; max: number | null }
   | { kind: "blokuren"; lessonId: string; count: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
+  | { kind: "les_week"; lessonId: string; week: "A" | "B" | null }
   | { kind: "verplaats"; source: Placement; to: Slot }
   | { kind: "zet_vast"; placement: Placement }
 );
@@ -70,6 +71,8 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
       return `${lesson(p.lessonId)}: ${p.count === 0 ? "geen blokuren meer" : p.count === 1 ? "1 blokuur" : `${p.count} blokuren`}.`;
     case "les_max_per_dag":
       return `${lesson(p.lessonId)}: ${p.max === null ? "geen maximum per dag meer" : `maximaal ${p.max} keer per dag`}.`;
+    case "les_week":
+      return `${lesson(p.lessonId)}: ${p.week ? `alleen in week ${p.week} (om de twee weken)` : "weer elke week"}.`;
     case "verplaats":
       return `${lesson(p.source.lesson_id)} verplaatsen van ${slotName(school.grid, p.source.day, p.source.period)} naar ${slotName(school.grid, p.to.day, p.to.period)}.`;
     case "zet_vast":
@@ -116,6 +119,8 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return lesson(p.lessonId, { double_periods: p.count });
     case "les_max_per_dag":
       return lesson(p.lessonId, { max_per_day: p.max });
+    case "les_week":
+      return lesson(p.lessonId, { week: p.week });
     case "verplaats":
     case "zet_vast":
       return data;

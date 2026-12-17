@@ -25,10 +25,13 @@ from ortools.sat.python import cp_model
 from .feasibility import (
     block_starts,
     check_feasibility,
+    in_week,
     open_slots,
     preferred_room,
     suitable_rooms,
     validate_references,
+    week_count,
+    weeks_of,
 )
 from .models import Issue, Lesson, Placement, Problem, Score, Solution, Status
 from .scoring import score_of
@@ -125,6 +128,20 @@ def _gap_vars(
     return gaps
 
 
+def _one_per_week(model: cp_model.CpModel, entries: list[tuple[str | None, cp_model.IntVar]], weeks: tuple) -> None:
+    """Hoogstens één van deze lessen tegelijk. Een A-les en een B-les botsen niet met
+    elkaar: de regel geldt per week."""
+    if len(entries) < 2:
+        return
+    if all(week is None for week, _ in entries):
+        model.AddAtMostOne(v for _, v in entries)
+        return
+    for w in weeks:
+        active = [v for week, v in entries if week is None or week == w]
+        if len(active) > 1:
+            model.AddAtMostOne(active)
+
+
 def _label(problem: Problem, lesson: Lesson) -> str:
     names = {c.id: c.name for c in problem.classes}
     return f"{lesson.subject} ({', '.join(names.get(c, c) for c in lesson.class_ids)})"
@@ -141,6 +158,16 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
     slots = sorted(open_slots(problem))
     teachers = {t.id: t for t in problem.teachers}
     starts = sorted(block_starts(problem))
+    # Eén gewone week, of een A- en een B-week zodra een les maar om de twee weken valt.
+    weeks = weeks_of(problem)
+    week_of = {lesson.id: lesson.week for lesson in problem.lessons}
+
+    def own_weeks(lessons: list[Lesson]) -> tuple[tuple, int]:
+        """De weken waarin deze lessen er anders uitzien, en hoe vaak elke week telt.
+        Zonder A- of B-les zijn beide weken gelijk: dan volstaat één week die dubbel telt."""
+        if any(lesson.week for lesson in lessons):
+            return weeks, 1
+        return weeks[:1], len(weeks)
 
     x: dict[tuple[str, SlotKey], cp_model.IntVar] = {}
     y: dict[tuple[str, SlotKey, str], cp_model.IntVar] = {}
@@ -226,7 +253,8 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         for tid in lesson.teacher_ids:
             by_teacher[tid].append(lesson)
 
-    teacher_busy: dict[str, dict[SlotKey, cp_model.IntVar]] = {}
+    # Per leerkracht en per klas: (bezet per slot, hoe vaak die week telt, naam voor variabelen).
+    teacher_busy: dict[str, list[tuple[dict[SlotKey, cp_model.IntVar], int, str]]] = {}
     for tid, lessons in by_teacher.items():
         teacher = teachers.get(tid)
         if teacher is None:
@@ -237,30 +265,40 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             for s in unavailable:
                 for lesson in lessons:
                     add(x[(lesson.id, s)] == 0, lit)
-        busy = {}
-        for s in slots:
-            b = model.NewBoolVar(f"tb_{tid}_{s[0]}_{s[1]}")
-            model.Add(sum(x[(lesson.id, s)] for lesson in lessons) == b)
-            busy[s] = b
-        teacher_busy[tid] = busy
+        day_lit = days_lit = None
         if teacher.max_periods_per_day is not None:
-            lit = switch(Issue(code="regel_leerkracht_max_per_dag", message=f"{teacher.name}: max. {teacher.max_periods_per_day} lesuren per dag", refs=[tid]))
-            for d in range(n_days):
-                add(sum(busy[s] for s in slots if s[0] == d) <= teacher.max_periods_per_day, lit)
-        if teacher.max_days_per_week is not None and teacher.max_days_per_week < n_days:
-            n = teacher.max_days_per_week
-            lit = switch(Issue(code="regel_leerkracht_max_dagen", message=f"{teacher.name}: les op hoogstens {n} {'dag' if n == 1 else 'dagen'}", refs=[tid]))
-            used = []
-            for d in range(n_days):
-                u = model.NewBoolVar(f"td_{tid}_{d}")
-                for s in slots:
-                    if s[0] == d:
-                        model.AddImplication(busy[s], u)
-                used.append(u)
-            add(sum(used) <= n, lit)
-        for w in teacher.wishes:
-            if w.slot.key() in busy:
-                built.wish_terms.append((busy[w.slot.key()], w.weight))
+            day_lit = switch(Issue(code="regel_leerkracht_max_per_dag", message=f"{teacher.name}: max. {teacher.max_periods_per_day} lesuren per dag", refs=[tid]))
+        max_days = teacher.max_days_per_week
+        if max_days is not None and max_days < n_days:
+            days_lit = switch(Issue(code="regel_leerkracht_max_dagen", message=f"{teacher.name}: les op hoogstens {max_days} {'dag' if max_days == 1 else 'dagen'}", refs=[tid]))
+        else:
+            max_days = None
+        teacher_weeks, repeat = own_weeks(lessons)
+        teacher_busy[tid] = []
+        for week in teacher_weeks:
+            tag = f"{tid}_{week}" if week else tid
+            active = [lesson for lesson in lessons if in_week(lesson, week)]
+            busy = {}
+            for s in slots:
+                b = model.NewBoolVar(f"tb_{tag}_{s[0]}_{s[1]}")
+                model.Add(sum(x[(lesson.id, s)] for lesson in active) == b)
+                busy[s] = b
+            teacher_busy[tid].append((busy, repeat, tag))
+            if teacher.max_periods_per_day is not None:
+                for d in range(n_days):
+                    add(sum(busy[s] for s in slots if s[0] == d) <= teacher.max_periods_per_day, day_lit)
+            if max_days is not None:
+                used = []
+                for d in range(n_days):
+                    u = model.NewBoolVar(f"td_{tag}_{d}")
+                    for s in slots:
+                        if s[0] == d:
+                            model.AddImplication(busy[s], u)
+                    used.append(u)
+                add(sum(used) <= max_days, days_lit)
+            for w in teacher.wishes:
+                if w.slot.key() in busy:
+                    built.wish_terms.append((busy[w.slot.key()], w.weight * repeat))
 
     # Clusters: lessen in dezelfde cluster staan altijd tegelijk.
     clusters: dict[str, list[Lesson]] = defaultdict(list)
@@ -274,7 +312,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 model.Add(x[(other.id, s)] == x[(first.id, s)])
 
     # Klassen: nooit twee lessen tegelijk. Een cluster telt één keer.
-    class_busy: dict[str, dict[SlotKey, cp_model.IntVar]] = {}
+    class_busy: dict[str, list[tuple[dict[SlotKey, cp_model.IntVar], int, str]]] = {}
     for cls in problem.classes:
         reps: list[Lesson] = []
         seen: set[str] = set()
@@ -288,24 +326,30 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             reps.append(lesson)
         if not reps:
             continue
-        busy = {}
-        for s in slots:
-            b = model.NewBoolVar(f"cb_{cls.id}_{s[0]}_{s[1]}")
-            model.Add(sum(x[(lesson.id, s)] for lesson in reps) == b)
-            busy[s] = b
-        class_busy[cls.id] = busy
+        lit = None
         if cls.max_periods_per_day is not None:
             lit = switch(Issue(code="regel_klas_max_per_dag", message=f"Klas {cls.name}: max. {cls.max_periods_per_day} lesuren per dag", refs=[cls.id]))
-            for d in range(n_days):
-                add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)
+        class_weeks, repeat = own_weeks(reps)
+        class_busy[cls.id] = []
+        for week in class_weeks:
+            tag = f"{cls.id}_{week}" if week else cls.id
+            active = [lesson for lesson in reps if in_week(lesson, week)]
+            busy = {}
+            for s in slots:
+                b = model.NewBoolVar(f"cb_{tag}_{s[0]}_{s[1]}")
+                model.Add(sum(x[(lesson.id, s)] for lesson in active) == b)
+                busy[s] = b
+            class_busy[cls.id].append((busy, repeat, tag))
+            if cls.max_periods_per_day is not None:
+                for d in range(n_days):
+                    add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)
 
-    # Lokalen: nooit twee lessen tegelijk.
+    # Lokalen: nooit twee lessen tegelijk (in dezelfde week).
     by_room_slot: dict[tuple[str, SlotKey], list] = defaultdict(list)
-    for (_, s, r), v in y.items():
-        by_room_slot[(r, s)].append(v)
-    for vars_ in by_room_slot.values():
-        if len(vars_) > 1:
-            model.AddAtMostOne(vars_)
+    for (lid, s, r), v in y.items():
+        by_room_slot[(r, s)].append((week_of[lid], v))
+    for entries in by_room_slot.values():
+        _one_per_week(model, entries, weeks)
     # Zonder lokalen: per groep lokalen nooit meer lessen tegelijk dan er lokalen zijn.
     # Een cluster telt hier elke les apart: elke groep heeft een eigen lokaal nodig.
     groups = set(room_sets)
@@ -317,9 +361,11 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         groups |= {frozenset(ids) for ids in by_type.values()}
     for group in groups:
         users = [lesson for other, lessons in room_sets.items() if other <= group for lesson in lessons]
-        if len(users) > len(group):
-            for s in slots:
-                model.Add(sum(x[(lesson.id, s)] for lesson in users) <= len(group))
+        for week in own_weeks(users)[0]:
+            active = [lesson for lesson in users if in_week(lesson, week)]
+            if len(active) > len(group):
+                for s in slots:
+                    model.Add(sum(x[(lesson.id, s)] for lesson in active) <= len(group))
 
     # Vastgezette lessen.
     for pin in problem.pins:
@@ -342,12 +388,17 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         # Gesloten slots tellen als "geen les" en breken een dag dus niet op.
         return [busy.get((d, p), 0) for p in range(n_periods)]
 
-    for cid, busy in class_busy.items():
-        for d in range(n_days):
-            built.class_gaps += _gap_vars(model, day_busy(busy, d), f"cg_{cid}_{d}", built.class_late_starts)
-    for tid, busy in teacher_busy.items():
-        for d in range(n_days):
-            built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tid}_{d}")
+    # Een week die dubbel telt (A en B zijn gelijk) komt twee keer in de som.
+    for per_week in class_busy.values():
+        for busy, repeat, tag in per_week:
+            for d in range(n_days):
+                late: list[cp_model.IntVar] = []
+                built.class_gaps += _gap_vars(model, day_busy(busy, d), f"cg_{tag}_{d}", late) * repeat
+                built.class_late_starts += late * repeat
+    for per_week in teacher_busy.values():
+        for busy, repeat, tag in per_week:
+            for d in range(n_days):
+                built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}") * repeat
 
     # Spreiding: per les liefst max. één uur per dag (als er genoeg dagen zijn).
     # Een blokuur telt als één keer: op een blokuurdag zijn twee uren dus in orde.
@@ -360,7 +411,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 continue
             excess = model.NewIntVar(0, len(day_slots), f"sp_{lesson.id}_{d}")
             model.Add(excess >= sum(x[(lesson.id, s)] for s in day_slots) - 1 - block_on_day.get((lesson.id, d), 0))
-            built.spread.append(excess)
+            built.spread += [excess] * week_count(problem, lesson)
 
     # Eigen lokaal: een les staat liefst in het lokaal van haar leerkracht of klas.
     for lesson in problem.lessons:
@@ -368,7 +419,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         if home is None:
             continue
         for s in slots:
-            built.room_terms.append((x[(lesson.id, s)], y[(lesson.id, s, home)]))
+            built.room_terms += [(x[(lesson.id, s)], y[(lesson.id, s, home)])] * week_count(problem, lesson)
 
     # Zo weinig mogelijk wijzigen tegenover het vorige rooster.
     previous = {(p.lesson_id, (p.day, p.period)): p.room_id for p in problem.previous}
@@ -476,14 +527,13 @@ def _assign_rooms(
         for r in suitable[lid]:
             v = model.NewBoolVar(f"y_{lid}_{s[0]}_{s[1]}_{r}")
             y[(lid, s, r)] = v
-            by_room_slot[(r, s)].append(v)
+            by_room_slot[(r, s)].append((lessons[lid].week, v))
             options.append(v)
         model.AddExactlyOne(options)
         if homes[lid] is not None:
-            misses.append(1 - y[(lid, s, homes[lid])])
-    for vars_ in by_room_slot.values():
-        if len(vars_) > 1:
-            model.AddAtMostOne(vars_)
+            misses.append(week_count(problem, lessons[lid]) * (1 - y[(lid, s, homes[lid])]))
+    for entries in by_room_slot.values():
+        _one_per_week(model, entries, weeks_of(problem))
     for lid, s in blocks:
         nxt = (s[0], s[1] + 1)
         for r in suitable[lid]:

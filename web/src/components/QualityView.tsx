@@ -31,6 +31,8 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft">
           Hoe lager de cijfers, hoe beter. Springuren zijn lege lesuren tussen twee lessen. Klik op een naam om het
           rooster te openen.
+          {report.weeks &&
+            " Deze school heeft A- en B-weken: de cijfers tellen de twee weken samen, en lesuren, dagen en de langste dag zijn die van de drukste week."}
         </p>
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
           <Total label="Strafpunten" value={score.penalty} />

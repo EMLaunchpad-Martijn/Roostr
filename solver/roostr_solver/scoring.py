@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .feasibility import open_slots, preferred_room
+from .feasibility import in_week, open_slots, preferred_room, week_count, weeks_of
 from .models import Lesson, Placement, Problem, Score
 
 
@@ -50,43 +50,52 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
     n_days, n_periods = len(grid.days), len(grid.periods)
     slots = open_slots(problem)
     lessons = {lesson.id: lesson for lesson in problem.lessons}
+    # In een rooster met A- en B-weken tellen springuren, late starts en wensen per week,
+    # en telt een les van elke week dubbel voor spreiding en eigen lokaal: de score gaat
+    # dan over de twee weken samen.
+    weeks = weeks_of(problem)
     by_lesson: dict[str, list[Placement]] = defaultdict(list)
-    teacher_busy: dict[str, set[tuple[int, int]]] = defaultdict(set)
-    class_busy: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    teacher_busy: dict[tuple[str, str | None], set[tuple[int, int]]] = defaultdict(set)
+    class_busy: dict[tuple[str, str | None], set[tuple[int, int]]] = defaultdict(set)
     for p in placements:
         lesson = lessons.get(p.lesson_id)
         if lesson is None or (p.day, p.period) not in slots:
             continue
         by_lesson[lesson.id].append(p)
-        for tid in lesson.teacher_ids:
-            teacher_busy[tid].add((p.day, p.period))
-        for cid in lesson.class_ids:
-            class_busy[cid].add((p.day, p.period))
+        for week in weeks:
+            if not in_week(lesson, week):
+                continue
+            for tid in lesson.teacher_ids:
+                teacher_busy[(tid, week)].add((p.day, p.period))
+            for cid in lesson.class_ids:
+                class_busy[(cid, week)].add((p.day, p.period))
 
     def days_of(busy: set[tuple[int, int]]) -> list[tuple[int, int]]:
         return [_gaps_of_day([(d, p) in busy for p in range(n_periods)]) for d in range(n_days)]
 
     class_gaps = class_late = teacher_gaps = 0
     for cls in problem.classes:
-        for gaps, late in days_of(class_busy[cls.id]):
-            class_gaps += gaps
-            class_late += late
+        for week in weeks:
+            for gaps, late in days_of(class_busy[(cls.id, week)]):
+                class_gaps += gaps
+                class_late += late
     wishes_broken = wish_penalty = 0
     for teacher in problem.teachers:
-        busy = teacher_busy[teacher.id]
-        teacher_gaps += sum(gaps for gaps, _ in days_of(busy))
-        for wish in teacher.wishes:
-            if wish.slot.key() in busy:
-                wishes_broken += 1
-                wish_penalty += wish.weight
+        for week in weeks:
+            busy = teacher_busy[(teacher.id, week)]
+            teacher_gaps += sum(gaps for gaps, _ in days_of(busy))
+            for wish in teacher.wishes:
+                if wish.slot.key() in busy:
+                    wishes_broken += 1
+                    wish_penalty += wish.weight
 
-    spread = sum(_spread(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
+    spread = sum(week_count(problem, lesson) * _spread(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
 
     room_misses = 0
     for lesson in problem.lessons:
         home = preferred_room(problem, lesson)
         if home is not None:
-            room_misses += sum(1 for p in by_lesson[lesson.id] if p.room_id != home)
+            room_misses += week_count(problem, lesson) * sum(1 for p in by_lesson[lesson.id] if p.room_id != home)
 
     now = {(p.lesson_id, p.day, p.period) for p in placements}
     before = {(p.lesson_id, p.day, p.period) for p in problem.previous if p.lesson_id in lessons and (p.day, p.period) in slots}

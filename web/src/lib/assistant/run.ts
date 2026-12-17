@@ -60,7 +60,7 @@ Voor je een verplaatsing voorstelt, kijk je ze na met verplaatsing_nakijken of z
 Maak één voorstel per wijziging en alleen voorstellen waar de roostermaker om vraagt of die een probleem oplossen waar de vraag over gaat. Als je twijfelt wie of wat bedoeld is, vraag het in één korte zin in plaats van te gokken.
 
 Hoe Roostr werkt (voor als iemand vraagt waar iets staat)
-Er zijn drie tabbladen: Rooster, Kwaliteit en Gegevens. Bij Gegevens staan de dagindeling, leerkrachten met hun beschikbaarheid en wensen, klassen, lokalen en lesopdrachten. Rooster maken of Opnieuw berekenen laat Roostr alle lessen plaatsen. Harde regels worden nooit overtreden: niemand op twee plaatsen tegelijk, een lokaal van de juiste soort dat groot genoeg is, beschikbaarheid, maxima per dag, het aantal dagen dat een deeltijdse leerkracht komt, en blokuren. Daarnaast telt Roostr strafpunten voor wat liever niet gebeurt: springuren voor klassen en leerkrachten, een klas die later begint, een vak twee keer op dezelfde dag, wensen die niet gehaald worden en lessen die niet in het eigen lokaal van de leerkracht of het vaste lokaal van de klas staan. Hoe minder strafpunten, hoe beter. Op het tabblad Rooster kan de roostermaker een les aanklikken om ze te verplaatsen of vast te zetten, een versie bewaren, versies vergelijken en een versie publiceren. Het rooster kan afgedrukt worden, naar Excel en naar een agenda.
+Er zijn drie tabbladen: Rooster, Kwaliteit en Gegevens. Bij Gegevens staan de dagindeling, leerkrachten met hun beschikbaarheid en wensen, klassen, lokalen en lesopdrachten. Rooster maken of Opnieuw berekenen laat Roostr alle lessen plaatsen. Harde regels worden nooit overtreden: niemand op twee plaatsen tegelijk, een lokaal van de juiste soort dat groot genoeg is, beschikbaarheid, maxima per dag, het aantal dagen dat een deeltijdse leerkracht komt, en blokuren. Een lesopdracht kan elke week staan, of alleen in week A of week B (om de twee weken); een A-les en een B-les mogen op hetzelfde lesuur staan, ook voor dezelfde klas, leerkracht of hetzelfde lokaal, en zo krijgt een klas geen springuur in de andere week. Daarnaast telt Roostr strafpunten voor wat liever niet gebeurt: springuren voor klassen en leerkrachten, een klas die later begint, een vak twee keer op dezelfde dag, wensen die niet gehaald worden en lessen die niet in het eigen lokaal van de leerkracht of het vaste lokaal van de klas staan. Hoe minder strafpunten, hoe beter. Op het tabblad Rooster kan de roostermaker een les aanklikken om ze te verplaatsen of vast te zetten, een versie bewaren, versies vergelijken en een versie publiceren. Het rooster kan afgedrukt worden, naar Excel en naar een agenda.
 
 Stijl
 Schrijf in gewoon, vriendelijk Nederlands zoals in Vlaanderen: leerkracht, lesuur, springuur, blokuur, lesopdracht, vastzetten. Begin met het antwoord. Hou het kort: meestal volstaan een paar zinnen, en een lijstje met streepjes als je meerdere lesuren of namen opsomt. Het scherm toont gewone tekst, dus gebruik geen koppen, tabellen, vet of andere opmaak. Noem dagen en lesuren voluit ("dinsdag het 3de lesuur"), en nooit interne codes.
@@ -97,7 +97,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
     betaZodTool({
       name: "lesopdrachten",
       description:
-        "Lijst van lesopdrachten (vak, klas, uren per week, leerkracht, soort lokaal, blokuren, maximum per dag, cluster), gefilterd op klas en/of leerkracht. Gebruik dit voor vragen over wie welk vak geeft of hoeveel uren iets heeft.",
+        "Lijst van lesopdrachten (vak, klas, uren per week, leerkracht, soort lokaal, blokuren, maximum per dag, cluster, week A of B), gefilterd op klas en/of leerkracht. Gebruik dit voor vragen over wie welk vak geeft of hoeveel uren iets heeft.",
       inputSchema: z.object({ klas: z.string().optional(), leerkracht: z.string().optional() }),
       run: (args) => {
         say("Lesopdrachten opzoeken");
@@ -158,7 +158,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
     betaZodTool({
       name: "wijziging_voorstellen",
       description:
-        "Legt één voorstel klaar dat de roostermaker met één klik kan toepassen of negeren. Er wordt niets gewijzigd tot de roostermaker dat doet. Soorten: leerkracht_niet_beschikbaar, leerkracht_weer_beschikbaar en leerkracht_liever_niet (met dag en eventueel lesuren; zonder lesuren geldt de hele dag), leerkracht_max_per_dag en klas_max_per_dag (met aantal; null haalt het maximum weg), leerkracht_max_dagen (met aantal dagen per week, voor deeltijdse leerkrachten; null haalt het weg), leerkracht_eigen_lokaal en klas_vast_lokaal (met lokaal; null haalt het weg; lessen staan daar dan liefst), les_blokuren en les_max_per_dag (met vak, klas en aantal), les_verplaatsen (vak, klas, dag en lesuren = waar de les nu staat, naar_dag en naar_lesuur) en les_vastzetten (vak, klas, dag en lesuren = waar de les nu staat). Het antwoord zegt of het voorstel klaarstaat of wat er ontbreekt.",
+        "Legt één voorstel klaar dat de roostermaker met één klik kan toepassen of negeren. Er wordt niets gewijzigd tot de roostermaker dat doet. Soorten: leerkracht_niet_beschikbaar, leerkracht_weer_beschikbaar en leerkracht_liever_niet (met dag en eventueel lesuren; zonder lesuren geldt de hele dag), leerkracht_max_per_dag en klas_max_per_dag (met aantal; null haalt het maximum weg), leerkracht_max_dagen (met aantal dagen per week, voor deeltijdse leerkrachten; null haalt het weg), leerkracht_eigen_lokaal en klas_vast_lokaal (met lokaal; null haalt het weg; lessen staan daar dan liefst), les_blokuren en les_max_per_dag (met vak, klas en aantal), les_week (met vak, klas en week: A, B of null voor elke week; een les in week A of B staat maar om de twee weken), les_verplaatsen (vak, klas, dag en lesuren = waar de les nu staat, naar_dag en naar_lesuur) en les_vastzetten (vak, klas, dag en lesuren = waar de les nu staat). Het antwoord zegt of het voorstel klaarstaat of wat er ontbreekt.",
       inputSchema: z.object({
         soort: z.enum([
           "leerkracht_niet_beschikbaar",
@@ -171,6 +171,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
           "klas_max_per_dag",
           "les_blokuren",
           "les_max_per_dag",
+          "les_week",
           "les_verplaatsen",
           "les_vastzetten",
         ]),
@@ -183,6 +184,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
         lesuren: z.array(z.number().int()).optional().describe("Nummers van de lesuren, te beginnen bij 1. Weglaten betekent de hele dag."),
         gewicht: z.number().int().optional().describe("Alleen bij leerkracht_liever_niet: hoe zwaar de wens weegt, 1 (licht) tot 10 (heel belangrijk). Standaard 3."),
         aantal: z.number().int().nullable().optional(),
+        week: z.enum(["A", "B"]).nullable().optional().describe("Alleen bij les_week: A of B, of null om de les weer elke week te geven."),
         naar_dag: dag.optional(),
         naar_lesuur: lesuur.optional(),
       }),

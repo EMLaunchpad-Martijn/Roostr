@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
 import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
 import type { CommentAbout } from "@/lib/approval";
@@ -17,6 +17,7 @@ import { checkAllMoves, checkMove, findConflicts, qualityReport, slotName, type 
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
+import { busiestWeekHours, usesWeeks, weekOfDate, type Week } from "@/lib/weeks";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { MoveBar } from "./MoveBar";
 import { PrintSheets, type PrintScope } from "./PrintSheets";
@@ -98,6 +99,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const myTeacherId = saved?.myTeacherId ?? null;
   const startWithMine = myTeacherId !== null && !canGenerate;
   const [view, setView] = useState<ViewKind>(startWithMine ? "leerkracht" : "klas");
+  // Met A- en B-weken: beide weken samen (null) of één week.
+  const [weekFilter, setWeekFilter] = useState<Week | null>(null);
   // De gekozen klas, leerkracht of lokaal. Bestaat die niet (meer), dan de eerste van de lijst.
   const [chosenId, setEntityId] = useState(startWithMine ? myTeacherId : (school.classes[0]?.id ?? ""));
   const [wishesOpen, setWishesOpen] = useState<"mijn" | "alle" | null>(null);
@@ -151,19 +154,20 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const entityId = entities.some((e) => e.id === chosenId) ? chosenId : (entities[0]?.id ?? "");
   const myTeacher = myTeacherId ? savedSchool.teachers.find((t) => t.id === myTeacherId) : undefined;
 
+  const abWeeks = usesWeeks(school);
+  // Welke week het nu is, weten we pas in de browser (de datum van de bezoeker).
+  const todayText = useSyncExternalStore(
+    () => () => {},
+    () => new Date().toDateString(),
+    () => null,
+  );
+  const currentWeek = abWeeks && todayText ? weekOfDate(school.grid, new Date(todayText)) : null;
   const hoursFor = (id: string) => {
     const lessons = school.lessons.filter((l) =>
       view === "klas" ? l.class_ids.includes(id) : view === "leerkracht" ? l.teacher_ids.includes(id) : false,
     );
-    // Lessen in dezelfde cluster tellen één keer voor een klas.
-    const seen = new Set<string>();
-    return lessons.reduce((sum, l) => {
-      if (view === "klas" && l.cluster) {
-        if (seen.has(l.cluster)) return sum;
-        seen.add(l.cluster);
-      }
-      return sum + l.hours;
-    }, 0);
+    // Lessen in dezelfde cluster tellen één keer voor een klas; met A- en B-weken telt de drukste week.
+    return busiestWeekHours(lessons, view === "klas");
   };
 
   const problem = (): Problem => ({
@@ -837,6 +841,22 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           <section className="min-w-0 rounded-xl bg-paper p-5" aria-label={`Rooster van ${entityName}`}>
             <div className="mb-5 flex flex-wrap items-center gap-3">
               <h1 className="mr-auto text-2xl font-semibold tracking-tight">{entityName || school.name}</h1>
+              {placements && abWeeks && (
+                <div role="group" aria-label="Week" className="flex rounded-md border border-rule p-0.5 text-sm" data-week-filter>
+                  {([null, "A", "B"] as const).map((w) => (
+                    <button
+                      key={w ?? "beide"}
+                      type="button"
+                      aria-pressed={weekFilter === w}
+                      onClick={() => setWeekFilter(w)}
+                      className={`rounded px-2.5 py-1 font-medium ${weekFilter === w ? "bg-ink text-paper" : "hover:bg-mist"}`}
+                    >
+                      {w ? `Week ${w}` : "Beide weken"}
+                      {w && w === currentWeek && <span className="font-normal opacity-80"> (nu)</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
               {placements && (
                 <>
                   <details ref={printMenu} className="relative">
@@ -901,6 +921,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 view={view}
                 entityId={entityId}
                 placements={placements}
+                week={abWeeks ? weekFilter : null}
                 pinned={pinnedKeys}
                 onSelect={
                   canGenerate

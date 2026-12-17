@@ -62,12 +62,15 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         room = rooms[p.room_id]
         assert room.type == lesson.room_type
         for tid in lesson.teacher_ids:
-            teacher_slots[(tid, slot)] += 1
             assert slot not in {s.key() for s in teachers[tid].unavailable}
-        room_slots[(p.room_id, slot)] += 1
-        for cid in lesson.class_ids:
-            # Een cluster telt één keer: we bewaren de cluster-naam of de les-id.
-            class_slots[(cid, slot)].add(lesson.cluster or lesson.id)
+        # Een A-les en een B-les mogen samen op een lesuur staan: tellen per week.
+        for week in ("A", "B") if lesson.week is None else (lesson.week,):
+            for tid in lesson.teacher_ids:
+                teacher_slots[(tid, slot, week)] += 1
+            room_slots[(p.room_id, slot, week)] += 1
+            for cid in lesson.class_ids:
+                # Een cluster telt één keer: we bewaren de cluster-naam of de les-id.
+                class_slots[(cid, slot, week)].add(lesson.cluster or lesson.id)
         per_day[(lesson.id, p.day)] += 1
         by_lesson_slot[lesson.id].add(slot)
 
@@ -645,3 +648,125 @@ def test_score_counted_on_the_timetable_matches_the_model():
         assert score_of(problem, placements) == score
         checked += 1
     assert checked >= 5
+
+
+AB_LESSONS = [
+    {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3},
+    {"id": "nw", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2, "room_type": "labo"},
+    {"id": "aard", "subject": "Aardrijkskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1, "week": "A"},
+    {"id": "gesch", "subject": "Geschiedenis", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1, "week": "B"},
+]
+
+
+def slots_of(solution: Solution, lesson_id: str) -> set[tuple[int, int]]:
+    return {(p.day, p.period) for p in solution.placements if p.lesson_id == lesson_id}
+
+
+def test_a_and_b_lessons_share_a_period():
+    """Zeven lesuren in een week van zes: het past alleen als de A-les en de B-les samen op één lesuur staan."""
+    p = tiny(lessons=AB_LESSONS)
+    s = solve(p)
+    assert_valid(p, s)
+    assert slots_of(s, "aard") == slots_of(s, "gesch")
+    assert s.status == Status.OPTIMAL
+    assert s.score.class_gaps == 0 and s.score.class_late_starts == 0
+
+    # Zonder weken is dezelfde opdracht te veel voor de klas.
+    plain = tiny(lessons=[{**lesson, "week": None} for lesson in AB_LESSONS])
+    assert solve(plain).status == Status.INFEASIBLE
+
+
+def test_same_teacher_and_room_in_alternating_weeks():
+    """Eén leerkracht en één lokaal: 1A in de A-week, 1B in de B-week, op dezelfde lesuren."""
+    p = tiny(
+        grid={"days": ["Ma"], "periods": ["1", "2"]},
+        classes=[{"id": "1a", "name": "1A", "size": 20}, {"id": "1b", "name": "1B", "size": 20}],
+        lessons=[
+            {"id": "a", "subject": "Techniek", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "week": "A"},
+            {"id": "b", "subject": "Techniek", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 2, "room_type": "labo", "week": "B"},
+        ],
+    )
+    s = solve(p)
+    assert_valid(p, s)
+    assert slots_of(s, "a") == slots_of(s, "b") == {(0, 0), (0, 1)}
+    assert {pl.room_id for pl in s.placements} == {"lab"}
+
+    # Twee lessen in dezelfde week botsen wel.
+    p.lessons[1].week = "A"
+    clash = solve(p)
+    assert clash.status == Status.INFEASIBLE
+
+
+def test_week_that_is_too_full_is_explained():
+    lessons = [*AB_LESSONS, {"id": "extra", "subject": "Muziek", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1, "week": "A"}]
+    s = solve(tiny(lessons=lessons))
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "klas_te_veel_uren"
+    assert "heeft in week A 7 lesuren" in s.issues[0].message
+
+
+def test_cluster_in_different_weeks_is_explained():
+    lessons = [
+        {"id": "lat", "subject": "Latijn", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1, "cluster": "keuze", "week": "A"},
+        {"id": "stem", "subject": "STEM", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1, "cluster": "keuze", "week": "B", "room_type": "labo"},
+    ]
+    s = solve(tiny(lessons=lessons))
+    assert s.status == Status.INFEASIBLE
+    assert [i.code for i in s.issues] == ["cluster_week_verschilt"]
+
+
+def test_limits_per_day_count_per_week():
+    """An mag twee lesuren per dag: met een A-les en een B-les erbij kan dat alleen als die samen staan."""
+    p = tiny(
+        grid={"days": ["Ma"], "periods": ["1", "2", "3"]},
+        teachers=[{"id": "an", "name": "An", "max_periods_per_day": 2}, {"id": "bert", "name": "Bert"}],
+        classes=[{"id": "1a", "name": "1A", "size": 20}, {"id": "1b", "name": "1B", "size": 20}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1},
+            {"id": "a", "subject": "Aardrijkskunde", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 1, "week": "A"},
+            {"id": "b", "subject": "Geschiedenis", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 1, "week": "B"},
+        ],
+    )
+    s = solve(p)
+    assert_valid(p, s)
+    # Drie lessen, maar in elke week maar twee lesuren voor An.
+    assert len(s.placements) == 3
+
+
+def test_score_counts_both_weeks():
+    """Een springuur dat er alleen in de B-week is, telt één keer; een gewone week telt dubbel."""
+    from roostr_solver.models import Placement
+    from roostr_solver.scoring import score_of
+
+    p = tiny(
+        grid={"days": ["Ma"], "periods": ["1", "2", "3"]},
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "aard", "subject": "Aardrijkskunde", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1, "week": "A"},
+        ],
+    )
+    def place(lesson_id: str, period: int) -> Placement:
+        return Placement(lesson_id=lesson_id, day=0, period=period, room_id="k1")
+
+    # Week A: wis, aard, wis. Week B: wis, (leeg), wis.
+    score = score_of(p, [place("wis", 0), place("aard", 1), place("wis", 2)])
+    assert (score.class_gaps, score.teacher_gaps) == (1, 2)  # An heeft het springuur in beide weken
+    # De A-les eerst: de klas begint in de B-week een uur later.
+    score = score_of(p, [place("aard", 0), place("wis", 1), place("wis", 2)])
+    assert (score.class_gaps, score.class_late_starts, score.teacher_gaps) == (0, 1, 0)
+    # Zonder A/B-lessen verandert er niets aan de telling.
+    p.lessons[1].week = None
+    score = score_of(p, [place("wis", 0), place("aard", 1), place("wis", 2)])
+    assert (score.class_gaps, score.teacher_gaps) == (0, 1)
+
+
+def test_a_and_b_weeks_in_stages(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+
+    direct = solve(tiny(lessons=AB_LESSONS))
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    p = tiny(lessons=AB_LESSONS)
+    staged = solve(p)
+    assert_valid(p, staged)
+    assert slots_of(staged, "aard") == slots_of(staged, "gesch")
+    assert staged.score.penalty == direct.score.penalty

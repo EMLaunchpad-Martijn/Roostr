@@ -1,5 +1,6 @@
 // Schoolgegevens en roosters als Excel-werkmap: wat erin komt te staan, en hoe
 // Roostr in een werkmap van de school herkent welk tabblad wat is.
+import { usesWeeks } from "./weeks";
 import { applyImport, guessMapping, importFields, type ImportKind, type ImportResult, type Mapping } from "./import";
 import { roomTypeLabels } from "./school-edit";
 import type { SchoolData } from "./school-schema";
@@ -62,9 +63,9 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Lesopdrachten",
       frozenRows: 1,
-      widths: [22, 26, 16, 8, 16, 10, 12, 14, 18, 12],
+      widths: [22, 26, 16, 8, 16, 10, 12, 14, 18, 12, 8],
       rows: [
-        kop(["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen"]),
+        kop(["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week"]),
         ...data.lessons.map((l): SheetCell[] => [
           l.subject,
           l.teacher_ids.map((id) => teachers.get(id) ?? "").join(" + "),
@@ -76,6 +77,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
           l.cluster ?? null,
           (l.room_ids ?? []).map((id) => rooms.get(id) ?? "").filter(Boolean).join(" + ") || null,
           l.size ?? null,
+          l.week ?? null,
         ]),
       ],
     },
@@ -230,16 +232,19 @@ export function exampleSheets(): SheetSpec[] {
   return [
     klas(
       [
-        ["Wiskunde", "Mevr. Peeters", "1A", 4, "Klaslokaal", null, null, null, null, null],
-        ["Wiskunde", "Mevr. Peeters", "1B", 4, "Klaslokaal", null, null, null, null, null],
-        ["Nederlands", "Dhr. Janssens", "1A", 5, "Klaslokaal", null, 2, null, null, null],
-        ["Natuurwetenschappen", "Mevr. Claes", "1A", 2, "Labo", 1, null, null, "Labo 1", null],
-        ["Lichamelijke opvoeding", "Dhr. Willems", "1A + 1B", 2, "Sport", 1, null, null, null, null],
-        ["Frans", "Mevr. Dubois", "1A", 3, "Klaslokaal", null, null, null, null, null],
+        ["Wiskunde", "Mevr. Peeters", "1A", 4, "Klaslokaal", null, null, null, null, null, null],
+        ["Wiskunde", "Mevr. Peeters", "1B", 4, "Klaslokaal", null, null, null, null, null, null],
+        ["Nederlands", "Dhr. Janssens", "1A", 5, "Klaslokaal", null, 2, null, null, null, null],
+        ["Natuurwetenschappen", "Mevr. Claes", "1A", 2, "Labo", 1, null, null, "Labo 1", null, null],
+        ["Lichamelijke opvoeding", "Dhr. Willems", "1A + 1B", 2, "Sport", 1, null, null, null, null, null],
+        ["Frans", "Mevr. Dubois", "1A", 3, "Klaslokaal", null, null, null, null, null, null],
+        // Om de twee weken: aardrijkskunde in de A-week, geschiedenis in de B-week.
+        ["Aardrijkskunde", "Mevr. Dubois", "1B", 1, "Klaslokaal", null, null, null, null, null, "A"],
+        ["Geschiedenis", "Dhr. Janssens", "1B", 1, "Klaslokaal", null, null, null, null, null, "B"],
       ],
       "Lesopdrachten",
-      ["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen"],
-      [24, 22, 14, 8, 16, 10, 12, 12, 14, 12],
+      ["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week"],
+      [24, 22, 14, 8, 16, 10, 12, 12, 14, 12, 8],
     ),
     klas(
       [
@@ -316,17 +321,20 @@ export function rosterSheets(
   const classNames = (ids: string[]) => ids.map((id) => classes.get(id) ?? "").join(" + ");
   const teacherNames = (ids: string[]) => ids.map((id) => teachers.get(id) ?? "").join(", ");
 
+  // Met A- en B-weken: een kolom Week in de lijst, en "Week A" boven de les in de weekroosters.
+  const weeks = usesWeeks(school);
+  const weekOf = (p: Placement) => lessons.get(p.lesson_id)?.week ?? "";
   const sorted = [...placements]
     .filter((p) => lessons.has(p.lesson_id))
-    .sort((a, b) => a.day - b.day || a.period - b.period || a.lesson_id.localeCompare(b.lesson_id));
+    .sort((a, b) => a.day - b.day || a.period - b.period || weekOf(a).localeCompare(weekOf(b)) || a.lesson_id.localeCompare(b.lesson_id));
 
   const list: SheetSpec = {
     name: "Alle lessen",
     frozenRows: 1,
     landscape: true,
-    widths: [12, 8, 12, 24, 16, 26, 14],
+    widths: [12, 8, 12, 24, 16, 26, 14, ...(weeks ? [12] : [])],
     rows: [
-      kop(["Dag", "Lesuur", "Tijd", "Vak", "Klas", "Leerkracht", "Lokaal"]),
+      kop(["Dag", "Lesuur", "Tijd", "Vak", "Klas", "Leerkracht", "Lokaal", ...(weeks ? ["Week"] : [])]),
       ...sorted.map((p): SheetCell[] => {
         const lesson = lessons.get(p.lesson_id)!;
         return [
@@ -337,6 +345,7 @@ export function rosterSheets(
           classNames(lesson.class_ids),
           teacherNames(lesson.teacher_ids),
           rooms.get(p.room_id) ?? "",
+          ...(weeks ? [lesson.week ?? "elke week"] : []),
         ];
       }),
     ],
@@ -370,7 +379,7 @@ export function rosterSheets(
                     : view === "leerkracht"
                       ? [lesson.subject, classNames(lesson.class_ids), room]
                       : [lesson.subject, classNames(lesson.class_ids), teacherNames(lesson.teacher_ids)];
-                return lines.filter(Boolean).join("\n");
+                return [lesson.week ? `Week ${lesson.week}` : "", ...lines].filter(Boolean).join("\n");
               });
             return { value: texts.join("\n\n"), style: "blok" };
           }),

@@ -198,3 +198,113 @@ test("een verplaatste les gaat naar haar eigen lokaal als dat daar vrij is", () 
   assert.equal(check.move?.moved[0].room_id, "k1");
   assert.ok(check.reasons.includes("1 lesuur niet in het eigen lokaal minder"), check.reasons.join(" | "));
 });
+
+// ── A- en B-weken ───────────────────────────────────────────────────────────
+
+const abCase = fixtures.find((c) => c.name === "A- en B-weken")!;
+
+test("A- en B-weken: de solver zet een A-les en een B-les van dezelfde klas op één lesuur", () => {
+  const { school, placements } = abCase;
+  const weekOf = new Map(school.lessons.map((l) => [l.id, l.week ?? null]));
+  const shared = placements.filter((p) =>
+    placements.some((q) => q !== p && q.day === p.day && q.period === p.period && weekOf.get(p.lesson_id) === "A" && weekOf.get(q.lesson_id) === "B"),
+  );
+  assert.ok(shared.length > 0, "geen gedeeld lesuur in de fixture");
+  assert.equal(qualityReport(school, placements).weeks, true);
+});
+
+const abSchool = (): SchoolData => ({
+  grid: { days: ["Maandag"], periods: ["8.25", "9.15", "10.20"], closed: [] },
+  teachers: [
+    { id: "an", name: "An", unavailable: [], wishes: [], max_periods_per_day: 2 },
+    { id: "bert", name: "Bert", unavailable: [], wishes: [] },
+  ],
+  classes: [
+    { id: "1a", name: "1A", size: 20 },
+    { id: "1b", name: "1B", size: 20 },
+  ],
+  rooms: [
+    { id: "k1", name: "K1", type: "klas", capacity: 25 },
+    { id: "k2", name: "K2", type: "klas", capacity: 25 },
+  ],
+  lessons: [
+    { id: "wis", subject: "Wiskunde", teacher_ids: ["an"], class_ids: ["1a"], hours: 1, room_type: "klas" },
+    { id: "aard", subject: "Aardrijkskunde", teacher_ids: ["an"], class_ids: ["1a"], hours: 1, room_type: "klas", week: "A" },
+    { id: "gesch", subject: "Geschiedenis", teacher_ids: ["bert"], class_ids: ["1a"], hours: 1, room_type: "klas", week: "B" },
+  ],
+});
+const on = (lessonId: string, period: number, roomId = "k1"): Placement => ({ lesson_id: lessonId, day: 0, period, room_id: roomId });
+
+test("A- en B-weken: een A-les en een B-les botsen niet, twee lessen in dezelfde week wel", () => {
+  const school = abSchool();
+  // Zelfde klas, zelfde lokaal, zelfde lesuur: mag, want andere week.
+  assert.deepEqual(findConflicts(school, [on("wis", 0), on("aard", 1), on("gesch", 1)]), []);
+
+  // De A-les op het lesuur van een les van elke week: botst alleen in week A.
+  const clash = findConflicts(school, [on("wis", 0), on("aard", 0, "k2"), on("gesch", 1)]);
+  assert.deepEqual(clash.map((c) => c.code).sort(), ["klas_dubbel", "leerkracht_dubbel"]);
+  assert.ok(clash.every((c) => c.message.endsWith("Dat is in week A.")), clash[0].message);
+  assert.ok(clash.every((c) => !c.message.includes("Geschiedenis")));
+
+  // Twee lessen van elke week die botsen: één melding, zonder week erbij.
+  school.lessons[1].week = null;
+  school.lessons[2].week = null;
+  const both = findConflicts(school, [on("wis", 0), on("aard", 1), on("gesch", 1, "k2")]);
+  assert.deepEqual(both.map((c) => c.code), ["klas_dubbel"]);
+  assert.ok(!both[0].message.includes("week"));
+});
+
+test("A- en B-weken: maxima per dag tellen per week", () => {
+  const school = abSchool();
+  school.lessons.push({ id: "wis-b", subject: "Wiskunde", teacher_ids: ["an"], class_ids: ["1b"], hours: 1, room_type: "klas" });
+  // An heeft drie lessen, maar in week B maar twee: alleen week A is te veel.
+  const conflicts = findConflicts(school, [on("wis", 0), on("aard", 1), on("gesch", 1), on("wis-b", 2)]);
+  assert.deepEqual(conflicts.map((c) => c.code), ["leerkracht_max_per_dag"]);
+  assert.match(conflicts[0].message, /An heeft op maandag 3 lesuren, maar maximaal 2 per dag\. Dat is in week A\.$/);
+});
+
+test("A- en B-weken: de score telt over de twee weken samen", () => {
+  const school = abSchool();
+  school.teachers[0].max_periods_per_day = null;
+  // Week A: wis, aard, (leeg). Week B: wis, (leeg), gesch -> één springuur voor de klas, in week B.
+  const score = scoreOf(school, [on("wis", 0), on("aard", 1), on("gesch", 2)]);
+  assert.equal(score.class_gaps, 1);
+  assert.equal(score.class_late_starts, 0);
+  // Samen op het 2de uur: geen springuren.
+  assert.equal(scoreOf(school, [on("wis", 0), on("aard", 1), on("gesch", 1)]).penalty, 0);
+  // De klas heeft in elke week 2 lesuren, ook al staan er 3 lessen in het rooster.
+  const report = qualityReport(school, [on("wis", 0), on("aard", 1), on("gesch", 1)]);
+  assert.equal(report.classes[0].hours, 2);
+  assert.equal(report.rooms[0].used, 2);
+});
+
+test("A- en B-weken: een les naar het lesuur van de andere week verplaatsen wisselt niet", () => {
+  const school = abSchool();
+  const roster = [on("wis", 0), on("aard", 1), on("gesch", 2)];
+  // Geschiedenis (week B) naar het lesuur van Aardrijkskunde (week A): ze delen het lesuur en het lokaal.
+  const move = moveLesson(school, roster, roster[2], { day: 0, period: 1 });
+  assert.deepEqual(move.swapped, []);
+  assert.deepEqual(move.moved, [on("gesch", 1)]);
+  assert.deepEqual(findConflicts(school, move.placements), []);
+  const check = checkMove(school, roster, roster[2], { day: 0, period: 1 });
+  assert.equal(check.kind, "goed");
+  assert.ok(check.delta < 0);
+
+  // Naar het lesuur van Wiskunde (elke week, zelfde klas): die twee wisselen wel.
+  const swap = moveLesson(school, roster, roster[2], { day: 0, period: 0 });
+  assert.deepEqual(swap.swapped.map((s) => s.to), [on("wis", 2)]);
+
+  // Een les van elke week krijgt een ander lokaal als haar lokaal in één van de weken bezet is.
+  school.lessons.push({ id: "wis-b", subject: "Wiskunde", teacher_ids: ["bert"], class_ids: ["1b"], hours: 1, room_type: "klas" });
+  const withB = [on("wis", 0), on("aard", 1), on("wis-b", 2)];
+  const toShared = moveLesson(school, withB, withB[2], { day: 0, period: 1 });
+  assert.deepEqual(toShared.moved, [on("wis-b", 1, "k2")]);
+});
+
+test("A- en B-weken: een cluster met lessen in verschillende weken wordt gemeld", () => {
+  const school = abSchool();
+  school.lessons[1].cluster = "keuze";
+  school.lessons[2].cluster = "keuze";
+  const conflicts = findConflicts(school, [on("wis", 0), on("aard", 1), on("gesch", 1, "k2")]);
+  assert.ok(conflicts.some((c) => c.code === "cluster_week"));
+});

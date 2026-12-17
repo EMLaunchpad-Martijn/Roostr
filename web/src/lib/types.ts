@@ -10,6 +10,8 @@ export type TimeGrid = {
   // Na welke lesuren een pauze of de middag valt. Een blokuur loopt nooit over de middag.
   breaks_after?: number[];
   lunch_after?: number;
+  // Een dag (jjjj-mm-dd) in een A-week, voor scholen met A- en B-weken. Zonder: de week van 1 september.
+  a_week_start?: string | null;
 };
 
 export type Teacher = {
@@ -48,6 +50,8 @@ export type Lesson = {
   // Aantal blokuren: twee lesuren na elkaar in hetzelfde lokaal.
   double_periods?: number;
   cluster?: string | null;
+  // Alleen in de A-week of de B-week; leeg = elke week. `hours` is het aantal uren in zo'n week.
+  week?: "A" | "B" | null;
 };
 
 export type Pin = { lesson_id: string; slot: Slot; room_id?: string | null };

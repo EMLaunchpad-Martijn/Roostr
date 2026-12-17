@@ -1,5 +1,6 @@
 "use client";
 
+import { busiestWeekHours } from "@/lib/weeks";
 import type { Issue, School } from "@/lib/types";
 import { subjectTone } from "@/lib/subjects";
 
@@ -59,6 +60,7 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
                     l.double_periods ? (l.double_periods === 1 ? "1 blokuur" : `${l.double_periods} blokuren`) : null,
                     l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
                     l.cluster ? `tegelijk met cluster ${l.cluster}` : null,
+                    l.week ? `alleen in week ${l.week}` : null,
                   ]
                     .filter(Boolean)
                     .join(", ")}
@@ -82,7 +84,8 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
             </thead>
             <tbody>
               {school.teachers.map((t) => {
-                const hours = school.lessons.filter((l) => l.teacher_ids.includes(t.id)).reduce((s, l) => s + l.hours, 0);
+                // Met A- en B-weken: de uren van de drukste week.
+                const hours = busiestWeekHours(school.lessons.filter((l) => l.teacher_ids.includes(t.id)));
                 const offDays = [...new Set(t.unavailable.map((s) => days[s.day]))];
                 return (
                   <tr key={t.id} className="border-t border-rule">

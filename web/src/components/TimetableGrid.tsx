@@ -3,6 +3,7 @@
 import type { MoveCheck } from "@/lib/schedule-check";
 import type { Lesson, Placement, Room, School, SchoolClass, Slot, Teacher } from "@/lib/types";
 import { shortName, subjectTone } from "@/lib/subjects";
+import { inWeek, type Week } from "@/lib/weeks";
 
 export type ViewKind = "klas" | "leerkracht" | "lokaal";
 
@@ -25,6 +26,8 @@ type Props = {
   animate: boolean;
   // Lagere rijen, voor op papier.
   compact?: boolean;
+  // Alleen de lessen van deze week (en die van elke week). Zonder: beide weken, met A of B op de les.
+  week?: Week | null;
 };
 
 export const pinKey = (p: { lesson_id: string; day: number; period: number }) => `${p.lesson_id}@${p.day}-${p.period}`;
@@ -49,6 +52,7 @@ export function TimetableGrid({
   generation,
   animate,
   compact,
+  week = null,
 }: Props) {
   const { grid } = school;
   // Op papier heeft elke rij een vaste hoogte, zodat een blad altijd op één pagina past,
@@ -68,7 +72,7 @@ export function TimetableGrid({
 
   const mine = (placements ?? []).filter((p) => {
     const lesson = lessons.get(p.lesson_id);
-    if (!lesson) return false;
+    if (!lesson || !inWeek(lesson, week)) return false;
     if (view === "klas") return lesson.class_ids.includes(entityId);
     if (view === "leerkracht") return lesson.teacher_ids.includes(entityId);
     return p.room_id === entityId;
@@ -78,6 +82,12 @@ export function TimetableGrid({
     const k = `${p.day}-${p.period}`;
     bySlot.set(k, [...(bySlot.get(k) ?? []), p]);
   }
+  // Op een gedeeld lesuur staat de A-les altijd vóór de B-les.
+  const weekRank = (p: Placement) => {
+    const lessonWeek = lessons.get(p.lesson_id)?.week;
+    return lessonWeek === "A" ? 1 : lessonWeek === "B" ? 2 : 0;
+  };
+  for (const list of bySlot.values()) list.sort((a, b) => weekRank(a) - weekRank(b));
 
   return (
     <div className={compact ? "" : "overflow-x-auto"}>
@@ -262,6 +272,17 @@ function LessonBlock({
   const content = (
     <>
       <span className={`font-semibold ${wrap} ${stacked ? "text-xs" : "text-sm"}`} style={{ color: tone.edge }}>
+        {lesson.week && (
+          <span
+            data-week={lesson.week}
+            title={`Alleen in week ${lesson.week}`}
+            className="mr-1.5 inline-block rounded-sm px-1 text-[0.7rem] leading-4 font-semibold text-paper"
+            style={{ background: tone.edge }}
+          >
+            <span className="sr-only">Week </span>
+            {lesson.week}
+          </span>
+        )}
         {lesson.subject}
       </span>
       <span

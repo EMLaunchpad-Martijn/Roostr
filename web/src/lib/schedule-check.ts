@@ -3,6 +3,7 @@
 // (solver/roostr_solver/solve.py); de test schedule-check.test.ts bewaakt dat.
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
+import { inWeek, weekCount, weeksOf, weeksOverlap, type Week } from "./weeks";
 
 export type Conflict = { code: string; message: string };
 
@@ -107,11 +108,12 @@ function indexOf(school: SchoolData, placements: Placement[]): Index {
   return { lessons, byLesson, closed: new Set(school.grid.closed.map((s) => slotKey(s.day, s.period))), known };
 }
 
-/** Per leerkracht of klas: op welke lesuren is er les? */
-function busyGrid(school: SchoolData, index: Index, kind: "teacher" | "class", id: string): boolean[][] {
+/** Per leerkracht of klas: op welke lesuren is er les (in deze week)? */
+function busyGrid(school: SchoolData, index: Index, kind: "teacher" | "class", id: string, week: Week | null = null): boolean[][] {
   const grid = school.grid.days.map(() => school.grid.periods.map(() => false));
   for (const p of index.known) {
     const lesson = index.lessons.get(p.lesson_id)!;
+    if (!inWeek(lesson, week)) continue;
     if (!(kind === "teacher" ? lesson.teacher_ids : lesson.class_ids).includes(id)) continue;
     if (index.closed.has(slotKey(p.day, p.period))) continue;
     if (grid[p.day]?.[p.period] !== undefined) grid[p.day][p.period] = true;
@@ -158,6 +160,9 @@ export type ClassReport = {
 };
 export type RoomReport = { id: string; name: string; type: string; used: number; open: number };
 export type QualityReport = {
+  // Met A- en B-weken: springuren, late starts en wensen zijn geteld over de twee weken samen;
+  // lesuren, dagen en de langste dag zijn die van de drukste week.
+  weeks: boolean;
   teachers: TeacherReport[];
   classes: ClassReport[];
   rooms: RoomReport[];
@@ -168,47 +173,70 @@ export type QualityReport = {
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
   const index = indexOf(school, placements);
-  const spread = new Map(school.lessons.map((l) => [l.id, spreadOf(school, l, index.byLesson.get(l.id) ?? [])]));
+  const weeks = weeksOf(school);
+  // Een les van elke week telt in een A/B-rooster in beide weken mee.
+  const spread = new Map(
+    school.lessons.map((l) => [l.id, weekCount(school, l) * spreadOf(school, l, index.byLesson.get(l.id) ?? [])]),
+  );
 
   // Lesuren buiten het eigen lokaal, geteld bij de leerkracht of klas van wie het lokaal is.
   const roomMisses = new Map<string, number>();
   for (const lesson of school.lessons) {
     const home = preferredRoom(school, lesson);
     if (!home) continue;
-    const missed = (index.byLesson.get(lesson.id) ?? []).filter((p) => p.room_id !== home.roomId).length;
+    const missed = weekCount(school, lesson) * (index.byLesson.get(lesson.id) ?? []).filter((p) => p.room_id !== home.roomId).length;
     const k = `${home.owner}:${home.ownerId}`;
     roomMisses.set(k, (roomMisses.get(k) ?? 0) + missed);
   }
 
+  const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
   const teachers = school.teachers.map((t): TeacherReport => {
-    const grid = busyGrid(school, index, "teacher", t.id);
-    const perDay = grid.map((day) => day.filter(Boolean).length);
-    const broken = t.wishes.filter((w) => grid[w.slot.day]?.[w.slot.period]);
+    const perWeek = weeks.map((week) => {
+      const grid = busyGrid(school, index, "teacher", t.id, week);
+      const perDay = grid.map((day) => day.filter(Boolean).length);
+      const broken = t.wishes.filter((w) => grid[w.slot.day]?.[w.slot.period]);
+      return {
+        hours: total(perDay),
+        days: perDay.filter((n) => n > 0).length,
+        gaps: total(grid.map((day) => gapsOfDay(day).gaps)),
+        longestDay: Math.max(0, ...perDay),
+        wishesBroken: broken.length,
+        wishPenalty: total(broken.map((w) => w.weight)),
+      };
+    });
     return {
       id: t.id,
       name: t.name,
-      hours: perDay.reduce((a, b) => a + b, 0),
-      days: perDay.filter((n) => n > 0).length,
-      gaps: grid.reduce((sum, day) => sum + gapsOfDay(day).gaps, 0),
-      longestDay: Math.max(0, ...perDay),
+      hours: Math.max(...perWeek.map((w) => w.hours)),
+      days: Math.max(...perWeek.map((w) => w.days)),
+      gaps: total(perWeek.map((w) => w.gaps)),
+      longestDay: Math.max(...perWeek.map((w) => w.longestDay)),
       wishes: t.wishes.length,
-      wishesBroken: broken.length,
-      wishPenalty: broken.reduce((sum, w) => sum + w.weight, 0),
+      wishesBroken: total(perWeek.map((w) => w.wishesBroken)),
+      wishPenalty: total(perWeek.map((w) => w.wishPenalty)),
       roomMisses: roomMisses.get(`teacher:${t.id}`) ?? 0,
     };
   });
 
   const classes = school.classes.map((c): ClassReport => {
-    const grid = busyGrid(school, index, "class", c.id);
-    const perDay = grid.map((day) => day.filter(Boolean).length);
-    const days = grid.map(gapsOfDay);
+    const perWeek = weeks.map((week) => {
+      const grid = busyGrid(school, index, "class", c.id, week);
+      const perDay = grid.map((day) => day.filter(Boolean).length);
+      const days = grid.map(gapsOfDay);
+      return {
+        hours: total(perDay),
+        gaps: total(days.map((d) => d.gaps)),
+        lateStarts: total(days.map((d) => d.late)),
+        longestDay: Math.max(0, ...perDay),
+      };
+    });
     return {
       id: c.id,
       name: c.name,
-      hours: perDay.reduce((a, b) => a + b, 0),
-      gaps: days.reduce((sum, d) => sum + d.gaps, 0),
-      lateStarts: days.reduce((sum, d) => sum + d.late, 0),
-      longestDay: Math.max(0, ...perDay),
+      hours: Math.max(...perWeek.map((w) => w.hours)),
+      gaps: total(perWeek.map((w) => w.gaps)),
+      lateStarts: total(perWeek.map((w) => w.lateStarts)),
+      longestDay: Math.max(...perWeek.map((w) => w.longestDay)),
       repeats: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (spread.get(l.id) ?? 0), 0),
       roomMisses: roomMisses.get(`class:${c.id}`) ?? 0,
     };
@@ -219,7 +247,15 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     id: r.id,
     name: r.name,
     type: r.type,
-    used: new Set(index.known.filter((p) => p.room_id === r.id).map((p) => slotKey(p.day, p.period))).size,
+    // In de drukste week.
+    used: Math.max(
+      ...weeks.map(
+        (week) =>
+          new Set(
+            index.known.filter((p) => p.room_id === r.id && inWeek(index.lessons.get(p.lesson_id)!, week)).map((p) => slotKey(p.day, p.period)),
+          ).size,
+      ),
+    ),
     open,
   }));
 
@@ -240,7 +276,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.spread * score.spread +
     weights.wish * sum(teachers, (t) => t.wishPenalty) +
     weights.home_room * score.room_misses;
-  return { teachers, classes, rooms, score, homeRooms: roomMisses.size > 0 };
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0 };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -265,10 +301,20 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
     add("les_bestaat_niet", "Dit rooster bevat lessen die niet meer in de gegevens staan.");
   }
 
+  const weeks = weeksOf(school);
   const teacherAt = new Map<string, string[]>();
-  const classAt = new Map<string, { groups: Set<string>; lessons: string[] }>();
+  const classAt = new Map<string, string[]>();
   const roomAt = new Map<string, string[]>();
   const push = (map: Map<string, string[]>, k: string, v: string) => map.set(k, [...(map.get(k) ?? []), v]);
+  // Een regel die per week geldt: de melding komt één keer als ze in beide weken hetzelfde
+  // is, en anders met de week erbij.
+  const addPerWeek = (code: string, messageIn: (week: Week | null) => string | null) => {
+    const found = weeks.map(messageIn);
+    if (found.every((m) => m !== null && m === found[0])) return add(code, found[0]!);
+    found.forEach((m, i) => {
+      if (m !== null) add(code, weeks[i] ? `${m} Dat is in week ${weeks[i]}.` : m);
+    });
+  };
 
   for (const p of index.known) {
     const lesson = index.lessons.get(p.lesson_id)!;
@@ -293,28 +339,37 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       }
       push(teacherAt, `${tid}@${k}`, lesson.id);
     }
-    for (const cid of lesson.class_ids) {
-      const entry = classAt.get(`${cid}@${k}`) ?? { groups: new Set<string>(), lessons: [] };
-      entry.groups.add(lesson.cluster || lesson.id);
-      entry.lessons.push(lesson.id);
-      classAt.set(`${cid}@${k}`, entry);
-    }
+    for (const cid of lesson.class_ids) push(classAt, `${cid}@${k}`, lesson.id);
   }
 
   const whereOf = (k: string) => {
     const [day, period] = k.split("@")[1].split("-").map(Number);
     return slotName(grid, day, period);
   };
+  // Een A-les en een B-les mogen samen op een lesuur staan: tellen per week.
+  const inThatWeek = (ids: string[], week: Week | null) => ids.filter((id) => inWeek(index.lessons.get(id)!, week));
   for (const [k, ids] of teacherAt) {
-    if (ids.length > 1) add("leerkracht_dubbel", `${teachers.get(k.split("@")[0])!.name} heeft op ${whereOf(k)} al les: ${both(ids)}.`);
+    if (ids.length < 2) continue;
+    addPerWeek("leerkracht_dubbel", (week) => {
+      const active = inThatWeek(ids, week);
+      return active.length > 1 ? `${teachers.get(k.split("@")[0])!.name} heeft op ${whereOf(k)} al les: ${both(active)}.` : null;
+    });
   }
-  for (const [k, entry] of classAt) {
-    if (entry.groups.size > 1) {
-      add("klas_dubbel", `Klas ${classes.get(k.split("@")[0])?.name ?? "?"} heeft op ${whereOf(k)} al les: ${both(entry.lessons)}.`);
-    }
+  for (const [k, ids] of classAt) {
+    if (ids.length < 2) continue;
+    addPerWeek("klas_dubbel", (week) => {
+      const active = inThatWeek(ids, week);
+      // Lessen uit dezelfde cluster staan tegelijk en tellen als één les.
+      const groups = new Set(active.map((id) => index.lessons.get(id)!.cluster || id));
+      return groups.size > 1 ? `Klas ${classes.get(k.split("@")[0])?.name ?? "?"} heeft op ${whereOf(k)} al les: ${both(active)}.` : null;
+    });
   }
   for (const [k, ids] of roomAt) {
-    if (ids.length > 1) add("lokaal_dubbel", `${rooms.get(k.split("@")[0])?.name ?? "Het lokaal"} is op ${whereOf(k)} al bezet: ${both(ids)}.`);
+    if (ids.length < 2) continue;
+    addPerWeek("lokaal_dubbel", (week) => {
+      const active = inThatWeek(ids, week);
+      return active.length > 1 ? `${rooms.get(k.split("@")[0])?.name ?? "Het lokaal"} is op ${whereOf(k)} al bezet: ${both(active)}.` : null;
+    });
   }
 
   for (const lesson of school.lessons) {
@@ -352,33 +407,38 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
         .join(","),
     );
     if (new Set(slots).size > 1) add("cluster", `De lessen van cluster ${name} moeten altijd tegelijk staan.`);
+    if (new Set(members.map((m) => m.week ?? null)).size > 1) {
+      add("cluster_week", `De lessen van cluster ${name} moeten in dezelfde week staan: allemaal elke week, allemaal week A of allemaal week B.`);
+    }
   }
 
   for (const t of school.teachers) {
     if (t.max_days_per_week == null) continue;
-    const days = busyGrid(school, index, "teacher", t.id).filter((day) => day.some(Boolean)).length;
-    if (days > t.max_days_per_week) {
-      const n = t.max_days_per_week;
-      add("leerkracht_max_dagen", `${t.name} heeft op ${days} dagen les, maar komt maximaal ${n} ${n === 1 ? "dag" : "dagen"} per week.`);
-    }
+    const n = t.max_days_per_week;
+    addPerWeek("leerkracht_max_dagen", (week) => {
+      const days = busyGrid(school, index, "teacher", t.id, week).filter((day) => day.some(Boolean)).length;
+      return days > n ? `${t.name} heeft op ${days} dagen les, maar komt maximaal ${n} ${n === 1 ? "dag" : "dagen"} per week.` : null;
+    });
   }
+  const perDay = (kind: "teacher" | "class", id: string, week: Week | null) =>
+    busyGrid(school, index, kind, id, week).map((day) => day.filter(Boolean).length);
   for (const t of school.teachers) {
     if (t.max_periods_per_day == null) continue;
-    busyGrid(school, index, "teacher", t.id).forEach((day, d) => {
-      const n = day.filter(Boolean).length;
-      if (n > t.max_periods_per_day!) {
-        add("leerkracht_max_per_dag", `${t.name} heeft op ${grid.days[d].toLowerCase()} ${n} lesuren, maar maximaal ${t.max_periods_per_day} per dag.`);
-      }
-    });
+    grid.days.forEach((dayName, d) =>
+      addPerWeek("leerkracht_max_per_dag", (week) => {
+        const n = perDay("teacher", t.id, week)[d];
+        return n > t.max_periods_per_day! ? `${t.name} heeft op ${dayName.toLowerCase()} ${n} lesuren, maar maximaal ${t.max_periods_per_day} per dag.` : null;
+      }),
+    );
   }
   for (const c of school.classes) {
     if (c.max_periods_per_day == null) continue;
-    busyGrid(school, index, "class", c.id).forEach((day, d) => {
-      const n = day.filter(Boolean).length;
-      if (n > c.max_periods_per_day!) {
-        add("klas_max_per_dag", `Klas ${c.name} heeft op ${grid.days[d].toLowerCase()} ${n} lesuren, maar maximaal ${c.max_periods_per_day} per dag.`);
-      }
-    });
+    grid.days.forEach((dayName, d) =>
+      addPerWeek("klas_max_per_dag", (week) => {
+        const n = perDay("class", c.id, week)[d];
+        return n > c.max_periods_per_day! ? `Klas ${c.name} heeft op ${dayName.toLowerCase()} ${n} lesuren, maar maximaal ${c.max_periods_per_day} per dag.` : null;
+      }),
+    );
   }
   // De meest rechtstreekse oorzaak eerst; dat is de volgorde waarin we ze uitleggen.
   return [...out.values()].sort((a, b) => rank(a.code) - rank(b.code));
@@ -416,33 +476,39 @@ export function moveLesson(school: SchoolData, placements: Placement[], source: 
 
   const going = groupOf(source);
   const goingSet = new Set(going);
-  const involved = (list: Placement[]) => ({
-    teachers: new Set(list.flatMap((p) => lessons.get(p.lesson_id)?.teacher_ids ?? [])),
-    classes: new Set(list.flatMap((p) => lessons.get(p.lesson_id)?.class_ids ?? [])),
-  });
-  const mine = involved(going);
+  const mine = going.map((p) => lessons.get(p.lesson_id)).filter((l): l is Lesson => !!l);
   const coming: Placement[] = [];
   for (const p of placements) {
     if (p.day !== to.day || p.period !== to.period || goingSet.has(p) || coming.includes(p)) continue;
     const lesson = lessons.get(p.lesson_id);
     if (!lesson) continue;
-    const clash = lesson.teacher_ids.some((t) => mine.teachers.has(t)) || lesson.class_ids.some((c) => mine.classes.has(c));
+    // Een les van de andere week staat niet in de weg: een A-les en een B-les delen een lesuur.
+    const clash = mine.some(
+      (own) =>
+        weeksOverlap(own, lesson) &&
+        (lesson.teacher_ids.some((t) => own.teacher_ids.includes(t)) || lesson.class_ids.some((c) => own.class_ids.includes(c))),
+    );
     if (clash) for (const q of groupOf(p)) if (!coming.includes(q)) coming.push(q);
   }
 
   const rest = placements.filter((p) => !goingSet.has(p) && !coming.includes(p));
-  const taken = new Set(rest.map((p) => `${p.room_id}@${slotKey(p.day, p.period)}`));
+  // Bezette lokalen per lesuur en per week.
+  const weeks = weeksOf(school);
+  const roomKeys = (roomId: string, k: string, lesson: Lesson | undefined) =>
+    weeks.filter((week) => !lesson || inWeek(lesson, week)).map((week) => `${roomId}@${k}@${week ?? ""}`);
+  const taken = new Set(rest.flatMap((p) => roomKeys(p.room_id, slotKey(p.day, p.period), lessons.get(p.lesson_id))));
   const place = (p: Placement, slot: Slot): Placement => {
     const lesson = lessons.get(p.lesson_id);
     const k = slotKey(slot.day, slot.period);
+    const busy = (roomId: string) => roomKeys(roomId, k, lesson).some((key) => taken.has(key));
     let room = p.room_id;
     // Het eigen lokaal gaat voor als het vrij is. Een blokuur houdt liever haar lokaal: beide uren horen samen.
     const home = lesson && !lesson.double_periods ? preferredRoom(school, lesson)?.roomId : undefined;
-    if (home && !taken.has(`${home}@${k}`)) room = home;
-    else if (taken.has(`${room}@${k}`) && lesson) {
-      room = school.rooms.find((r) => roomSuits(school, lesson, r) && !taken.has(`${r.id}@${k}`))?.id ?? room;
+    if (home && !busy(home)) room = home;
+    else if (busy(room) && lesson) {
+      room = school.rooms.find((r) => roomSuits(school, lesson, r) && !busy(r.id))?.id ?? room;
     }
-    taken.add(`${room}@${k}`);
+    for (const key of roomKeys(room, k, lesson)) taken.add(key);
     return { lesson_id: p.lesson_id, day: slot.day, period: slot.period, room_id: room };
   };
 

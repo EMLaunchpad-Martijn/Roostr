@@ -1,6 +1,7 @@
 // Een weekrooster als agendabestand (.ics) voor Outlook, Google Agenda of Apple Agenda.
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
+import { mondayOf, weekOfDate } from "./weeks";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
 
@@ -51,13 +52,6 @@ function fold(line: string): string {
   return out.join("\r\n ");
 }
 
-/** De maandag van de week waarin `date` valt, als jaar/maand/dag (UTC-rekenwerk, dus zonder zomertijdsprongen). */
-function mondayOf(date: Date): Date {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d;
-}
-
 /** 30 juni van het lopende schooljaar. */
 export function schoolYearEnd(today: Date): Date {
   const year = today.getMonth() >= 6 ? today.getFullYear() + 1 : today.getFullYear();
@@ -92,7 +86,8 @@ export type CalendarResult = { ok: true; ics: string; events: number } | { ok: f
 /**
  * Het rooster van één klas, leerkracht of lokaal als wekelijks herhaalde afspraken,
  * van deze week tot 30 juni. Lesuren van dezelfde les die op elkaar volgen in
- * hetzelfde lokaal (een blokuur) worden één afspraak.
+ * hetzelfde lokaal (een blokuur) worden één afspraak. Een les van week A of week B
+ * komt om de twee weken terug, te beginnen in de eerstvolgende week van die soort.
  */
 export function rosterIcs(
   school: SchoolData & { name?: string },
@@ -137,6 +132,7 @@ export function rosterIcs(
   blocks.sort((a, b) => a.day - b.day || a.first - b.first);
 
   const monday = mondayOf(today);
+  const thisWeek = weekOfDate(school.grid, today);
   const until = `${ymd(schoolYearEnd(today))}T215959Z`;
   const stamp = `${ymd(new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())))}T000000Z`;
   const lines = [
@@ -151,7 +147,9 @@ export function rosterIcs(
   ];
   for (const b of blocks) {
     const date = new Date(monday);
-    date.setUTCDate(date.getUTCDate() + b.day);
+    const week = b.lesson.week;
+    // Een A-les in een B-week (of omgekeerd) begint pas volgende week.
+    date.setUTCDate(date.getUTCDate() + b.day + (week && week !== thisWeek ? 7 : 0));
     const classNames = b.lesson.class_ids.map((id) => classes.get(id) ?? id).join(" + ");
     const teacherNames = b.lesson.teacher_ids.map((id) => teachers.get(id) ?? id).join(", ");
     const summary = view === "klas" ? b.lesson.subject : `${b.lesson.subject} ${classNames}`;
@@ -161,10 +159,10 @@ export function rosterIcs(
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=Europe/Brussels:${ymd(date)}T${hm(times[b.first]!.start)}`,
       `DTEND;TZID=Europe/Brussels:${ymd(date)}T${hm(times[b.last]!.end)}`,
-      `RRULE:FREQ=WEEKLY;UNTIL=${until}`,
+      `RRULE:FREQ=WEEKLY;${week ? "INTERVAL=2;" : ""}UNTIL=${until}`,
       `SUMMARY:${text(summary)}`,
       `LOCATION:${text(rooms.get(b.room) ?? "")}`,
-      `DESCRIPTION:${text(`${teacherNames}\nKlas ${classNames}`)}`,
+      `DESCRIPTION:${text(`${teacherNames}\nKlas ${classNames}${week ? `\nWeek ${week}, om de twee weken` : ""}`)}`,
       "END:VEVENT",
     );
   }

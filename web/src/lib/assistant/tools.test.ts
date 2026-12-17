@@ -171,3 +171,25 @@ test("een verplaatsing die een harde regel breekt, wordt niet voorgesteld", () =
   assert.ok(describeProposal(ctx.school, pin).endsWith(`vastzetten op ${lo.naam}.`));
   assert.match(propose(noRoster, { soort: "les_vastzetten", uitleg: "", vak: "LO", klas: "1A", dag: lo.dag, lesuren: [lo.lesuur] }, "v4").text, /nog geen rooster/);
 });
+
+test("A- en B-weken: een voorstel zet een les in week A, en de assistent ziet de weken", () => {
+  const first = propose(ctx, { soort: "les_week", uitleg: "Om de twee weken.", vak: "Muziek", klas: "1A", week: "A" }, "w1").proposal;
+  assert.ok(first && first.kind === "les_week" && isDataProposal(first));
+  assert.match(describeProposal(ctx.school, first), /^Muziek \(1A\): alleen in week A \(om de twee weken\)\.$/);
+  const school = applyDataProposal(ctx.school, first);
+  assert.equal(school.lessons.find((l) => l.id === first.lessonId)!.week, "A");
+  assert.ok(parseSchoolData(school).ok);
+
+  const ab: AssistantContext = { ...ctx, school };
+  assert.match(overview(ab), /De school werkt met A- en B-weken: 1 lesopdrachten staan alleen in week A en 0 alleen in week B\./);
+  assert.ok(!overview(ctx).includes("A- en B-weken"));
+  assert.match(listLessons(ab, { klas: "1A" }), /Muziek \(1A\): .*alleen in week A \(om de twee weken\)/);
+
+  // Al in die week: geen voorstel. Terug naar elke week kan wel.
+  assert.match(propose(ab, { soort: "les_week", uitleg: "", vak: "Muziek", klas: "1A", week: "A" }, "w2").text, /staat al in week A/);
+  const back = propose(ab, { soort: "les_week", uitleg: "", vak: "Muziek", klas: "1A", week: null }, "w3").proposal;
+  assert.ok(back);
+  assert.equal(describeProposal(school, back), "Muziek (1A): weer elke week.");
+  assert.equal(applyDataProposal(school, back).lessons.find((l) => l.id === first.lessonId)!.week, null);
+  assert.match(propose(ctx, { soort: "les_week", uitleg: "", vak: "Muziek", klas: "1A" }, "w4").text, /ontbreekt: de week/);
+});

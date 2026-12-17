@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { busiestWeekHours, usesWeeks } from "../weeks";
 import {
   checkAllMoves,
   checkMove,
@@ -86,7 +87,8 @@ const NO_ROSTER = "Er is nog geen rooster op het scherm. De roostermaker moet ee
 /** De stand van de school in een notendop; gaat bij elke vraag mee als context. */
 export function overview(ctx: AssistantContext): string {
   const { school, placements } = ctx;
-  const teacherHours = (id: string) => school.lessons.filter((l) => l.teacher_ids.includes(id)).reduce((s, l) => s + l.hours, 0);
+  // Met A- en B-weken: de uren van de drukste week.
+  const teacherHours = (id: string) => busiestWeekHours(school.lessons.filter((l) => l.teacher_ids.includes(id)));
   const closed = school.grid.closed.length
     ? `Geen les op: ${school.grid.closed.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ")}.`
     : "";
@@ -98,7 +100,12 @@ export function overview(ctx: AssistantContext): string {
     `Klassen (${school.classes.length}): ${school.classes.map((c) => c.name).join(", ")}.`,
     `Leerkrachten (${school.teachers.length}): ${school.teachers.map((t) => `${t.name} (${teacherHours(t.id)} u)`).join(", ")}.`,
     `Lokalen (${school.rooms.length}): ${school.rooms.map((r) => `${r.name} (${r.type})`).join(", ")}.`,
-    `Lesopdrachten: ${school.lessons.length}, samen ${school.lessons.reduce((s, l) => s + l.hours, 0)} lesuren per week.`,
+    `Lesopdrachten: ${school.lessons.length}, samen ${school.lessons.reduce((s, l) => s + l.hours, 0)} lesuren${usesWeeks(school) ? "" : " per week"}.`,
+    ...(usesWeeks(school)
+      ? [
+          `De school werkt met A- en B-weken: ${school.lessons.filter((l) => l.week === "A").length} lesopdrachten staan alleen in week A en ${school.lessons.filter((l) => l.week === "B").length} alleen in week B. De uren per leerkracht zijn die van de drukste week; springuren en wensen in het kwaliteitsrapport zijn geteld over de twee weken samen.`,
+        ]
+      : []),
   ];
   if (!placements) lines.push("Rooster: er staat nog geen rooster op het scherm.");
   else {
@@ -186,6 +193,7 @@ export function listLessons(ctx: AssistantContext, input: { klas?: string; leerk
       l.double_periods ? `${l.double_periods} blokuur` : null,
       l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
       l.cluster ? `cluster ${l.cluster}` : null,
+      l.week ? `alleen in week ${l.week} (om de twee weken)` : null,
     ].filter(Boolean);
     return `${lessonLabel(school, l)}: ${l.hours} u per week, ${teachers}, lokaal van soort ${l.room_type}${rules.length ? `, ${rules.join(", ")}` : ""}`;
   });
@@ -275,6 +283,7 @@ export type ProposalInput = {
     | "klas_max_per_dag"
     | "les_blokuren"
     | "les_max_per_dag"
+    | "les_week"
     | "les_verplaatsen"
     | "les_vastzetten";
   uitleg: string;
@@ -286,6 +295,7 @@ export type ProposalInput = {
   lesuren?: number[];
   gewicht?: number;
   aantal?: number | null;
+  week?: "A" | "B" | null;
   naar_dag?: string;
   naar_lesuur?: number;
 };
@@ -381,6 +391,14 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       }
       if (input.aantal !== null && input.aantal < 1) return { text: "Het maximum per dag is minstens 1." };
       return done({ ...base, kind: "les_max_per_dag", lessonId: l.id, max: input.aantal });
+    }
+    case "les_week": {
+      if (!input.vak || !input.klas) return need("het vak en de klas");
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      if (isError(l)) return { text: l.error };
+      if (input.week === undefined) return need("de week: A, B of null voor elke week");
+      if ((l.week ?? null) === input.week) return { text: `${lessonLabel(school, l)} staat al ${input.week ? `in week ${input.week}` : "elke week"}.` };
+      return done({ ...base, kind: "les_week", lessonId: l.id, week: input.week });
     }
     case "les_verplaatsen":
     case "les_vastzetten": {

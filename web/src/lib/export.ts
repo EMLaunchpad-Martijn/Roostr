@@ -1,6 +1,7 @@
 // Een rooster exporteren naar een bestand dat Excel meteen opent.
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
+import { usesWeeks } from "./weeks";
 
 const cell = (value: string | number) => {
   const text = String(value);
@@ -18,7 +19,9 @@ export function rosterCsv(school: SchoolData, placements: Placement[]): string {
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
   const rooms = new Map(school.rooms.map((r) => [r.id, r.name]));
 
-  const rows: (string | number)[][] = [["Dag", "Lesuur", "Tijd", "Vak", "Klas", "Leerkracht", "Lokaal"]];
+  // De kolom Week staat er alleen bij als de school A- en B-weken gebruikt.
+  const weeks = usesWeeks(school);
+  const rows: (string | number)[][] = [["Dag", "Lesuur", "Tijd", "Vak", "Klas", "Leerkracht", "Lokaal", ...(weeks ? ["Week"] : [])]];
   const sorted = [...placements].sort(
     (a, b) => a.day - b.day || a.period - b.period || a.lesson_id.localeCompare(b.lesson_id),
   );
@@ -33,6 +36,7 @@ export function rosterCsv(school: SchoolData, placements: Placement[]): string {
       lesson.class_ids.map((id) => classes.get(id) ?? id).join(" + "),
       lesson.teacher_ids.map((id) => teachers.get(id) ?? id).join(", "),
       rooms.get(p.room_id) ?? "",
+      ...(weeks ? [lesson.week ?? "elke week"] : []),
     ]);
   }
   return "\uFEFF" + rows.map((row) => row.map(cell).join(";")).join("\r\n") + "\r\n";

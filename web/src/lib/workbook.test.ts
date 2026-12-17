@@ -283,7 +283,8 @@ test("het voorbeeldbestand is zelf in te lezen", async () => {
     assert.deepEqual(part.result.skipped, [], part.kind);
     assert.deepEqual(part.result.warnings, [], part.kind);
   }
-  assert.equal(result.data.lessons.length, 6);
+  assert.equal(result.data.lessons.length, 8);
+  assert.deepEqual(result.data.lessons.map((l) => l.week ?? null).slice(-3), [null, "A", "B"]);
   assert.equal(result.data.teachers.length, 5);
   assert.ok(parseSchoolData(result.data).ok);
 });
@@ -387,4 +388,28 @@ test("een lesopdracht die er al staat, komt er bij het inlezen niet nog eens bij
   // Andere uren of een nieuw vak komen er wel bij; twee gelijke rijen in één bestand ook.
   assert.equal(result.added, 3);
   assert.deepEqual(result.skipped.map((s) => s.row), [2]);
+});
+
+test("de kolom Week: A, B of elke week, en een onbekende waarde geeft een waarschuwing", () => {
+  const rows = [
+    ["Vak", "Leerkracht", "Klas", "Uren", "Week"],
+    ["Aardrijkskunde", "Claes", "1A", "1", "A"],
+    ["Geschiedenis", "Maes", "1A", "1", "week b"],
+    ["Wiskunde", "Peeters", "1A", "4", ""],
+    ["Frans", "Jacobs", "1A", "3", "elke week"],
+    ["Muziek", "Wouters", "1A", "1", "C"],
+    // Dezelfde les in de andere week is een andere lesopdracht.
+    ["Aardrijkskunde", "Claes", "1A", "1", "B-week"],
+  ];
+  const guess = guessMapping(rows, "lesopdrachten");
+  assert.equal(guess.mapping.week, 4);
+  const result = applyImport(empty(), "lesopdrachten", rows, guess.mapping, true);
+  assert.deepEqual(result.data.lessons.map((l) => l.week ?? null), ["A", "B", null, null, null, "B"]);
+  assert.deepEqual(result.warnings.map((w) => w.row), [6]);
+  assert.match(result.warnings[0].reason, /week "C" is geen A of B/);
+  assert.ok(parseSchoolData(result.data).ok);
+
+  // Heen en terug via een werkmap: de week blijft bewaard, en opnieuw inlezen verdubbelt niets.
+  const again = applyWorkbook(result.data, planWorkbook(schoolSheets(result.data).map((s) => ({ name: s.name, rows: cleanRows(s.rows.map((r) => r.map((c) => (c && typeof c === "object" ? c.value : c)))) }))));
+  assert.deepEqual(again.data.lessons, result.data.lessons);
 });

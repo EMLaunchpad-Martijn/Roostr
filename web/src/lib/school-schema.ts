@@ -15,6 +15,10 @@ export const schoolDataSchema = z.object({
     closed: z.array(slot).max(112),
     breaks_after: z.array(z.number().int().min(0).max(15)).max(16).optional(),
     lunch_after: z.number().int().min(0).max(15).optional(),
+    a_week_start: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullish(),
   }),
   teachers: z
     .array(
@@ -57,6 +61,7 @@ export const schoolDataSchema = z.object({
         max_per_day: z.number().int().min(1).max(16).nullish(),
         double_periods: z.number().int().min(0).max(20).optional(),
         cluster: z.string().trim().max(40).nullish(),
+        week: z.enum(["A", "B"]).nullish(),
       }),
     )
     .max(6000),

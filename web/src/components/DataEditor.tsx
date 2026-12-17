@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, useSyncExternalStore } from "react";
 import { downloadBlob, fetchLogo } from "@/lib/export";
 import type { ImportKind } from "@/lib/import";
 import {
@@ -22,6 +22,7 @@ import {
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
+import { busiestWeekHours, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
@@ -195,6 +196,7 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
     ? data.lessons.filter((l) => l.class_ids.includes(filter) || l.teacher_ids.includes(filter))
     : data.lessons;
   const hours = shown.reduce((sum, l) => sum + l.hours, 0);
+  const abWeeks = usesWeeks(data);
 
   return (
     <>
@@ -258,6 +260,7 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
                 <Th>Klas</Th>
                 <Th>Leerkracht</Th>
                 <Th className="w-20 text-right">Uren</Th>
+                <Th className="w-28">Week</Th>
                 <Th>Lokaal</Th>
                 <Th className="w-24 text-right">Blokuren</Th>
                 <Th className="w-24 text-right">Max. per dag</Th>
@@ -272,8 +275,13 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
             </tbody>
           </table>
           <p className="mt-3 text-xs text-ink-soft">
-            {shown.length} lesopdrachten, samen {hours} lesuren per week. Lessen met dezelfde cluster staan altijd
+            {shown.length} lesopdrachten, samen {hours} lesuren{abWeeks ? "" : " per week"}. Lessen met dezelfde cluster staan altijd
             tegelijk (bv. keuzevakken). Een blokuur is twee lesuren na elkaar in hetzelfde lokaal.
+          </p>
+          <p className="mt-1 text-xs text-ink-soft" data-week-hint>
+            {abWeeks
+              ? "Een les in week A of week B staat maar om de twee weken. Een A-les en een B-les mogen op hetzelfde lesuur staan, ook voor dezelfde klas, leerkracht of hetzelfde lokaal. Welke kalenderweek een A-week is, kies je bij Dagindeling."
+              : "Staat een vak maar om de twee weken? Zet het dan in week A of week B: een A-les en een B-les mogen op hetzelfde lesuur staan."}
           </p>
         </div>
       )}
@@ -358,6 +366,18 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
         />
       </td>
       <td>
+        <select
+          aria-label="Week"
+          value={lesson.week ?? ""}
+          onChange={(e) => patch({ week: e.target.value === "A" || e.target.value === "B" ? e.target.value : null })}
+          className={cell}
+        >
+          <option value="">elke week</option>
+          <option value="A">week A</option>
+          <option value="B">week B</option>
+        </select>
+      </td>
+      <td>
         <select aria-label="Soort lokaal" value={lesson.room_type} onChange={(e) => patch({ room_type: e.target.value })} className={cell}>
           {types.map((t) => (
             <option key={t} value={t}>
@@ -413,9 +433,10 @@ function Teachers({ data, update, onImport, onImportAvailability }: {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = data.teachers.find((t) => t.id === openId);
   const hoursOf = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const l of data.lessons) for (const t of l.teacher_ids) map.set(t, (map.get(t) ?? 0) + l.hours);
-    return map;
+    const own = new Map<string, Lesson[]>();
+    for (const l of data.lessons) for (const t of l.teacher_ids) own.set(t, [...(own.get(t) ?? []), l]);
+    // Met A- en B-weken: de uren van de drukste week.
+    return new Map([...own].map(([id, lessons]) => [id, busiestWeekHours(lessons)]));
   }, [data.lessons]);
   const patch = (id: string, fn: (t: Teacher) => Teacher) =>
     update((d) => ({ ...d, teachers: d.teachers.map((t) => (t.id === id ? fn(t) : t)) }));
@@ -571,17 +592,8 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
   const patch = (id: string, p: Partial<SchoolClass>) =>
     update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === id ? { ...c, ...p } : c)) }));
   const openSlots = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
-  const hoursOf = (id: string) => {
-    const seen = new Set<string>();
-    return data.lessons.reduce((sum, l) => {
-      if (!l.class_ids.includes(id)) return sum;
-      if (l.cluster) {
-        if (seen.has(l.cluster)) return sum;
-        seen.add(l.cluster);
-      }
-      return sum + l.hours;
-    }, 0);
-  };
+  // Lessen uit dezelfde cluster tellen één keer; met A- en B-weken telt de drukste week.
+  const hoursOf = (id: string) => busiestWeekHours(data.lessons.filter((l) => l.class_ids.includes(id)), true);
 
   return (
     <>
@@ -718,6 +730,34 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
 // Vlaamse rangtelwoorden: 1ste, 2de, 3de ... 8ste.
 const ordinal = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
 
+/** Voor scholen met A- en B-weken: welke kalenderweek is een A-week? */
+function WeekStart({ data, update }: { data: SchoolData; update: Update }) {
+  // De datum van vandaag is er pas in de browser; op de server blijft de zin weg.
+  const today = useSyncExternalStore(
+    () => () => {},
+    () => new Date().toDateString(),
+    () => null,
+  );
+  return (
+    <div className="flex flex-col gap-2" data-week-start>
+      <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+        Een dag in een A-week
+        <input
+          type="date"
+          value={data.grid.a_week_start ?? ""}
+          onChange={(e) => update((x) => ({ ...x, grid: { ...x.grid, a_week_start: e.target.value || null } }))}
+          className="rounded-md border border-rule bg-paper px-2 py-1 font-normal"
+        />
+      </label>
+      <p className="text-sm text-ink-soft">
+        De weken wisselen elke kalenderweek af. Kies je geen dag, dan is de week van 1 september een A-week.
+        {today && ` Deze week is week ${weekOfDate(data.grid, new Date(today))}.`} Roostr gebruikt dit voor de agenda
+        en om te tonen welke week het nu is.
+      </p>
+    </div>
+  );
+}
+
 const allDays = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag"];
 
 function GridSettings({ data, update }: { data: SchoolData; update: Update }) {
@@ -818,6 +858,8 @@ function GridSettings({ data, update }: { data: SchoolData; update: Update }) {
               ))}
             </select>
           </label>
+
+          {usesWeeks(data) && <WeekStart data={data} update={update} />}
         </div>
 
         <div className="flex flex-col gap-3">

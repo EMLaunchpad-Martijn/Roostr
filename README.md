@@ -45,6 +45,11 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   "Docent") en maakt bij een lijst lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen
   klik je aan in een weekraster of lees je in uit een lijst (leerkracht, dag, lesuur), en de dagindeling (lesdagen,
   lesuren, uren zonder les) pas je per school aan.
+- **A- en B-weken**: een lesopdracht staat elke week, of alleen in week A of week B (om de twee weken). Een A-les
+  en een B-les mogen op hetzelfde lesuur staan, ook voor dezelfde klas, leerkracht of hetzelfde lokaal: zo krijgt
+  een klas aardrijkskunde in de ene week en geschiedenis in de andere, zonder springuur. Je bekijkt het rooster
+  voor beide weken samen of per week; afdruk, Excel, CSV en de agenda nemen de weken mee. Welke kalenderweek een
+  A-week is, kies je bij de dagindeling.
 - **Hele school uit één Excel-werkmap**: kies één .xlsx-bestand met een tabblad per soort gegevens. Roostr herkent
   aan de kopregel en de naam van elk tabblad wat erin staat, toont dat eerst, en leest dan lokalen, klassen,
   leerkrachten, lesopdrachten en beschikbaarheid in de juiste volgorde in. Een voorbeeldbestand zit erbij. Alle
@@ -111,6 +116,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen, afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
+| A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |

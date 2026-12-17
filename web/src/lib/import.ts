@@ -1,5 +1,6 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
 import { blankClass, blankRoom, blankTeacher, newId, sameSlot } from "./school-edit";
+import { parseWeek, type Week } from "./weeks";
 import type { SchoolData } from "./school-schema";
 import type { Room, Slot } from "./types";
 
@@ -19,6 +20,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "cluster", label: "Cluster", synonyms: ["cluster", "clustergroep", "keuzegroep"] },
     { key: "vastlokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "vaste lokalen", "lokalen", "in lokaal", "lokaalnaam"] },
     { key: "leerlingen", label: "Aantal leerlingen", synonyms: ["leerlingen", "aantal leerlingen", "lln"] },
+    { key: "week", label: "Week (A of B)", synonyms: ["week", "weken", "a b", "ab", "a of b", "a b week", "week a b", "week a of b", "a week of b week"] },
   ],
   leerkrachten: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name"] },
@@ -243,9 +245,9 @@ export function applyImport(
   // Lesopdrachten die er vóór het inlezen al stonden: hetzelfde vak voor dezelfde klassen,
   // met dezelfde leerkrachten en evenveel uren. Zo verdubbelt een bestand dat je uit Roostr
   // downloadde en weer inleest niets.
-  const lessonKey = (subject: string, teacherIds: string[], classIds: string[], hours: number) =>
-    [normalize(subject), [...new Set(teacherIds)].sort().join(","), [...new Set(classIds)].sort().join(","), hours].join("|");
-  const existingLessons = new Set(data.lessons.map((l) => lessonKey(l.subject, l.teacher_ids, l.class_ids, l.hours)));
+  const lessonKey = (subject: string, teacherIds: string[], classIds: string[], hours: number, week: Week | null) =>
+    [normalize(subject), [...new Set(teacherIds)].sort().join(","), [...new Set(classIds)].sort().join(","), hours, week ?? ""].join("|");
+  const existingLessons = new Set(data.lessons.map((l) => lessonKey(l.subject, l.teacher_ids, l.class_ids, l.hours, l.week ?? null)));
 
   const teacherFor = (name: string) => {
     let t = teacherByName.get(normalize(name));
@@ -294,12 +296,15 @@ export function applyImport(
       if (classNames.length === 0) return skip("geen klas");
       if (classNames.length > 20) return skip("meer dan 20 klassen");
       if (hours === null || hours > 40) return skip("aantal uren is geen getal tussen 1 en 40");
+      const weekCell = get(row, "week");
+      const week = parseWeek(weekCell) ?? null;
+      if (parseWeek(weekCell) === undefined) warn(`week "${weekCell}" is geen A of B, dus de les staat elke week`);
       const knownTeachers = teacherNames.map((n) => teacherByName.get(normalize(n))?.id);
       const knownClasses = classNames.map((n) => classByName.get(normalize(n))?.id);
       if (
         knownTeachers.every((id) => id !== undefined) &&
         knownClasses.every((id) => id !== undefined) &&
-        existingLessons.has(lessonKey(subject, knownTeachers as string[], knownClasses as string[], hours))
+        existingLessons.has(lessonKey(subject, knownTeachers as string[], knownClasses as string[], hours, week))
       ) {
         return skipKnown(`${subject} voor ${classNames.join(" + ")} staat er al`);
       }
@@ -330,6 +335,7 @@ export function applyImport(
         max_per_day: upTo(get(row, "max"), 16),
         double_periods: Math.min(toInt(get(row, "blokuren")) ?? 0, Math.floor(hours / 2), 20),
         cluster: get(row, "cluster").slice(0, 40) || null,
+        ...(week ? { week } : {}),
       });
       result.added++;
       return;

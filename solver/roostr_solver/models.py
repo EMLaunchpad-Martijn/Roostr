@@ -7,6 +7,7 @@ lokalen en lesopdrachten die in tijdslots (dag + lesuur) geplaatst worden.
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -120,6 +121,14 @@ class Lesson(BaseModel):
         description=(
             "Lessen met dezelfde cluster (bv. keuzevakken Latijn en Grieks uit 3A+3B) "
             "staan altijd tegelijk en tellen samen als één les voor de klassen."
+        ),
+    )
+    week: Literal["A", "B"] | None = Field(
+        default=None,
+        description=(
+            "Alleen in de A-week of alleen in de B-week. Leeg = elke week. Een A-les en "
+            "een B-les mogen op hetzelfde lesuur staan, ook met dezelfde klas, leerkracht "
+            "of hetzelfde lokaal. `hours` is het aantal uren in een week waarin de les valt."
         ),
     )
 

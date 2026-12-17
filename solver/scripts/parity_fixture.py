@@ -139,6 +139,39 @@ def scenarios() -> list[tuple[str, Problem]]:
             ],
         }),
     ))
+    # A- en B-weken: vakken die om de twee weken staan, een leerkracht met wensen en een
+    # eigen lokaal, en te weinig plaats om alle springuren en late starts te vermijden.
+    out.append((
+        "A- en B-weken",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3", "4"], "lunch_after": 1, "closed": [{"day": 2, "period": 3}]},
+            "teachers": [
+                {"id": "an", "name": "An", "home_room_id": "k2", "wishes": [{"slot": {"day": 0, "period": 0}, "weight": 2}, {"slot": {"day": 1, "period": 3}, "weight": 4}]},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": 0}, {"day": 0, "period": 1}], "max_periods_per_day": 3},
+                {"id": "cas", "name": "Cas", "max_days_per_week": 2, "unavailable": [{"day": 1, "period": 0}, {"day": 2, "period": 0}]},
+            ],
+            "classes": [
+                {"id": "1a", "name": "1A", "size": 20, "home_room_id": "k1"},
+                {"id": "1b", "name": "1B", "size": 20},
+            ],
+            "rooms": [
+                {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+                {"id": "k2", "name": "K2", "type": "klas", "capacity": 25},
+                {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25},
+            ],
+            "lessons": [
+                {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+                {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 3},
+                {"id": "aard-a", "subject": "Aardrijkskunde", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2, "week": "A"},
+                {"id": "gesch-a", "subject": "Geschiedenis", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 1, "week": "B"},
+                {"id": "nw-a", "subject": "Natuurwetenschappen", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "week": "B", "double_periods": 1},
+                {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 3},
+                {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 4, "max_per_day": 2},
+                {"id": "aard-b", "subject": "Aardrijkskunde", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 1, "week": "B"},
+                {"id": "nw-b", "subject": "Natuurwetenschappen", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 2, "room_type": "labo", "week": "A"},
+            ],
+        }),
+    ))
     return out
 
 
