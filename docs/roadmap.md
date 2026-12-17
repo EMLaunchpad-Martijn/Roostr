@@ -59,6 +59,10 @@ pull request.
    begeleider die al in de klas staat). Per lesuur: een vervanger, opvang of de les valt weg, met een opmerking.
    Een dagoverzicht om af te drukken, en een leerkracht ziet bij "Mijn vervangingen" wat er de komende twee weken
    aan de eigen lessen verandert.
+10. **Toezichten (klaar, na de MVP).** De school kiest plaatsen (speelplaats, refter, poort) met het aantal
+   mensen en op welke pauzes. Roostr verdeelt de toezichten eerlijk naar de lesuren in het gepubliceerde rooster,
+   liefst aan wie vlak voor of na de pauze lesgeeft en nooit twee keer op dezelfde pauze. Afdrukbaar; een
+   leerkracht ziet "Mijn toezichten"; bij een afwezigheid staan de toezichten mee bij de vervangingen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

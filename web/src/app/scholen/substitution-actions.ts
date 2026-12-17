@@ -5,7 +5,8 @@ import { parseIsoDate } from "@/lib/holidays";
 import { authorize } from "@/lib/server/authorize";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { storeSubstitutionDay } from "@/lib/server/substitutions";
-import { affectedLessons, cleanSubstitutionDay, dayIndexOf, relevantSubstitutions } from "@/lib/substitutions";
+import { getDutyPlan } from "@/lib/server/duties";
+import { affectedDuties, affectedLessons, cleanSubstitutionDay, dayIndexOf, relevantDutySubstitutions, relevantSubstitutions } from "@/lib/substitutions";
 import type { ActionResult } from "./actions";
 
 /**
@@ -26,7 +27,12 @@ export async function saveSubstitutionDay(organizationId: string, date: string, 
   const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
   if (!published) return { ok: false, error: "Publiceer eerst een rooster: vervangingen gaan over het gepubliceerde rooster." };
   const affected = affectedLessons(school, published.placements, date, clean.value.absences);
-  const day = { absences: clean.value.absences, substitutions: relevantSubstitutions(affected, clean.value.substitutions) };
+  const duties = affectedDuties(school, await getDutyPlan(organizationId), date, clean.value.absences);
+  const day = {
+    absences: clean.value.absences,
+    substitutions: relevantSubstitutions(affected, clean.value.substitutions),
+    duties: relevantDutySubstitutions(duties, clean.value.duties),
+  };
   await storeSubstitutionDay(organizationId, date, day, ok.session.user.id);
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true };

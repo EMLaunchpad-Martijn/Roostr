@@ -2,6 +2,7 @@
 // wie kan ze overnemen, en wat is er beslist (een vervanger, opvang of de les vervalt)?
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
 import { addDays, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
+import { breakName, breaksOf, dutyCandidates, type DutyCandidate, type DutyPlan, type DutyPost } from "./duties";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
 import { inWeek, usesWeeks, weekOfDate, type Week } from "./weeks";
@@ -33,9 +34,12 @@ export type Absence = {
 };
 
 /** Alles wat voor één dag beslist is: wie afwezig is en wat er met hun lessen gebeurt. */
-export type SubstitutionDay = { absences: Absence[]; substitutions: Substitution[] };
+export type SubstitutionDay = { absences: Absence[]; substitutions: Substitution[]; duties?: DutySubstitution[] };
 
-export const emptyDay = (): SubstitutionDay => ({ absences: [], substitutions: [] });
+/** Wie het toezicht van een afwezige overneemt op een pauze (null: er is niemand nodig). */
+export type DutySubstitution = { postId: string; after: number; substituteId: string | null };
+
+export const emptyDay = (): SubstitutionDay => ({ absences: [], substitutions: [], duties: [] });
 
 export const absencePartLabels: Record<"dag" | DayPart, string> = {
   dag: "de hele dag",
@@ -275,7 +279,19 @@ export function cleanSubstitutionDay(data: SchoolData, input: unknown): Clean<Su
     // Opvang mag zonder naam; "les valt weg" heeft niemand nodig.
     substitutions.push(s.kind === "vervalt" ? { ...s, substituteId: null } : s);
   }
-  return { ok: true, value: { absences, substitutions } };
+  const rawDuties = Array.isArray(raw.duties) ? raw.duties : [];
+  const duties: DutySubstitution[] = [];
+  for (const item of rawDuties) {
+    const r = (item ?? {}) as Record<string, unknown>;
+    const postId = text(r.postId);
+    const after = typeof r.after === "number" && Number.isInteger(r.after) ? r.after : null;
+    const substituteId = text(r.substituteId) || null;
+    if (!postId || after === null) continue;
+    if (substituteId && !teacherIds.has(substituteId)) return { ok: false, error: "Die leerkracht bestaat niet meer." };
+    if (duties.some((d) => d.postId === postId && d.after === after)) continue;
+    duties.push({ postId, after, substituteId });
+  }
+  return { ok: true, value: { absences, substitutions, duties } };
 }
 
 /** Is dit een geldige keuze? Voor de server, vóór het bewaren. */
@@ -320,8 +336,10 @@ export function substitutionClashes(data: SchoolData, placements: Placement[], d
 /** Een lesuur waar een gekoppelde leerkracht de komende dagen zelf bij betrokken is. */
 export type MineItem = {
   date: string;
+  // Leeg bij een toezicht; dan staat `duty` ingevuld en is `period` de pauze (na dat lesuur).
   lessonId: string;
   period: number;
+  duty?: { postName: string; breakName: string };
   // Neemt de les over, is zelf afwezig, of staat mee in de klas (begeleider).
   role: "overnemen" | "afwezig" | "mee";
   kind: SubstitutionKind | null;
@@ -354,9 +372,33 @@ export function suggestSubstitutions(data: SchoolData, placements: Placement[], 
 }
 
 /** Zet de bewaarde dagen om in wat één leerkracht zelf aanbelangt, dag per dag. */
-export function mineFrom(data: SchoolData, placements: Placement[], teacherId: string, days: ({ date: string } & SubstitutionDay)[]): MineItem[] {
+export function mineFrom(
+  data: SchoolData,
+  placements: Placement[],
+  teacherId: string,
+  days: ({ date: string } & SubstitutionDay)[],
+  plan: DutyPlan | null = null,
+): MineItem[] {
   const out: MineItem[] = [];
   for (const row of days) {
+    if (plan) {
+      const decided = row.duties ?? [];
+      for (const d of affectedDuties(data, plan, row.date, row.absences)) {
+        const decision = decided.find((x) => x.postId === d.post.id && x.after === d.after) ?? null;
+        const role = decision?.substituteId === teacherId ? "overnemen" : d.absent.includes(teacherId) ? "afwezig" : null;
+        if (!role) continue;
+        out.push({
+          date: row.date,
+          lessonId: "",
+          period: d.after,
+          duty: { postName: d.post.name, breakName: breakName(data.grid, d.after) },
+          role,
+          kind: decision ? (decision.substituteId ? "vervanger" : "vervalt") : null,
+          substituteId: decision?.substituteId ?? null,
+          note: "",
+        });
+      }
+    }
     const affected = affectedLessons(data, placements, row.date, row.absences);
     for (const { affected: a, decision } of substitutionsFor(teacherId, affected, row)) {
       out.push({
@@ -371,4 +413,63 @@ export function mineFrom(data: SchoolData, placements: Placement[], teacherId: s
     }
   }
   return out;
+}
+
+// ── Toezichten van afwezigen ────────────────────────────────────────────────
+
+/** Een toezicht op deze dag waarvan (een van) de toezichthouders afwezig is. */
+export type AffectedDuty = { post: DutyPost; after: number; absent: string[]; present: string[] };
+
+/** Is iemand rond deze pauze afwezig (het lesuur ervoor of erna)? */
+const awayAroundBreak = (grid: SchoolData["grid"], absences: Absence[], teacherId: string, after: number) =>
+  [after, after + 1].filter((p) => p >= 0 && p < grid.periods.length).some((p) => absentAt(grid, absences, teacherId, p));
+
+/** De toezichten die door afwezigheden zonder (genoeg) toezichthouders vallen, in de volgorde van de dag. */
+export function affectedDuties(data: SchoolData, plan: DutyPlan, date: string, absences: Absence[]): AffectedDuty[] {
+  const day = dayIndexOf(data.grid, date);
+  if (day === null || absences.length === 0) return [];
+  const breaks = breaksOf(data.grid).filter((b) => b.day === day);
+  const out: AffectedDuty[] = [];
+  for (const a of plan.assignments) {
+    if (a.day !== day || !breaks.some((b) => b.after === a.after)) continue;
+    // Een pauze waarna er geen les is (vrije namiddag, vakantie), heeft geen toezicht nodig.
+    if (!schoolOpen(data, date, Math.max(0, a.after + 1))) continue;
+    const post = plan.posts.find((p) => p.id === a.postId);
+    if (!post) continue;
+    const absent = a.teacherIds.filter((t) => awayAroundBreak(data.grid, absences, t, a.after));
+    if (absent.length === 0) continue;
+    out.push({ post, after: a.after, absent, present: a.teacherIds.filter((t) => !absent.includes(t)) });
+  }
+  return out.sort((x, y) => x.after - y.after || x.post.name.localeCompare(y.post.name, "nl"));
+}
+
+/**
+ * Wie kan het toezicht overnemen: dezelfde regels als bij het toezichtrooster, zonder wie afwezig is,
+ * wie al op die plaats staat of op die pauze al een ander toezicht overneemt.
+ */
+export function dutySubstituteCandidates(
+  data: SchoolData,
+  placements: Placement[],
+  plan: DutyPlan,
+  date: string,
+  duty: AffectedDuty,
+  day: SubstitutionDay,
+): DutyCandidate[] {
+  const index = dayIndexOf(data.grid, date);
+  if (index === null) return [];
+  const taken = new Set(
+    (day.duties ?? []).filter((d) => d.after === duty.after && d.postId !== duty.post.id && d.substituteId).map((d) => d.substituteId!),
+  );
+  return dutyCandidates(data, placements, plan, { day: index, after: duty.after }, duty.post.id).filter(
+    (c) =>
+      !awayAroundBreak(data.grid, day.absences, c.teacher.id, duty.after) &&
+      !duty.absent.includes(c.teacher.id) &&
+      !duty.present.includes(c.teacher.id) &&
+      !taken.has(c.teacher.id),
+  );
+}
+
+/** Beslissingen voor toezichten die niet (meer) door een afwezigheid geraakt worden, vallen weg. */
+export function relevantDutySubstitutions(affected: AffectedDuty[], decided: DutySubstitution[] = []): DutySubstitution[] {
+  return decided.filter((d) => affected.some((a) => a.post.id === d.postId && a.after === d.after));
 }

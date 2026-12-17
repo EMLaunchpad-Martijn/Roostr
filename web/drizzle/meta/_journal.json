@@ -36,6 +36,13 @@
       "when": 1797548303934,
       "tag": "0004_vervangingen",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797550198820,
+      "tag": "0005_toezichten",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { getDutyPlan } from "@/lib/server/duties";
 import { getSubstitutionDay, upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink } from "@/lib/server/teachers";
 import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
@@ -48,11 +49,12 @@ async function Substitutions({
   const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
   const placements = published?.placements ?? [];
   const day = await getSubstitutionDay(id, date);
+  const plan = await getDutyPlan(id);
 
   // Een gekoppelde leerkracht ziet bovenaan wat de komende twee weken voor hem of haar verandert.
   const linked = await getTeacherLink(id, session.user.id);
   const myTeacherId = linked && school.teachers.some((t) => t.id === linked) ? linked : null;
-  const mine = myTeacherId && published ? await upcomingFor(id, school, placements, myTeacherId, today) : [];
+  const mine = myTeacherId && published ? await upcomingFor(id, school, placements, myTeacherId, today, plan) : [];
 
   return (
     <>
@@ -70,6 +72,7 @@ async function Substitutions({
           prev={nextSchoolDay(school, date, -1)}
           next={nextSchoolDay(school, date, 1)}
           initial={day}
+          dutyPlan={plan}
           canEdit={can(membership.role, "rooster", "publiceren")}
           myTeacherId={myTeacherId}
           mine={mine}

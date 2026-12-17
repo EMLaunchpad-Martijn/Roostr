@@ -1,0 +1,444 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import { saveDutyPlan } from "@/app/scholen/duty-actions";
+import {
+  assignmentAt,
+  breakName,
+  breaksOf,
+  breaksOfPost,
+  distributeDuties,
+  dutiesOf,
+  dutyCandidates,
+  dutyCounts,
+  dutyIssues,
+  MAX_NEEDED,
+  MAX_POSTS,
+  sameBreak,
+  setAssignment,
+  teachingHours,
+  totalNeeded,
+  type BreakRef,
+  type DutyPlan,
+  type DutyPost,
+} from "@/lib/duties";
+import type { SchoolData } from "@/lib/school-schema";
+import type { Placement } from "@/lib/types";
+
+type Props = {
+  organizationId: string;
+  school: SchoolData & { name: string };
+  placements: Placement[];
+  published: { name: string } | null;
+  initial: DutyPlan;
+  canEdit: boolean;
+  myTeacherId: string | null;
+};
+
+const field = "rounded-md border border-rule bg-paper px-2 py-1 text-sm";
+const suggestions = ["Speelplaats", "Refter", "Schoolpoort", "Gang"];
+const newId = () => `p${Math.random().toString(36).slice(2, 10)}`;
+
+export function DutyPlanner(props: Props) {
+  const { organizationId, school, placements, published, canEdit } = props;
+  const router = useRouter();
+  const [plan, setPlan] = useState<DutyPlan>(props.initial);
+  const [saved, setSaved] = useState(() => JSON.stringify(props.initial));
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [newName, setNewName] = useState("");
+
+  const teacherName = useMemo(() => new Map(school.teachers.map((t) => [t.id, t.name])), [school.teachers]);
+  const name = (id: string) => teacherName.get(id) ?? "?";
+  const allBreaks = useMemo(() => breaksOf(school.grid), [school.grid]);
+  const afters = [...new Set(allBreaks.map((b) => b.after))].sort((a, b) => a - b);
+  const issues = useMemo(() => dutyIssues(school, placements, plan), [school, placements, plan]);
+  const counts = dutyCounts(plan);
+  const hours = useMemo(() => teachingHours(school, placements), [school, placements]);
+  const needed = totalNeeded(school, plan);
+  const totalHours = [...hours.values()].reduce((a, b) => a + b, 0) || 1;
+  const dirty = JSON.stringify(plan) !== saved;
+  const open = issues.filter((i) => i.text.startsWith("Nog ")).length;
+
+  const update = (next: DutyPlan) => {
+    setPlan(next);
+    setMessage(null);
+  };
+  const addPost = (label: string) => {
+    const clean = label.trim();
+    if (!clean || plan.posts.length >= MAX_POSTS) return;
+    update({ ...plan, posts: [...plan.posts, { id: newId(), name: clean.slice(0, 60), needed: 1, breaks: [] }] });
+    setNewName("");
+  };
+  const changePost = (id: string, change: Partial<DutyPost>) =>
+    update({ ...plan, posts: plan.posts.map((p) => (p.id === id ? { ...p, ...change } : p)) });
+  const removePost = (id: string) => update({ posts: plan.posts.filter((p) => p.id !== id), assignments: plan.assignments.filter((a) => a.postId !== id) });
+  const toggleBreak = (post: DutyPost, brk: BreakRef) => {
+    const current = post.breaks.length === 0 ? allBreaks : post.breaks;
+    const has = current.some((b) => sameBreak(b, brk));
+    const next = has ? current.filter((b) => !sameBreak(b, brk)) : [...current, brk];
+    // Alle pauzes aangevinkt is hetzelfde als "alle pauzes"; geen enkele laten we niet toe.
+    if (next.length === 0) return;
+    changePost(post.id, { breaks: next.length === allBreaks.length ? [] : next });
+  };
+
+  const save = () =>
+    startTransition(async () => {
+      const result = await saveDutyPlan(organizationId, plan);
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      setSaved(JSON.stringify(plan));
+      setMessage({ ok: true, text: "De toezichten zijn bewaard." });
+      router.refresh();
+    });
+
+  const mine = props.myTeacherId ? dutiesOf(plan, props.myTeacherId) : [];
+  const postName = (id: string) => plan.posts.find((p) => p.id === id)?.name ?? "";
+
+  return (
+    <div data-duties>
+      <h1 className="text-3xl font-semibold tracking-tight">Toezichten</h1>
+      <p className="mt-2 max-w-prose text-ink-soft print:hidden">
+        Wie houdt toezicht tijdens de pauzes en voor de eerste les? Kies de plaatsen en hoeveel mensen er nodig zijn. Roostr
+        verdeelt de toezichten over wie die dag op school is, naar verhouding van de lesuren in het gepubliceerde rooster.
+      </p>
+
+      {props.myTeacherId && (
+        <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="my-duties" data-my-duties={mine.length}>
+          <h2 id="my-duties" className="text-lg font-semibold">
+            Jouw toezichten
+          </h2>
+          {mine.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-soft">Je hebt geen toezichten.</p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-1 text-sm">
+              {mine.map((a) => (
+                <li key={`${a.postId}-${a.day}-${a.after}`}>
+                  <span className="font-medium">{school.grid.days[a.day]}</span>, {breakName(school.grid, a.after).toLowerCase()}: {postName(a.postId)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {canEdit && (
+        <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="posts-title">
+          <h2 id="posts-title" className="text-lg font-semibold">
+            Plaatsen
+          </h2>
+          {plan.posts.length === 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+              <span className="text-ink-soft">Nog geen plaatsen. Snel toevoegen:</span>
+              {suggestions.map((s) => (
+                <button key={s} type="button" onClick={() => addPost(s)} className="font-medium underline underline-offset-2">
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          <ul className="mt-3 flex flex-col gap-4">
+            {plan.posts.map((post) => (
+              <li key={post.id} className="rounded-lg bg-mist p-3" data-post={post.name}>
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <input
+                    value={post.name}
+                    maxLength={60}
+                    onChange={(e) => changePost(post.id, { name: e.target.value })}
+                    className={`${field} w-48 font-medium`}
+                    aria-label="Naam van de plaats"
+                  />
+                  <label className="flex items-center gap-2">
+                    <select
+                      value={post.needed}
+                      onChange={(e) => changePost(post.id, { needed: Number(e.target.value) })}
+                      className={field}
+                      aria-label={`Aantal mensen op ${post.name}`}
+                    >
+                      {Array.from({ length: MAX_NEEDED }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    {post.needed === 1 ? "persoon" : "personen"}
+                  </label>
+                  <span className="text-ink-soft">
+                    {post.breaks.length === 0 ? "op alle pauzes" : `op ${breaksOfPost(school.grid, post).length} van de ${allBreaks.length} pauzes`}
+                  </span>
+                  <button type="button" onClick={() => removePost(post.id)} className="ml-auto font-medium text-alarm underline underline-offset-2">
+                    Verwijderen
+                  </button>
+                </div>
+                <table className="mt-3 text-xs">
+                  <thead>
+                    <tr>
+                      <th className="pr-3 text-left font-medium text-ink-soft">Toezicht nodig</th>
+                      {school.grid.days.map((d) => (
+                        <th key={d} className="px-1.5 font-medium text-ink-soft">
+                          {d.slice(0, 2)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {afters.map((after) => (
+                      <tr key={after}>
+                        <td className="pr-3">{breakName(school.grid, after)}</td>
+                        {school.grid.days.map((d, day) => {
+                          const brk = { day, after };
+                          const exists = allBreaks.some((b) => sameBreak(b, brk));
+                          const on = post.breaks.length === 0 || post.breaks.some((b) => sameBreak(b, brk));
+                          return (
+                            <td key={d} className="px-1.5 text-center">
+                              {exists ? (
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  onChange={() => toggleBreak(post, brk)}
+                                  className="accent-ink"
+                                  aria-label={`${post.name}: ${d}, ${breakName(school.grid, after).toLowerCase()}`}
+                                />
+                              ) : (
+                                <span className="text-ink-soft">-</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </li>
+            ))}
+          </ul>
+          {plan.posts.length < MAX_POSTS && (
+            <form
+              className="mt-4 flex flex-wrap items-center gap-2 text-sm"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addPost(newName);
+              }}
+            >
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Bv. Fietsenstalling" maxLength={60} className={field} aria-label="Nieuwe plaats" />
+              <button type="submit" disabled={!newName.trim()} className="rounded-md px-3 py-1 font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-50">
+                Plaats toevoegen
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {!published ? (
+        <p className="mt-6 max-w-prose rounded-xl bg-paper p-6" data-no-published>
+          Er is nog geen gepubliceerd rooster. Toezichten volgen wie op school is volgens het gepubliceerde rooster:{" "}
+          <Link href={`/scholen/${organizationId}`} className="font-medium underline underline-offset-2">
+            publiceer eerst een rooster
+          </Link>
+          .
+        </p>
+      ) : plan.posts.length === 0 ? (
+        !canEdit && <p className="mt-6 rounded-xl bg-paper p-6">Er zijn nog geen toezichten gepland.</p>
+      ) : (
+        <section className="mt-6 rounded-xl bg-paper p-6 print:mt-4 print:p-0" aria-labelledby="duty-grid">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="duty-grid" className="text-lg font-semibold">
+              Toezichtrooster
+            </h2>
+            <p className="text-sm text-ink-soft print:hidden" data-duty-open={open}>
+              {open === 0 ? "Elke plaats is bezet." : open === 1 ? "Nog 1 plek zonder genoeg mensen." : `Nog ${open} plekken zonder genoeg mensen.`}
+            </p>
+          </div>
+          {canEdit && (
+            <div className="mt-3 flex flex-wrap gap-3 print:hidden">
+              <button type="button" onClick={() => update(distributeDuties(school, placements, plan))} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+                Verdeel eerlijk
+              </button>
+              {plan.assignments.length > 0 && (
+                <button type="button" onClick={() => update({ ...plan, assignments: [] })} className="px-1 text-sm font-medium underline underline-offset-2">
+                  Alles leegmaken
+                </button>
+              )}
+            </div>
+          )}
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[56rem] table-fixed border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-rule text-ink-soft">
+                  <th className="w-36 py-2 pr-4 font-medium">Pauze</th>
+                  {school.grid.days.map((d) => (
+                    <th key={d} className="py-2 pr-3 font-medium">
+                      {d}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {afters.map((after) => (
+                  <tr key={after} className="border-b border-rule align-top">
+                    <th scope="row" className="py-2.5 pr-4 font-medium">
+                      {breakName(school.grid, after)}
+                    </th>
+                    {school.grid.days.map((d, day) => {
+                      const brk = { day, after };
+                      const posts = plan.posts.filter((p) => breaksOfPost(school.grid, p).some((b) => sameBreak(b, brk)));
+                      return (
+                        <td key={d} className="py-2.5 pr-3" data-break={`${day}-${after}`}>
+                          {posts.length === 0 ? (
+                            <span className="text-ink-soft">-</span>
+                          ) : (
+                            <div className="flex flex-col gap-2">
+                              {posts.map((post) => (
+                                <Cell
+                                  key={post.id}
+                                  post={post}
+                                  brk={brk}
+                                  label={`${post.name}, ${d}, ${breakName(school.grid, after).toLowerCase()}`}
+                                  plan={plan}
+                                  school={school}
+                                  placements={placements}
+                                  canEdit={canEdit}
+                                  name={name}
+                                  issues={issues.filter((i) => i.postId === post.id && sameBreak(i.brk, brk)).map((i) => i.text)}
+                                  onChange={(ids) => update(setAssignment(plan, post.id, brk, ids))}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <details className="mt-6 print:hidden" data-duty-load>
+            <summary className="cursor-pointer text-sm font-medium">Toezichten per leerkracht</summary>
+            <table className="mt-3 text-sm">
+              <thead>
+                <tr className="text-left text-ink-soft">
+                  <th className="pr-6 font-medium">Leerkracht</th>
+                  <th className="pr-6 font-medium">Lesuren</th>
+                  <th className="pr-6 font-medium">Toezichten</th>
+                  <th className="font-medium">Eerlijk deel</th>
+                </tr>
+              </thead>
+              <tbody>
+                {school.teachers
+                  .filter((t) => (hours.get(t.id) ?? 0) > 0 || counts.has(t.id))
+                  .sort((a, b) => a.name.localeCompare(b.name, "nl"))
+                  .map((t) => {
+                    const share = ((hours.get(t.id) ?? 0) / totalHours) * needed;
+                    const count = counts.get(t.id) ?? 0;
+                    return (
+                      <tr key={t.id} data-load={t.name}>
+                        <td className="pr-6">{t.name}</td>
+                        <td className="pr-6">{hours.get(t.id) ?? 0}</td>
+                        <td className={`pr-6 ${count > Math.ceil(share) + 1 ? "font-semibold text-alarm" : ""}`}>{count}</td>
+                        <td>ongeveer {Math.round(share)}</td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </details>
+          <p className="mt-6 hidden text-xs print:block">
+            {school.name}, toezichten volgens het rooster &ldquo;{published.name}&rdquo;.
+          </p>
+        </section>
+      )}
+
+      {(canEdit || plan.posts.length > 0) && (
+        <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
+          {canEdit && (
+            <button type="button" onClick={save} disabled={pending || !dirty} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+              {pending ? "Bezig met bewaren…" : "Toezichten bewaren"}
+            </button>
+          )}
+          {plan.posts.length > 0 && published && (
+            <button type="button" onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              Afdrukken
+            </button>
+          )}
+          {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}
+        </div>
+      )}
+      {message && (
+        <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm print:hidden ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Cell(props: {
+  post: DutyPost;
+  brk: BreakRef;
+  label: string;
+  plan: DutyPlan;
+  school: SchoolData;
+  placements: Placement[];
+  canEdit: boolean;
+  name: (id: string) => string;
+  issues: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const { post, brk, plan, canEdit, name } = props;
+  const ids = assignmentAt(plan, post.id, brk).teacherIds;
+  const candidates = canEdit ? dutyCandidates(props.school, props.placements, plan, brk, post.id) : [];
+  return (
+    <div data-duty={post.name}>
+      <div className="text-xs font-medium text-ink-soft">{post.name}</div>
+      {canEdit ? (
+        <div className="flex flex-col gap-1 print:hidden">
+          {Array.from({ length: post.needed }, (_, i) => {
+            const value = ids[i] ?? "";
+            const others = ids.filter((_, n) => n !== i);
+            const options = candidates.filter((c) => !others.includes(c.teacher.id));
+            const missing = value && !options.some((c) => c.teacher.id === value);
+            return (
+              <select
+                key={i}
+                value={value}
+                onChange={(e) => {
+                  const next = [...ids];
+                  next[i] = e.target.value;
+                  props.onChange(next.filter(Boolean));
+                }}
+                className={`${field} w-full max-w-[12rem]`}
+                aria-label={post.needed > 1 ? `${props.label}, persoon ${i + 1}` : props.label}
+              >
+                <option value="">Kies…</option>
+                {missing && <option value={value}>{name(value)}</option>}
+                {options.map((c) => (
+                  <option key={c.teacher.id} value={c.teacher.id}>
+                    {/* De gekozen naam staat zonder uitleg in het vak; de andere met de reden erbij. */}
+                    {c.teacher.id === value ? c.teacher.name : `${c.teacher.name}: ${c.reasons.join(", ")}`}
+                  </option>
+                ))}
+              </select>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className={canEdit ? "hidden print:block" : ""} data-duty-names>
+        {ids.length ? ids.map(name).join(", ") : <span className="text-ink-soft">niemand</span>}
+      </div>
+      {canEdit &&
+        props.issues
+          .filter((t) => !t.startsWith("Nog "))
+          .map((t) => (
+            <p key={t} className="mt-1 text-xs font-medium text-alarm print:hidden" role="alert">
+              {t}
+            </p>
+          ))}
+    </div>
+  );
+}

@@ -11,6 +11,8 @@ import { can } from "@/lib/permissions";
 import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { dutiesOf } from "@/lib/duties";
+import { getDutyPlan } from "@/lib/server/duties";
 import { upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
@@ -58,8 +60,10 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
   const myRequest = myTeacherId ? await latestWishRequest(id, myTeacherId) : null;
   const openRequests = canEdit ? await listOpenWishRequests(id) : [];
   const published = all.find((s) => s.status === "gepubliceerd");
+  const dutyPlan = myTeacherId ? await getDutyPlan(id) : null;
   const mySubstitutions =
-    myTeacherId && published ? (await upcomingFor(id, stored.data, published.placements, myTeacherId, dayOf(new Date()))).length : 0;
+    myTeacherId && published ? (await upcomingFor(id, stored.data, published.placements, myTeacherId, dayOf(new Date()), dutyPlan)).length : 0;
+  const myDuties = myTeacherId && dutyPlan ? dutiesOf(dutyPlan, myTeacherId).length : 0;
 
   return (
     <Workspace
@@ -72,6 +76,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         canEdit,
         myTeacherId,
         mySubstitutions,
+        myDuties,
         myRequest: myRequest && {
           status: myRequest.status,
           createdAt: myRequest.createdAt.toISOString(),

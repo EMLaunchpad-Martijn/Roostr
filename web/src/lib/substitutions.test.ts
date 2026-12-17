@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SchoolData } from "./school-schema";
+import type { DutyPlan } from "./duties";
 import {
   absentAt,
+  affectedDuties,
   affectedLessons,
+  dutySubstituteCandidates,
+  mineFrom,
+  relevantDutySubstitutions,
   candidatesFor,
   cleanSubstitutionDay,
   dayIndexOf,
@@ -270,4 +275,76 @@ test("voorstellen invullen: de beste kandidaat per lesuur, nooit twee keer dezel
   assert.notEqual(atOne[0].substituteId, atOne[1].substituteId);
   assert.equal(day.substitutions.find((s) => s.lessonId === "frans1a")?.substituteId, "dirk", "de begeleider neemt Frans over");
   assert.equal(substitutionClashes(data, placements, monday, day).size, 0);
+});
+
+// Toezichten: voor de eerste les aan de poort (An), speeltijd na het 2de lesuur op de speelplaats (An en Chris).
+const dutyPlan: DutyPlan = {
+  posts: [
+    { id: "poort", name: "Poort", needed: 1, breaks: [] },
+    { id: "speel", name: "Speelplaats", needed: 2, breaks: [] },
+  ],
+  assignments: [
+    { postId: "poort", day: 0, after: -1, teacherIds: ["an"] },
+    { postId: "speel", day: 0, after: 1, teacherIds: ["an", "chris"] },
+    { postId: "speel", day: 0, after: 3, teacherIds: ["els"] },
+  ],
+};
+const withBreaks = () => {
+  const data = school();
+  data.grid = { ...data.grid, breaks_after: [1] };
+  return data;
+};
+
+test("toezichten van afwezigen: voor de eerste les en tijdens de speeltijd, niet in de namiddag", () => {
+  const data = withBreaks();
+  const all = affectedDuties(data, dutyPlan, monday, [{ teacherId: "an", part: null, note: "" }]);
+  assert.deepEqual(
+    all.map((d) => [d.post.name, d.after, d.absent, d.present]),
+    [
+      ["Poort", -1, ["an"], []],
+      ["Speelplaats", 1, ["an"], ["chris"]],
+    ],
+  );
+  assert.equal(affectedDuties(data, dutyPlan, monday, [{ teacherId: "an", part: "namiddag", note: "" }]).length, 0);
+  // De middagpauze ligt tussen voormiddag en namiddag: wie de namiddag afwezig is, mist ze.
+  assert.equal(affectedDuties(data, dutyPlan, monday, [{ teacherId: "els", part: "namiddag", note: "" }]).length, 1);
+  assert.equal(affectedDuties(data, dutyPlan, "2027-03-02", [{ teacherId: "an", part: null, note: "" }]).length, 0, "op dinsdag heeft An geen toezicht");
+});
+
+test("wie een toezicht kan overnemen: aanwezig, niet al bij dat toezicht, niet al elders op die pauze", () => {
+  const data = withBreaks();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const [poort, speel] = affectedDuties(data, dutyPlan, monday, absences);
+  const day = { absences, substitutions: [], duties: [{ postId: "poort", after: 1, substituteId: "bert" }] };
+  const names = dutySubstituteCandidates(data, placements, dutyPlan, monday, speel, day).map((c) => c.teacher.id);
+  assert.ok(!names.includes("an") && !names.includes("chris"), "An is afwezig, Chris staat er al");
+  assert.ok(!names.includes("bert"), "Bert neemt op die pauze al een ander toezicht over");
+  assert.ok(dutySubstituteCandidates(data, placements, dutyPlan, monday, poort, day).some((c) => c.teacher.id === "chris"));
+  assert.deepEqual(relevantDutySubstitutions([poort], [{ postId: "poort", after: -1, substituteId: "chris" }, { postId: "x", after: 0, substituteId: null }]), [
+    { postId: "poort", after: -1, substituteId: "chris" },
+  ]);
+});
+
+test("een leerkracht ziet ook de toezichten die hij of zij overneemt of mist", () => {
+  const data = withBreaks();
+  const row = {
+    date: monday,
+    absences: [{ teacherId: "an", part: null, note: "" }],
+    substitutions: [],
+    duties: [{ postId: "poort", after: -1, substituteId: "chris" }],
+  };
+  const chris = mineFrom(data, placements, "chris", [row], dutyPlan).filter((m) => m.duty);
+  assert.deepEqual(chris.map((m) => [m.duty?.postName, m.role]), [["Poort", "overnemen"]]);
+  const an = mineFrom(data, placements, "an", [row], dutyPlan).filter((m) => m.duty);
+  assert.deepEqual(an.map((m) => [m.duty?.postName, m.role, m.substituteId]), [["Poort", "afwezig", "chris"], ["Speelplaats", "afwezig", null]]);
+  assert.equal(mineFrom(data, placements, "an", [row]).filter((m) => m.duty).length, 0, "zonder toezichtrooster geen toezichten");
+});
+
+test("toezichten in wat de browser stuurt", () => {
+  const data = school();
+  const ok = cleanSubstitutionDay(data, { absences: [], duties: [{ postId: "poort", after: -1, substituteId: "bert" }, { postId: "poort", after: -1, substituteId: "els" }, { after: 2 }] });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.value.duties, [{ postId: "poort", after: -1, substituteId: "bert" }]);
+  const bad = cleanSubstitutionDay(data, { duties: [{ postId: "poort", after: -1, substituteId: "zoe" }] });
+  assert.ok(!bad.ok && bad.error === "Die leerkracht bestaat niet meer.");
 });

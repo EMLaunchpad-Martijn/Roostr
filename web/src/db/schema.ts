@@ -2,7 +2,8 @@ import { relations } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
-import type { Absence, Substitution } from "@/lib/substitutions";
+import type { DutyAssignment, DutyPost } from "@/lib/duties";
+import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -143,8 +144,25 @@ export const substitutionDay = pgTable(
     date: date("date", { mode: "string" }).notNull(),
     absences: jsonb("absences").$type<Absence[]>().notNull().default([]),
     substitutions: jsonb("substitutions").$type<Substitution[]>().notNull().default([]),
+    // Wie de toezichten van de afwezigen overneemt.
+    duties: jsonb("duties").$type<DutySubstitution[]>().notNull().default([]),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.date] })],
 );
+
+/**
+ * Het toezichtrooster van een school: de plaatsen waar toezicht nodig is (speelplaats, refter,
+ * poort) en wie er op welke pauze staat. Eén rij per school, los van de roostergegevens, zodat
+ * het bewaren van toezichten niet botst met iemand die tegelijk de gegevens bewerkt.
+ */
+export const dutyPlan = pgTable("duty_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  posts: jsonb("posts").$type<DutyPost[]>().notNull().default([]),
+  assignments: jsonb("assignments").$type<DutyAssignment[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});

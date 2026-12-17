@@ -7,9 +7,13 @@ import { saveSubstitutionDay } from "@/app/scholen/substitution-actions";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
+import { breakName, type DutyPlan } from "@/lib/duties";
 import {
   absencePartLabels,
+  affectedDuties,
   affectedLessons,
+  dutySubstituteCandidates,
+  relevantDutySubstitutions,
   candidatesFor,
   relevantSubstitutions,
   substitutionClashes,
@@ -36,6 +40,7 @@ type Props = {
   prev: string;
   next: string;
   initial: SubstitutionDay;
+  dutyPlan: DutyPlan;
   canEdit: boolean;
   myTeacherId: string | null;
   mine: MineItem[];
@@ -64,8 +69,15 @@ export function SubstitutionPlanner(props: Props) {
   const affected = useMemo(() => affectedLessons(school, placements, date, day.absences), [school, placements, date, day.absences]);
   const decisions = useMemo(() => new Map(relevantSubstitutions(affected, day.substitutions).map((s) => [keyOf(s), s])), [affected, day.substitutions]);
   const clashes = useMemo(() => substitutionClashes(school, placements, date, day), [school, placements, date, day]);
+  const duties = useMemo(() => affectedDuties(school, props.dutyPlan, date, day.absences), [school, props.dutyPlan, date, day.absences]);
+  const dutyDecisions = relevantDutySubstitutions(duties, day.duties);
+  const dutyDecision = (postId: string, after: number) => dutyDecisions.find((d) => d.postId === postId && d.after === after) ?? null;
+  const decideDuty = (postId: string, after: number, value: string) => {
+    const rest = (day.duties ?? []).filter((d) => !(d.postId === postId && d.after === after));
+    update({ ...day, duties: value === "" ? rest : [...rest, { postId, after, substituteId: value === "-" ? null : value }] });
+  };
   const dirty = JSON.stringify(day) !== saved;
-  const open = affected.filter((a) => !decisions.has(keyOf(a))).length;
+  const open = affected.filter((a) => !decisions.has(keyOf(a))).length + duties.filter((d) => !dutyDecision(d.post.id, d.after)).length;
 
   const leave = (e: React.MouseEvent) => {
     if (dirty && !window.confirm("Je wijzigingen voor deze dag zijn nog niet bewaard. Toch verdergaan?")) e.preventDefault();
@@ -105,7 +117,11 @@ export function SubstitutionPlanner(props: Props) {
         setMessage({ ok: false, text: result.error });
         return;
       }
-      const clean = { absences: day.absences, substitutions: relevantSubstitutions(affected, day.substitutions) };
+      const clean = {
+        absences: day.absences,
+        substitutions: relevantSubstitutions(affected, day.substitutions),
+        duties: relevantDutySubstitutions(duties, day.duties),
+      };
       setDay(clean);
       setSaved(JSON.stringify(clean));
       setMessage({ ok: true, text: "De vervangingen zijn bewaard." });
@@ -238,7 +254,7 @@ export function SubstitutionPlanner(props: Props) {
                 </h2>
                 {affected.length > 0 && (
                   <p className="text-sm text-ink-soft print:hidden" data-open-count={open}>
-                    {open === 0 ? "Alles is geregeld." : open === 1 ? "Nog 1 lesuur te regelen." : `Nog ${open} lesuren te regelen.`}
+                    {open === 0 ? "Alles is geregeld." : `Nog ${open} te regelen.`}
                   </p>
                 )}
               </div>
@@ -289,6 +305,65 @@ export function SubstitutionPlanner(props: Props) {
                   </div>
                 </>
               )}
+            </section>
+          )}
+
+          {duties.length > 0 && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="duties-title" data-affected-duties={duties.length}>
+              <h2 id="duties-title" className="text-lg font-semibold">
+                Toezichten zonder toezichthouder
+              </h2>
+              <table className="mt-4 w-full min-w-[36rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-rule text-ink-soft">
+                    <th className="py-2 pr-3 font-medium">Pauze</th>
+                    <th className="py-2 pr-3 font-medium">Plaats</th>
+                    <th className="py-2 pr-3 font-medium">Afwezig</th>
+                    <th className="py-2 font-medium">Wie neemt over</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {duties.map((d) => {
+                    const decision = dutyDecision(d.post.id, d.after);
+                    const value = decision ? (decision.substituteId ?? "-") : "";
+                    const label = `${d.post.name}, ${breakName(school.grid, d.after).toLowerCase()}`;
+                    const candidates = canEdit ? dutySubstituteCandidates(school, placements, props.dutyPlan, date, d, day) : [];
+                    const missing = decision?.substituteId && !candidates.some((x) => x.teacher.id === decision.substituteId);
+                    return (
+                      <tr key={`${d.post.id}@${d.after}`} className="border-b border-rule align-top" data-affected-duty={label} data-decided={decision ? "ja" : ""}>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">{breakName(school.grid, d.after)}</td>
+                        <td className="py-2.5 pr-3 font-medium">{d.post.name}</td>
+                        <td className="py-2.5 pr-3">
+                          {d.absent.map(name).join(", ")}
+                          {d.present.length > 0 && <span className="text-ink-soft"> ({d.present.map(name).join(", ")} is er wel)</span>}
+                        </td>
+                        <td className="py-2.5">
+                          {canEdit && (
+                            <select
+                              value={value}
+                              onChange={(e) => decideDuty(d.post.id, d.after, e.target.value)}
+                              className={`${field} max-w-[22rem] print:hidden`}
+                              aria-label={`Wie neemt het toezicht over: ${label}`}
+                            >
+                              <option value="">Nog niet geregeld</option>
+                              <option value="-">Niemand nodig</option>
+                              {missing && <option value={decision!.substituteId!}>{name(decision!.substituteId)}</option>}
+                              {candidates.map((x) => (
+                                <option key={x.teacher.id} value={x.teacher.id}>
+                                  {x.teacher.id === value ? x.teacher.name : `${x.teacher.name}: ${x.reasons.join(", ")}`}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <span className={canEdit ? "hidden print:inline" : ""} data-summary>
+                            {decision ? (decision.substituteId ? `${name(decision.substituteId)} neemt over` : "Niemand nodig") : "Nog niet geregeld"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </section>
           )}
 
@@ -384,7 +459,7 @@ function Row(props: {
                   <option value="">{decision.kind === "vervanger" ? "Kies wie overneemt…" : "Zonder naam"}</option>
                   {options.map((c) => (
                     <option key={c.teacher.id} value={c.teacher.id}>
-                      {c.reasons.length ? `${c.teacher.name}: ${c.reasons.join(", ")}` : c.teacher.name}
+                      {c.reasons.length && c.teacher.id !== decision.substituteId ? `${c.teacher.name}: ${c.reasons.join(", ")}` : c.teacher.name}
                     </option>
                   ))}
                 </select>
@@ -435,6 +510,25 @@ function Mine(props: {
       ) : (
         <ul className="mt-3 flex flex-col gap-1.5 text-sm">
           {items.map((item) => {
+            if (item.duty) {
+              const where = `het toezicht op ${item.duty.postName}`;
+              const dutyText =
+                item.role === "overnemen"
+                  ? `Je neemt ${where} over.`
+                  : item.substituteId
+                    ? `${name(item.substituteId)} neemt ${where} over.`
+                    : item.kind
+                      ? `Voor ${where} is niemand nodig.`
+                      : `${where[0].toUpperCase()}${where.slice(1)}: nog niet geregeld.`;
+              return (
+                <li key={`${item.date}-duty-${item.duty.postName}-${item.period}`} data-mine-item={`toezicht-${item.role}`}>
+                  <Link href={`?datum=${item.date}`} className="font-medium underline underline-offset-2">
+                    {shortDate(item.date)}
+                  </Link>
+                  , {item.duty.breakName.toLowerCase()}: {dutyText}
+                </li>
+              );
+            }
             const lesson = props.lessonById.get(item.lessonId);
             const what = lesson ? `${lesson.subject} ${props.classesOf(lesson.class_ids)}` : "Een les";
             const text =
