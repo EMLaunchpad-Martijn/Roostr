@@ -2,12 +2,15 @@
 
 import { useRef, useState } from "react";
 import { downloadBlob } from "@/lib/export";
+import { readSchoolFiles, SchoolFilesError } from "@/lib/school-files";
 import type { SchoolData } from "@/lib/school-schema";
-import { applyWorkbook, createdLabel, exampleSheets, kindLabels, planWorkbook, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
+import { applyWorkbook, createdLabel, exampleSheets, kindLabels, planWorkbook, rowLabel, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
 import { readWorkbook, WorkbookError } from "@/lib/xlsx-read";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 
 type Props = {
+  /** "programma": de exportbestanden van Untis of aSc Timetables in plaats van een Excel-werkmap. */
+  source?: "excel" | "programma";
   data: SchoolData;
   onImport: (next: SchoolData) => void;
   onClose: () => void;
@@ -15,22 +18,40 @@ type Props = {
 
 const rowsText = (n: number) => (n === 1 ? "1 rij" : `${n} rijen`);
 
-/** Een hele school in één keer inlezen uit een Excel-werkmap met een tabblad per soort gegevens. */
-export function WorkbookDialog({ data, onImport, onClose }: Props) {
-  const [file, setFile] = useState<{ name: string; plan: WorkbookPlan } | null>(null);
+type Chosen = {
+  name: string;
+  plan: WorkbookPlan;
+  /** Alleen bij een ander programma: wat anders is of niet overgenomen wordt, en bestanden die niet meetellen. */
+  notes: string[];
+  ignored: string[];
+};
+
+/**
+ * Een hele school in één keer inlezen: uit een Excel-werkmap met een tabblad per soort gegevens,
+ * of uit de exportbestanden van een ander roosterprogramma.
+ */
+export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Props) {
+  const other = source === "programma";
+  const [file, setFile] = useState<Chosen | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [result, setResult] = useState<WorkbookResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  async function openFile(chosen: File) {
+  async function openFiles(chosen: File[]) {
     setError(null);
     setReading(true);
     try {
-      setFile({ name: chosen.name, plan: planWorkbook(await readWorkbook(chosen)) });
+      if (other) {
+        const files = await Promise.all(chosen.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+        const school = readSchoolFiles(files, data.grid.periods.length);
+        setFile({ name: school.program, plan: planWorkbook(school.sheets), notes: school.notes, ignored: school.ignored });
+      } else {
+        setFile({ name: chosen[0].name, plan: planWorkbook(await readWorkbook(chosen[0])), notes: [], ignored: [] });
+      }
     } catch (e) {
       setFile(null);
-      setError(e instanceof WorkbookError ? e.message : "Roostr kon dit bestand niet openen.");
+      setError(e instanceof WorkbookError || e instanceof SchoolFilesError ? e.message : "Roostr kon dit bestand niet openen.");
     } finally {
       setReading(false);
     }
@@ -49,8 +70,8 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
 
   const plan = file?.plan;
   const problems = result?.parts.flatMap((p) => [
-    ...p.result.skipped.filter((s) => !s.known).map((s) => ({ sheet: p.sheet, row: s.row, text: `overgeslagen: ${s.reason}` })),
-    ...p.result.warnings.map((w) => ({ sheet: p.sheet, row: w.row, text: w.reason })),
+    ...p.result.skipped.filter((s) => !s.known).map((s) => ({ sheet: p.sheet, row: rowLabel(p, s.row), text: `overgeslagen: ${s.reason}` })),
+    ...p.result.warnings.map((w) => ({ sheet: p.sheet, row: rowLabel(p, w.row), text: w.reason })),
   ]);
 
   return (
@@ -61,7 +82,7 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
     >
       <div className="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-xl bg-paper p-6 text-ink">
         <h2 id="workbook-title" className="text-xl font-semibold">
-          Hele school inlezen uit Excel
+          {other ? "Overstappen van Untis of aSc Timetables" : "Hele school inlezen uit Excel"}
         </h2>
 
         {result ? (
@@ -84,7 +105,7 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
                 <ul className="mt-1 max-h-48 overflow-y-auto text-ink-soft">
                   {problems.map((p, i) => (
                     <li key={i}>
-                      {p.sheet}, rij {p.row}: {p.text}
+                      {p.sheet}, {p.row}: {p.text}
                     </li>
                   ))}
                 </ul>
@@ -96,21 +117,40 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
           </>
         ) : (
           <>
-            <p className="text-sm leading-relaxed text-ink-soft">
-              Kies één Excel-bestand (.xlsx) met een tabblad per soort gegevens: lesopdrachten, leerkrachten, klassen,
-              lokalen en beschikbaarheid. Niet elk tabblad hoeft erin te staan. Roostr herkent de tabbladen aan hun
-              kopregel. Wat al in Roostr staat, blijft staan.
-            </p>
+            {other ? (
+              <div className="flex flex-col gap-2 text-sm leading-relaxed text-ink-soft">
+                <p>
+                  Roostr neemt de klassen, leerkrachten, lokalen en lessen over uit de bestanden die je oude programma
+                  exporteert. Wat al in Roostr staat, blijft staan.
+                </p>
+                <p>
+                  <strong className="font-semibold text-ink">Untis:</strong> exporteer de DIF-bestanden (in Untis onder
+                  Bestand, Import/Export) en kies ze hier allemaal samen: GPU002.TXT (lessen), GPU003.TXT (klassen),
+                  GPU004.TXT (leerkrachten), GPU005.TXT (lokalen), GPU006.TXT (vakken) en GPU016.TXT (tijdwensen).
+                </p>
+                <p>
+                  <strong className="font-semibold text-ink">aSc Timetables:</strong> exporteer naar “aSc Timetables
+                  XML” en kies dat ene bestand.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed text-ink-soft">
+                Kies één Excel-bestand (.xlsx) met een tabblad per soort gegevens: lesopdrachten, leerkrachten, klassen,
+                lokalen en beschikbaarheid. Niet elk tabblad hoeft erin te staan. Roostr herkent de tabbladen aan hun
+                kopregel. Wat al in Roostr staat, blijft staan.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <input
                 ref={fileInput}
                 type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept={other ? ".txt,.xml,text/plain,text/xml,application/xml" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+                multiple={other}
                 className="sr-only"
-                aria-label="Excel-werkmap"
+                aria-label={other ? "Exportbestanden" : "Excel-werkmap"}
                 onChange={(e) => {
-                  const chosen = e.target.files?.[0];
-                  if (chosen) void openFile(chosen);
+                  const chosen = [...(e.target.files ?? [])];
+                  if (chosen.length > 0) void openFiles(chosen);
                   e.target.value = "";
                 }}
               />
@@ -120,11 +160,13 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
                 onClick={() => fileInput.current?.click()}
                 className="rounded-lg border border-ink px-4 py-1.5 text-sm font-medium hover:bg-mist disabled:opacity-50"
               >
-                {reading ? "Bestand lezen…" : file ? "Ander bestand kiezen" : "Excel-bestand kiezen"}
+                {reading ? "Bestand lezen…" : other ? (file ? "Andere bestanden kiezen" : "Bestanden kiezen") : file ? "Ander bestand kiezen" : "Excel-bestand kiezen"}
               </button>
-              <button type="button" onClick={downloadExample} className="text-sm font-medium underline underline-offset-2">
-                Voorbeeldbestand downloaden
-              </button>
+              {!other && (
+                <button type="button" onClick={downloadExample} className="text-sm font-medium underline underline-offset-2">
+                  Voorbeeldbestand downloaden
+                </button>
+              )}
             </div>
 
             {error && (
@@ -134,12 +176,12 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
             )}
 
             {file && plan && (
-              <div className="overflow-x-auto rounded-lg border border-rule" data-workbook-plan>
+              <div className="shrink-0 overflow-x-auto rounded-lg border border-rule" data-workbook-plan>
                 <table className="w-full text-sm">
                   <caption className="bg-mist px-3 py-2 text-left font-medium">{file.name}</caption>
                   <thead>
                     <tr className="text-left text-xs text-ink-soft">
-                      <th className="px-3 py-2 font-medium">Tabblad</th>
+                      <th className="px-3 py-2 font-medium">{other ? "Uit het bestand" : "Tabblad"}</th>
                       <th className="px-3 py-2 font-medium">Roostr leest dit in als</th>
                       <th className="px-3 py-2 text-right font-medium">Rijen</th>
                     </tr>
@@ -163,14 +205,33 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
                 </table>
               </div>
             )}
-            {plan && plan.unknown.length > 0 && (
+            {file && other && (
+              <div className="flex flex-col gap-2 text-sm leading-relaxed" data-import-notes>
+                {file.notes.length > 0 && (
+                  <>
+                    <p className="font-medium">Goed om te weten</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-5 text-ink-soft">
+                      {file.notes.map((note, i) => (
+                        <li key={i}>{note}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {file.ignored.length > 0 && <p className="text-ink-soft">Niet gebruikt: {file.ignored.join(", ")}.</p>}
+                <p className="rounded-md bg-mist px-3 py-2 text-ink-soft">
+                  Het inlezen uit {file.name} is nog niet met het bestand van een echte school getest. Kijk de gegevens
+                  na het inlezen goed na.
+                </p>
+              </div>
+            )}
+            {plan && !other && plan.unknown.length > 0 && (
               <p className="text-sm leading-relaxed text-ink-soft">
                 Een tabblad wordt herkend als de eerste rij de kolomnamen bevat, zoals Vak, Leerkracht, Klas en Uren.
                 Een tabblad dat niet herkend wordt, kun je per soort inlezen met “Importeren uit Excel of CSV”. Daar
                 kies je zelf welke kolom wat is.
               </p>
             )}
-            {plan && plan.parts.length === 0 && (
+            {plan && !other && plan.parts.length === 0 && (
               <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
                 Roostr herkent geen enkel tabblad in dit bestand. Download het voorbeeldbestand om te zien welke
                 kolomnamen werken.

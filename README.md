@@ -75,6 +75,13 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   gegevens download je ook weer als werkmap, bijvoorbeeld als reservekopie of om in Excel verder te werken. Lees je
   dat bestand later weer in dezelfde school in, dan komt alleen erbij wat nieuw is; wat er al stond, wordt niet
   verdubbeld.
+- **Overstappen van Untis of aSc Timetables**: bij Gegevens kies je "Overstappen van Untis of aSc". Van Untis kies
+  je de DIF-bestanden samen (GPU002.TXT lessen, GPU003.TXT klassen, GPU004.TXT leerkrachten, GPU005.TXT lokalen,
+  GPU006.TXT vakken, GPU016.TXT tijdwensen), van aSc Timetables het XML-bestand. Roostr toont per bestand wat het
+  inleest en zet eronder wat anders is of niet meekomt: een koppeling uit Untis en lessen voor deelgroepen uit aSc
+  worden clusters, een tijdwens van -3 wordt "niet beschikbaar", gebouwen uit aSc worden campussen, en het rooster
+  van het oude programma zelf komt niet mee. Gemaakt volgens de handleiding van Untis en de opbouw van de
+  aSc-export, met verzonnen voorbeeldbestanden: nog niet getest met het exportbestand van een echte school.
 - **Zelf plannen**: klik op een les en kies Verplaatsen, of versleep ze. Roostr kleurt elk lesuur (kan, kan maar
   minder goed, kan niet) en legt uit waarom iets niet kan. Staat er al een les van dezelfde klas of leerkracht, dan
   wisselen ze van plaats. Een blok (twee, drie of vier lesuren na elkaar) verhuist in zijn geheel en blijft in één
@@ -153,6 +160,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Voorkeuren in de browser: de strafpunten per regel kiezen, Kwaliteit die er meteen mee telt, een nieuw rooster waarin de wens van de leerkracht voorgaat, en de keuze die bewaard blijft | `cd web && node e2e/voorkeuren.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
+| Overstappen in de browser: de bestanden van Untis en het XML-bestand van aSc Timetables inlezen, twee keer inlezen verdubbelt niets, en een rooster maken met de ingelezen gegevens | `cd web && node e2e/overstap.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |
 | AI-assistent in de browser, tegen een nagebootste Claude API | `cd web && node e2e/assistent.mjs`; start de webapp daarvoor met `ANTHROPIC_BASE_URL=http://127.0.0.1:8790 ANTHROPIC_API_KEY=test` |

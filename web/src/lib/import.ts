@@ -155,6 +155,18 @@ export function normalizeRoomType(raw: string): string {
   return roomTypeSynonyms[key] ?? normalize(raw).slice(0, 30);
 }
 
+/**
+ * Raadt de soort lokaal uit de naam: "Labo 2" is een labo, "Sporthal" is sport.
+ * Een naam zonder herkenbaar woord is een klaslokaal.
+ */
+export function guessRoomType(...names: string[]): string {
+  for (const word of names.flatMap((name) => normalize(name).split(" "))) {
+    const type = word ? roomTypeSynonyms[word] : undefined;
+    if (type && type !== "klas") return type;
+  }
+  return "klas";
+}
+
 const toInt = (raw: string | undefined): number | null => {
   if (!raw) return null;
   const n = Number(raw.replace(",", "."));

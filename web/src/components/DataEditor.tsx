@@ -80,7 +80,7 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
     };
   }, [focus]);
   const [importing, setImporting] = useState<ImportKind | null>(null);
-  const [workbookOpen, setWorkbookOpen] = useState(false);
+  const [workbookOpen, setWorkbookOpen] = useState<"excel" | "programma" | null>(null);
 
   async function downloadData() {
     const logo = await fetchLogo();
@@ -127,8 +127,11 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
           ))}
   </nav>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <button type="button" onClick={() => setWorkbookOpen(true)} className="text-sm font-medium underline underline-offset-2">
+          <button type="button" onClick={() => setWorkbookOpen("excel")} className="text-sm font-medium underline underline-offset-2">
             Hele school inlezen uit Excel
+          </button>
+          <button type="button" onClick={() => setWorkbookOpen("programma")} className="text-sm font-medium underline underline-offset-2">
+            Overstappen van Untis of aSc
           </button>
           <button type="button" onClick={downloadData} className="text-sm font-medium underline underline-offset-2">
             Gegevens downloaden als Excel
@@ -156,7 +159,9 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
       {importing && (
         <ImportDialog kind={importing} data={data} onImport={(next) => update(() => next)} onClose={() => setImporting(null)} />
       )}
-      {workbookOpen && <WorkbookDialog data={data} onImport={(next) => update(() => next)} onClose={() => setWorkbookOpen(false)} />}
+      {workbookOpen && (
+        <WorkbookDialog source={workbookOpen} data={data} onImport={(next) => update(() => next)} onClose={() => setWorkbookOpen(null)} />
+      )}
     </div>
   );
 }

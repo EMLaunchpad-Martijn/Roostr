@@ -1,7 +1,8 @@
 // Een Excel-werkmap (.xlsx) lezen: elk tabblad wordt een tabel met tekstcellen,
 // in dezelfde vorm als geplakte gegevens.
 
-export type WorkbookSheet = { name: string; rows: string[][] };
+// rowNames: hoe een rij heet in een melding (bv. "les 12" bij een bestand uit Untis); zonder is dat "rij 12".
+export type WorkbookSheet = { name: string; rows: string[][]; rowNames?: string[] };
 
 export type FileKind = "xlsx" | "oud-excel" | "tekst";
 

@@ -57,6 +57,7 @@ const tests = [
   { name: "botsing", base: MAIN },
   { name: "varianten", base: MAIN },
   { name: "excel", base: MAIN },
+  { name: "overstap", base: MAIN },
   { name: "berekenen", base: MAIN },
   { name: "leerkracht", base: MAIN },
   { name: "goedkeuring", base: MAIN },

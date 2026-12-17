@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<timetable ascttversion="2026.6.3" importtype="database" displayname="aSc Timetables 2012 XML">
+   <periods options="canadd,export:silent" columns="period,name,short,starttime,endtime">
+      <period name="1" short="1" period="1" starttime="8:25" endtime="9:15"/>
+      <period name="2" short="2" period="2" starttime="9:15" endtime="10:05"/>
+      <period name="3" short="3" period="3" starttime="10:20" endtime="11:10"/>
+      <period name="4" short="4" period="4" starttime="11:10" endtime="12:00"/>
+      <period name="5" short="5" period="5" starttime="13:00" endtime="13:50"/>
+      <period name="6" short="6" period="6" starttime="13:50" endtime="14:40"/>
+      <period name="7" short="7" period="7" starttime="14:55" endtime="15:45"/>
+   </periods>
+   <daysdefs options="canadd,export:silent" columns="id,days,name,short">
+      <daysdef id="D0" name="Elke dag" short="X" days="10000,01000,00100,00010,00001"/>
+      <daysdef id="D1" name="Maandag" short="Ma" days="10000"/>
+   </daysdefs>
+   <weeksdefs options="canadd,export:silent" columns="id,weeks,name,short">
+      <weeksdef id="W0" name="Alle weken" short="Alle" weeks="11"/>
+      <weeksdef id="WA" name="Week A" short="A" weeks="10"/>
+      <weeksdef id="WB" name="Week B" short="B" weeks="01"/>
+   </weeksdefs>
+   <subjects options="canadd,export:silent" columns="id,name,short,partner_id">
+      <subject id="S1" name="Wiskunde" short="WI" partner_id=""/>
+      <subject id="S2" name="Nederlands" short="NE" partner_id=""/>
+      <subject id="S3" name="Lichamelijke opvoeding" short="LO" partner_id=""/>
+      <subject id="S4" name="Aardrijkskunde" short="AK" partner_id=""/>
+      <subject id="S5" name="Geschiedenis" short="GS" partner_id=""/>
+      <subject id="S6" name="Natuurwetenschappen" short="NW" partner_id=""/>
+      <subject id="S7" name="Mens &amp; samenleving" short="MS" partner_id=""/>
+   </subjects>
+   <teachers options="canadd,export:silent" columns="id,name,short,gender,color,email,mobile,partner_id,firstname,lastname">
+      <teacher id="T1" name="An Peeters" short="PEE" gender="F" color="#FF0000" email="" mobile="" partner_id="" firstname="An" lastname="Peeters"/>
+      <teacher id="T2" name="Bart Janssens" short="JAN" gender="M" color="#00FF00" email="" mobile="" partner_id="" firstname="Bart" lastname="Janssens"/>
+      <teacher id="T3" name="Carine Claes" short="CLA" gender="F" color="#0000FF" email="" mobile="" partner_id="" firstname="Carine" lastname="Claes"/>
+      <teacher id="T4" name="Dirk Willems" short="WIL" gender="M" color="#FFFF00" email="" mobile="" partner_id="" firstname="Dirk" lastname="Willems"/>
+      <teacher id="T5" name="Élise Dubois" short="DUB" gender="F" color="#FF00FF" email="" mobile="" partner_id="" firstname="Élise" lastname="Dubois"/>
+   </teachers>
+   <buildings options="canadd,export:silent" columns="id,name,partner_id">
+      <building id="B1" name="Campus Noord" partner_id=""/>
+      <building id="B2" name="Campus Zuid" partner_id=""/>
+   </buildings>
+   <classrooms options="canadd,export:silent" columns="id,name,short,capacity,buildingid,partner_id">
+      <classroom id="R1" name="A101" short="A101" capacity="28" buildingid="B1" partner_id=""/>
+      <classroom id="R2" name="A102" short="A102" capacity="28" buildingid="B1" partner_id=""/>
+      <classroom id="R3" name="Labo 1" short="LAB1" capacity="24" buildingid="B1" partner_id=""/>
+      <classroom id="R4" name="Labo 2" short="LAB2" capacity="24" buildingid="B1" partner_id=""/>
+      <classroom id="R5" name="Sporthal" short="SPH" capacity="*" buildingid="B2" partner_id=""/>
+      <classroom id="R6" name="Turnzaal" short="TZ" capacity="30" buildingid="B2" partner_id=""/>
+   </classrooms>
+   <grades options="canadd,export:silent" columns="grade,name,short">
+      <grade name="Eerste jaar" short="1" grade="1"/>
+   </grades>
+   <classes options="canadd,export:silent" columns="id,name,short,classroomids,teacherid,grade,partner_id">
+      <class id="C1" name="1A" short="1A" teacherid="T1" classroomids="R1" grade="1" partner_id=""/>
+      <class id="C2" name="1B" short="1B" teacherid="T2" classroomids="R2" grade="1" partner_id=""/>
+   </classes>
+   <groups options="canadd,export:silent" columns="id,classid,name,entireclass,divisiontag,studentcount,studentids">
+      <group id="G1" name="Hele klas" classid="C1" studentids="" entireclass="1" divisiontag="0" studentcount="24"/>
+      <group id="G2" name="Jongens" classid="C1" studentids="" entireclass="0" divisiontag="1" studentcount="13"/>
+      <group id="G3" name="Meisjes" classid="C1" studentids="" entireclass="0" divisiontag="1" studentcount="11"/>
+      <group id="G4" name="Hele klas" classid="C2" studentids="" entireclass="1" divisiontag="0" studentcount="22"/>
+   </groups>
+   <lessons options="canadd,export:silent" columns="id,subjectid,classids,groupids,teacherids,classroomids,periodspercard,periodsperweek,daysdefid,weeksdefid,termsdefid,seminargroup,capacity,partner_id">
+      <lesson id="L1" classids="C1" subjectid="S1" periodspercard="1" periodsperweek="4.0" teacherids="T1" classroomids="" groupids="G1" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D0" partner_id=""/>
+      <lesson id="L2" classids="C1" subjectid="S2" periodspercard="1" periodsperweek="3.0" teacherids="T2" classroomids="" groupids="G1" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D0" partner_id=""/>
+      <lesson id="L3" classids="C1" subjectid="S2" periodspercard="2" periodsperweek="2.0" teacherids="T2" classroomids="" groupids="G1" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D0" partner_id=""/>
+      <lesson id="L4" classids="C1" subjectid="S3" periodspercard="2" periodsperweek="2.0" teacherids="T4" classroomids="R5" groupids="G2" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D0" partner_id=""/>
+      <lesson id="L5" classids="C1" subjectid="S3" periodspercard="2" periodsperweek="2.0" teacherids="T3" classroomids="R6" groupids="G3" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D0" partner_id=""/>
+      <lesson id="L6" classids="C2" subjectid="S4" periodspercard="1" periodsperweek="1.0" teacherids="T5" classroomids="" groupids="G4" capacity="*" seminargroup="" termsdefid="" weeksdefid="WA" daysdefid="D0" partner_id=""/>
+      <lesson id="L7" classids="C2" subjectid="S5" periodspercard="1" periodsperweek="1.0" teacherids="T2" classroomids="" groupids="G4" capacity="*" seminargroup="" termsdefid="" weeksdefid="WB" daysdefid="D0" partner_id=""/>
+      <lesson id="L8" classids="C1" subjectid="S6" periodspercard="1" periodsperweek="2.0" teacherids="T3" classroomids="R3,R4" groupids="G1" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D0" partner_id=""/>
+      <lesson id="L9" classids="C2" subjectid="S7" periodspercard="1" periodsperweek="1.0" teacherids="T5,T2" classroomids="" groupids="G4" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D1" partner_id=""/>
+   </lessons>
+   <cards options="canadd,export:silent" columns="lessonid,period,days,weeks,terms,classroomids">
+      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="10000"/>
+   </cards>
+</timetable>

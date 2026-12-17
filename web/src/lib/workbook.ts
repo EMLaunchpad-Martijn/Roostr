@@ -251,7 +251,10 @@ export function planWorkbook(sheets: WorkbookSheet[]): WorkbookPlan {
   return { parts, unknown };
 }
 
-export type WorkbookResult = { data: SchoolData; parts: { kind: ImportKind; sheet: string; result: ImportResult }[] };
+export type WorkbookResult = { data: SchoolData; parts: { kind: ImportKind; sheet: string; result: ImportResult; rowNames?: string[] }[] };
+
+/** Hoe een rij heet in een melding: "rij 4", of de naam die het bestand zelf aan die rij geeft (bv. "les 12"). */
+export const rowLabel = (part: { rowNames?: string[] }, row: number): string => part.rowNames?.[row - 1] || `rij ${row}`;
 
 /** Leest alle herkende tabbladen in, in de volgorde waarin ze naar elkaar verwijzen. */
 export function applyWorkbook(data: SchoolData, plan: WorkbookPlan): WorkbookResult {
@@ -260,7 +263,7 @@ export function applyWorkbook(data: SchoolData, plan: WorkbookPlan): WorkbookRes
   for (const part of plan.parts) {
     const result = applyImport(current, part.kind, part.sheet.rows, part.mapping, true);
     current = result.data;
-    parts.push({ kind: part.kind, sheet: part.sheet.name, result });
+    parts.push({ kind: part.kind, sheet: part.sheet.name, result, rowNames: part.sheet.rowNames });
   }
   return { data: current, parts };
 }
