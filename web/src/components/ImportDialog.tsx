@@ -24,8 +24,8 @@ const examples: Record<ImportKind, string> = {
 const hints: Record<ImportKind, string> = {
   lesopdrachten: "Leerkrachten en klassen die nog niet bestaan, maakt Roostr zelf aan. Meerdere klassen of leerkrachten in één cel scheid je met een plusteken.",
   leerkrachten: "",
-  klassen: "",
-  lokalen: "",
+  klassen: "Heeft de school meer dan één campus? Zet dan een kolom Campus erbij.",
+  lokalen: "Heeft de school meer dan één campus? Zet dan een kolom Campus erbij.",
   beschikbaarheid:
     "Eén rij per leerkracht en dag. Bij lesuur mag een nummer, een reeks zoals 1-4 of “hele dag”. Wat er al stond voor die lesuren wordt vervangen.",  vrijedagen: "Eén rij per vakantie of vrije dag. Voor één dag mag “tot en met” leeg blijven. Wat er al staat, komt er geen tweede keer bij.",
 };

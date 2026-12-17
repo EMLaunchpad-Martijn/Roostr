@@ -22,6 +22,7 @@ import {
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
+import { campusesOf, usesCampuses } from "@/lib/campuses";
 import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, schoolYearStart } from "@/lib/holidays";
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
@@ -595,12 +596,16 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
   const openSlots = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
   // Lessen uit dezelfde cluster tellen één keer; met A- en B-weken telt de drukste week.
   const hoursOf = (id: string) => busiestWeekHours(data.lessons.filter((l) => l.class_ids.includes(id)), true);
+  const campuses = useMemo(() => campusesOf(data), [data]);
+  const withCampus = campuses.length > 0 || data.classes.some((c) => c.campus);
 
   return (
     <>
       <Toolbar
         title="Klassen"
-        hint={`De week telt ${openSlots} lesuren. Met een vast lokaal krijgt de klas haar lessen daar waar het kan.`}
+        hint={`De week telt ${openSlots} lesuren. Met een vast lokaal krijgt de klas haar lessen daar waar het kan.${
+          withCampus ? " Met een campus krijgt de klas haar lessen op die campus, behalve in een vaklokaal dat alleen elders bestaat." : ""
+        }`}
         onImport={onImport}
         onAdd={() => update((d) => ({ ...d, classes: [...d.classes, blankClass()] }))}
         addLabel="Klas toevoegen"
@@ -608,7 +613,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
       {data.classes.length === 0 ? (
         <Empty>Nog geen klassen.</Empty>
       ) : (
-        <table className="w-full max-w-3xl text-sm">
+        <table className={`w-full ${withCampus ? "max-w-4xl" : "max-w-3xl"} text-sm`}>
           <thead>
             <tr>
               <Th>Naam</Th>
@@ -616,6 +621,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               <Th className="w-32 text-right">Lesuren</Th>
               <Th className="w-36 text-right">Max. per dag</Th>
               <Th className="w-44">Vast lokaal</Th>
+              {withCampus && <Th className="w-40">Campus</Th>}
               <Th className="w-8" />
             </tr>
           </thead>
@@ -647,6 +653,24 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                   <td>
                     <RoomSelect label="Vast lokaal" rooms={data.rooms} value={c.home_room_id} onChange={(home_room_id) => patch(c.id, { home_room_id })} />
                   </td>
+                  {withCampus && (
+                    <td>
+                      <select
+                        aria-label="Campus"
+                        value={c.campus ?? ""}
+                        onChange={(e) => patch(c.id, { campus: e.target.value || null })}
+                        className={cell}
+                      >
+                        <option value="">geen</option>
+                        {/* Een campus die bij geen enkel lokaal meer staat, blijft zichtbaar tot je ze weghaalt. */}
+                        {[...new Set([...campuses, ...(c.campus ? [c.campus] : [])])].map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
                   <td>
                     <RemoveButton
                       label={`${c.name || "Klas"} verwijderen`}
@@ -674,12 +698,14 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
   const types = useMemo(() => roomTypes(data), [data]);
   const patch = (id: string, p: Partial<Room>) =>
     update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
+  const campuses = useMemo(() => campusesOf(data), [data]);
+  const missing = campuses.length > 0 ? data.rooms.filter((r) => !r.campus).length : 0;
 
   return (
     <>
       <Toolbar
         title="Lokalen"
-        hint="Een lesopdracht krijgt een lokaal van de juiste soort met genoeg plaatsen."
+        hint="Een lesopdracht krijgt een lokaal van de juiste soort met genoeg plaatsen. Heeft de school meer dan één campus, vul dan bij elk lokaal de campus in: Roostr zet dan geen twee lesuren na elkaar op een andere campus."
         onImport={onImport}
         onAdd={() => update((d) => ({ ...d, rooms: [...d.rooms, blankRoom()] }))}
         addLabel="Lokaal toevoegen"
@@ -687,12 +713,13 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
       {data.rooms.length === 0 ? (
         <Empty>Nog geen lokalen.</Empty>
       ) : (
-        <table className="w-full max-w-2xl text-sm">
+        <table className="w-full max-w-3xl text-sm" data-rooms>
           <thead>
             <tr>
               <Th>Naam</Th>
               <Th>Soort</Th>
               <Th className="w-32 text-right">Plaatsen</Th>
+              <Th className="w-44">Campus</Th>
               <Th className="w-8" />
             </tr>
           </thead>
@@ -715,12 +742,42 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
                   <input aria-label="Plaatsen" type="number" min={0} value={r.capacity} onChange={(e) => patch(r.id, { capacity: toNumber(e.target.value, 0) })} className={num} />
                 </td>
                 <td>
+                  <input
+                    aria-label="Campus"
+                    list="campussen"
+                    maxLength={40}
+                    value={r.campus ?? ""}
+                    onChange={(e) => patch(r.id, { campus: e.target.value || null })}
+                    onBlur={(e) => patch(r.id, { campus: e.target.value.trim() || null })}
+                    placeholder={campuses.length > 0 ? "nog invullen" : "geen"}
+                    className={`${cell} ${campuses.length > 0 && !r.campus ? "placeholder:text-alarm" : ""}`}
+                  />
+                </td>
+                <td>
                   <RemoveButton label={`${r.name || "Lokaal"} verwijderen`} onClick={() => update((d) => removeRoom(d, r.id))} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      <datalist id="campussen">
+        {campuses.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      {campuses.length > 0 && (
+        <p className="mt-4 max-w-3xl text-sm text-ink-soft" data-campus-summary>
+          {campuses.length === 1
+            ? `Alle lokalen met een campus liggen op ${campuses[0]}. Verplaatsingstijd telt pas vanaf twee campussen.`
+            : `${campuses.length} campussen: ${campuses.join(", ")}. Wisselen van campus kan in de middagpauze of in een vrij lesuur; dat stel je in bij Dagindeling.`}
+          {missing > 0 && (
+            <span className="font-semibold text-alarm">
+              {" "}
+              {missing === 1 ? "Eén lokaal heeft nog geen campus." : `${missing} lokalen hebben nog geen campus.`}
+            </span>
+          )}
+        </p>
       )}
     </>
   );
@@ -900,6 +957,13 @@ const allDays = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zate
 
 function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; update: Update; onImportHolidays: () => void }) {
   const { days, periods, lunch_after } = data.grid;
+  const breaks = data.grid.breaks_after ?? [];
+  const toggleBreak = (period: number) =>
+    update((x) => {
+      const current = x.grid.breaks_after ?? [];
+      const next = current.includes(period) ? current.filter((p) => p !== period) : [...current, period].sort((a, b) => a - b);
+      return { ...x, grid: { ...x.grid, breaks_after: next } };
+    });
 
   return (
     <>
@@ -951,6 +1015,21 @@ function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; up
                     }
                     className="w-28 rounded-md border border-rule bg-paper px-2 py-1.5 outline-none focus:border-ink"
                   />
+                  {i < periods.length - 1 &&
+                    (i === lunch_after ? (
+                      <span className="text-ink-soft">middagpauze erna</span>
+                    ) : (
+                      <label className="flex items-center gap-2 text-ink-soft">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pauze na lesuur ${i + 1}`}
+                          checked={breaks.includes(i)}
+                          onChange={() => toggleBreak(i)}
+                          className="accent-ink"
+                        />
+                        pauze erna
+                      </label>
+                    ))}
                 </li>
               ))}
             </ol>
@@ -996,6 +1075,28 @@ function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; up
               ))}
             </select>
           </label>
+
+          {usesCampuses(data) && (
+            <div className="flex flex-col gap-2" data-campus-switch>
+              <h3 className="text-sm font-semibold">Van campus wisselen</h3>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!data.grid.campus_switch_in_break}
+                  onChange={(e) => update((x) => ({ ...x, grid: { ...x.grid, campus_switch_in_break: e.target.checked } }))}
+                  className="mt-1 accent-ink"
+                />
+                Een korte pauze is lang genoeg om van campus te wisselen
+              </label>
+              <p className="text-sm text-ink-soft">
+                {data.grid.campus_switch_in_break
+                  ? breaks.length > 0
+                    ? "Een leerkracht of klas kan in de middagpauze, in een aangevinkte pauze of in een vrij lesuur naar een andere campus."
+                    : "Vink hierboven bij de lesuren aan na welk uur er een pauze is. Zolang er geen staat, kan wisselen alleen in de middagpauze of in een vrij lesuur."
+                  : "Een leerkracht of klas kan alleen in de middagpauze of in een vrij lesuur naar een andere campus. Twee lesuren direct na elkaar staan altijd op dezelfde campus."}
+              </p>
+            </div>
+          )}
 
           {usesWeeks(data) && <WeekStart data={data} update={update} />}
         </div>

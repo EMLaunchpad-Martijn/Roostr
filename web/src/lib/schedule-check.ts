@@ -1,6 +1,7 @@
 // Een rooster narekenen in de browser: harde regels (conflicten), de kwaliteitsscore
 // en het verplaatsen van een les. De regels en de score volgen de solver
 // (solver/roostr_solver/solve.py); de test schedule-check.test.ts bewaakt dat.
+import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
 import { inWeek, weekCount, weeksOf, weeksOverlap, type Week } from "./weeks";
@@ -8,7 +9,7 @@ import { inWeek, weekCount, weeksOf, weeksOverlap, type Week } from "./weeks";
 export type Conflict = { code: string; message: string };
 
 // Dezelfde gewichten als de standaard van de solver (models.py, Weights).
-const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, wish: 1, home_room: 1 };
+const weights = { class_gap: 10, class_late_start: 8, teacher_gap: 3, spread: 2, wish: 1, home_room: 1, campus_trip: 5 };
 
 const slotKey = (day: number, period: number) => `${day}-${period}`;
 
@@ -31,12 +32,9 @@ function lessonSize(school: SchoolData, lesson: Lesson): number {
   return lesson.class_ids.reduce((sum, id) => sum + (school.classes.find((c) => c.id === id)?.size ?? 0), 0);
 }
 
+/** Past dit lokaal bij de les? Soort, grootte, vaste lokalen en de campus van de klas (zie campuses.ts). */
 export function roomSuits(school: SchoolData, lesson: Lesson, room: Room): boolean {
-  return (
-    room.type === lesson.room_type &&
-    room.capacity >= lessonSize(school, lesson) &&
-    (!lesson.room_ids?.length || lesson.room_ids.includes(room.id))
-  );
+  return suitableRooms(school, lesson).some((r) => r.id === room.id);
 }
 
 /**
@@ -146,6 +144,8 @@ export type TeacherReport = {
   wishPenalty: number;
   // Lesuren die niet in het eigen lokaal van deze leerkracht staan.
   roomMisses: number;
+  // Verplaatsingen: elke extra campus op één dag.
+  campusTrips: number;
 };
 export type ClassReport = {
   id: string;
@@ -169,6 +169,8 @@ export type QualityReport = {
   score: Score;
   // Heeft minstens één leerkracht of klas een eigen lokaal? Zo niet, dan is die kolom overbodig.
   homeRooms: boolean;
+  // Heeft de school meer dan één campus? Dan tellen verplaatsingen mee.
+  campuses: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -189,6 +191,22 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     roomMisses.set(k, (roomMisses.get(k) ?? 0) + missed);
   }
 
+  // Verplaatsingen: per leerkracht, week en dag de campussen waar er les is (volgens het lokaal).
+  const campuses = usesCampuses(school);
+  const campusOfRoom = new Map(school.rooms.filter((r) => r.campus).map((r) => [r.id, r.campus!]));
+  const tripsOf = (teacherId: string, week: Week | null): number => {
+    if (!campuses) return 0;
+    const perDay = new Map<number, Set<string>>();
+    for (const p of index.known) {
+      const lesson = index.lessons.get(p.lesson_id)!;
+      const campus = campusOfRoom.get(p.room_id);
+      if (!campus || !inWeek(lesson, week) || !lesson.teacher_ids.includes(teacherId) || index.closed.has(slotKey(p.day, p.period))) continue;
+      if (!perDay.has(p.day)) perDay.set(p.day, new Set());
+      perDay.get(p.day)!.add(campus);
+    }
+    return [...perDay.values()].reduce((sum, set) => sum + set.size - 1, 0);
+  };
+
   const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
   const teachers = school.teachers.map((t): TeacherReport => {
     const perWeek = weeks.map((week) => {
@@ -202,6 +220,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
         longestDay: Math.max(0, ...perDay),
         wishesBroken: broken.length,
         wishPenalty: total(broken.map((w) => w.weight)),
+        campusTrips: tripsOf(t.id, week),
       };
     });
     return {
@@ -215,6 +234,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       wishesBroken: total(perWeek.map((w) => w.wishesBroken)),
       wishPenalty: total(perWeek.map((w) => w.wishPenalty)),
       roomMisses: roomMisses.get(`teacher:${t.id}`) ?? 0,
+      campusTrips: total(perWeek.map((w) => w.campusTrips)),
     };
   });
 
@@ -267,6 +287,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     spread: [...spread.values()].reduce((a, b) => a + b, 0),
     wishes_broken: sum(teachers, (t) => t.wishesBroken),
     room_misses: [...roomMisses.values()].reduce((a, b) => a + b, 0),
+    campus_trips: sum(teachers, (t) => t.campusTrips),
     penalty: 0,
   };
   score.penalty =
@@ -275,8 +296,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.teacher_gap * score.teacher_gaps +
     weights.spread * score.spread +
     weights.wish * sum(teachers, (t) => t.wishPenalty) +
-    weights.home_room * score.room_misses;
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0 };
+    weights.home_room * score.room_misses +
+    weights.campus_trip * (score.campus_trips ?? 0);
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -308,7 +330,7 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
   const push = (map: Map<string, string[]>, k: string, v: string) => map.set(k, [...(map.get(k) ?? []), v]);
   // Een regel die per week geldt: de melding komt één keer als ze in beide weken hetzelfde
   // is, en anders met de week erbij.
-  const addPerWeek = (code: string, messageIn: (week: Week | null) => string | null) => {
+  const addPerWeek = (code: string, messageIn: (week: Week | null, index: number) => string | null) => {
     const found = weeks.map(messageIn);
     if (found.every((m) => m !== null && m === found[0])) return add(code, found[0]!);
     found.forEach((m, i) => {
@@ -328,7 +350,11 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
     else if (room.type !== lesson.room_type) {
       add("lokaal_soort", `${label(lesson)} heeft een lokaal van de soort ${lesson.room_type} nodig; ${room.name} is dat niet.`);
     } else if (!roomSuits(school, lesson, room)) {
-      add("lokaal_past_niet", `${room.name} past niet voor ${label(lesson)} (te klein of niet toegelaten).`);
+      const expected = suitableRooms(school, lesson)[0]?.campus;
+      // Juiste soort en groot genoeg, maar op de andere campus dan de klas.
+      const wrongCampus = !lesson.room_ids?.length && !!expected && !!room.campus && room.campus !== expected && room.capacity >= lessonSize(school, lesson);
+      if (wrongCampus) add("lokaal_campus", `${label(lesson)} hoort op campus ${expected}; ${room.name} ligt op campus ${room.campus}.`);
+      else add("lokaal_past_niet", `${room.name} past niet voor ${label(lesson)} (te klein of niet toegelaten).`);
     }
     push(roomAt, `${p.room_id}@${k}`, lesson.id);
     for (const tid of lesson.teacher_ids) {
@@ -440,11 +466,44 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       }),
     );
   }
+  // Campussen: geen twee lesuren na elkaar op een andere campus, tenzij er tijd is om te wisselen.
+  if (usesCampuses(school)) {
+    const campusOfRoom = new Map(school.rooms.filter((r) => r.campus).map((r) => [r.id, r.campus!]));
+    const whoIsWhere = (week: Week | null) => {
+      const at = new Map<string, Map<string, string>>(); // wie -> lesuur -> campus
+      for (const p of index.known) {
+        const lesson = index.lessons.get(p.lesson_id)!;
+        const campus = campusOfRoom.get(p.room_id);
+        if (!campus || !inWeek(lesson, week)) continue;
+        for (const who of [...lesson.teacher_ids.map((id) => `t:${id}`), ...lesson.class_ids.map((id) => `c:${id}`)]) {
+          if (!at.has(who)) at.set(who, new Map());
+          at.get(who)!.set(slotKey(p.day, p.period), campus);
+        }
+      }
+      return at;
+    };
+    const perWeek = weeks.map(whoIsWhere);
+    const everyone = [...school.teachers.map((t) => [`t:${t.id}`, t.name] as const), ...school.classes.map((c) => [`c:${c.id}`, `Klas ${c.name}`] as const)];
+    for (const [who, name] of everyone) {
+      grid.days.forEach((dayName, day) => {
+        for (let period = 0; period < grid.periods.length - 1; period++) {
+          if (canSwitchCampusAfter(grid, period)) continue;
+          addPerWeek("campus_wissel", (_, i) => {
+            const here = perWeek[i].get(who)?.get(slotKey(day, period));
+            const next = perWeek[i].get(who)?.get(slotKey(day, period + 1));
+            if (!here || !next || here === next) return null;
+            return `${name} heeft op ${dayName.toLowerCase()} het ${ordinal(period + 1)} uur les op campus ${here} en het ${ordinal(period + 2)} uur op campus ${next}: daartussen is geen tijd om van campus te wisselen.`;
+          });
+        }
+      });
+    }
+  }
+
   // De meest rechtstreekse oorzaak eerst; dat is de volgorde waarin we ze uitleggen.
   return [...out.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
 
-const order = ["gesloten", "niet_beschikbaar", "leerkracht_dubbel", "klas_dubbel", "lokaal_dubbel", "lokaal_soort", "lokaal_past_niet"];
+const order = ["gesloten", "niet_beschikbaar", "leerkracht_dubbel", "klas_dubbel", "lokaal_dubbel", "lokaal_soort", "lokaal_campus", "lokaal_past_niet", "campus_wissel"];
 const rank = (code: string) => (order.includes(code) ? order.indexOf(code) : order.length);
 
 // ── Een les verplaatsen ─────────────────────────────────────────────────────
@@ -537,6 +596,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["wishes_broken", "wens van een leerkracht niet gehaald", "wensen van leerkrachten niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
   ["room_misses", "lesuur niet in het eigen lokaal", "lesuren niet in het eigen lokaal"],
+  ["campus_trips", "verplaatsing tussen campussen voor een leerkracht", "verplaatsingen tussen campussen voor leerkrachten"],
 ];
 
 /** Wat verandert er aan de kwaliteit? Bv. "1 springuur voor een klas erbij". */

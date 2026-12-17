@@ -24,11 +24,14 @@ from ortools.sat.python import cp_model
 
 from .feasibility import (
     block_starts,
+    can_switch_campus_after,
     check_feasibility,
     in_week,
+    lesson_campus,
     open_slots,
     preferred_room,
     suitable_rooms,
+    uses_campuses,
     validate_references,
     week_count,
     weeks_of,
@@ -88,6 +91,8 @@ class _Built:
     wish_terms: list[tuple[cp_model.IntVar, int]] = field(default_factory=list)
     # Per lesuur van een les met een eigen lokaal: (x, y in dat lokaal). x=1 en y=0 is een gemiste keer.
     room_terms: list[tuple[cp_model.IntVar, cp_model.IntVar]] = field(default_factory=list)
+    # Per leerkracht en dag: het aantal campussen waar die dag les is, min één.
+    campus_trips: list[cp_model.IntVar] = field(default_factory=list)
     # x-variabelen van het vorige rooster: 0 betekent dat dat lesuur verschoven is.
     kept: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
@@ -247,6 +252,48 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                     model.Add(sum(on_day) <= 1)
                     block_on_day[(lesson.id, d)] = sum(on_day)
 
+    # Campussen: wie op twee campussen les heeft, kan niet van de ene naar de andere
+    # tussen twee lesuren die op elkaar volgen (hard), en een leerkracht geeft liefst
+    # op één campus per dag les (zacht).
+    campus_of = {lesson.id: lesson_campus(problem, lesson) for lesson in problem.lessons} if uses_campuses(problem) else {}
+    slot_set = set(slots)
+    tight = [
+        (s, (s[0], s[1] + 1))
+        for s in slots
+        if (s[0], s[1] + 1) in slot_set and not can_switch_campus_after(problem, s[1])
+    ]
+
+    def campus_rules(active: list[Lesson], issue: Issue, tag: str, repeat: int, lits: list, count_trips: bool) -> None:
+        by_campus: dict[str, list[Lesson]] = defaultdict(list)
+        for lesson in active:
+            campus = campus_of.get(lesson.id)
+            if campus:
+                by_campus[campus].append(lesson)
+        if len(by_campus) < 2:
+            return
+        # Hoogstens één les tegelijk per leerkracht of klas, dus dit is 0 of 1.
+        at = [{s: sum(x[(lesson.id, s)] for lesson in members) for s in slots} for members in by_campus.values()]
+        if not lits:
+            lits.append(switch(issue))
+        for a, b in tight:
+            for i, here in enumerate(at):
+                for j, there in enumerate(at):
+                    if i != j:
+                        add(here[a] + there[b] <= 1, lits[0])
+        if not count_trips:
+            return
+        for d in range(n_days):
+            present = []
+            for i, here in enumerate(at):
+                on_campus = model.NewBoolVar(f"cp_{tag}_{d}_{i}")
+                for s in slots:
+                    if s[0] == d:
+                        model.Add(on_campus >= here[s])
+                present.append(on_campus)
+            trips = model.NewIntVar(0, len(present) - 1, f"ct_{tag}_{d}")
+            model.Add(trips >= sum(present) - 1)
+            built.campus_trips += [trips] * repeat
+
     # Leerkracht niet beschikbaar (hard) + nooit twee lessen tegelijk.
     by_teacher: dict[str, list[Lesson]] = defaultdict(list)
     for lesson in problem.lessons:
@@ -275,9 +322,12 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             max_days = None
         teacher_weeks, repeat = own_weeks(lessons)
         teacher_busy[tid] = []
+        campus_lits: list = []
+        campus_issue = Issue(code="regel_campus", message=f"{teacher.name}: geen tijd om van campus te wisselen tussen twee lesuren na elkaar", refs=[tid])
         for week in teacher_weeks:
             tag = f"{tid}_{week}" if week else tid
             active = [lesson for lesson in lessons if in_week(lesson, week)]
+            campus_rules(active, campus_issue, tag, repeat, campus_lits, count_trips=True)
             busy = {}
             for s in slots:
                 b = model.NewBoolVar(f"tb_{tag}_{s[0]}_{s[1]}")
@@ -331,9 +381,12 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             lit = switch(Issue(code="regel_klas_max_per_dag", message=f"Klas {cls.name}: max. {cls.max_periods_per_day} lesuren per dag", refs=[cls.id]))
         class_weeks, repeat = own_weeks(reps)
         class_busy[cls.id] = []
+        campus_lits: list = []
+        campus_issue = Issue(code="regel_campus", message=f"Klas {cls.name}: geen tijd om van campus te wisselen tussen twee lesuren na elkaar", refs=[cls.id])
         for week in class_weeks:
             tag = f"{cls.id}_{week}" if week else cls.id
             active = [lesson for lesson in reps if in_week(lesson, week)]
+            campus_rules(active, campus_issue, f"k_{tag}", repeat, campus_lits, count_trips=False)
             busy = {}
             for s in slots:
                 b = model.NewBoolVar(f"cb_{tag}_{s[0]}_{s[1]}")
@@ -439,6 +492,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.spread * sum(built.spread)
         + w.wish * sum(v * weight for v, weight in built.wish_terms)
         + w.home_room * sum(xv - yv for xv, yv in built.room_terms)
+        + w.campus_trip * sum(built.campus_trips)
         + w.stability * sum(1 - v for v in built.kept)
     )
     return built

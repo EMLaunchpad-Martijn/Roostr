@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .feasibility import in_week, open_slots, preferred_room, week_count, weeks_of
+from .feasibility import in_week, open_slots, preferred_room, uses_campuses, week_count, weeks_of
 from .models import Lesson, Placement, Problem, Score
 
 
@@ -55,6 +55,9 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
     # dan over de twee weken samen.
     weeks = weeks_of(problem)
     by_lesson: dict[str, list[Placement]] = defaultdict(list)
+    campus_of_room = {room.id: room.campus for room in problem.rooms if room.campus}
+    # (leerkracht, week, dag) -> de campussen waar die dag les is.
+    teacher_campuses: dict[tuple[str, str | None, int], set[str]] = defaultdict(set)
     teacher_busy: dict[tuple[str, str | None], set[tuple[int, int]]] = defaultdict(set)
     class_busy: dict[tuple[str, str | None], set[tuple[int, int]]] = defaultdict(set)
     for p in placements:
@@ -67,6 +70,8 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
                 continue
             for tid in lesson.teacher_ids:
                 teacher_busy[(tid, week)].add((p.day, p.period))
+                if p.room_id in campus_of_room:
+                    teacher_campuses[(tid, week, p.day)].add(campus_of_room[p.room_id])
             for cid in lesson.class_ids:
                 class_busy[(cid, week)].add((p.day, p.period))
 
@@ -97,6 +102,9 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         if home is not None:
             room_misses += week_count(problem, lesson) * sum(1 for p in by_lesson[lesson.id] if p.room_id != home)
 
+    # Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
+    campus_trips = sum(len(campuses) - 1 for campuses in teacher_campuses.values()) if uses_campuses(problem) else 0
+
     now = {(p.lesson_id, p.day, p.period) for p in placements}
     before = {(p.lesson_id, p.day, p.period) for p in problem.previous if p.lesson_id in lessons and (p.day, p.period) in slots}
     changes = len(before - now)
@@ -110,6 +118,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.spread * spread
             + w.wish * wish_penalty
             + w.home_room * room_misses
+            + w.campus_trip * campus_trips
             + w.stability * changes
         ),
         class_gaps=class_gaps,
@@ -118,5 +127,6 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         spread=spread,
         wishes_broken=wishes_broken,
         room_misses=room_misses,
+        campus_trips=campus_trips,
         changes=changes,
     )

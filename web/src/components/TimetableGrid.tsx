@@ -1,5 +1,6 @@
 "use client";
 
+import { usesCampuses } from "@/lib/campuses";
 import type { MoveCheck } from "@/lib/schedule-check";
 import type { Lesson, Placement, Room, School, SchoolClass, Slot, Teacher } from "@/lib/types";
 import { shortName, subjectTone } from "@/lib/subjects";
@@ -63,6 +64,8 @@ export function TimetableGrid({
   const teachers = new Map(school.teachers.map((t) => [t.id, t]));
   const classes = new Map(school.classes.map((c) => [c.id, c]));
   const rooms = new Map(school.rooms.map((r) => [r.id, r]));
+  // Met meer dan één campus staat de campus bij het lokaal, zodat je een verplaatsing ziet.
+  const showCampus = usesCampuses(school);
   const closed = new Set(grid.closed.map((s) => `${s.day}-${s.period}`));
   const unavailable = new Set(
     view === "leerkracht" ? (teachers.get(entityId)?.unavailable ?? []).map((s) => `${s.day}-${s.period}`) : [],
@@ -163,6 +166,7 @@ export function TimetableGrid({
                       teachers={teachers}
                       classes={classes}
                       room={rooms.get(p.room_id)}
+                      showCampus={showCampus}
                       pinned={pinned.has(pinKey(p))}
                       selected={!!selected && pinKey(selected) === pinKey(p)}
                       // Tijdens het verplaatsen is een klik op een les een klik op het lesuur.
@@ -230,6 +234,7 @@ function LessonBlock({
   teachers,
   classes,
   room,
+  showCampus,
   pinned,
   selected,
   onSelect,
@@ -244,6 +249,7 @@ function LessonBlock({
   teachers: Map<string, Teacher>;
   classes: Map<string, SchoolClass>;
   room: Room | undefined;
+  showCampus: boolean;
   pinned: boolean;
   selected: boolean;
   onSelect?: (dragging: boolean) => void;
@@ -256,7 +262,7 @@ function LessonBlock({
   const tone = subjectTone(lesson.subject);
   const teacherNames = lesson.teacher_ids.map((id) => shortName(teachers.get(id)?.name ?? id)).join(", ");
   const classNames = lesson.class_ids.map((id) => classes.get(id)?.name ?? id).join("+");
-  const roomName = room?.name ?? placement.room_id;
+  const roomName = `${room?.name ?? placement.room_id}${showCampus && room?.campus ? ` (${room.campus})` : ""}`;
   const details =
     view === "klas"
       ? [teacherNames, roomName]

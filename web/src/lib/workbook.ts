@@ -103,22 +103,26 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Klassen",
       frozenRows: 1,
-      widths: [16, 12, 22, 16],
+      widths: [16, 12, 22, 16, 18],
       rows: [
-        kop(["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal"]),
+        kop(["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus"]),
         ...data.classes.map((c): SheetCell[] => [
           c.name,
           c.size,
           c.max_periods_per_day ?? null,
           (c.home_room_id && rooms.get(c.home_room_id)) || null,
+          c.campus || null,
         ]),
       ],
     },
     {
       name: "Lokalen",
       frozenRows: 1,
-      widths: [18, 16, 10],
-      rows: [kop(["Lokaal", "Soort", "Plaatsen"]), ...data.rooms.map((r): SheetCell[] => [r.name, typeLabel(r.type), r.capacity])],
+      widths: [18, 16, 10, 18],
+      rows: [
+        kop(["Lokaal", "Soort", "Plaatsen", "Campus"]),
+        ...data.rooms.map((r): SheetCell[] => [r.name, typeLabel(r.type), r.capacity, r.campus || null]),
+      ],
     },
     {
       name: "Beschikbaarheid",
@@ -274,23 +278,23 @@ export function exampleSheets(): SheetSpec[] {
     ),
     klas(
       [
-        ["1A", 24, 7, "A101"],
-        ["1B", 22, 7, "A102"],
+        ["1A", 24, 7, "A101", null],
+        ["1B", 22, 7, "A102", null],
       ],
       "Klassen",
-      ["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal"],
-      [12, 12, 22, 16],
+      ["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus"],
+      [12, 12, 22, 16, 18],
     ),
     klas(
       [
-        ["A101", "Klaslokaal", 28],
-        ["A102", "Klaslokaal", 28],
-        ["Labo 1", "Labo", 24],
-        ["Sporthal", "Sport", 60],
+        ["A101", "Klaslokaal", 28, null],
+        ["A102", "Klaslokaal", 28, null],
+        ["Labo 1", "Labo", 24, null],
+        ["Sporthal", "Sport", 60, null],
       ],
       "Lokalen",
-      ["Lokaal", "Soort", "Plaatsen"],
-      [16, 16, 10],
+      ["Lokaal", "Soort", "Plaatsen", "Campus"],
+      [16, 16, 10, 18],
     ),
     klas(
       [

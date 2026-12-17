@@ -90,6 +90,41 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Twee campussen: klassen op hun eigen campus, een labo dat alleen op Zuid ligt, en
+    # leerkrachten die op beide campussen lesgeven. Wisselen kan alleen over de middag.
+    out.append((
+        "twee campussen",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3", "4", "5", "6"], "lunch_after": 2, "breaks_after": [0, 4]},
+            "teachers": [
+                # An kan maar anderhalve dag: ze moet op één dag naar de twee campussen.
+                {"id": "an", "name": "An", "unavailable": [{"day": 2, "period": p} for p in range(6)] + [{"day": 1, "period": p} for p in (3, 4, 5)]},
+                {"id": "bert", "name": "Bert"},
+                {"id": "cas", "name": "Cas", "wishes": [{"slot": {"day": 0, "period": 0}, "weight": 2}]},
+                {"id": "dirk", "name": "Dirk", "unavailable": [{"day": 0, "period": p} for p in range(6)]},
+            ],
+            "classes": [
+                {"id": "1a", "name": "1A", "size": 20, "campus": "Noord"},
+                {"id": "5a", "name": "5A", "size": 18, "campus": "Zuid"},
+            ],
+            "rooms": [
+                {"id": "n1", "name": "N1", "type": "klas", "capacity": 25, "campus": "Noord"},
+                {"id": "z1", "name": "Z1", "type": "klas", "capacity": 25, "campus": "Zuid"},
+                {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25, "campus": "Zuid"},
+            ],
+            "lessons": [
+                {"id": "wis1", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+                {"id": "wis5", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["5a"], "hours": 4},
+                {"id": "ned1", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 5},
+                {"id": "ned5", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["5a"], "hours": 4},
+                {"id": "nw1", "subject": "Natuurwetenschappen", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "double_periods": 1},
+                {"id": "nw5", "subject": "Natuurwetenschappen", "teacher_ids": ["cas"], "class_ids": ["5a"], "hours": 3, "room_type": "labo"},
+                {"id": "fra1", "subject": "Frans", "teacher_ids": ["dirk"], "class_ids": ["1a"], "hours": 3},
+                {"id": "fra5", "subject": "Frans", "teacher_ids": ["dirk"], "class_ids": ["5a"], "hours": 3},
+            ],
+        }),
+    ))
+
     # Twee leerkrachten die elk maar één lesuur kunnen: de klas krijgt springuren.
     out.append((
         "springuren",

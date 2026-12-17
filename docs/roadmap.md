@@ -17,8 +17,11 @@ pull request.
    met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
    leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen
    in stappen voor grote scholen, en A- en B-weken (een lesopdracht staat elke week, of alleen in week A of
-   week B; een A-les en een B-les delen een lesuur; vakantieweken tellen mee of niet, naar keuze van de school).
-   Nog te doen: verplaatsingstijd tussen campussen, en de solver meten op de echte gegevens van de testschool.
+   week B; een A-les en een B-les delen een lesuur; vakantieweken tellen mee of niet, naar keuze van de school),
+   en campussen (een lokaal ligt op een campus, een klas heeft er een; niemand wisselt van campus tussen twee
+   lesuren na elkaar, en verplaatsingen van leerkrachten kosten strafpunten).
+   Nog te doen: blokken van drie lesuren, een vak dat drie keer op één dag staat zwaarder laten wegen dan twee
+   keer, de school zelf laten kiezen wat zwaarst weegt, en de solver meten op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).

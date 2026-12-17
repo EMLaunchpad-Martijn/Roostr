@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { campusesOf, usesCampuses } from "../campuses";
 import { describePeriod, holidaysOf } from "../holidays";
 import { busiestWeekHours, usesWeeks } from "../weeks";
 import {
@@ -90,6 +91,7 @@ export function overview(ctx: AssistantContext): string {
   const { school, placements } = ctx;
   // Met A- en B-weken: de uren van de drukste week.
   const teacherHours = (id: string) => busiestWeekHours(school.lessons.filter((l) => l.teacher_ids.includes(id)));
+  const campuses = campusesOf(school);
   const closed = school.grid.closed.length
     ? `Geen les op: ${school.grid.closed.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ")}.`
     : "";
@@ -100,7 +102,16 @@ export function overview(ctx: AssistantContext): string {
     }. ${closed}`,
     `Klassen (${school.classes.length}): ${school.classes.map((c) => c.name).join(", ")}.`,
     `Leerkrachten (${school.teachers.length}): ${school.teachers.map((t) => `${t.name} (${teacherHours(t.id)} u)`).join(", ")}.`,
-    `Lokalen (${school.rooms.length}): ${school.rooms.map((r) => `${r.name} (${r.type})`).join(", ")}.`,
+    `Lokalen (${school.rooms.length}): ${school.rooms.map((r) => `${r.name} (${r.type}${campuses.length > 0 && r.campus ? `, campus ${r.campus}` : ""})`).join(", ")}.`,
+    ...(campuses.length > 1
+      ? [
+          `De school heeft ${campuses.length} campussen (${campuses.join(", ")}). Klassen met een campus: ${
+            school.classes.filter((c) => c.campus).map((c) => `${c.name} op ${c.campus}`).join(", ") || "geen"
+          }. Harde regel: een leerkracht of klas heeft geen twee lesuren direct na elkaar op een andere campus; wisselen kan in de middagpauze${
+            school.grid.campus_switch_in_break ? ", in een korte pauze" : ""
+          } of in een vrij lesuur. Elke extra campus op één dag voor een leerkracht kost 5 strafpunten.`,
+        ]
+      : []),
     `Lesopdrachten: ${school.lessons.length}, samen ${school.lessons.reduce((s, l) => s + l.hours, 0)} lesuren${usesWeeks(school) ? "" : " per week"}.`,
     ...(usesWeeks(school)
       ? [
@@ -125,7 +136,9 @@ export function overview(ctx: AssistantContext): string {
     const { score } = qualityReport(school, placements);
     const conflicts = findConflicts(school, placements);
     lines.push(
-      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, lesuren niet in het eigen lokaal ${score.room_misses}). Vastgezette lessen: ${ctx.pins.length}.`,
+      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, lesuren niet in het eigen lokaal ${score.room_misses}${
+        usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
+      }). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
     );
   }

@@ -56,16 +56,51 @@ def lesson_size(problem: Problem, lesson: Lesson) -> int:
     return sum(sizes.get(cid, 0) for cid in lesson.class_ids)
 
 
+def uses_campuses(problem: Problem) -> bool:
+    """Heeft de school meer dan één campus? Dan telt de tijd om van campus te wisselen."""
+    return len({r.campus for r in problem.rooms if r.campus}) > 1
+
+
+def class_campus(problem: Problem, lesson: Lesson) -> str | None:
+    """De campus van de klassen van deze les, als ze allemaal dezelfde hebben."""
+    campuses = {c.campus or None for c in problem.classes if c.id in lesson.class_ids}
+    if len(campuses) != 1:
+        return None
+    return next(iter(campuses))
+
+
 def suitable_rooms(problem: Problem, lesson: Lesson) -> list[str]:
+    """Lokalen waar de les kan staan: juiste soort, groot genoeg, en bij vaste lokalen
+    alleen die. Heeft de klas een campus, dan alleen lokalen op die campus, tenzij daar
+    geen passend lokaal is (een werkplaats die alleen op de andere campus bestaat)."""
     size = lesson_size(problem, lesson)
     allowed = set(lesson.room_ids) if lesson.room_ids else None
-    return [
-        r.id
+    rooms = [
+        r
         for r in problem.rooms
         if r.type == lesson.room_type
         and r.capacity >= size
         and (allowed is None or r.id in allowed)
     ]
+    campus = class_campus(problem, lesson) if allowed is None else None
+    if campus is not None and any(r.campus == campus for r in rooms):
+        rooms = [r for r in rooms if r.campus == campus]
+    return [r.id for r in rooms]
+
+
+def lesson_campus(problem: Problem, lesson: Lesson) -> str | None:
+    """De campus waar de les doorgaat: die van al haar passende lokalen, als dat er één is."""
+    suitable = set(suitable_rooms(problem, lesson))
+    campuses = {r.campus or None for r in problem.rooms if r.id in suitable}
+    if len(campuses) != 1:
+        return None
+    return next(iter(campuses))
+
+
+def can_switch_campus_after(problem: Problem, period: int) -> bool:
+    """Is er na dit lesuur tijd om naar een andere campus te gaan voor het volgende lesuur begint?"""
+    grid = problem.grid
+    return period == grid.lunch_after or (grid.campus_switch_in_break and period in grid.breaks_after)
 
 
 def preferred_room(problem: Problem, lesson: Lesson) -> str | None:
@@ -163,6 +198,36 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 message=f"De lessen in cluster '{name}' vallen niet in dezelfde week (elke week, week A of week B); ze moeten altijd tegelijk staan.",
                 refs=[m.id for m in members],
             ))
+
+    # Campussen: elk lokaal ligt op een campus, en van elke les is duidelijk waar ze doorgaat.
+    if uses_campuses(problem):
+        without = [r for r in problem.rooms if not r.campus]
+        if without:
+            listed = ", ".join(r.name for r in without[:5]) + (" en andere" if len(without) > 5 else "")
+            issues.append(Issue(
+                code="lokaal_zonder_campus",
+                message=f"{'Lokaal' if len(without) == 1 else 'Lokalen'} {listed} {'heeft' if len(without) == 1 else 'hebben'} geen campus. Geef elk lokaal een campus, zodat Roostr weet wanneer iemand zich moet verplaatsen.",
+                refs=[r.id for r in without],
+            ))
+        else:
+            unclear: dict[tuple[str, ...], list[Lesson]] = defaultdict(list)
+            for lesson in problem.lessons:
+                if suitable_rooms(problem, lesson) and lesson_campus(problem, lesson) is None:
+                    unclear[tuple(lesson.class_ids)].append(lesson)
+            for class_ids, members in unclear.items():
+                names = [classes[c].name for c in class_ids if c in classes]
+                subjects = ", ".join(dict.fromkeys(m.subject for m in members))
+                if any(m.room_ids for m in members):
+                    advice = "Kies vaste lokalen op één campus."
+                elif len(names) == 1:
+                    advice = f"Geef klas {names[0]} een campus of kies een vast lokaal voor die lessen."
+                else:
+                    advice = "Geef die klassen dezelfde campus of kies een vast lokaal voor die lessen."
+                issues.append(Issue(
+                    code="campus_onduidelijk",
+                    message=f"Voor {subjects} van {' + '.join(names)} zijn er passende lokalen op meer dan één campus, dus is niet duidelijk waar de les doorgaat. {advice}",
+                    refs=[m.id for m in members] + list(class_ids),
+                ))
 
     # Klassen: niet meer uren dan open slots. Een cluster telt één keer.
     for cls in problem.classes:

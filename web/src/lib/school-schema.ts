@@ -6,6 +6,7 @@ export type SchoolData = Omit<School, "name">;
 // Bovengrenzen: ruim genoeg voor een grote school, klein genoeg om misbruik te stoppen.
 const id = z.string().min(1).max(64);
 const name = z.string().trim().min(1, "Een naam mag niet leeg zijn.").max(80);
+const campus = z.string().trim().max(40);
 const slot = z.object({ day: z.number().int().min(0).max(6), period: z.number().int().min(0).max(15) });
 
 // Een echte kalenderdag: 2027-02-30 bestaat niet.
@@ -37,6 +38,7 @@ export const schoolDataSchema = z.object({
       .max(100)
       .optional(),
     ab_skip_holidays: z.boolean().optional(),
+    campus_switch_in_break: z.boolean().optional(),
   }),
   teachers: z
     .array(
@@ -59,11 +61,12 @@ export const schoolDataSchema = z.object({
         size: z.number().int().min(0).max(500),
         max_periods_per_day: z.number().int().min(1).max(16).nullish(),
         home_room_id: id.nullish(),
+        campus: campus.nullish(),
       }),
     )
     .max(300),
   rooms: z
-    .array(z.object({ id, name, type: z.string().trim().min(1).max(30), capacity: z.number().int().min(0).max(2000) }))
+    .array(z.object({ id, name, type: z.string().trim().min(1).max(30), capacity: z.number().int().min(0).max(2000), campus: campus.nullish() }))
     .max(400),
   lessons: z
     .array(

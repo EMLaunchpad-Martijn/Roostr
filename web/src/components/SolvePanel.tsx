@@ -53,6 +53,7 @@ export function SolvePanel({ solution, score, conflicts, changes, onShowQuality,
               <Metric label="Wensen niet gehaald" value={score.wishes_broken} />
               <Metric label="Vak 2× op een dag" value={score.spread} />
               {(score.room_misses ?? 0) > 0 && <Metric label="Niet in eigen lokaal" value={score.room_misses} />}
+              {(score.campus_trips ?? 0) > 0 && <Metric label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
             </dl>
           )}
           {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} />}

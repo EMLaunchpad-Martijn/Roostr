@@ -33,6 +33,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
           rooster te openen.
           {report.weeks &&
             " Deze school heeft A- en B-weken: de cijfers tellen de twee weken samen, en lesuren, dagen en de langste dag zijn die van de drukste week."}
+          {report.campuses && " Een verplaatsing is een dag waarop een leerkracht naar een tweede campus moet."}
         </p>
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
           <Total label="Strafpunten" value={score.penalty} />
@@ -42,6 +43,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
           <Total label="Wensen niet gehaald" value={score.wishes_broken} />
           <Total label="Vak 2× op een dag" value={score.spread} />
           {report.homeRooms && <Total label="Niet in eigen lokaal" value={score.room_misses} />}
+          {report.campuses && <Total label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
         </dl>
         {conflicts.length > 0 && (
           <div className="mt-6">
@@ -70,6 +72,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
               <Th right>Langste dag</Th>
               <Th right>Wensen niet gehaald</Th>
               {report.homeRooms && <Th right>Niet in eigen lokaal</Th>}
+              {report.campuses && <Th right>Verplaatsingen</Th>}
             </tr>
           </thead>
           <tbody>
@@ -90,6 +93,7 @@ export function QualityView({ report, conflicts, onOpen }: Props) {
                   )}
                 </td>
                 {report.homeRooms && <Num value={t.roomMisses} />}
+                {report.campuses && <Num value={t.campusTrips} />}
               </tr>
             ))}
           </tbody>

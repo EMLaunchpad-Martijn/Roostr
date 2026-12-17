@@ -16,6 +16,8 @@ export type TimeGrid = {
   holidays?: Holiday[];
   // Aan: weken zonder lesdag tellen niet mee in de afwisseling van week A en week B.
   ab_skip_holidays?: boolean;
+  // Voor scholen met campussen: van campus wisselen kan over de middag, en met dit aan ook in een korte pauze.
+  campus_switch_in_break?: boolean;
 };
 
 /** Een vakantie of lesvrije dag, van `start` tot en met `end` (jjjj-mm-dd). */
@@ -40,9 +42,12 @@ export type SchoolClass = {
   max_periods_per_day?: number | null;
   // Het vaste lokaal van de klas: lessen staan daar liefst, als het lokaal past.
   home_room_id?: string | null;
+  // De campus waar de klas les heeft: haar lessen krijgen een lokaal op die campus als daar een passend is.
+  campus?: string | null;
 };
 
-export type Room = { id: string; name: string; type: string; capacity: number };
+// campus: de vestiging waar het lokaal ligt; leeg als de school maar één campus heeft.
+export type Room = { id: string; name: string; type: string; capacity: number; campus?: string | null };
 
 export type Lesson = {
   id: string;
@@ -94,6 +99,8 @@ export type Score = {
   wishes_broken: number;
   // Lesuren die niet in het eigen lokaal van de leerkracht of de klas staan.
   room_misses: number;
+  // Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
+  campus_trips?: number;
   // Lesuren die verschoven zijn tegenover het vorige rooster (alleen na herberekenen).
   changes?: number;
 };

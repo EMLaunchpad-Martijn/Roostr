@@ -34,11 +34,13 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "aantal", label: "Aantal leerlingen", synonyms: ["aantal", "leerlingen", "aantal leerlingen", "grootte", "lln", "size"] },
     { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
     { key: "lokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "eigen lokaal", "lokaal", "klaslokaal"] },
+    { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
   ],
   lokalen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "lokaal", "lokaalnaam", "nummer", "name"] },
     { key: "soort", label: "Soort", synonyms: ["soort", "type", "soort lokaal", "lokaaltype"] },
     { key: "plaatsen", label: "Plaatsen", synonyms: ["plaatsen", "capaciteit", "aantal plaatsen", "aantal", "capacity"] },
+    { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
   ],
   beschikbaarheid: [
     { key: "leerkracht", label: "Leerkracht", required: true, synonyms: ["leerkracht", "naam", "lkr", "docent", "leraar"] },
@@ -247,6 +249,10 @@ export function applyImport(
   const teacherByName = new Map(next.teachers.map((t) => [normalize(t.name), t]));
   const classByName = new Map(next.classes.map((c) => [normalize(c.name), c]));
   const roomByName = new Map(next.rooms.map((r) => [normalize(r.name), r]));
+  const campusByName = new Map<string, string>();
+  for (const name of [...next.rooms, ...next.classes].map((x) => x.campus)) {
+    if (name && !campusByName.has(normalize(name))) campusByName.set(normalize(name), name);
+  }
 
   // Lesopdrachten die er vóór het inlezen al stonden: hetzelfde vak voor dezelfde klassen,
   // met dezelfde leerkrachten en evenveel uren. Zo verdubbelt een bestand dat je uit Roostr
@@ -281,6 +287,14 @@ export function applyImport(
     const skipKnown = (reason: string) => result.skipped.push({ row: i + offset, reason, known: true });
     const warn = (reason: string) => result.warnings.push({ row: i + offset, reason });
     // Het eigen of vaste lokaal bij een leerkracht of klas: alleen als dat lokaal bestaat.
+    // Eén schrijfwijze per campus: "campus noord" wordt de "Campus Noord" die er al stond.
+    const campusName = (raw: string): string | null => {
+      const name = raw.trim().slice(0, 40);
+      if (!name) return null;
+      const known = campusByName.get(normalize(name));
+      if (!known) campusByName.set(normalize(name), name);
+      return known ?? name;
+    };
     const homeRoom = (raw: string): string | null => {
       if (!raw) return null;
       const room = roomByName.get(normalize(raw));
@@ -410,16 +424,19 @@ export function applyImport(
       if (classByName.has(normalize(name))) return skipKnown(`${name} bestaat al`);
       const max = upTo(get(row, "max"), 16);
       const room = homeRoom(get(row, "lokaal"));
+      const campus = campusName(get(row, "campus"));
       const c = {
         ...blankClass(name, upTo(get(row, "aantal"), 500) ?? 20),
         ...(max !== null ? { max_periods_per_day: max } : {}),
         ...(room ? { home_room_id: room } : {}),
+        ...(campus ? { campus } : {}),
       };
       next.classes.push(c);
       classByName.set(normalize(name), c);
     } else {
       if (roomByName.has(normalize(name))) return skipKnown(`${name} bestaat al`);
-      const r = blankRoom(name, normalizeRoomType(get(row, "soort")), upTo(get(row, "plaatsen"), 2000) ?? 30);
+      const campus = campusName(get(row, "campus"));
+      const r = { ...blankRoom(name, normalizeRoomType(get(row, "soort")), upTo(get(row, "plaatsen"), 2000) ?? 30), ...(campus ? { campus } : {}) };
       next.rooms.push(r);
       roomByName.set(normalize(name), r);
     }

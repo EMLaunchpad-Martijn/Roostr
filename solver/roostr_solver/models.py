@@ -43,6 +43,18 @@ class TimeGrid(BaseModel):
         ge=0,
         description="Na dit lesuur (index) valt de middagpauze. Een blokuur loopt daar nooit over.",
     )
+    breaks_after: list[int] = Field(
+        default_factory=list,
+        description="Na deze lesuren (index) is er een korte pauze.",
+    )
+    campus_switch_in_break: bool = Field(
+        default=False,
+        description=(
+            "Alleen voor scholen met campussen. Van campus wisselen tussen twee lesuren die op "
+            "elkaar volgen kan nooit; over de middagpauze kan altijd. Staat dit aan, dan volstaat "
+            "ook een korte pauze."
+        ),
+    )
 
 
 class Teacher(BaseModel):
@@ -79,6 +91,13 @@ class SchoolClass(BaseModel):
         default=None,
         description="Zachte regel: het vaste lokaal van de klas, als het past bij de les.",
     )
+    campus: str | None = Field(
+        default=None,
+        description=(
+            "De campus waar de klas les heeft. Haar lessen krijgen een lokaal op die campus, "
+            "tenzij daar geen passend lokaal is of de les vaste lokalen heeft."
+        ),
+    )
 
 
 class Room(BaseModel):
@@ -86,6 +105,10 @@ class Room(BaseModel):
     name: str
     type: str = Field(default="klas", description="bv. klas, labo, sport, computer")
     capacity: int = Field(default=30, ge=0)
+    campus: str | None = Field(
+        default=None,
+        description="De campus (vestiging) waar het lokaal ligt. Leeg als de school maar één campus heeft.",
+    )
 
 
 class Lesson(BaseModel):
@@ -154,6 +177,11 @@ class Weights(BaseModel):
         ge=0,
         description="Per lesuur dat niet in het eigen lokaal van de leerkracht of de klas staat.",
     )
+    campus_trip: int = Field(
+        default=5,
+        ge=0,
+        description="Per extra campus waar een leerkracht op één dag les geeft (een verplaatsing).",
+    )
     stability: int = Field(
         default=4,
         ge=0,
@@ -210,6 +238,7 @@ class Score(BaseModel):
     spread: int = 0
     wishes_broken: int = 0
     room_misses: int = 0
+    campus_trips: int = 0
     changes: int = 0
 
 

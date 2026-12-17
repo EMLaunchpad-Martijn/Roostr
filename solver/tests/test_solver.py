@@ -74,6 +74,24 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         per_day[(lesson.id, p.day)] += 1
         by_lesson_slot[lesson.id].add(slot)
 
+    # Campussen: geen twee lesuren na elkaar op een andere campus, tenzij er tijd is om te wisselen.
+    campus = {r.id: r.campus for r in problem.rooms if r.campus}
+    grid = problem.grid
+    where: dict[tuple, str] = {}
+    for p in solution.placements:
+        lesson = lessons[p.lesson_id]
+        if p.room_id not in campus:
+            continue
+        for week in ("A", "B") if lesson.week is None else (lesson.week,):
+            for who in [*lesson.teacher_ids, *lesson.class_ids]:
+                where[(who, week, p.day, p.period)] = campus[p.room_id]
+    for (who, week, day, period), here in where.items():
+        nxt = where.get((who, week, day, period + 1))
+        if nxt is None or nxt == here:
+            continue
+        time_to_switch = period == grid.lunch_after or (grid.campus_switch_in_break and period in grid.breaks_after)
+        assert time_to_switch, f"{who} wisselt van {here} naar {nxt} na lesuur {period + 1} op dag {day + 1}"
+
     assert max(teacher_slots.values()) == 1
     assert max(room_slots.values()) == 1
     assert all(len(v) == 1 for v in class_slots.values())
@@ -770,3 +788,147 @@ def test_a_and_b_weeks_in_stages(monkeypatch):
     assert_valid(p, staged)
     assert slots_of(staged, "aard") == slots_of(staged, "gesch")
     assert staged.score.penalty == direct.score.penalty
+
+
+# ── Campussen: tijd om te wisselen en zo weinig mogelijk verplaatsingen ───────
+
+
+def two_campuses(**overrides) -> Problem:
+    """Twee campussen met elk een klas en een lokaal; An geeft op beide les."""
+    data = {
+        "grid": {"days": ["Ma"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
+        "teachers": [{"id": "an", "name": "An"}],
+        "classes": [
+            {"id": "1a", "name": "1A", "size": 20, "campus": "Noord"},
+            {"id": "5a", "name": "5A", "size": 20, "campus": "Zuid"},
+        ],
+        "rooms": [
+            {"id": "n1", "name": "N1", "type": "klas", "capacity": 25, "campus": "Noord"},
+            {"id": "z1", "name": "Z1", "type": "klas", "capacity": 25, "campus": "Zuid"},
+        ],
+        "lessons": [
+            {"id": "wis1", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "max_per_day": 2},
+            {"id": "wis5", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["5a"], "hours": 2, "max_per_day": 2},
+        ],
+        "time_limit_s": 5,
+    }
+    data.update(overrides)
+    return Problem.model_validate(data)
+
+
+def test_class_gets_rooms_on_its_own_campus_and_teacher_switches_over_lunch():
+    p = two_campuses()
+    s = solve(p)
+    assert_valid(p, s)
+    assert {pl.room_id for pl in s.placements if pl.lesson_id == "wis1"} == {"n1"}
+    assert {pl.room_id for pl in s.placements if pl.lesson_id == "wis5"} == {"z1"}
+    # Vier lesuren op één dag: An wisselt over de middag (na het 2de lesuur).
+    assert {pl.period for pl in s.placements if pl.lesson_id == "wis1"} in ({0, 1}, {2, 3})
+    assert s.score.campus_trips == 1
+    # Eén verplaatsing, en de klas die na de middag les heeft, begint twee lesuren later.
+    assert s.score.penalty == p.weights.campus_trip + 2 * p.weights.class_late_start
+
+
+def test_no_time_to_switch_campus_is_explained():
+    # Zonder middagpauze moet er een vrij lesuur tussen, en dat is er niet.
+    p = two_campuses(grid={"days": ["Ma"], "periods": ["1", "2", "3", "4"]})
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert any("van campus te wisselen" in i.message for i in s.issues), s.issues
+    assert "an" in s.issues[0].refs
+
+
+def test_switching_campus_in_a_short_break_when_the_school_allows_it():
+    grid = {"days": ["Ma"], "periods": ["1", "2", "3", "4"], "breaks_after": [1]}
+    assert solve(two_campuses(grid=grid)).status == Status.INFEASIBLE
+    p = two_campuses(grid={**grid, "campus_switch_in_break": True})
+    s = solve(p)
+    assert_valid(p, s)
+    assert s.score.campus_trips == 1
+
+
+def test_free_period_gives_time_to_switch_campus():
+    p = two_campuses(grid={"days": ["Ma"], "periods": ["1", "2", "3", "4", "5"]})
+    s = solve(p)
+    assert_valid(p, s)
+    # Twee uur, een vrij uur, twee uur: één springuur voor An.
+    assert s.score.teacher_gaps == 1
+    assert s.score.campus_trips == 1
+
+
+def test_teacher_stays_on_one_campus_per_day_when_possible():
+    p = two_campuses(grid={"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1})
+    s = solve(p)
+    assert_valid(p, s)
+    assert s.status == Status.OPTIMAL
+    assert s.score.campus_trips == 0
+    days = {lid: {pl.day for pl in s.placements if pl.lesson_id == lid} for lid in ("wis1", "wis5")}
+    assert len(days["wis1"]) == 1 and len(days["wis5"]) == 1 and days["wis1"] != days["wis5"]
+
+
+def test_class_goes_to_the_other_campus_only_for_a_room_it_lacks():
+    # Het labo ligt alleen op Zuid: 1A (Noord) gaat er over de middag naartoe.
+    p = two_campuses(
+        teachers=[{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert"}],
+        rooms=[
+            {"id": "n1", "name": "N1", "type": "klas", "capacity": 25, "campus": "Noord"},
+            {"id": "z1", "name": "Z1", "type": "klas", "capacity": 25, "campus": "Zuid"},
+            {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25, "campus": "Zuid"},
+        ],
+        lessons=[
+            {"id": "wis1", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "max_per_day": 2},
+            {"id": "nw1", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "max_per_day": 2},
+        ],
+    )
+    s = solve(p)
+    assert_valid(p, s)
+    assert {pl.room_id for pl in s.placements if pl.lesson_id == "nw1"} == {"lab"}
+    assert {pl.period for pl in s.placements if pl.lesson_id == "nw1"} in ({0, 1}, {2, 3})
+    # Alleen leerkrachten tellen voor de verplaatsingen in de score.
+    assert s.score.campus_trips == 0
+
+
+def test_room_without_campus_is_explained():
+    p = two_campuses()
+    p.rooms[0].campus = None
+    p.rooms.append(p.rooms[1].model_copy(update={"id": "n2", "name": "N2", "campus": "Noord"}))
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert [i.code for i in s.issues] == ["lokaal_zonder_campus"]
+    assert "N1" in s.issues[0].message
+
+
+def test_lesson_with_rooms_on_two_campuses_is_explained():
+    p = two_campuses()
+    p.classes[0].campus = None
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert [i.code for i in s.issues] == ["campus_onduidelijk"]
+    assert "Geef klas 1A een campus" in s.issues[0].message
+    # Een vast lokaal maakt het ook duidelijk.
+    p.lessons[0].room_ids = ["n1"]
+    assert_valid(p, solve(p))
+
+
+def test_one_campus_changes_nothing():
+    plain = solve(tiny())
+    p = tiny()
+    for room in p.rooms:
+        room.campus = "Hoofdschool"
+    p.classes[0].campus = "Hoofdschool"
+    s = solve(p)
+    assert_valid(p, s)
+    assert s.score.model_dump() == plain.score.model_dump()
+
+
+def test_campuses_in_stages(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+    grid = {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1}
+    direct = solve(two_campuses(grid=grid))
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    p = two_campuses(grid=grid)
+    staged = solve(p)
+    assert_valid(p, staged)
+    # Beter twee keer hetzelfde vak op een dag dan elke dag van campus wisselen.
+    assert staged.score.campus_trips == direct.score.campus_trips == 0
+    assert staged.score.penalty == direct.score.penalty == 2 * p.weights.spread

@@ -1,6 +1,7 @@
 // Een weekrooster als agendabestand (.ics) voor Outlook, Google Agenda of Apple Agenda.
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
+import { usesCampuses } from "./campuses";
 import { addDays, freeDay, holidaysOf } from "./holidays";
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
 
@@ -125,6 +126,8 @@ export function rosterIcs(
   const teachers = new Map(school.teachers.map((t) => [t.id, t.name]));
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
   const rooms = new Map(school.rooms.map((r) => [r.id, r.name]));
+  // Met meer dan één campus staat de campus bij de plaats van de les.
+  const campusOf = new Map(usesCampuses(school) ? school.rooms.filter((r) => r.campus).map((r) => [r.id, r.campus!]) : []);
 
   const mine = placements
     .filter((p) => {
@@ -200,7 +203,7 @@ export function rosterIcs(
       for (const skipped of series.skipped) lines.push(`EXDATE;TZID=Europe/Brussels:${ymd(skipped)}T${hm(times[b.first]!.start)}`);
       lines.push(
         `SUMMARY:${text(summary)}`,
-        `LOCATION:${text(rooms.get(b.room) ?? "")}`,
+        `LOCATION:${text(`${rooms.get(b.room) ?? ""}${campusOf.get(b.room) ? `, campus ${campusOf.get(b.room)}` : ""}`)}`,
         `DESCRIPTION:${text(`${teacherNames}\nKlas ${classNames}${week ? `\nWeek ${week}` : ""}`)}`,
         "END:VEVENT",
       );
