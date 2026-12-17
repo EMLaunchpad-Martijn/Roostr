@@ -13,8 +13,8 @@ pull request.
    en Excel- of CSV-bestanden importeren met kolomherkenning; een hele school inlezen uit één Excel-werkmap en
    alle gegevens weer downloaden als werkmap; beschikbaarheid en wensen aanklikken of inlezen; dagindeling per
    school. Overstappen van een ander programma: de DIF-bestanden van Untis en het XML-bestand van aSc
-   Timetables inlezen (gemaakt volgens de documentatie, nog niet getest met het bestand van een echte school).
-   Nog niet: oude .xls-bestanden, en het bestaande rooster uit Untis of aSc overnemen.
+   Timetables inlezen, en het rooster dat daar gemaakt was overnemen als nieuw rooster (gemaakt volgens de
+   documentatie, nog niet getest met het bestand van een echte school). Nog niet: oude .xls-bestanden.
 4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, opnieuw berekenen
    met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
    leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen

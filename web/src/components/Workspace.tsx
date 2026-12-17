@@ -30,6 +30,7 @@ import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
+import { RosterImportDialog } from "./RosterImportDialog";
 import { VariantsDialog } from "./VariantsDialog";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 import { MyWishesDialog, WishRequestsDialog, type MyWishRequest, type OpenWishRequest } from "./Wishes";
@@ -114,6 +115,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Een rij in de gegevens waar de roostermaker vanuit een botsende regel naartoe springt.
   const [dataFocus, setDataFocus] = useState<DataFocus | null>(null);
   const [variantsOpen, setVariantsOpen] = useState(false);
+  const [rosterImportOpen, setRosterImportOpen] = useState(false);
   const [wishError, setWishError] = useState<string | null>(null);
   const [placements, setPlacements] = useState<Placement[] | null>(initial?.placements ?? null);
   const [solution, setSolution] = useState<Solution | null>(null);
@@ -307,6 +309,19 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       }
       return next;
     });
+  }
+
+  /** Zet het rooster uit een ander programma op het scherm als nieuw, nog niet bewaard rooster. */
+  function adoptImported(next: Placement[]) {
+    setSolution(null);
+    showLessons(next);
+    setChanges(null);
+    setCurrentId(null);
+    setHistory([]);
+    clearSelection();
+    setPins(new Map());
+    setRosterImportOpen(false);
+    setTab("rooster");
   }
 
   async function generate() {
@@ -774,6 +789,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 </button>
               </div>
             )}
+            {saved && !busy && (
+              <button
+                type="button"
+                onClick={() => setRosterImportOpen(true)}
+                title="Het rooster klaarzetten dat je in Untis of aSc Timetables maakte."
+                className="text-sm font-medium underline underline-offset-2"
+              >
+                Rooster overnemen
+              </button>
+            )}
             {!busy && (
               <button
                 type="button"
@@ -838,6 +863,9 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         </div>
       )}
 
+      {rosterImportOpen && (
+        <RosterImportDialog school={school} replaces={placements !== null} onAdopt={adoptImported} onClose={() => setRosterImportOpen(false)} />
+      )}
       {variantsOpen && (
         <VariantsDialog
           school={school}

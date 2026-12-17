@@ -91,8 +91,40 @@ wishes = [f'"CLA","T",1,{p},-3' for p in range(1, 7)]
 wishes += ['"DUB","T",3,1,-2', '"DUB","T",3,2,-1', '"PEE","T",5,6,3', '"1A","C",3,5,-3']
 write("GPU016.TXT", wishes)
 
-# Het rooster zelf: Roostr leest het niet in, maar zegt dat erbij.
-write("GPU001.TXT", ['1,"1A","PEE","WI","A101",1,1'])
+# Het rooster zelf: lesnummer, klas, leerkracht, vak, lokaal, dag, lesuur. Een regel per klas en per leerkracht.
+# Een rooster dat klopt met de gegevens hierboven (berekend met Roostr), zodat de test het zonder botsingen overneemt.
+write("GPU001.TXT", [
+    '5,"1A","WIL","LO","SPH",1,1',
+    '5,"1B","WIL","LO","SPH",1,1',
+    '6,"1A","DUB","NCZ","A101",1,2',
+    '6,"1B","DUB","NCZ","A101",1,2',
+    '6,"1A","JAN","RKG","A102",1,2',
+    '6,"1B","JAN","RKG","A102",1,2',
+    '2,"1B","PEE","WI","A101",1,3',
+    '5,"1A","WIL","LO","SPH",2,1',
+    '5,"1B","WIL","LO","SPH",2,1',
+    '6,"1A","DUB","NCZ","A101",2,2',
+    '6,"1B","DUB","NCZ","A101",2,2',
+    '6,"1A","JAN","RKG","A102",2,2',
+    '6,"1B","JAN","RKG","A102",2,2',
+    '3,"1A","JAN","NE","A101",2,3',
+    '2,"1B","PEE","WI","A102",2,3',
+    '1,"1A","PEE","WI","A101",2,4',
+    '3,"1A","JAN","NE","A101",3,1',
+    '3,"1A","JAN","NE","A101",3,2',
+    '1,"1A","PEE","WI","A101",3,3',
+    '7,"1A","DUB","FR","A101",3,4',
+    '2,"1B","PEE","WI","A101",4,1',
+    '4,"1A","CLA","NW","LAB1",4,1',
+    '2,"1B","PEE","WI","A101",4,2',
+    '4,"1A","CLA","NW","LAB1",4,2',
+    '1,"1A","PEE","WI","A101",4,3',
+    '3,"1A","JAN","NE","A101",4,4',
+    '7,"1A","DUB","FR","A101",4,5',
+    '3,"1A","JAN","NE","A101",5,1',
+    '7,"1A","DUB","FR","A101",5,2',
+    '1,"1A","PEE","WI","A101",5,3',
+])
 
 (here / "asc.xml").write_text(
     """<?xml version="1.0" encoding="UTF-8"?>
@@ -168,7 +200,21 @@ write("GPU001.TXT", ['1,"1A","PEE","WI","A101",1,1'])
       <lesson id="L9" classids="C2" subjectid="S7" periodspercard="1" periodsperweek="1.0" teacherids="T5,T2" classroomids="" groupids="G4" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D1" partner_id=""/>
    </lessons>
    <cards options="canadd,export:silent" columns="lessonid,period,days,weeks,terms,classroomids">
-      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="10000"/>
+      <card lessonid="L1" classroomids="R1" period="2" weeks="11" terms="1" days="10000"/>
+      <card lessonid="L1" classroomids="R1" period="4" weeks="11" terms="1" days="01000"/>
+      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="00100"/>
+      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="00001"/>
+      <card lessonid="L3" classroomids="R1" period="2" weeks="11" terms="1" days="01000"/>
+      <card lessonid="L2" classroomids="R1" period="1" weeks="11" terms="1" days="10000"/>
+      <card lessonid="L2" classroomids="R1" period="2" weeks="11" terms="1" days="00100"/>
+      <card lessonid="L2" classroomids="R1" period="2" weeks="11" terms="1" days="00001"/>
+      <card lessonid="L4" classroomids="R5" period="1" weeks="11" terms="1" days="00010"/>
+      <card lessonid="L5" classroomids="R6" period="1" weeks="11" terms="1" days="00010"/>
+      <card lessonid="L6" classroomids="R2" period="2" weeks="10" terms="1" days="00100"/>
+      <card lessonid="L7" classroomids="R2" period="1" weeks="01" terms="1" days="01000"/>
+      <card lessonid="L8" classroomids="R3" period="1" weeks="11" terms="1" days="01000"/>
+      <card lessonid="L8" classroomids="R3" period="3" weeks="11" terms="1" days="00100"/>
+      <card lessonid="L9" classroomids="R2" period="1" weeks="11" terms="1" days="00100"/>
    </cards>
 </timetable>
 """,

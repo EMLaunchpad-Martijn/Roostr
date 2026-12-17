@@ -1,5 +1,5 @@
 // End-to-end controle van overstappen uit een ander roosterprogramma: de exportbestanden van
-// Untis (DIF-bestanden) en van aSc Timetables (XML) inlezen, en er een rooster mee maken.
+// Untis (DIF-bestanden) en van aSc Timetables (XML) inlezen, er een rooster mee maken, en het rooster uit het oude programma overnemen.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/overstap.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -114,6 +114,28 @@ await page.getByRole("button", { name: "Rooster maken" }).click();
 await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 90_000 });
 await shot("overstap-5-rooster-uit-untis");
 
+// Het rooster dat in Untis gemaakt was, overnemen in plaats van het berekende.
+const rosterDialog = page.getByRole("dialog");
+const rosterFound = rosterDialog.locator("[data-roster-import]");
+await page.getByRole("button", { name: "Rooster overnemen" }).click();
+await rosterDialog.getByRole("heading", { name: "Rooster overnemen uit Untis of aSc Timetables" }).waitFor();
+// Zonder GPU001.TXT zit het rooster er niet bij.
+await rosterDialog.getByLabel("Exportbestanden met het rooster").setInputFiles(untis.filter((f) => !f.endsWith("GPU001.TXT")));
+await rosterDialog.getByRole("alert").getByText("Kies ook GPU001.TXT").waitFor();
+await rosterDialog.getByLabel("Exportbestanden met het rooster").setInputFiles(untis);
+await rosterFound.waitFor();
+assert.equal(await rosterFound.getAttribute("data-roster-import"), "24");
+await rosterFound.getByText("24 lesuren uit Untis staan klaar. Volgens de regels van Roostr botst er niets.").waitFor();
+await shot("overstap-5b-rooster-overnemen");
+await rosterDialog.getByRole("button", { name: "Dit rooster tonen in plaats van het huidige" }).click();
+await rosterDialog.waitFor({ state: "detached" });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor();
+// In het rooster van Untis heeft 1A maandag het eerste uur LO in de sporthal.
+const firstCell = page.locator('[data-slot="0-0"]').first();
+await firstCell.getByText("Lichamelijke opvoeding").waitFor();
+await firstCell.getByText("SPH").waitFor();
+await shot("overstap-5c-rooster-van-untis");
+
 // 2. aSc Timetables: één XML-bestand.
 await newSchool("Middenschool De Tweede Overstap");
 await page.getByRole("button", { name: "Overstappen van Untis of aSc" }).click();
@@ -143,6 +165,13 @@ await page.getByRole("button", { name: "Rooster", exact: true }).first().click()
 await page.getByRole("button", { name: "Rooster maken" }).click();
 await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 90_000 });
 await shot("overstap-8-rooster-uit-asc");
+await page.getByRole("button", { name: "Rooster overnemen" }).click();
+await rosterDialog.getByLabel("Exportbestanden met het rooster").setInputFiles(fixture("asc.xml"));
+await rosterFound.getByText("18 lesuren uit aSc Timetables staan klaar. Volgens de regels van Roostr botst er niets.").waitFor();
+await rosterDialog.getByRole("button", { name: "Dit rooster tonen in plaats van het huidige" }).click();
+await rosterDialog.waitFor({ state: "detached" });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor();
+await shot("overstap-9-rooster-van-asc");
 
 await browser.close();
 console.log("Alle controles geslaagd.");

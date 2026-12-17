@@ -1,6 +1,7 @@
 // Bestanden uit een ander roosterprogramma: herkennen wat het is, de tekst juist lezen
 // en omzetten naar tabellen die Roostr inleest zoals de tabbladen van een Excel-werkmap.
 import { ascSchool, looksLikeAsc } from "./asc";
+import type { Card } from "./roster-import";
 import { untisFileNumber, untisSchool } from "./untis";
 import { fileKind, type WorkbookSheet } from "./xlsx-read";
 
@@ -12,6 +13,8 @@ export type ForeignSchool = {
   notes: string[];
   /** Bestanden waar Roostr niets mee doet. */
   ignored: string[];
+  /** Het rooster dat het andere programma maakte, lesuur per lesuur; leeg als het er niet bij zit. */
+  cards: Card[];
 };
 
 export class SchoolFilesError extends Error {}

@@ -71,6 +71,20 @@
       <lesson id="L9" classids="C2" subjectid="S7" periodspercard="1" periodsperweek="1.0" teacherids="T5,T2" classroomids="" groupids="G4" capacity="*" seminargroup="" termsdefid="" weeksdefid="W0" daysdefid="D1" partner_id=""/>
    </lessons>
    <cards options="canadd,export:silent" columns="lessonid,period,days,weeks,terms,classroomids">
-      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="10000"/>
+      <card lessonid="L1" classroomids="R1" period="2" weeks="11" terms="1" days="10000"/>
+      <card lessonid="L1" classroomids="R1" period="4" weeks="11" terms="1" days="01000"/>
+      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="00100"/>
+      <card lessonid="L1" classroomids="R1" period="1" weeks="11" terms="1" days="00001"/>
+      <card lessonid="L3" classroomids="R1" period="2" weeks="11" terms="1" days="01000"/>
+      <card lessonid="L2" classroomids="R1" period="1" weeks="11" terms="1" days="10000"/>
+      <card lessonid="L2" classroomids="R1" period="2" weeks="11" terms="1" days="00100"/>
+      <card lessonid="L2" classroomids="R1" period="2" weeks="11" terms="1" days="00001"/>
+      <card lessonid="L4" classroomids="R5" period="1" weeks="11" terms="1" days="00010"/>
+      <card lessonid="L5" classroomids="R6" period="1" weeks="11" terms="1" days="00010"/>
+      <card lessonid="L6" classroomids="R2" period="2" weeks="10" terms="1" days="00100"/>
+      <card lessonid="L7" classroomids="R2" period="1" weeks="01" terms="1" days="01000"/>
+      <card lessonid="L8" classroomids="R3" period="1" weeks="11" terms="1" days="01000"/>
+      <card lessonid="L8" classroomids="R3" period="3" weeks="11" terms="1" days="00100"/>
+      <card lessonid="L9" classroomids="R2" period="1" weeks="11" terms="1" days="00100"/>
    </cards>
 </timetable>

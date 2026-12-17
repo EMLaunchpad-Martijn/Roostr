@@ -5,6 +5,7 @@
 import { guessRoomType, parseTable } from "./import";
 import { roomTypeLabels } from "./school-edit";
 import { parseWeek } from "./weeks";
+import type { Card } from "./roster-import";
 import type { ForeignSchool } from "./school-files";
 import type { WorkbookSheet } from "./xlsx-read";
 
@@ -282,8 +283,21 @@ export function untisSchool(files: { name: string; text: string }[]): ForeignSch
     if (others > 0) notes.push(`${others} ${others === 1 ? "tijdwens" : "tijdwensen"} van klassen, lokalen of vakken ${others === 1 ? "is" : "zijn"} niet overgenomen.`);
   }
 
-  if (tables.has(1)) notes.push(`${fileOf(1)} is het rooster dat Untis maakte. Roostr neemt de gegevens over en rekent zelf een nieuw rooster uit.`);
+  // Het rooster (GPU001): 1 lesnummer, 2 klas, 3 leerkracht, 4 vak, 5 lokaal, 6 dag, 7 lesuur. Een regel per klas en per leerkracht.
+  const cards: Card[] = rowsOf(1)
+    .filter((row) => cell(row, 4) && num(cell(row, 6)) >= 1 && num(cell(row, 7)) >= 1)
+    .map((row) => ({
+      subject: subjects.get(key(cell(row, 4)))?.name ?? cell(row, 4),
+      teachers: cell(row, 3) ? [teacherLabel(cell(row, 3))] : [],
+      classes: cell(row, 2).split("~").map((c) => safe(c)).filter(Boolean),
+      room: cell(row, 5) ? (roomName.get(key(cell(row, 5))) ?? safe(cell(row, 5))) : "",
+      day: Math.round(num(cell(row, 6))) - 1,
+      period: Math.round(num(cell(row, 7))) - 1,
+      week: null,
+    }));
+  if (tables.has(1))
+    notes.push(`${fileOf(1)} is het rooster dat Untis maakte. Dat komt niet mee met de gegevens: je neemt het over bij Rooster, met “Rooster overnemen”, of laat Roostr een nieuw rooster berekenen.`);
   if (!tables.has(2)) notes.push("Het bestand met de lessen (GPU002.TXT) zit er niet bij. Zonder dat bestand komen er geen lesopdrachten in Roostr.");
 
-  return { program: "Untis", sheets, notes, ignored };
+  return { program: "Untis", sheets, notes, ignored, cards };
 }

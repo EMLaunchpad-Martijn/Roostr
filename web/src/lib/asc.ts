@@ -4,6 +4,7 @@
 // er is niet getest met een echt exportbestand van een school.
 import { guessRoomType } from "./import";
 import { roomTypeLabels } from "./school-edit";
+import type { Card } from "./roster-import";
 import type { ForeignSchool } from "./school-files";
 import type { WorkbookSheet } from "./xlsx-read";
 
@@ -262,10 +263,35 @@ export function ascSchool(xml: string, fileName: string, periods: number): Forei
   const ascPeriods = of("period").length;
   if (ascPeriods > 0 && ascPeriods !== periods)
     notes.push(`aSc telt ${ascPeriods} lesuren per dag, de dagindeling in Roostr ${periods}. Pas de dagindeling aan voor je een rooster berekent.`);
-  if (of("card").length > 0) notes.push("In het bestand staat ook het rooster dat aSc maakte. Roostr neemt de gegevens over en rekent zelf een nieuw rooster uit.");
+  // Het rooster: een kaart per keer dat een les staat. `days` en `weeks` zijn een rij van nullen met één 1
+  // (dag 2 van 5 is "01000"); een kaart van een les met twee lesuren na elkaar telt voor beide lesuren.
+  const periodIndex = new Map(of("period").map((p, i) => [p.period ?? String(i + 1), i]));
+  const rawLessons = new Map(of("lesson").filter((l) => l.id).map((l) => [l.id, l]));
+  const cards: Card[] = [];
+  for (const c of of("card")) {
+    const lesson = rawLessons.get(c.lessonid ?? "");
+    const day = (days.get(c.days ?? "") ?? c.days ?? "").split(",")[0].indexOf("1");
+    const first = periodIndex.get(c.period ?? "") ?? Math.round(num(c.period)) - 1;
+    if (!lesson || day < 0 || first < 0) continue;
+    const mask = weeks.get(c.weeks ?? "") ?? c.weeks ?? "";
+    const length = Math.max(1, Math.round(num(lesson.periodspercard) || 1));
+    for (let i = 0; i < length; i++) {
+      cards.push({
+        subject: subjects.get(lesson.subjectid ?? "") ?? "",
+        teachers: ids(lesson.teacherids ?? lesson.teacherid).map((id) => teacherName.get(id) ?? "").filter(Boolean),
+        classes: ids(lesson.classids ?? lesson.classid).map((id) => className.get(id) ?? "").filter(Boolean),
+        room: roomName.get(ids(c.classroomids ?? c.classroomid)[0] ?? "") ?? "",
+        day,
+        period: first + i,
+        week: mask === "10" ? "A" : mask === "01" ? "B" : null,
+      });
+    }
+  }
+  if (of("card").length > 0)
+    notes.push("In het bestand staat ook het rooster dat aSc maakte. Dat komt niet mee met de gegevens: je neemt het over bij Rooster, met “Rooster overnemen”, of laat Roostr een nieuw rooster berekenen.");
   notes.push("Roostr leest uit dit bestand geen afwezigheden van leerkrachten. Vul ze in bij Leerkrachten, of lees ze in uit Excel.");
   if (lessonRows.some((r) => !r[6]))
     notes.push("Een les zonder lokalen in aSc krijgt als soort lokaal “Klaslokaal”. Kijk na welke vakken een labo, een sporthal of een ander lokaal nodig hebben.");
 
-  return { program: "aSc Timetables", sheets, notes, ignored: sheets.length === 0 ? [fileName] : [] };
+  return { program: "aSc Timetables", sheets, notes, ignored: sheets.length === 0 ? [fileName] : [], cards };
 }
