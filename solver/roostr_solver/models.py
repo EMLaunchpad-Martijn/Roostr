@@ -107,6 +107,7 @@ class Weights(BaseModel):
     """Gewichten van de zachte regels (strafpunten per overtreding)."""
 
     class_gap: int = Field(default=10, ge=0)
+    class_late_start: int = Field(default=8, ge=0, description="Per leeg lesuur vóór de eerste les van een klas.")
     teacher_gap: int = Field(default=3, ge=0)
     spread: int = Field(default=2, ge=0)
     wish: int = Field(default=1, ge=0)
@@ -149,6 +150,7 @@ class Placement(BaseModel):
 class Score(BaseModel):
     penalty: int = 0
     class_gaps: int = 0
+    class_late_starts: int = 0
     teacher_gaps: int = 0
     spread: int = 0
     wishes_broken: int = 0

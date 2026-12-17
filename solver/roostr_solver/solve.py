@@ -31,6 +31,7 @@ class _Built:
     x: dict[tuple[str, SlotKey], cp_model.IntVar]
     y: dict[tuple[str, SlotKey, str], cp_model.IntVar]
     class_gaps: list[cp_model.IntVar] = field(default_factory=list)
+    class_late_starts: list[cp_model.IntVar] = field(default_factory=list)
     teacher_gaps: list[cp_model.IntVar] = field(default_factory=list)
     spread: list[cp_model.IntVar] = field(default_factory=list)
     wish_terms: list[tuple[cp_model.IntVar, int]] = field(default_factory=list)
@@ -38,10 +39,16 @@ class _Built:
     switches: dict[int, Issue] = field(default_factory=dict)
 
 
-def _gap_vars(model: cp_model.CpModel, busy: list, prefix: str) -> list[cp_model.IntVar]:
-    """Springuren op één dag: lesuren zonder les met zowel ervoor als erna een les."""
+def _gap_vars(
+    model: cp_model.CpModel, busy: list, prefix: str, late_starts: list | None = None
+) -> list[cp_model.IntVar]:
+    """Springuren op één dag: lesuren zonder les met zowel ervoor als erna een les.
+
+    Met `late_starts` worden ook de lege lesuren vóór de eerste les van de dag
+    geteld (een klas die pas het 4de uur begint).
+    """
     n = len(busy)
-    if n < 3:
+    if n < 2:
         return []
     before = [model.NewBoolVar(f"{prefix}_b{p}") for p in range(n)]
     after = [model.NewBoolVar(f"{prefix}_a{p}") for p in range(n)]
@@ -56,6 +63,11 @@ def _gap_vars(model: cp_model.CpModel, busy: list, prefix: str) -> list[cp_model
         g = model.NewBoolVar(f"{prefix}_g{p}")
         model.Add(g >= before[p] + after[p] - busy[p] - 1)
         gaps.append(g)
+    if late_starts is not None:
+        for p in range(n - 1):
+            late = model.NewBoolVar(f"{prefix}_l{p}")
+            model.Add(late >= after[p] - busy[p] - before[p])
+            late_starts.append(late)
     return gaps
 
 
@@ -206,7 +218,7 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
 
     for cid, busy in class_busy.items():
         for d in range(n_days):
-            built.class_gaps += _gap_vars(model, day_busy(busy, d), f"cg_{cid}_{d}")
+            built.class_gaps += _gap_vars(model, day_busy(busy, d), f"cg_{cid}_{d}", built.class_late_starts)
     for tid, busy in teacher_busy.items():
         for d in range(n_days):
             built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tid}_{d}")
@@ -226,6 +238,7 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
     w = problem.weights
     model.Minimize(
         w.class_gap * sum(built.class_gaps)
+        + w.class_late_start * sum(built.class_late_starts)
         + w.teacher_gap * sum(built.teacher_gaps)
         + w.spread * sum(built.spread)
         + w.wish * sum(v * weight for v, weight in built.wish_terms)
@@ -296,6 +309,7 @@ def solve(problem: Problem) -> Solution:
     score = Score(
         penalty=int(solver.ObjectiveValue()),
         class_gaps=sum(solver.Value(v) for v in built.class_gaps),
+        class_late_starts=sum(solver.Value(v) for v in built.class_late_starts),
         teacher_gaps=sum(solver.Value(v) for v in built.teacher_gaps),
         spread=sum(solver.Value(v) for v in built.spread),
         wishes_broken=sum(1 for v, _ in built.wish_terms if solver.Value(v)),

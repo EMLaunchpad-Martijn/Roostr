@@ -1,0 +1,140 @@
+"use client";
+
+import type { Issue, School } from "@/lib/types";
+import { subjectTone } from "@/lib/subjects";
+
+const roomTypeLabel: Record<string, string> = {
+  klas: "Klaslokaal",
+  labo: "Labo",
+  techniek: "Techniek",
+  computer: "Computerklas",
+  sport: "Sport",
+};
+
+export function DataView({ school, issues }: { school: School; issues: Issue[] | null }) {
+  const teacherName = new Map(school.teachers.map((t) => [t.id, t.name]));
+  const className = new Map(school.classes.map((c) => [c.id, c.name]));
+  const days = school.grid.days;
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+      {issues && issues.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label="Problemen in de gegevens">
+          {issues.map((i, n) => (
+            <li key={n} className="rounded-md bg-alarm-bg px-4 py-2 text-sm text-alarm">
+              {i.message}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Section title="Lesopdrachten" note={`${school.lessons.length} lesopdrachten. Bewerken komt in de volgende stap.`}>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-ink-soft">
+              <Th>Vak</Th>
+              <Th>Klas</Th>
+              <Th>Leerkracht</Th>
+              <Th className="text-right">Uren</Th>
+              <Th>Lokaal</Th>
+              <Th>Regels</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {school.lessons.map((l) => (
+              <tr key={l.id} className="border-t border-rule">
+                <Td>
+                  <span
+                    className="mr-2 inline-block h-2.5 w-2.5 rounded-sm align-middle"
+                    style={{ background: subjectTone(l.subject).edge }}
+                  />
+                  {l.subject}
+                </Td>
+                <Td>{l.class_ids.map((c) => className.get(c) ?? c).join(" + ")}</Td>
+                <Td>{l.teacher_ids.map((t) => teacherName.get(t) ?? t).join(", ")}</Td>
+                <Td className="text-right">{l.hours}</Td>
+                <Td>{roomTypeLabel[l.room_type] ?? l.room_type}</Td>
+                <Td className="text-ink-soft">
+                  {[
+                    l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
+                    l.cluster ? `tegelijk met cluster ${l.cluster}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Section title="Leerkrachten">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-ink-soft">
+                <Th>Naam</Th>
+                <Th className="text-right">Uren</Th>
+                <Th>Niet beschikbaar</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {school.teachers.map((t) => {
+                const hours = school.lessons.filter((l) => l.teacher_ids.includes(t.id)).reduce((s, l) => s + l.hours, 0);
+                const offDays = [...new Set(t.unavailable.map((s) => days[s.day]))];
+                return (
+                  <tr key={t.id} className="border-t border-rule">
+                    <Td>{t.name}</Td>
+                    <Td className="text-right">{hours}</Td>
+                    <Td className="text-ink-soft">{offDays.join(", ")}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Section>
+
+        <Section title="Lokalen">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-ink-soft">
+                <Th>Lokaal</Th>
+                <Th>Soort</Th>
+                <Th className="text-right">Plaatsen</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {school.rooms.map((r) => (
+                <tr key={r.id} className="border-t border-rule">
+                  <Td>{r.name}</Td>
+                  <Td>{roomTypeLabel[r.type] ?? r.type}</Td>
+                  <Td className="text-right">{r.capacity}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl bg-paper p-5">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {note && <p className="text-xs text-ink-soft">{note}</p>}
+      </div>
+      <div className="overflow-x-auto">{children}</div>
+    </section>
+  );
+}
+
+function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
+  return <th className={`pb-2 pr-4 font-medium ${className}`}>{children}</th>;
+}
+
+function Td({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
+  return <td className={`py-2 pr-4 ${className}`}>{children}</td>;
+}

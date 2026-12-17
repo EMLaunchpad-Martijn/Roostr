@@ -35,7 +35,12 @@
         "day": 2,
         "period": 7
       }
-    ]
+    ],
+    "breaks_after": [
+      1,
+      5
+    ],
+    "lunch_after": 3
   },
   "teachers": [
     {

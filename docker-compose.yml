@@ -1,0 +1,14 @@
+# Alles samen lokaal starten: docker compose up --build
+services:
+  solver:
+    build: ./solver
+    ports:
+      - "8000:8000"
+  web:
+    build: ./web
+    environment:
+      SOLVER_URL: http://solver:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - solver

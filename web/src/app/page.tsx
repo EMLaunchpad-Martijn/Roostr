@@ -1,0 +1,28 @@
+import Image from "next/image";
+import Link from "next/link";
+
+export default function Home() {
+  return (
+    <main className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
+      <div className="w-full max-w-xl">
+        <Image src="/roostr-logo.png" alt="Roostr" width={240} height={161} priority className="mb-12 h-auto w-48" />
+        <h1 className="text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
+          Het lessenrooster van je school, samen gemaakt.
+        </h1>
+        <p className="mt-6 max-w-prose text-lg leading-relaxed text-ink-soft">
+          Roostr puzzelt de lesopdrachten in tijdslots en lokalen, houdt rekening met beschikbaarheid en wensen, en
+          zegt in gewone taal waarom iets niet past.
+        </p>
+        <div className="mt-10 flex flex-wrap items-center gap-4">
+          <Link
+            href="/demo"
+            className="rounded-lg bg-ink px-6 py-3 text-base font-medium text-paper transition-colors hover:bg-ink-deep"
+          >
+            Open de demoschool
+          </Link>
+          <span className="text-sm text-ink-soft">4 klassen, 12 leerkrachten, 10 lokalen</span>
+        </div>
+      </div>
+    </main>
+  );
+}

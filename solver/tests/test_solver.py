@@ -188,3 +188,20 @@ def test_api_solve_and_check(client):
     assert r.status_code == 200
     assert r.json()["status"] in ("optimaal", "goed")
     assert client.post("/check", json=body).json() == []
+
+
+def test_class_day_starts_at_first_period_when_possible():
+    # 2 uur op een dag van 3: niet beginnen met een leeg 1ste uur.
+    p = tiny(grid={"days": ["Ma"], "periods": ["1", "2", "3"]})
+    p.lessons = [p.lessons[0]]
+    p.lessons[0].hours = 2
+    s = solve(p)
+    assert_valid(p, s)
+    assert sorted(pl.period for pl in s.placements) == [0, 1]
+    assert s.score.class_late_starts == 0
+
+
+def test_demo_school_has_no_gaps_or_late_starts():
+    s = solve(demo())
+    assert s.score.class_gaps == 0
+    assert s.score.class_late_starts == 0
