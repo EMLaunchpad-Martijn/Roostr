@@ -21,6 +21,7 @@ import {
   roomTypes,
   sameSlot,
   setDays,
+  staffRoleLabels,
   setPeriods,
   toggleClassAway,
   toggleClosed,
@@ -32,7 +33,7 @@ import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolida
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
-import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
+import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, StaffRole, Teacher } from "@/lib/types";
 import { sameSubject } from "@/lib/lesson-table";
 import { ImportDialog } from "./ImportDialog";
 import { LessonTable, QuickAdd } from "./LessonTable";
@@ -647,10 +648,11 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
         <Empty>Nog geen leerkrachten. Typ hierboven hun namen, met een komma ertussen, of plak een kolom uit Excel.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[62rem] text-sm">
+          <table className="w-full min-w-[70rem] text-sm">
             <thead>
               <tr>
                 <Th>Naam</Th>
+                <Th className="w-32">Functie</Th>
                 <Th className="w-24 text-right">Lesuren</Th>
                 <Th className="w-24 text-right">
                   <span title="Hoeveel lesuren per week deze leerkracht hoort te geven. Roostr toont wie er nog uren te geven heeft of er te veel heeft.">Opdracht</span>
@@ -667,6 +669,21 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                 <tr key={t.id} className="border-t border-rule" data-row={t.id}>
                   <td>
                     <input aria-label="Naam" value={t.name} onChange={(e) => patch(t.id, (x) => ({ ...x, name: e.target.value }))} placeholder="Naam" className={cell} />
+                  </td>
+                  <td>
+                    <select
+                      aria-label="Functie"
+                      title="Een begeleider of therapeut kan je in de lessentabel naast de leerkracht bij een les zetten."
+                      value={t.role ?? "leerkracht"}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, role: e.target.value === "leerkracht" ? null : (e.target.value as StaffRole) }))}
+                      className={cell}
+                    >
+                      {(Object.keys(staffRoleLabels) as StaffRole[]).map((r) => (
+                        <option key={r} value={r}>
+                          {staffRoleLabels[r]}
+                        </option>
+                      ))}
+                    </select>
                   </td>
                   <td
                     className={`px-2 text-right ${

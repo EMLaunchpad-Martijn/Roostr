@@ -39,8 +39,10 @@ export type TableCell = {
 };
 
 /** Een gewone lesopdracht: één klas, hoogstens één leerkracht, elke week, geen cluster. */
+// Gewoon: één klas, elke week, geen cluster, en een leerkracht met hoogstens één
+// begeleider erbij (twee volwassenen in de klas, zoals in het buitengewoon onderwijs).
 const plain = (lesson: Lesson): boolean =>
-  lesson.class_ids.length === 1 && lesson.teacher_ids.length <= 1 && !lesson.cluster && !lesson.week;
+  lesson.class_ids.length === 1 && lesson.teacher_ids.length <= 2 && !lesson.cluster && !lesson.week;
 
 export function tableCell(data: Pick<SchoolData, "lessons">, subject: string, classId: string): TableCell {
   const lessons = data.lessons.filter((l) => sameSubject(l.subject, subject) && l.class_ids.includes(classId));
@@ -57,7 +59,7 @@ export function tableCell(data: Pick<SchoolData, "lessons">, subject: string, cl
           ? `cluster ${first.cluster}`
           : first.week
             ? `alleen in week ${first.week}`
-            : "meer dan één leerkracht";
+            : "meer dan twee volwassenen";
   return { lessons, hours, own: null, editable: false, note };
 }
 
@@ -117,9 +119,20 @@ export function setCellTeacher(data: SchoolData, subject: string, classId: strin
   if (!cell.editable || (teacherId !== null && !data.teachers.some((t) => t.id === teacherId))) return data;
   if (cell.own) {
     const own = cell.own;
-    return { ...data, lessons: data.lessons.map((l) => (l.id === own.id ? { ...l, teacher_ids: teacherId ? [teacherId] : [] } : l)) };
+    // De begeleider blijft staan; zonder leerkracht is er ook geen begeleider.
+    const helper = own.teacher_ids[1] && own.teacher_ids[1] !== teacherId ? [own.teacher_ids[1]] : [];
+    return { ...data, lessons: data.lessons.map((l) => (l.id === own.id ? { ...l, teacher_ids: teacherId ? [teacherId, ...helper] : [] } : l)) };
   }
   return teacherId === null ? data : setCellHours(data, subject, classId, Math.max(1, hours), teacherId);
+}
+
+/** Zet de tweede volwassene (begeleider of therapeut) bij een les, of haalt die weg. Kan alleen als er al een leerkracht is. */
+export function setCellHelper(data: SchoolData, subject: string, classId: string, helperId: string | null): SchoolData {
+  const own = tableCell(data, subject, classId).own;
+  if (!own || own.teacher_ids.length === 0) return data;
+  if (helperId !== null && (helperId === own.teacher_ids[0] || !data.teachers.some((t) => t.id === helperId))) return data;
+  const teacher_ids = helperId ? [own.teacher_ids[0], helperId] : [own.teacher_ids[0]];
+  return { ...data, lessons: data.lessons.map((l) => (l.id === own.id ? { ...l, teacher_ids } : l)) };
 }
 
 /** Hoeveel uren dit vak al heeft in een andere klas: het voorstel voor een nieuwe klas. */

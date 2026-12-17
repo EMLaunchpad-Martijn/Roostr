@@ -4,7 +4,7 @@ import { blockSize } from "./blocks";
 import { holidaysOf, parseDate, partOf } from "./holidays";
 import { usesWeeks } from "./weeks";
 import { applyImport, guessMapping, importFields, type ImportKind, type ImportResult, type Mapping } from "./import";
-import { roomTypeLabels } from "./school-edit";
+import { roomTypeLabels, staffRoleLabels } from "./school-edit";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import type { WorkbookSheet } from "./xlsx-read";
@@ -123,15 +123,16 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Leerkrachten",
       frozenRows: 1,
-      widths: [26, 22, 22, 16, 12],
+      widths: [26, 22, 22, 16, 12, 14],
       rows: [
-        kop(["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht"]),
+        kop(["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht", "Functie"]),
         ...data.teachers.map((t): SheetCell[] => [
           t.name,
           t.max_periods_per_day ?? null,
           t.max_days_per_week ?? null,
           (t.home_room_id && rooms.get(t.home_room_id)) || null,
           t.target_hours ?? null,
+          t.role && t.role !== "leerkracht" ? staffRoleLabels[t.role] : null,
         ]),
       ],
     },

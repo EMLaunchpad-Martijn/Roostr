@@ -9,6 +9,7 @@ import {
   yearOf,
   openPeriods,
   renameSubject,
+  setCellHelper,
   setCellHours,
   setCellTeacher,
   splitNames,
@@ -20,7 +21,7 @@ import {
   usualHours,
 } from "./lesson-table";
 import { schoolDataSchema, type SchoolData } from "./school-schema";
-import { clearSchoolData, removeTeacher, roomsForClasses, withoutTeacher } from "./school-edit";
+import { clearSchoolData, parseStaffRole, removeTeacher, roomsForClasses, withoutTeacher } from "./school-edit";
 import type { Lesson } from "./types";
 
 const lesson = (id: string, subject: string, teacher: string | null, classIds: string[], hours: number, more: Partial<Lesson> = {}): Lesson => ({
@@ -108,7 +109,7 @@ test("vakken met twee klassen, een cluster, een week of meer lessen pas je in de
     lesson("c", "Techniek", "janssens", ["1a"], 2, { week: "A" }),
     lesson("d", "Frans", "janssens", ["1a"], 2),
     lesson("e", "Frans", "peeters", ["1a"], 1),
-    lesson("f", "Muziek", "janssens", ["1a"], 1, { teacher_ids: ["janssens", "peeters"] }),
+    lesson("f", "Muziek", "janssens", ["1a"], 1, { teacher_ids: ["janssens", "peeters", "derde"] }),
   ]);
   const notes = ["LO", "Latijn", "Techniek", "Frans", "Muziek"].map((s) => {
     const cell = tableCell(data, s, "1a");
@@ -119,7 +120,7 @@ test("vakken met twee klassen, een cluster, een week of meer lessen pas je in de
     [false, 5, "cluster keuze"],
     [false, 2, "alleen in week A"],
     [false, 3, "2 lesopdrachten"],
-    [false, 1, "meer dan één leerkracht"],
+    [false, 1, "meer dan twee volwassenen"],
   ]);
   // Zulke vakken blijven zoals ze zijn.
   assert.equal(setCellHours(data, "LO", "1b", 4), data);
@@ -244,4 +245,30 @@ test("de lesuren van één klas gaan in één keer naar de andere klassen van he
   assert.equal(tableCell(result.data, "Wiskunde", "1b").hours, 5);
   assert.deepEqual(tableCell(result.data, "Wiskunde", "1c").own?.teacher_ids, []);
   assert.equal(copyToClasses(result.data, "1a", ["1b", "1c"]).copied, 0);
+});
+
+test("een begeleider staat als tweede volwassene bij een les, naast de leerkracht", () => {
+  let data = school([lesson("a", "Atelier", "peeters", ["1a"], 4)]);
+  data.teachers.push({ id: "els", name: "Els (begeleider)", role: "begeleider", unavailable: [], wishes: [] });
+  data = setCellHelper(data, "Atelier", "1a", "els");
+  assert.deepEqual(data.lessons[0].teacher_ids, ["peeters", "els"]);
+  // De les blijft gewoon aan te passen in de tabel.
+  assert.equal(tableCell(data, "Atelier", "1a").editable, true);
+  // Een andere leerkracht kiezen laat de begeleider staan; geen leerkracht haalt alles weg.
+  data = setCellTeacher(data, "Atelier", "1a", "janssens");
+  assert.deepEqual(data.lessons[0].teacher_ids, ["janssens", "els"]);
+  assert.deepEqual(setCellTeacher(data, "Atelier", "1a", null).lessons[0].teacher_ids, []);
+  // De begeleider kan niet dezelfde zijn als de leerkracht, en wegnemen kan.
+  assert.equal(setCellHelper(data, "Atelier", "1a", "janssens"), data);
+  assert.deepEqual(setCellHelper(data, "Atelier", "1a", null).lessons[0].teacher_ids, ["janssens"]);
+  // De uren van de begeleider tellen mee in haar opdracht.
+  assert.equal(teacherHours(data).get("els"), 4);
+  assert.ok(schoolDataSchema.safeParse(data).success);
+});
+
+test("de functie van een personeelslid wordt herkend in Excel", () => {
+  assert.deepEqual(
+    ["Opvoeder", "begeleider", "Kinesitherapeut", "logopedist", "Leerkracht", ""].map(parseStaffRole),
+    ["begeleider", "begeleider", "therapeut", "therapeut", null, null],
+  );
 });

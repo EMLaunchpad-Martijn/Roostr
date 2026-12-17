@@ -54,6 +54,7 @@ export const schoolDataSchema = z.object({
         max_days_per_week: z.number().int().min(1).max(7).nullish(),
         home_room_id: id.nullish(),
         target_hours: z.number().int().min(1).max(60).nullish(),
+        role: z.enum(["leerkracht", "begeleider", "therapeut"]).nullish(),
       }),
     )
     .max(400),

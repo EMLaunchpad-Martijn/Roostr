@@ -160,6 +160,16 @@ assert.match(await teacher("Wiskunde", "1A").locator("option", { hasText: "Janss
 assert.match(await teacher("Wiskunde", "1A").locator("option", { hasText: "Jacobs" }).innerText(), /1 u te veel/);
 await shot("vanafnul-3b-opdracht");
 
+// Een begeleider naast de leerkracht: zo staan er twee volwassenen in de klas.
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+await teacherRow("Mevr. Peeters").getByLabel("Functie").selectOption("begeleider");
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+await table.waitFor();
+await page.getByLabel("Begeleider Frans voor 1A").selectOption({ label: "Mevr. Peeters" });
+assert.notEqual(await page.getByLabel("Begeleider Frans voor 1A").inputValue(), "");
+assert.equal(await teacher("Frans", "1A").evaluate((el) => el.selectedOptions[0].text.trim()), "Mevr. Jacobs", "de leerkracht blijft staan");
+assert.ok(await page.getByLabel("Begeleider Wiskunde voor 1A").isDisabled(), "zonder leerkracht nog geen begeleider");
+
 // 1A loopt maandag de eerste drie lesuren stage: dan geen les, en dat telt niet als springuur.
 await page.getByRole("button", { name: /^Klassen/ }).click();
 await page.getByRole("button", { name: "Wanneer 1A niet op school is" }).click();

@@ -13,6 +13,7 @@ import {
   renameSubject,
   sameSubject,
   setCellHours,
+  setCellHelper,
   setCellTeacher,
   splitNames,
   subjectTeachers,
@@ -21,7 +22,7 @@ import {
   teacherLoads,
   usualHours,
 } from "@/lib/lesson-table";
-import { blankClass, blankTeacher, classOpenSlots, withoutTeacher } from "@/lib/school-edit";
+import { blankClass, blankTeacher, classOpenSlots, isSupportStaff, withoutTeacher } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Lesson, SchoolClass, Teacher } from "@/lib/types";
 import type { Update } from "./DataEditor";
@@ -401,6 +402,7 @@ const Cell = memo(function Cell({ subject, classId, className, lesson, hours, no
     );
   }
   const teacherId = lesson?.teacher_ids[0] ?? "";
+  const helperId = lesson?.teacher_ids[1] ?? "";
   const known = first ? first.split(" ") : [];
   const already = teachers.filter((t) => known.includes(t.id));
   const rest = teachers.filter((t) => !known.includes(t.id));
@@ -455,6 +457,23 @@ const Cell = memo(function Cell({ subject, classId, className, lesson, hours, no
           )}
         </select>
       </div>
+      {(helperId || teachers.some(isSupportStaff)) && lesson && (
+        <select
+          aria-label={`Begeleider ${subject} voor ${className}`}
+          value={helperId}
+          disabled={!teacherId}
+          title={teacherId ? "Een tweede volwassene in de klas, zoals een begeleider of therapeut." : "Kies eerst wie het vak geeft."}
+          onChange={(e) => update((d) => setCellHelper(d, subject, classId, e.target.value || null))}
+          className={`mt-0.5 ml-[3.25rem] w-[calc(100%-3.25rem)] rounded-md border border-transparent bg-transparent px-1 py-1 text-xs outline-none hover:border-rule focus:border-ink disabled:opacity-50 ${
+            helperId ? "" : "text-ink-soft"
+          }`}
+          data-helper
+        >
+          <option value="">+ begeleider</option>
+          <optgroup label="Begeleiders en therapeuten">{teachers.filter((t) => isSupportStaff(t) && t.id !== teacherId).map(option)}</optgroup>
+          <optgroup label="Andere">{teachers.filter((t) => !isSupportStaff(t) && t.id !== teacherId).map(option)}</optgroup>
+        </select>
+      )}
     </td>
   );
 });

@@ -1,7 +1,7 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
 import { maxBlocks, parseBlocks } from "./blocks";
 import { holidayKey, holidaysOf, parseDate, parseDayPart } from "./holidays";
-import { blankClass, blankRoom, blankTeacher, newId, sameSlot } from "./school-edit";
+import { blankClass, blankRoom, blankTeacher, newId, parseStaffRole, sameSlot } from "./school-edit";
 import { parseWeek, type Week } from "./weeks";
 import type { SchoolData } from "./school-schema";
 import type { Room, Slot } from "./types";
@@ -31,6 +31,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "dagen", label: "Max. dagen per week", synonyms: ["dagen", "dagen per week", "max dagen", "max dagen per week", "lesdagen"] },
     { key: "lokaal", label: "Eigen lokaal", synonyms: ["eigen lokaal", "lokaal", "vaklokaal", "vast lokaal"] },
     { key: "opdracht", label: "Opdracht (lesuren per week)", synonyms: ["opdracht", "opdracht lesuren", "opdracht lesuren per week", "lesopdracht", "lesuren", "uren", "aantal uren", "uren per week", "aanstelling"] },
+    { key: "functie", label: "Functie", synonyms: ["functie", "rol", "ambt", "taak"] },
   ],
   klassen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "klas", "klasnaam", "groep", "name"] },
@@ -458,6 +459,7 @@ export function applyImport(
         ...(days !== null ? { max_days_per_week: days } : {}),
         ...(room ? { home_room_id: room } : {}),
         ...(upTo(get(row, "opdracht"), 60) !== null ? { target_hours: upTo(get(row, "opdracht"), 60) } : {}),
+        ...(parseStaffRole(get(row, "functie")) ? { role: parseStaffRole(get(row, "functie")) } : {}),
       };
       next.teachers.push(t);
       teacherByName.set(normalize(name), t);

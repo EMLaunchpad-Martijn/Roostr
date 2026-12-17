@@ -1,6 +1,6 @@
 // Zuivere hulpfuncties om schoolgegevens te bewerken. Elke functie geeft een nieuwe kopie terug.
 import type { SchoolData } from "./school-schema";
-import type { Lesson, Room, SchoolClass, Slot, Teacher } from "./types";
+import type { Lesson, Room, SchoolClass, Slot, StaffRole, Teacher } from "./types";
 
 export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -193,3 +193,17 @@ export function classOpenSlots(data: Pick<SchoolData, "grid">, cls: Pick<SchoolC
   const open = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
   return open - (cls.unavailable ?? []).filter((s) => !closed(s)).length;
 }
+
+export const staffRoleLabels: Record<StaffRole, string> = { leerkracht: "Leerkracht", begeleider: "Begeleider", therapeut: "Therapeut" };
+
+/** "begeleider", "opvoeder", "kine" ... uit een cel in Excel; null = gewoon leerkracht of niet begrepen. */
+export function parseStaffRole(text: string): StaffRole | null {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  if (/begeleid|opvoed|assist|ondersteun|zorg/.test(t)) return "begeleider";
+  if (/therap|kine|logo|ergo|psycho|paramed|orthoped/.test(t)) return "therapeut";
+  return null;
+}
+
+/** Een begeleider of therapeut: staat als tweede volwassene bij een les. */
+export const isSupportStaff = (t: Pick<Teacher, "role">) => t.role === "begeleider" || t.role === "therapeut";

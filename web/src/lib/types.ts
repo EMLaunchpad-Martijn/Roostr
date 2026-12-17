@@ -3,6 +3,8 @@ import type { SitePlan } from "./site-plan";
 import type { Weights } from "./weights";
 
 export type Slot = { day: number; period: number };
+
+export type StaffRole = "leerkracht" | "begeleider" | "therapeut";
 export type Wish = { slot: Slot; weight: number };
 
 export type TimeGrid = {
@@ -43,6 +45,8 @@ export type Teacher = {
   home_room_id?: string | null;
   // De opdracht: hoeveel lesuren per week deze leerkracht hoort te geven. Alleen om na te kijken; de solver gebruikt het niet.
   target_hours?: number | null;
+  // Wat dit personeelslid doet. Leeg = leerkracht. Een begeleider of therapeut staat vaak samen met een leerkracht in de klas.
+  role?: StaffRole | null;
 };
 
 export type SchoolClass = {
