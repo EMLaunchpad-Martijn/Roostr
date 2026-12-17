@@ -33,7 +33,7 @@ async function newSchool(name) {
 }
 const save = async () => {
   await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 };
 
 await page.goto(`${base}/login?mode=registreren`);

@@ -21,7 +21,7 @@ const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.
 page.on("dialog", (d) => d.accept());
 const save = async () => {
   await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 };
 const paste = async (text, button, done) => {
   await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();

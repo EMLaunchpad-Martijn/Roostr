@@ -191,7 +191,7 @@ await table.waitFor();
 
 // 6. Bewaren kan met een vak zonder leerkracht; na herladen staat alles er nog, nu in de lijst.
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 await page.reload();
 await openData(page);
 assert.equal(await page.locator("tbody tr").count(), 11, "na herladen staan de 11 lesopdrachten in de lijst");

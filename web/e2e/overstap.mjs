@@ -33,7 +33,7 @@ async function newSchool(name) {
 }
 const save = async () => {
   await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 };
 const dialog = page.getByRole("dialog");
 const plan = dialog.locator("[data-workbook-plan]");

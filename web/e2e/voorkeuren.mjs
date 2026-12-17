@@ -20,7 +20,7 @@ const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.
 page.on("dialog", (d) => d.accept());
 const save = async () => {
   await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 };
 const dialog = page.getByRole("dialog");
 const paste = async (open, text, button, done) => {

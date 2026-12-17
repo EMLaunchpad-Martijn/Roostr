@@ -74,7 +74,7 @@ const classRow = page.locator("tbody tr", { has: page.locator('input[aria-label=
 await classRow.getByLabel("Vast lokaal").selectOption({ label: "A101" });
 await shot("1-klassen");
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 
 // Berekenen: de voortgang verschijnt, en stoppen geeft het beste rooster tot dan toe.
 await page.getByRole("button", { name: "Rooster", exact: true }).first().click();

@@ -173,7 +173,7 @@ await trip.getByRole("button", { name: "Klaar" }).click();
 await trip.getByRole("button", { name: `Voor wie Uitstap geldt: ${away}` }).waitFor();
 await shot(ria, "vervangingen-4-uitstap");
 await ria.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-await ria.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await ria.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 await ria.goto(`${schoolUrl}/vervangingen?datum=${date}`);
 await ria.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Peeters" });
 await ria.locator('[data-absent="Mevr. Peeters"]').waitFor();

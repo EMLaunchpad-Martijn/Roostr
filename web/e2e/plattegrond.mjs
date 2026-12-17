@@ -21,7 +21,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const save = async () => {
   await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-  await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 };
 const openPlan = async () => {
   await page.getByRole("button", { name: "Plattegrond", exact: true }).click();

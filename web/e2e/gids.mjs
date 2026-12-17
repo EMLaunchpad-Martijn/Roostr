@@ -59,7 +59,7 @@ await page.getByRole("button", { name: /^Lokalen/ }).click();
 await paste("Importeren uit Excel of CSV", "Lokaal\tSoort\tPlaatsen\nK1\tKlas\t28", "1 rij importeren", "1 lokaal toegevoegd");
 assert.match(await at("gegevens", 1), /Bewaar je wijzigingen/);
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 
 // 3. De gegevens kloppen: door naar het rooster.
 assert.match(await at("rooster", 3), /rooster berekenen/);
