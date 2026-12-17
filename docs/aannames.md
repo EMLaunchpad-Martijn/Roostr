@@ -11,6 +11,7 @@ Tot dan bouwen we met deze standaarden. Elke aanname is makkelijk aan te passen.
 | Lessen per week | Vast weekrooster, geen A/B-weken of semesters | later, zie roadmap |
 | Lesuren | Per lesopdracht kies je hoeveel blokuren (2 lesuren na elkaar, zelfde lokaal) ze heeft; de overige uren staan los. Langere blokken (3 uur) kunnen nog niet | `double_periods` op een lesopdracht |
 | Zelf plannen | Een les die je zelf verplaatst, wordt vastgezet. Een verplaatsing die een harde regel breekt, wordt geweigerd met uitleg; er is geen knop om ze toch door te drukken | `web/src/lib/schedule-check.ts` |
+| Agenda-export | Het label van een lesuur is het beginuur (bv. 8.25). Een les duurt tot het volgende lesuur, of 50 minuten vóór een pauze. Afspraken herhalen wekelijks tot 30 juni, in de tijdzone Europe/Brussels; vakanties worden nog niet overgeslagen | `web/src/lib/ical.ts` |
 | Opnieuw berekenen | Standaard blijft het bestaande rooster zo veel mogelijk staan (4 strafpunten per verschoven lesuur); uitvinken geeft een volledig nieuw rooster | `previous`, `weights.stability` |
 | Klassen en clusters | Een klas volgt alle lessen samen; keuzevakken (Latijn/STEM) zijn een cluster die tegelijk staat | `cluster` op een lesopdracht |
 | Lokalen | Een lesopdracht vraagt een soort lokaal (klas, labo, techniek, computer, sport) en past op capaciteit | `room_type`, `room_ids` |

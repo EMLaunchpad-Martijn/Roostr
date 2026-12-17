@@ -20,7 +20,8 @@ pull request.
    lokaal, afdrukken (pdf) en export naar Excel.
 6. **AI-assistent.** Zijpaneel met Claude: regels opstellen in gewone taal, botsende regels uitleggen en opties
    voorstellen. De AI doet alleen voorstellen; de roostermaker bevestigt.
-7. **Versies en publiceren.** Scenario's vergelijken, goedkeuring door directie, iCal-export per leerkracht.
+7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken en agenda-export (iCal) per klas,
+   leerkracht of lokaal. Nog te doen: goedkeuring door directie, en vakanties overslaan in de agenda.
 
 Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

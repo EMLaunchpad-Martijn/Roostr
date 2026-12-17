@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteSchedule, publishSchedule, saveSchedule, saveSchoolData } from "@/app/scholen/actions";
 import type { SchoolData } from "@/lib/school-schema";
+import { compareSchedules } from "@/lib/compare";
 import { downloadText, fileSlug, rosterCsv } from "@/lib/export";
+import { rosterIcs } from "@/lib/ical";
 import { checkAllMoves, findConflicts, qualityReport, slotName } from "@/lib/schedule-check";
 import type { Issue, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
@@ -14,6 +16,7 @@ import { PrintSheets, type PrintScope } from "./PrintSheets";
 import { QualityView } from "./QualityView";
 import { SolvePanel } from "./SolvePanel";
 import { HeaderLogo, PoweredBy } from "./Brand";
+import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
@@ -90,6 +93,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [changes, setChanges] = useState<number | null>(null);
   const [printScope, setPrintScope] = useState<PrintScope | null>(null);
   const printMenu = useRef<HTMLDetailsElement>(null);
+  const [compareWith, setCompareWith] = useState<SavedSchedule | null>(null);
 
   function clearSelection() {
     setSelected(null);
@@ -300,6 +304,13 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
 
   function exportCsv() {
     if (placements) downloadText(`${fileSlug(school.name)}-rooster.csv`, rosterCsv(school, placements));
+  }
+
+  function exportCalendar() {
+    if (!placements || !entityId) return;
+    const result = rosterIcs(school, placements, view, entityId);
+    if (!result.ok) setError(result.error);
+    else downloadText(`${fileSlug(`rooster ${entityName}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
   }
 
   function openEntity(v: ViewKind, id: string) {
@@ -535,6 +546,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                   <button type="button" onClick={exportCsv} className="rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
                     Naar Excel
                   </button>
+                  {entityId && (
+                    <button
+                      type="button"
+                      onClick={exportCalendar}
+                      title={`Het rooster van ${entityName} als wekelijkse afspraken voor Outlook, Google Agenda of Apple Agenda.`}
+                      className="rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist"
+                    >
+                      Naar agenda
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -607,7 +628,9 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 canGenerate={saved.canGenerate}
                 canPublish={saved.canPublish}
                 pending={saving}
+                hasRoster={placements !== null}
                 onOpen={openSchedule}
+                onCompare={setCompareWith}
                 onSave={save}
                 onPublish={publish}
                 onDelete={remove}
@@ -650,6 +673,13 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       )}
       <PoweredBy />
     </div>
+    {compareWith && placements && (
+      <CompareDialog
+        otherName={compareWith.name}
+        comparison={compareSchedules(school, compareWith.placements, placements)}
+        onClose={() => setCompareWith(null)}
+      />
+    )}
     {printScope && placements && <PrintSheets school={school} placements={placements} scope={printScope} />}
     </>
   );

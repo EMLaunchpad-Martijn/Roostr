@@ -24,6 +24,9 @@ type Props = {
   canPublish: boolean;
   pending: boolean;
   onOpen: (s: SavedSchedule) => void;
+  // Vergelijkt het rooster op het scherm met deze bewaarde versie.
+  onCompare: (s: SavedSchedule) => void;
+  hasRoster: boolean;
   onSave: (name: string) => void;
   onPublish: (id: string) => void;
   onDelete: (id: string) => void;
@@ -39,7 +42,8 @@ const dateFormat = new Intl.DateTimeFormat("nl-BE", {
 });
 
 export function VersionsPanel(props: Props) {
-  const { schedules, currentId, dataVersion, hasUnsaved, canGenerate, canPublish, pending } = props;
+  const { schedules, currentId, dataVersion, hasUnsaved, hasRoster, canGenerate, canPublish, pending } = props;
+  const others = schedules.filter((s) => s.id !== currentId);
   const [name, setName] = useState("");
   const current = schedules.find((s) => s.id === currentId);
   const suggested = `Versie ${schedules.length + 1}`;
@@ -109,6 +113,27 @@ export function VersionsPanel(props: Props) {
             </li>
           ))}
         </ul>
+      )}
+
+      {hasRoster && others.length > 0 && (canGenerate || canPublish) && (
+        <label className="mt-3 flex flex-col gap-1 text-xs text-ink-soft">
+          Vergelijk dit rooster met
+          <select
+            value=""
+            onChange={(e) => {
+              const other = others.find((s) => s.id === e.target.value);
+              if (other) props.onCompare(other);
+            }}
+            className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm text-ink outline-none focus:border-ink"
+          >
+            <option value="">Kies een versie</option>
+            {others.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       {current && current.dataVersion !== dataVersion && (

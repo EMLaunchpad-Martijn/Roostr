@@ -35,9 +35,10 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   wisselen ze van plaats. Elke verplaatsing kan je ongedaan maken.
 - **Kwaliteit**: per leerkracht, klas en lokaal zie je lesuren, springuren, late starts, wensen en bezetting. Past
   een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
-- **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), en het hele rooster naar
-  Excel (CSV).
-- **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde.
+- **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), het hele rooster naar
+  Excel (CSV), en het rooster van één klas, leerkracht of lokaal naar de agenda (iCal, wekelijks tot 30 juni).
+- **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde. Het rooster op
+  het scherm vergelijk je met een bewaarde versie: welk is beter en welke lessen staan anders.
 - **Demoschool** op `/demo` (1ste graad, 4 klassen), zonder account te bekijken.
 
 ## Lokaal starten
@@ -69,7 +70,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Wat | Commando |
 | --- | --- |
 | Solver | `cd solver && pytest` |
-| Rechten per rol, import, export en het narekenen van een rooster | `cd web && npm test` |
+| Rechten per rol, import, export, agenda, vergelijken en het narekenen van een rooster | `cd web && npm test` |
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |

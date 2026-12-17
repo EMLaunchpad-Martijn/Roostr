@@ -2,6 +2,7 @@
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/accounts.mjs [map voor screenshots]
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 // require vindt ook een globaal geïnstalleerde Playwright (NODE_PATH).
@@ -60,6 +61,25 @@ await ria.getByRole("button", { name: "Opnieuw berekenen" }).click();
 await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await ria.getByRole("button", { name: /^Versie 2/ }).waitFor();
+
+// Een les met de hand verplaatsen en het resultaat vergelijken met de bewaarde versie.
+await ria.locator("button[data-lesson]", { hasText: "Muziek" }).click();
+await ria.getByRole("button", { name: "Verplaatsen" }).click();
+await ria.locator("[data-target=goed], [data-target=minder]").first().click();
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor();
+await ria.getByLabel("Vergelijk dit rooster met").selectOption({ label: "Versie 2" });
+assert.match(await ria.locator("[data-verdict]").innerText(), /\d+ lesu(ur staat|ren staan) op een ander moment/);
+assert.ok((await ria.locator("[data-changes] tbody tr").count()) >= 1, "de verplaatste les staat in de vergelijking");
+await shot(ria, "2b-vergelijken");
+await ria.getByRole("dialog").getByRole("button", { name: "Sluiten" }).click();
+
+// Het rooster van 1A naar de agenda.
+const calendar = ria.waitForEvent("download");
+await ria.getByRole("button", { name: "Naar agenda" }).click();
+const ics = await calendar;
+assert.equal(ics.suggestedFilename(), "rooster-1a.ics");
+const icsText = await readFile(await ics.path(), "utf8");
+assert.ok(icsText.startsWith("BEGIN:VCALENDAR") && icsText.includes("RRULE:FREQ=WEEKLY"));
 
 // 4. Ria nodigt Tom uit als leerkracht.
 await ria.goto(`${schoolUrl}/team`);
