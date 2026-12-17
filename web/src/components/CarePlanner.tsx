@@ -1,0 +1,428 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import { saveCarePlan } from "@/app/scholen/care-actions";
+import {
+  careIssues,
+  careOf,
+  careOptions,
+  LABEL_MAX,
+  MAX_ITEMS,
+  MAX_SESSIONS,
+  planCare,
+  subjectsOfClass,
+  type CareItem,
+  type CarePlan,
+  type CareSlot,
+} from "@/lib/care";
+import { ordinal } from "@/lib/lesson-table";
+import type { SchoolData } from "@/lib/school-schema";
+import type { Placement } from "@/lib/types";
+
+type Props = {
+  organizationId: string;
+  school: SchoolData & { name: string };
+  placements: Placement[];
+  published: { name: string } | null;
+  initial: CarePlan;
+  canEdit: boolean;
+  // Beheerder, roostermaker en directie zien alle begeleidingen; de anderen alleen hun eigen.
+  seesAll: boolean;
+  myTeacherId: string | null;
+};
+
+const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
+const newId = () => `c${Math.random().toString(36).slice(2, 10)}`;
+const roleOrder = { therapeut: 0, begeleider: 1, leerkracht: 2 } as const;
+
+export function CarePlanner(props: Props) {
+  const { organizationId, school, placements, published, canEdit, seesAll } = props;
+  const router = useRouter();
+  const [plan, setPlan] = useState<CarePlan>(props.initial);
+  const [saved, setSaved] = useState(() => JSON.stringify(props.initial));
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const staff = useMemo(
+    () => [...school.teachers].sort((a, b) => roleOrder[a.role ?? "leerkracht"] - roleOrder[b.role ?? "leerkracht"] || a.name.localeCompare(b.name, "nl")),
+    [school.teachers],
+  );
+  const [draft, setDraft] = useState({ staffId: staff.find((t) => t.role === "therapeut")?.id ?? staff[0]?.id ?? "", label: "", classId: school.classes[0]?.id ?? "", sessions: 1 });
+
+  const staffName = (id: string) => school.teachers.find((t) => t.id === id)?.name ?? "?";
+  const className = (id: string) => school.classes.find((c) => c.id === id)?.name ?? "?";
+  const slotName = (s: { day: number; period: number }) => `${school.grid.days[s.day]} ${ordinal(String(s.period + 1))} lesuur`;
+  const issues = useMemo(() => careIssues(school, placements, plan), [school, placements, plan]);
+  const dirty = JSON.stringify(plan) !== saved;
+  const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
+
+  const update = (next: CarePlan) => {
+    setPlan(next);
+    setMessage(null);
+  };
+  const add = () => {
+    const label = draft.label.trim().slice(0, LABEL_MAX);
+    if (!label || !draft.staffId || !draft.classId || plan.items.length >= MAX_ITEMS) return;
+    update({ ...plan, items: [...plan.items, { id: newId(), staffId: draft.staffId, label, classId: draft.classId, sessions: draft.sessions, avoid: [] }] });
+    setDraft({ ...draft, label: "" });
+  };
+  const change = (id: string, patch: Partial<CareItem>) => update({ ...plan, items: plan.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
+  const remove = (id: string) => update({ items: plan.items.filter((i) => i.id !== id), slots: plan.slots.filter((s) => s.itemId !== id) });
+  const removeSlot = (slot: CareSlot) => update({ ...plan, slots: plan.slots.filter((s) => s !== slot) });
+  const addSlot = (itemId: string, value: string) => {
+    const [day, period] = value.split("-").map(Number);
+    if (Number.isNaN(day) || Number.isNaN(period)) return;
+    update({ ...plan, slots: [...plan.slots, { itemId, day, period }] });
+  };
+
+  const save = () =>
+    startTransition(async () => {
+      const result = await saveCarePlan(organizationId, plan);
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      setSaved(JSON.stringify(plan));
+      setMessage({ ok: true, text: "De begeleiding is bewaard." });
+      router.refresh();
+    });
+
+  const mine = props.myTeacherId ? careOf(plan, props.myTeacherId) : [];
+  const staffWithItems = staff.filter((t) => plan.items.some((i) => i.staffId === t.id));
+
+  return (
+    <div data-care>
+      <h1 className="text-3xl font-semibold tracking-tight">Begeleiding van leerlingen</h1>
+      <p className="mt-2 max-w-prose text-ink-soft print:hidden">
+        Een therapeut of begeleider haalt een leerling een lesuur uit de klas, bijvoorbeeld voor kine, logopedie of extra zorg. Roostr
+        zoekt uren waarop de begeleider vrij is en de klas een les heeft die de leerling mag missen, verspreid over de week.
+      </p>
+
+      {props.myTeacherId && (
+        <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="my-care" data-my-care={mine.length}>
+          <h2 id="my-care" className="text-lg font-semibold">
+            Jouw begeleidingen
+          </h2>
+          {mine.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-soft">Je hebt geen begeleidingen.</p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-1 text-sm">
+              {mine.map(({ item, slot }) => (
+                <li key={`${item.id}-${slot.day}-${slot.period}`}>
+                  <span className="font-medium">{slotName(slot)}</span>: {item.label} uit {className(item.classId)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {!published ? (
+        <p className="mt-6 max-w-prose rounded-xl bg-paper p-6" data-no-published>
+          Er is nog geen gepubliceerd rooster. Begeleiding volgt het gepubliceerde rooster:{" "}
+          <Link href={`/scholen/${organizationId}`} className="font-medium underline underline-offset-2">
+            publiceer eerst een rooster
+          </Link>
+          .
+        </p>
+      ) : (
+        seesAll && (
+          <>
+            {canEdit && (
+              <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="care-new">
+                <h2 id="care-new" className="text-lg font-semibold">
+                  Begeleiding toevoegen
+                </h2>
+                <p className="mt-1 text-sm text-ink-soft">Zet hier alleen initialen of een code voor de leerling, geen naam en geen diagnose.</p>
+                <form
+                  className="mt-3 flex flex-wrap items-end gap-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    add();
+                  }}
+                >
+                  <label className="flex flex-col gap-1 text-sm">
+                    Leerling (initialen of code)
+                    <input
+                      aria-label="Leerling (initialen of code)"
+                      value={draft.label}
+                      maxLength={LABEL_MAX}
+                      onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                      placeholder="bv. J.D."
+                      className={`${field} w-36`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    Klas
+                    <select aria-label="Klas" value={draft.classId} onChange={(e) => setDraft({ ...draft, classId: e.target.value })} className={field}>
+                      {school.classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    Begeleider
+                    <select aria-label="Begeleider" value={draft.staffId} onChange={(e) => setDraft({ ...draft, staffId: e.target.value })} className={field}>
+                      {staff.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                          {t.role && t.role !== "leerkracht" ? ` (${t.role})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    Keer per week
+                    <input
+                      type="number"
+                      aria-label="Keer per week"
+                      min={1}
+                      max={MAX_SESSIONS}
+                      value={draft.sessions}
+                      onChange={(e) => setDraft({ ...draft, sessions: Math.max(1, Math.min(MAX_SESSIONS, Number(e.target.value) || 1)) })}
+                      className={`${field} w-20`}
+                    />
+                  </label>
+                  <button type="submit" disabled={!draft.label.trim()} className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper disabled:opacity-60">
+                    Toevoegen
+                  </button>
+                </form>
+              </section>
+            )}
+
+            {plan.items.length > 0 && (
+              <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="care-list">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 id="care-list" className="text-lg font-semibold">
+                    Begeleidingen
+                  </h2>
+                  <p className="text-sm text-ink-soft" data-care-open={open}>
+                    {open === 0 ? "Alles is ingepland." : open === 1 ? "Nog 1 uur te plannen." : `Nog ${open} uren te plannen.`}
+                  </p>
+                </div>
+                {canEdit && (
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <button type="button" onClick={() => update(planCare(school, placements, plan))} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+                      Plan alles in
+                    </button>
+                    {plan.slots.length > 0 && (
+                      <button type="button" onClick={() => update({ ...plan, slots: [] })} className="px-1 text-sm font-medium underline underline-offset-2">
+                        Alle uren leegmaken
+                      </button>
+                    )}
+                  </div>
+                )}
+                <ul className="mt-4 flex flex-col divide-y divide-rule">
+                  {plan.items.map((item) => (
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      plan={plan}
+                      school={school}
+                      placements={placements}
+                      canEdit={canEdit}
+                      staffName={staffName}
+                      className={className}
+                      slotName={slotName}
+                      bad={issues.slots}
+                      short={issues.short.get(item.id) ?? 0}
+                      onChange={(patch) => change(item.id, patch)}
+                      onRemove={() => remove(item.id)}
+                      onRemoveSlot={removeSlot}
+                      onAddSlot={(value) => addSlot(item.id, value)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {staffWithItems.length > 0 && (
+              <section className="mt-6 rounded-xl bg-paper p-6 print:mt-0 print:p-0" aria-labelledby="care-week">
+                <h2 id="care-week" className="text-lg font-semibold">
+                  Weekoverzicht per begeleider
+                </h2>
+                {staffWithItems.map((t) => (
+                  <div key={t.id} className="mt-4 break-inside-avoid" data-care-week={t.name}>
+                    <h3 className="font-medium">{t.name}</h3>
+                    <div className="mt-2 overflow-x-auto">
+                      <table className="w-full min-w-[40rem] table-fixed border-collapse text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-rule text-ink-soft">
+                            <th className="w-28 py-1.5 pr-3 font-medium">Lesuur</th>
+                            {school.grid.days.map((d) => (
+                              <th key={d} className="py-1.5 pr-3 font-medium">
+                                {d}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {school.grid.periods.map((time, period) => (
+                            <tr key={period} className="border-b border-rule">
+                              <th scope="row" className="py-1.5 pr-3 font-medium">
+                                {ordinal(String(period + 1))} <span className="font-normal text-ink-soft">({time})</span>
+                              </th>
+                              {school.grid.days.map((d, day) => {
+                                const here = careOf(plan, t.id).filter(({ slot }) => slot.day === day && slot.period === period);
+                                return (
+                                  <td key={d} className="py-1.5 pr-3">
+                                    {here.map(({ item }) => `${item.label} (${className(item.classId)})`).join(", ")}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+                <p className="mt-6 hidden text-xs print:block">
+                  {school.name}, begeleiding volgens het rooster &ldquo;{published.name}&rdquo;.
+                </p>
+              </section>
+            )}
+
+            {!canEdit && plan.items.length === 0 && <p className="mt-6 rounded-xl bg-paper p-6">Er is nog geen begeleiding gepland.</p>}
+          </>
+        )
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
+        {canEdit && published && (
+          <button type="button" onClick={save} disabled={pending || !dirty} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+            {pending ? "Bezig met bewaren…" : "Begeleiding bewaren"}
+          </button>
+        )}
+        {seesAll && plan.slots.length > 0 && published && (
+          <button type="button" onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+            Afdrukken
+          </button>
+        )}
+        {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}
+      </div>
+      {message && (
+        <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm print:hidden ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ItemRow(props: {
+  item: CareItem;
+  plan: CarePlan;
+  school: SchoolData;
+  placements: Placement[];
+  canEdit: boolean;
+  staffName: (id: string) => string;
+  className: (id: string) => string;
+  slotName: (s: { day: number; period: number }) => string;
+  bad: Map<CareSlot, string>;
+  short: number;
+  onChange: (patch: Partial<CareItem>) => void;
+  onRemove: () => void;
+  onRemoveSlot: (slot: CareSlot) => void;
+  onAddSlot: (value: string) => void;
+}) {
+  const { item, plan, school, canEdit } = props;
+  const slots = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
+  const subjects = subjectsOfClass(school, item.classId);
+  const options = canEdit && slots.length < item.sessions ? careOptions(school, props.placements, plan, item.id) : [];
+  const missed = (s: CareSlot) => {
+    const ids = new Set(props.placements.filter((p) => p.day === s.day && p.period === s.period).map((p) => p.lesson_id));
+    return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.includes(item.classId)).map((l) => l.subject))].join(", ");
+  };
+  const toggleAvoid = (subject: string) =>
+    props.onChange({ avoid: item.avoid.includes(subject) ? item.avoid.filter((s) => s !== subject) : [...item.avoid, subject] });
+
+  return (
+    <li className="flex flex-col gap-3 py-4" data-care-item={item.label}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="font-medium">
+          {item.label} <span className="font-normal text-ink-soft">uit {props.className(item.classId)}, bij {props.staffName(item.staffId)}</span>
+        </p>
+        {canEdit ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="number"
+              min={1}
+              max={MAX_SESSIONS}
+              value={item.sessions}
+              aria-label={`Keer per week voor ${item.label}`}
+              onChange={(e) => props.onChange({ sessions: Math.max(1, Math.min(MAX_SESSIONS, Number(e.target.value) || 1)) })}
+              className={`${field} w-16`}
+            />
+            keer per week
+          </label>
+        ) : (
+          <span className="text-sm">{item.sessions} keer per week</span>
+        )}
+        {props.short > 0 && (
+          <span className="rounded-md bg-warn-bg px-2 py-0.5 text-sm" data-care-short={props.short}>
+            {props.short === 1 ? "nog 1 uur te plannen" : `nog ${props.short} uren te plannen`}
+          </span>
+        )}
+        {canEdit && (
+          <button type="button" onClick={props.onRemove} className="ml-auto text-sm font-medium underline underline-offset-2" aria-label={`Begeleiding van ${item.label} weghalen`}>
+            Weghalen
+          </button>
+        )}
+      </div>
+
+      {subjects.length > 0 && (canEdit || item.avoid.length > 0) && (
+        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <legend className="sr-only">Vakken die {item.label} niet mag missen</legend>
+          <span className="text-ink-soft">Niet tijdens:</span>
+          {canEdit
+            ? subjects.map((s) => (
+                <label key={s} className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={item.avoid.includes(s)} onChange={() => toggleAvoid(s)} className="size-4 accent-ink" aria-label={`${item.label} mist geen ${s}`} />
+                  {s}
+                </label>
+              ))
+            : item.avoid.join(", ")}
+        </fieldset>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {slots.map((s) => {
+          const why = props.bad.get(s);
+          return (
+            <span
+              key={`${s.day}-${s.period}`}
+              className={`flex items-center gap-2 rounded-md px-2.5 py-1 ${why ? "bg-alarm-bg text-alarm" : "bg-mist"}`}
+              data-care-slot={`${s.day}-${s.period}`}
+              title={why}
+            >
+              {props.slotName(s)}
+              {!why && missed(s) && <span className="text-ink-soft">(mist {missed(s)})</span>}
+              {why && <span>: {why}</span>}
+              {canEdit && (
+                <button type="button" onClick={() => props.onRemoveSlot(s)} aria-label={`Uur weghalen: ${props.slotName(s)} voor ${item.label}`} className="font-semibold">
+                  ×
+                </button>
+              )}
+            </span>
+          );
+        })}
+        {canEdit && slots.length < item.sessions && (
+          <select value="" onChange={(e) => props.onAddSlot(e.target.value)} aria-label={`Uur toevoegen voor ${item.label}`} className={field} disabled={options.length === 0}>
+            <option value="">{options.length === 0 ? "Geen uur meer mogelijk" : "Uur toevoegen…"}</option>
+            {options.map((o) => (
+              <option key={`${o.day}-${o.period}`} value={`${o.day}-${o.period}`}>
+                {props.slotName(o)}, mist {o.subjects.join(", ")}
+                {o.reasons.length > 0 ? ` (${o.reasons.join(", ")})` : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    </li>
+  );
+}

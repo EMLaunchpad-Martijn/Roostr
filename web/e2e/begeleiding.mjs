@@ -1,0 +1,115 @@
+// End-to-end controle van begeleiding van leerlingen: begeleidingen toevoegen, een vak dat de leerling
+// niet mag missen, alles inplannen, bewaren, en de begeleider ziet alleen de eigen leerlingen.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/begeleiding.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const owner = { name: "Ria Roostermaker", email: `ria-bg-${stamp}@example.com`, password: "geheim-wachtwoord-1" };
+const katrien = { name: "Katrien Peeters", email: `katrien-bg-${stamp}@example.com`, password: "geheim-wachtwoord-2" };
+
+const browser = await chromium.launch();
+const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+
+async function signUp(person, next = "/scholen") {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  await page.goto(`${base}/login?mode=registreren&next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Naam").fill(person.name);
+  await page.getByLabel("E-mailadres").fill(person.email);
+  await page.getByLabel("Wachtwoord").fill(person.password);
+  await page.getByRole("button", { name: "Account maken" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  return page;
+}
+
+// 1. Een school met de demogegevens en een gepubliceerd rooster.
+const ria = await signUp(owner);
+await ria.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
+await ria.getByRole("button", { name: "School aanmaken" }).click();
+await ria.waitForURL(/\/scholen\/[^/]+$/);
+const schoolUrl = ria.url();
+await ria.getByRole("button", { name: "Rooster maken" }).click();
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByRole("button", { name: "Bewaren" }).click();
+await ria.getByRole("button", { name: "Publiceren" }).click();
+await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
+
+// 2. Twee begeleidingen voor J.D. uit 1A (bij Mevr. Peeters, niet tijdens Wiskunde) en één voor K.L.
+await ria.getByRole("link", { name: "Begeleiding" }).click();
+await ria.waitForURL(/\/begeleiding$/);
+await ria.getByRole("heading", { name: "Begeleiding van leerlingen" }).waitFor();
+const add = async (label, klas, staff, times) => {
+  await ria.getByLabel("Leerling (initialen of code)").fill(label);
+  await ria.getByLabel("Klas", { exact: true }).selectOption({ label: klas });
+  await ria.getByLabel("Begeleider", { exact: true }).selectOption({ label: staff });
+  await ria.getByLabel("Keer per week", { exact: true }).fill(String(times));
+  await ria.getByRole("button", { name: "Toevoegen" }).click();
+  await ria.locator(`[data-care-item="${label}"]`).waitFor();
+};
+await add("J.D.", "1A", "Mevr. Peeters", 2);
+await add("K.L.", "1A", "Dhr. Janssens", 1);
+await ria.locator('[data-care-open="3"]').getByText("Nog 3 uren te plannen.").waitFor();
+const jd = ria.locator('[data-care-item="J.D."]');
+await jd.getByLabel("J.D. mist geen Wiskunde").check();
+
+// 3. Alles inplannen: elk uur staat, J.D. mist geen Wiskunde en heeft nooit twee keer op een dag begeleiding.
+await ria.getByRole("button", { name: "Plan alles in" }).click();
+await ria.locator('[data-care-open="0"]').getByText("Alles is ingepland.").waitFor();
+const jdSlots = await jd.locator("[data-care-slot]").allInnerTexts();
+assert.equal(jdSlots.length, 2);
+assert.ok(jdSlots.every((t) => !/Wiskunde/.test(t)), jdSlots.join(" | "));
+assert.ok(jdSlots.every((t) => /\(mist .+\)/.test(t)), "bij elk uur staat welke les de leerling mist");
+const days = await jd.locator("[data-care-slot]").evaluateAll((els) => els.map((e) => e.getAttribute("data-care-slot").split("-")[0]));
+assert.equal(new Set(days).size, 2, "op twee verschillende dagen");
+assert.equal(await ria.locator('[data-care] [title]').evaluateAll((els) => els.filter((e) => e.getAttribute("title")).length), 0, "geen uur dat niet kan");
+// Een uur met de hand weghalen en opnieuw kiezen uit de keuzelijst.
+await jd.getByRole("button", { name: /^Uur weghalen: / }).first().click();
+const choose = jd.getByLabel("Uur toevoegen voor J.D.");
+const options = await choose.locator("option").allInnerTexts();
+assert.ok(options.length > 2 && options.slice(1).every((o) => /, mist /.test(o) && !/mist Wiskunde/.test(o)), options.join(" | "));
+await choose.selectOption({ index: 1 });
+await ria.locator('[data-care-open="0"]').waitFor();
+await ria.locator('[data-care-week="Mevr. Peeters"]').getByText("J.D. (1A)").first().waitFor();
+await shot(ria, "begeleiding-1-ingepland");
+await ria.getByRole("button", { name: "Begeleiding bewaren" }).click();
+await ria.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
+await ria.reload();
+await ria.locator('[data-care-open="0"]').waitFor();
+assert.equal(await ria.locator("[data-care-slot]").count(), 3);
+assert.ok(await ria.locator('[data-care-item="J.D."]').getByLabel("J.D. mist geen Wiskunde").isChecked());
+
+// Afdrukken: alleen het weekoverzicht.
+await ria.emulateMedia({ media: "print" });
+assert.equal(await ria.getByRole("button", { name: "Plan alles in" }).isVisible(), false);
+assert.ok(await ria.locator('[data-care-week="Dhr. Janssens"]').isVisible());
+await shot(ria, "begeleiding-2-afdruk");
+await ria.emulateMedia({ media: "screen" });
+
+// 4. Katrien (Mevr. Peeters) ziet haar eigen begeleidingen, niet die van een collega, en wijzigt niets.
+await ria.goto(`${schoolUrl}/team`);
+await ria.getByLabel("E-mailadres").fill(katrien.email);
+await ria.getByRole("button", { name: "Uitnodiging maken" }).click();
+const invite = await ria.locator("li, tr", { hasText: katrien.email }).last().locator("code").innerText();
+const kp = await signUp(katrien, new URL(invite).pathname);
+await kp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await kp.waitForURL(/\/scholen\/[^/]+$/);
+await kp.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
+await kp.getByRole("link", { name: "Mijn begeleidingen (2)" }).click();
+await kp.waitForURL(/\/begeleiding$/);
+const mine = kp.locator('[data-my-care="2"]');
+await mine.getByRole("heading", { name: "Jouw begeleidingen" }).waitFor();
+assert.equal(await mine.getByText(/J\.D\. uit 1A/).count(), 2);
+assert.equal(await kp.getByText("K.L.").count(), 0, "een leerling van een collega blijft verborgen");
+assert.equal(await kp.getByRole("button", { name: "Plan alles in" }).count(), 0);
+assert.equal(await kp.getByLabel("Leerling (initialen of code)").count(), 0);
+await shot(kp, "begeleiding-3-begeleider");
+
+await browser.close();
+console.log(`Begeleiding: 3 uren ingepland; J.D. op ${jdSlots.length} dagen zonder Wiskunde; Mevr. Peeters ziet alleen haar eigen leerling.`);

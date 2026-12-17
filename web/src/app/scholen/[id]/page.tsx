@@ -11,8 +11,10 @@ import { can } from "@/lib/permissions";
 import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { careOf, pruneCarePlan } from "@/lib/care";
 import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
+import { getCarePlan } from "@/lib/server/care";
 import { upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
@@ -64,6 +66,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
   const mySubstitutions =
     myTeacherId && published ? (await upcomingFor(id, stored.data, published.placements, myTeacherId, dayOf(new Date()), dutyPlan)).length : 0;
   const myDuties = myTeacherId && dutyPlan ? dutiesOf(dutyPlan, myTeacherId).length : 0;
+  const myCare = myTeacherId ? careOf(pruneCarePlan(stored.data, await getCarePlan(id)), myTeacherId).length : 0;
 
   return (
     <Workspace
@@ -77,6 +80,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         myTeacherId,
         mySubstitutions,
         myDuties,
+        myCare,
         myRequest: myRequest && {
           status: myRequest.status,
           createdAt: myRequest.createdAt.toISOString(),

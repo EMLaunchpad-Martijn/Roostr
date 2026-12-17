@@ -49,11 +49,16 @@ export default function PrivacyPage() {
               afwezige leerkrachten per dag, met een korte opmerking als de school die invult, en wie hun lessen
               overneemt. Een reden zoals een ziekte hoort daar niet in, en Roostr vraagt er ook niet naar;
             </li>
+            <li>
+              begeleiding van leerlingen (zoals kine of logopedie): welke begeleider een leerling uit welke klas op welk
+              uur ziet, en welke vakken de leerling niet mag missen. De leerling staat daar alleen met initialen of een
+              code. Een naam of een diagnose hoort daar niet in;
+            </li>
             <li>opmerkingen bij een rooster, en uitnodigingen met het e-mailadres en de rol van de collega.</li>
           </ul>
           <p>
             Roostr werkt met klassen en hun aantal leerlingen. Namen of andere gegevens van leerlingen vraagt Roostr
-            niet en heeft het niet nodig.
+            niet en heeft het niet nodig; bij begeleiding volstaan initialen of een code.
           </p>
           <p>
             In je browser staat een cookie om aangemeld te blijven. Daarnaast onthoudt je browser of je de gids
@@ -64,7 +69,9 @@ export default function PrivacyPage() {
         <Part title="Wie het ziet">
           <p>
             De gegevens van een school zijn alleen zichtbaar voor wie door die school is uitgenodigd. Elk lid kan de
-            gegevens van de school lezen. Wat iemand kan wijzigen, hangt af van de rol:
+            gegevens van de school lezen, behalve de begeleiding van leerlingen: die zien alleen de beheerder, de
+            roostermaker, de directie en de begeleider zelf (alleen de eigen leerlingen). Wat iemand kan wijzigen,
+            hangt af van de rol:
           </p>
           <ul className={list}>
             <li>een beheerder en een roostermaker bewerken de gegevens en maken roosters;</li>

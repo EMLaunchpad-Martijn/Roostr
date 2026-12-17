@@ -64,6 +64,13 @@ pull request.
    mensen en op welke pauzes. Roostr verdeelt de toezichten eerlijk naar de lesuren in het gepubliceerde rooster,
    liefst aan wie vlak voor of na de pauze lesgeeft en nooit twee keer op dezelfde pauze. Afdrukbaar; een
    leerkracht ziet "Mijn toezichten"; bij een afwezigheid staan de toezichten mee bij de vervangingen.
+11. **Begeleiding van leerlingen (klaar, na de MVP).** Een therapeut of begeleider haalt een leerling een lesuur uit
+   de klas (kine, logopedie, extra zorg). De school geeft per leerling (alleen initialen of een code) de klas, de
+   begeleider, hoe vaak per week en welke vakken de leerling niet mag missen. Roostr plant de uren in het
+   gepubliceerde rooster: de begeleider is vrij, de klas heeft les, nooit twee begeleidingen tegelijk voor dezelfde
+   leerling, liefst op verschillende dagen en niet telkens tijdens hetzelfde vak. Een weekoverzicht per begeleider
+   om af te drukken; een begeleider ziet alleen de eigen leerlingen. Nog niet: begeleiding die wegvalt bij een
+   afwezigheid of uitstap, en groepjes van meerdere leerlingen tegelijk.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

@@ -74,6 +74,8 @@ export type SavedContext = {
   mySubstitutions?: number;
   // Hoeveel toezichten deze leerkracht per week heeft.
   myDuties?: number;
+  // Hoeveel uren begeleiding van leerlingen deze leerkracht per week heeft (kine, logo, zorg).
+  myCare?: number;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
   wishRequests: OpenWishRequest[];
   // De periode waarin leerkrachten wensen kunnen doorgeven (null: altijd), en de dag van vandaag op school.
@@ -1060,6 +1062,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                     data-my-duties={saved.myDuties ?? 0}
                   >
                     {saved.myDuties ? `Mijn toezichten (${saved.myDuties})` : "Mijn toezichten"}
+                  </Link>
+                )}
+                {saved && !!saved.myCare && (
+                  <Link
+                    href={`/scholen/${saved.organizationId}/begeleiding`}
+                    className="rounded-md px-3 py-1.5 text-sm font-medium underline decoration-rule underline-offset-4 hover:bg-paper"
+                    data-my-care={saved.myCare}
+                  >
+                    Mijn begeleidingen ({saved.myCare})
                   </Link>
                 )}
               </div>

@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { careIssues, careOf, careOptions, cleanCarePlan, onlyStaff, planCare, pruneCarePlan, subjectsOfClass, type CarePlan } from "./care";
+import type { SchoolData } from "./school-schema";
+import type { Lesson, Placement } from "./types";
+
+const lesson = (id: string, subject: string, teacher_ids: string[], class_ids: string[]): Lesson => ({ id, subject, teacher_ids, class_ids, hours: 1, room_type: "klas" });
+
+// Twee dagen, drie lesuren. 1A: ma Wiskunde-PAV-Praktijk, di Wiskunde-PAV-(geen les).
+function school(): SchoolData {
+  return {
+    grid: { days: ["ma", "di"], periods: ["1", "2", "3"], closed: [], lunch_after: 1, holidays: [] },
+    teachers: [
+      { id: "an", name: "An", unavailable: [], wishes: [] },
+      { id: "kine", name: "Kim", unavailable: [], wishes: [], role: "therapeut" },
+      { id: "logo", name: "Lien", unavailable: [{ day: 1, period: 0 }], wishes: [], role: "therapeut" },
+    ],
+    classes: [{ id: "1a", name: "1A", size: 8, unavailable: [] }],
+    rooms: [{ id: "r", name: "A1", type: "klas", capacity: 10 }],
+    lessons: [lesson("wisk", "Wiskunde", ["an"], ["1a"]), lesson("pav", "PAV", ["an"], ["1a"]), lesson("prak", "Praktijk", ["kine"], ["1a"])],
+  } as SchoolData;
+}
+const placements: Placement[] = [
+  { lesson_id: "wisk", day: 0, period: 0, room_id: "r" },
+  { lesson_id: "pav", day: 0, period: 1, room_id: "r" },
+  { lesson_id: "prak", day: 0, period: 2, room_id: "r" },
+  { lesson_id: "wisk", day: 1, period: 0, room_id: "r" },
+  { lesson_id: "pav", day: 1, period: 1, room_id: "r" },
+];
+const item = (id: string, staffId: string, extra: Partial<CarePlan["items"][number]> = {}) => ({ id, staffId, label: "J.D.", classId: "1a", sessions: 1, avoid: [], ...extra });
+
+test("uren voor begeleiding: de klas heeft les, de begeleider is vrij, geen vak dat de leerling niet mag missen", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("k", "kine", { avoid: ["wiskunde"] })], slots: [] };
+  const options = careOptions(data, placements, plan, "k");
+  // Wiskunde mag niet, Praktijk geeft Kim zelf, dinsdag 3de lesuur heeft 1A geen les.
+  assert.deepEqual(options.map((o) => `${o.day}-${o.period}`).sort(), ["0-1", "1-1"]);
+  assert.deepEqual(options.find((o) => o.day === 0)?.subjects, ["PAV"]);
+  assert.ok(options[0].day === 0, "maandag is Kim toch op school");
+  assert.ok(options[0].reasons.includes("begeleider is die dag op school"));
+});
+
+test("inplannen: verspreid over de dagen, nooit twee begeleiders tegelijk voor dezelfde leerling", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("k", "kine", { sessions: 2 }), item("l", "logo", { sessions: 2 })], slots: [] };
+  const next = planCare(data, placements, plan);
+  const { slots, short } = careIssues(data, placements, next);
+  assert.equal(slots.size, 0);
+  const kim = next.slots.filter((s) => s.itemId === "k");
+  const lien = next.slots.filter((s) => s.itemId === "l");
+  assert.equal(new Set(kim.map((s) => s.day)).size, kim.length, "Kim niet twee keer op dezelfde dag");
+  for (const a of kim) assert.ok(!lien.some((b) => b.day === a.day && b.period === a.period), "J.D. kan niet op twee plaatsen zijn");
+  assert.ok(!lien.some((s) => s.day === 1 && s.period === 0), "Lien is dinsdag het 1ste lesuur niet beschikbaar");
+  // 1A heeft vier lesuren zonder Kim; samen vragen ze er vier, dus alles past of er blijft iets open.
+  assert.equal(kim.length + lien.length + [...short.values()].reduce((a, b) => a + b, 0), 4);
+});
+
+test("een uur dat niet meer kan (rooster gewijzigd) wordt gemeld en valt weg bij opnieuw inplannen", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("k", "kine")], slots: [{ itemId: "k", day: 0, period: 2 }] };
+  const { slots, short } = careIssues(data, placements, plan);
+  assert.equal([...slots.values()][0], "Kim geeft dan zelf les.");
+  assert.equal(short.get("k"), 1);
+  const next = planCare(data, placements, plan);
+  assert.equal(next.slots.length, 1);
+  assert.notDeepEqual(next.slots[0], { itemId: "k", day: 0, period: 2 });
+  // Minder uren per week: het teveel valt weg.
+  const fewer = planCare(data, placements, { items: [item("k", "kine", { sessions: 1 })], slots: [{ itemId: "k", day: 0, period: 1 }, { itemId: "k", day: 1, period: 1 }] });
+  assert.deepEqual(fewer.slots, [{ itemId: "k", day: 0, period: 1 }]);
+});
+
+test("wat de browser stuurt, wat een begeleider ziet en wat overblijft na verwijderen", () => {
+  const data = school();
+  const ok = cleanCarePlan(data, { items: [item("k", "kine", { avoid: [" PAV ", "PAV", 3] as unknown as string[] })], slots: [{ itemId: "k", day: 0, period: 1 }, { itemId: "k", day: 9, period: 0 }, { itemId: "x", day: 0, period: 0 }] });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.value.items[0].avoid, ["PAV"]);
+  assert.deepEqual(ok.value.slots, [{ itemId: "k", day: 0, period: 1 }]);
+  assert.equal(cleanCarePlan(data, { items: [item("k", "kine", { label: "Een veel te lange volledige naam" })] }).ok, false);
+  assert.equal(cleanCarePlan(data, { items: [item("k", "niemand")] }).ok, false);
+  assert.equal(cleanCarePlan(data, { items: [item("k", "kine", { sessions: 0 })] }).ok, false);
+  const plan = ok.value;
+  assert.equal(careOf(plan, "kine").length, 1);
+  assert.deepEqual(onlyStaff(plan, "logo"), { items: [], slots: [] });
+  assert.deepEqual(onlyStaff(plan, null), { items: [], slots: [] });
+  assert.deepEqual(pruneCarePlan({ ...data, teachers: data.teachers.filter((t) => t.id !== "kine") }, plan), { items: [], slots: [] });
+  assert.deepEqual(subjectsOfClass(data, "1a"), ["PAV", "Praktijk", "Wiskunde"]);
+});

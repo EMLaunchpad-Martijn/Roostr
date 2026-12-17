@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
+import type { CareItem, CareSlot } from "@/lib/care";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
 import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
@@ -163,6 +164,17 @@ export const dutyPlan = pgTable("duty_plan", {
     .references(() => organization.id, { onDelete: "cascade" }),
   posts: jsonb("posts").$type<DutyPost[]>().notNull().default([]),
   assignments: jsonb("assignments").$type<DutyAssignment[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+// Begeleiding van leerlingen (kine, logo, zorg): één rij per school. Leerlingen alleen met initialen of een code.
+export const carePlan = pgTable("care_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  items: jsonb("items").$type<CareItem[]>().notNull().default([]),
+  slots: jsonb("slots").$type<CareSlot[]>().notNull().default([]),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });
