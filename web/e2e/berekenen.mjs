@@ -110,6 +110,41 @@ await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
 await page.getByText("Niet in eigen lokaal").first().waitFor();
 await shot("5-kwaliteit");
 
+// Is de rekentijd op zonder rooster, dan kan je met één klik grondiger opnieuw rekenen.
+// De rekendienst wordt hier nagebootst: zo'n school laat zich niet betrouwbaar namaken.
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByLabel("Rekentijd").selectOption("snel");
+const asked = [];
+await page.route("**/api/solve/jobs", async (route) => {
+  const body = route.request().postDataJSON();
+  asked.push(body.problem.time_limit_s);
+  await route.fulfill({
+    json: {
+      id: "nagebootst",
+      state: "klaar",
+      elapsed_s: body.problem.time_limit_s,
+      time_limit_s: body.problem.time_limit_s,
+      best_penalty: null,
+      solutions: 0,
+      solution: {
+        status: "geen_oplossing_gevonden",
+        placements: [],
+        score: null,
+        issues: [{ code: "tijd_op", message: `Binnen ${body.problem.time_limit_s} seconden is geen rooster gevonden. Probeer een langere rekentijd.` }],
+        wall_time_s: body.problem.time_limit_s,
+      },
+    },
+  });
+});
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await page.getByText("Geen rooster gevonden binnen de tijd").waitFor();
+await page.getByRole("button", { name: "Opnieuw, grondig (tot 2 minuten)" }).click();
+await page.getByRole("button", { name: "Opnieuw, zeer grondig (tot 5 minuten)" }).waitFor();
+assert.deepEqual(asked, [20, 120]);
+assert.match(await page.getByLabel("Rekentijd").inputValue(), /grondig/);
+await shot("6-opnieuw-grondiger");
+await page.unroute("**/api/solve/jobs");
+
 // Een berekening hoort bij één school: een verzonnen of vreemd nummer werkt niet.
 const api = (path, init) =>
   page.evaluate(

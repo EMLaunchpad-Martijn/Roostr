@@ -232,7 +232,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     return busiestWeekHours(lessons, view === "klas");
   };
 
-  const problem = (): Problem => ({
+  const problem = (how: Thoroughness = depth): Problem => ({
     grid: school.grid,
     teachers: school.teachers,
     classes: school.classes,
@@ -241,8 +241,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     weights: school.weights ?? undefined,
     pins: [...pins.values()],
     previous: keepStable && placements ? placements : undefined,
-    time_limit_s: saved ? thoroughness[depth].seconds : 20,
+    time_limit_s: saved ? thoroughness[how].seconds : 20,
   });
+  // Een stap grondiger, voor als de rekentijd op was zonder rooster.
+  const longer: Thoroughness | null = depth === "snel" ? "grondig" : depth === "grondig" ? "maximaal" : null;
 
   // De gegevens laten controleren (snel, zonder te puzzelen): bij het openen en na elke keer bewaren.
   useEffect(() => {
@@ -350,14 +352,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setTab("rooster");
   }
 
-  async function generate() {
+  async function generate(how: Thoroughness = depth) {
+    if (how !== depth) setDepth(how);
     setBusy(true);
     setError(null);
     setElapsed(0);
     setProgress(null);
     setStopping(false);
     const started = Date.now();
-    const request = problem();
+    const request = problem(how);
     timer.current = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
     try {
       const result = await solveNow(request);
@@ -870,7 +873,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             )}
             <button
               type="button"
-              onClick={generate}
+              onClick={() => void generate()}
               disabled={busy}
               className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-ink-deep disabled:cursor-wait disabled:opacity-80"
             >
@@ -1314,6 +1317,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 onClearPins={() => setPins(new Map())}
                 hasPlacements={placements !== null}
                 school={school}
+                retryLonger={
+                  saved && longer && !busy
+                    ? { label: `Opnieuw, ${thoroughness[longer].label.toLowerCase()} (${thoroughness[longer].hint})`, run: () => void generate(longer) }
+                    : undefined
+                }
                 onShowRule={
                   canEdit
                     ? (target, rule) => {

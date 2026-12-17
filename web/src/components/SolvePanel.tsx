@@ -7,6 +7,8 @@ import type { Issue, RuleCheck, School, Score, Slot, Solution } from "@/lib/type
 
 type Props = {
   solution: Solution | null;
+  // Was de rekentijd op zonder rooster: een knop om grondiger opnieuw te rekenen.
+  retryLonger?: { label: string; run: () => void };
   // De score van wat nu getoond wordt (ook een geopende, bewaarde versie).
   score: Score | null;
   // Harde regels die dit rooster overtreedt, bv. nadat de gegevens veranderd zijn.
@@ -69,6 +71,16 @@ export function SolvePanel(props: Props) {
             </dl>
           )}
           {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} clash={props} />}
+          {solution?.status === "geen_oplossing_gevonden" && props.retryLonger && (
+            <button
+              type="button"
+              onClick={props.retryLonger.run}
+              className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper hover:bg-ink-deep"
+              data-retry-longer
+            >
+              {props.retryLonger.label}
+            </button>
+          )}
           {score && (
             <button type="button" onClick={onShowQuality} className="mt-4 text-sm font-medium underline underline-offset-2">
               Bekijk per leerkracht en klas
