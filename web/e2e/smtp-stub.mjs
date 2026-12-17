@@ -30,7 +30,8 @@ export async function startSmtpStub(port = 2525) {
           const raw = buffer.slice(0, end).replace(/\r\n\.\./g, "\r\n.");
           buffer = buffer.slice(end + 5);
           inData = false;
-          const subject = /^Subject: (.*)$/im.exec(raw)?.[1] ?? "";
+          // Een lang onderwerp loopt door op de volgende regel, die dan met een spatie begint.
+          const subject = (/^Subject: (.*(?:\r\n[ \t].*)*)$/im.exec(raw)?.[1] ?? "").replace(/\r\n(?=[ \t])/g, "");
           const mail = { to, subject, raw, text: decodeQuotedPrintable(raw) };
           mails.push(mail);
           for (const w of [...waiters]) w(mail);

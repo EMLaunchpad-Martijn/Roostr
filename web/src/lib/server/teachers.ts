@@ -48,3 +48,20 @@ export async function latestWishRequest(organizationId: string, teacherId: strin
     .limit(1);
   return rows[0] ?? null;
 }
+
+/** De leerkrachten met een gekoppeld account, met wie dat account is. */
+export async function listLinkedTeachers(organizationId: string) {
+  return db
+    .select({ userId: teacherLink.userId, teacherId: teacherLink.teacherId, userName: user.name, email: user.email })
+    .from(teacherLink)
+    .innerJoin(user, eq(user.id, teacherLink.userId))
+    .where(eq(teacherLink.organizationId, organizationId));
+}
+
+/** Wanneer elke leerkracht iets doorgaf, om te tellen wie in de periode al klaar is. */
+export async function listWishRequestDates(organizationId: string) {
+  return db
+    .select({ teacherId: wishRequest.teacherId, createdAt: wishRequest.createdAt })
+    .from(wishRequest)
+    .where(eq(wishRequest.organizationId, organizationId));
+}

@@ -38,9 +38,10 @@ pull request.
    instelt), en vakanties en vrije dagen per school (de Vlaamse schoolvakanties in één klik, eigen vrije dagen
    erbij) die de agenda overslaat. Een opmerking kan ook bij één les staan: de directie klikt de les aan, de les
    krijgt een teken in het rooster en de roostermaker klikt vanuit de opmerking door naar die les.
-8. **Leerkrachten betrekken (deels klaar).** Klaar: een leerkracht met een account ziet "Mijn rooster" en geeft
-   zelf wensen door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een
-   mail als het rooster gepubliceerd is. Nog te doen: een vaste periode waarin wensen ingediend kunnen worden.
+8. **Leerkrachten betrekken (klaar).** Een leerkracht met een account ziet "Mijn rooster" en geeft zelf wensen
+   door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een mail als het
+   rooster gepubliceerd is. De roostermaker kiest een vaste periode waarin wensen doorgegeven kunnen worden, ziet
+   wie al iets doorgaf en stuurt een oproep of herinnering per mail.
 
 Bewust niet in de MVP: real-time samen bewerken, vervangingen, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

@@ -102,11 +102,38 @@ await page.reload();
 const linkSelect = page.getByLabel(`Leerkracht in het rooster voor ${tom.name}`);
 await linkSelect.selectOption({ label: "Dhr. Janssens" });
 await linkSelect.and(page.locator(":not([disabled])")).waitFor();
+
+// Ria kiest een periode om wensen door te geven en verwittigt de leerkrachten: Tom krijgt een mail,
+// en omdat hij nog niets doorgaf daarna ook een herinnering.
+const dayFromNow = (days) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+const setting = page.locator("[data-wish-period-setting]");
+await page.getByLabel("Eerste dag").fill(dayFromNow(-1));
+await page.getByLabel("Laatste dag").fill(dayFromNow(3));
+await setting.getByLabel("Verwittig de leerkrachten met een account per e-mail").check();
+await page.getByRole("button", { name: "Periode bewaren" }).click();
+await setting.getByRole("status").getByText("De periode is bewaard. 1 leerkracht krijgt een mail.").waitFor();
+const call = await mailbox.waitFor(tom.email);
+assert.equal(call.subject, "Geef je wensen door voor het rooster van Sint-Jozefscollege");
+assert.match(call.text, /Dag Tom Leerkracht,/);
+assert.match(call.text, /Je kan tot en met \S+ \d+ \S+( \d{4})? doorgeven wanneer je niet kan of liever geen les hebt/);
+assert.equal(mailbox.linkIn(call, `${base}/scholen/`), schoolUrl);
+await setting.getByRole("button", { name: "Herinnering sturen" }).click();
+await setting.getByRole("status").getByText("1 leerkracht krijgt een herinnering.").waitFor();
+const reminder = await mailbox.waitFor(tom.email);
+assert.equal(reminder.subject, "Herinnering: geef je wensen door voor het rooster van Sint-Jozefscollege");
+assert.match(reminder.text, /Je gaf nog geen wensen door/);
+await shot(page, "2a-wensperiode");
+
 await tp.reload();
-await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).first().click();
 await tp.getByRole("button", { name: "Donderdag, lesuur 8: vrij" }).click();
 await tp.getByRole("button", { name: "Doorgeven aan de roostermaker" }).click();
 await tp.getByRole("dialog").waitFor({ state: "detached" });
+// Wie al iets doorgaf, krijgt geen herinnering meer.
+await page.reload();
+await setting.locator('[data-wish-progress="1/1"]').waitFor();
+assert.equal(await setting.getByRole("button", { name: "Herinnering sturen" }).count(), 0);
 await page.goto(schoolUrl);
 await page.locator("[data-wish-requests]").getByRole("button", { name: "Bekijken" }).click();
 await page.getByRole("dialog").getByRole("button", { name: "Overnemen", exact: true }).click();

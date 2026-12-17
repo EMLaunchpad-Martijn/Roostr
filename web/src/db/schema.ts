@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
@@ -20,6 +20,9 @@ export const schoolData = pgTable("school_data", {
   version: integer("version").notNull().default(1),
   // Moet de directie een rooster goedkeuren voor het gepubliceerd kan worden?
   requireApproval: boolean("require_approval").notNull().default(false),
+  // De periode waarin leerkrachten zelf wensen kunnen doorgeven (eerste en laatste dag). Leeg: altijd.
+  wishFrom: date("wish_from", { mode: "string" }),
+  wishUntil: date("wish_until", { mode: "string" }),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

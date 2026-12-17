@@ -40,6 +40,10 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   rooster (bij dezelfde naam gebeurt dat vanzelf). Die leerkracht opent Roostr op "Mijn rooster", zet het in de
   eigen agenda en duidt in een weekraster aan wanneer hij of zij niet kan of liever geen les heeft. De roostermaker
   ziet wat er gevraagd is naast wat nu geldt, en neemt het over of niet. Er verandert niets zonder die beslissing.
+  Op de teampagina kiest de roostermaker een **periode om wensen door te geven** (eerste en laatste dag): daarbuiten
+  kan een leerkracht niets doorsturen, tijdens de periode krijgt wie nog niets doorgaf een oproep bovenaan, en de
+  roostermaker ziet wie al klaar is en wie nog niet. Met een mailserver gaat er op vraag een mail naar de
+  leerkrachten en een herinnering naar wie nog niets doorgaf. Zonder periode kan doorgeven altijd.
 
 - **Gegevens invoeren**: leerkrachten, klassen, lokalen en lesopdrachten bewerk je in tabellen. Je plakt ze uit
   Excel of kiest een Excel-bestand (.xlsx) of CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr",
@@ -129,8 +133,8 @@ Of alles samen met Docker: `docker compose up --build`.
 | Lint en build | `cd web && npm run lint && npm run build` |
 | Alle browsertests hieronder na elkaar | `cd web && npm run build && npm run e2e` (of enkele: `npm run e2e -- plannen excel`). Vraagt een database met migraties, de rekendienst en Playwright (`npm install --no-save playwright && npx playwright install chromium`). Het commando start zelf de webapp op poort 3000 en 3001 met de nagebootste Claude API en mailserver, en zet logboeken en screenshots in `web/e2e-resultaat` |
 | Accounts en rollen in de browser (3 gebruikers) | `cd web && node e2e/accounts.mjs` met webapp, rekendienst en database gestart; vraagt Playwright |
-| Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
-| E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
+| Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen, en de periode waarin dat kan (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
+| E-mail in de browser: adres bevestigen, uitnodiging per mail, oproep en herinnering voor wensen, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen (ook bij één les), afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
@@ -190,7 +194,9 @@ Daarna:
 - moet wie een account maakt eerst het e-mailadres bevestigen via een link in een mail;
 - krijgt een uitgenodigde collega de uitnodiging per mail (de link staat ook nog op de teampagina);
 - staat op de aanmeldpagina "Wachtwoord vergeten?"; een nieuw wachtwoord meldt alle andere toestellen af;
-- krijgt een leerkracht een mail als de roostermaker over de doorgegeven wensen beslist.
+- krijgt een leerkracht een mail als de roostermaker over de doorgegeven wensen beslist;
+- kan de roostermaker de leerkrachten verwittigen dat de periode om wensen door te geven loopt, en een
+  herinnering sturen naar wie nog niets doorgaf.
 
 Zonder `SMTP_HOST` verstuurt Roostr niets en werken accounts zonder bevestiging. Dat is handig om uit te proberen,
 maar niet geschikt voor een echte school: iedereen kan dan een account maken op andermans e-mailadres.

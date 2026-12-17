@@ -21,6 +21,7 @@ import { publishedMail, wishDecisionMail } from "@/lib/mail-templates";
 import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
+import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import type { Pin, Placement, Score } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -338,6 +339,10 @@ export async function submitWishes(organizationId: string, input: unknown): Prom
   if (!teacherId || !stored?.data.teachers.some((t) => t.id === teacherId)) {
     return { ok: false, error: "Je account is nog niet gekoppeld aan een leerkracht. Vraag het aan de roostermaker." };
   }
+  // Buiten de periode die de roostermaker koos, kan een leerkracht niets doorgeven.
+  const period = stored.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null;
+  const refusal = wishPeriodRefusal(period, dayOf(new Date()));
+  if (refusal) return { ok: false, error: refusal };
   const clean = cleanWishInput(stored.data.grid, input);
   if (!clean.ok) return { ok: false, error: clean.error };
 

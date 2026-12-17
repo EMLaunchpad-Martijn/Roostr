@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { availabilityOf, cycleAvailability, sameSlot } from "@/lib/school-edit";
 import { sameAvailability, summarizeAvailability } from "@/lib/wishes";
@@ -43,6 +44,9 @@ type MyProps = {
   grid: TimeGrid;
   teacher: Teacher;
   request: MyWishRequest | null;
+  // Wat de leerkracht leest over de periode om wensen door te geven, en of het nu niet kan.
+  period: string | null;
+  closed: boolean;
   busy: boolean;
   error: string | null;
   onSubmit: (value: Availability & { note: string }) => void;
@@ -50,7 +54,7 @@ type MyProps = {
 };
 
 /** Een leerkracht duidt zelf aan wanneer hij of zij niet kan of liever geen les heeft. */
-export function MyWishesDialog({ grid, teacher, request, busy, error, onSubmit, onClose }: MyProps) {
+export function MyWishesDialog({ grid, teacher, request, period, closed, busy, error, onSubmit, onClose }: MyProps) {
   // Verder werken op wat nog wacht; anders vertrekken van wat nu in het rooster geldt.
   const start: Availability = request?.status === "nieuw" ? request : teacher;
   const [value, setValue] = useState<Availability>({ unavailable: start.unavailable, wishes: start.wishes });
@@ -63,10 +67,19 @@ export function MyWishesDialog({ grid, teacher, request, busy, error, onSubmit, 
         <h3 id="mijn-wensen-title" className="text-xl font-semibold">
           Mijn wensen doorgeven
         </h3>
-        <p className="text-sm leading-relaxed text-ink-soft">
-          Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet. De roostermaker bekijkt wat je
-          doorgeeft en beslist of het in het rooster komt.
-        </p>
+        {closed ? (
+          <p className="text-sm leading-relaxed text-ink-soft">Hieronder zie je wat nu voor jou in de gegevens staat.</p>
+        ) : (
+          <p className="text-sm leading-relaxed text-ink-soft">
+            Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet. De roostermaker bekijkt wat
+            je doorgeeft en beslist of het in het rooster komt.
+          </p>
+        )}
+        {period && (
+          <p className={`rounded-lg px-4 py-2.5 text-sm ${closed ? "bg-mist" : "bg-marker/40"}`} data-wish-period={closed ? "dicht" : "open"}>
+            {period}
+          </p>
+        )}
         {request && (
           <p className="rounded-lg bg-mist px-4 py-2.5 text-sm" data-wish-status={request.status}>
             Je gaf op {day(request.createdAt)} wensen door. {statusText[request.status]}
@@ -76,24 +89,26 @@ export function MyWishesDialog({ grid, teacher, request, busy, error, onSubmit, 
           days={grid.days}
           periods={grid.periods}
           stateOf={stateIn(grid, value)}
-          locked={(slot) => grid.closed.some((s) => sameSlot(s, slot))}
+          locked={(slot) => closed || grid.closed.some((s) => sameSlot(s, slot))}
           onToggle={(slot) => {
             const next = cycleAvailability(value as Teacher, slot);
             setValue({ unavailable: next.unavailable, wishes: next.wishes });
           }}
         />
         <SlotLegend states={["vrij", "niet", "liever_niet", "gesloten"]} />
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Uitleg voor de roostermaker (mag leeg blijven)
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={500}
-            rows={2}
-            placeholder="Bijvoorbeeld: op vrijdag geef ik les in een andere school."
-            className="rounded-lg border border-rule px-3 py-2 font-normal outline-none focus:border-ink"
-          />
-        </label>
+        {!closed && (
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Uitleg voor de roostermaker (mag leeg blijven)
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={500}
+              rows={2}
+              placeholder="Bijvoorbeeld: op vrijdag geef ik les in een andere school."
+              className="rounded-lg border border-rule px-3 py-2 font-normal outline-none focus:border-ink"
+            />
+          </label>
+        )}
         {error && (
           <p role="alert" className="rounded-md bg-alarm-bg px-4 py-2 text-sm text-alarm">
             {error}
@@ -103,15 +118,17 @@ export function MyWishesDialog({ grid, teacher, request, busy, error, onSubmit, 
           <button type="button" onClick={onClose} className="px-3 py-2 text-sm font-medium underline underline-offset-2">
             Sluiten
           </button>
-          <button
-            type="button"
-            disabled={busy || unchanged}
-            title={unchanged ? "Je hebt nog niets veranderd." : undefined}
-            onClick={() => onSubmit({ ...value, note })}
-            className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60"
-          >
-            {busy ? "Bezig…" : "Doorgeven aan de roostermaker"}
-          </button>
+          {!closed && (
+            <button
+              type="button"
+              disabled={busy || unchanged}
+              title={unchanged ? "Je hebt nog niets veranderd." : undefined}
+              onClick={() => onSubmit({ ...value, note })}
+              className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60"
+            >
+              {busy ? "Bezig…" : "Doorgeven aan de roostermaker"}
+            </button>
+          )}
         </div>
       </div>
     </dialog>
@@ -122,6 +139,9 @@ type RequestsProps = {
   grid: TimeGrid;
   teachers: Teacher[];
   requests: OpenWishRequest[];
+  // De stand van de periode om wensen door te geven, en waar de roostermaker ze instelt.
+  period: string;
+  settingsHref: string;
   busy: boolean;
   error: string | null;
   // Staan er wijzigingen open die nog niet bewaard zijn? Dan eerst bewaren.
@@ -131,7 +151,7 @@ type RequestsProps = {
 };
 
 /** De roostermaker bekijkt wat leerkrachten doorgaven en neemt het over of niet. */
-export function WishRequestsDialog({ grid, teachers, requests, busy, error, dirty, onHandle, onClose }: RequestsProps) {
+export function WishRequestsDialog({ grid, teachers, requests, period, settingsHref, busy, error, dirty, onHandle, onClose }: RequestsProps) {
   return (
     <dialog open className={overlay} aria-labelledby="wensen-title">
       <div className="my-auto flex w-full max-w-2xl flex-col gap-5 rounded-xl bg-paper p-6 text-ink">
@@ -142,6 +162,12 @@ export function WishRequestsDialog({ grid, teachers, requests, busy, error, dirt
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
             Neem je wensen over, dan vervangen ze de beschikbaarheid van die leerkracht in de gegevens. Bereken daarna het
             rooster opnieuw.
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft" data-wish-period-planner>
+            {period}{" "}
+            <Link href={settingsHref} className="font-medium text-ink underline underline-offset-2">
+              Periode instellen
+            </Link>
           </p>
         </div>
         {dirty && (

@@ -37,6 +37,20 @@ test("de leerkracht hoort wat er met de wensen gebeurd is", () => {
   assert.match(no.text, /niet overgenomen/);
 });
 
+test("leerkrachten horen wanneer ze wensen kunnen doorgeven, en krijgen een herinnering", async () => {
+  const { wishPeriodMail } = await import("./mail-templates");
+  const base = { name: "Katrien", schoolName: "Sint-Jozef", period: { from: "2027-05-03", until: "2027-05-14" }, url: "https://x.example/scholen/1" };
+  const soon = wishPeriodMail({ ...base, today: "2027-04-28", reminder: false });
+  assert.equal(soon.subject, "Geef je wensen door voor het rooster van Sint-Jozef");
+  assert.match(soon.text, /Je kan van maandag 3 mei tot en met vrijdag 14 mei doorgeven wanneer je niet kan of liever geen les hebt/);
+  const open = wishPeriodMail({ ...base, today: "2027-05-04", reminder: false });
+  assert.match(open.text, /Je kan tot en met vrijdag 14 mei doorgeven/);
+  const reminder = wishPeriodMail({ ...base, today: "2027-05-12", reminder: true });
+  assert.equal(reminder.subject, "Herinnering: geef je wensen door voor het rooster van Sint-Jozef");
+  assert.match(reminder.text, /Je gaf nog geen wensen door voor het rooster van Sint-Jozef\. Dat kan nog tot en met vrijdag 14 mei\./);
+  assert.match(reminder.text, /Mijn wensen doorgeven: https:\/\/x\.example\/scholen\/1/);
+});
+
 test("mails rond goedkeuring en publiceren", async () => {
   const { approvalDecisionMail, approvalRequestMail, publishedMail } = await import("./mail-templates");
   const url = "https://roostr.example/scholen/abc";

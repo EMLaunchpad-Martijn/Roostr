@@ -8,10 +8,12 @@ import { auth } from "@/lib/auth";
 import { can, invitableRoles, isAdmin } from "@/lib/permissions";
 import { getSchoolData } from "@/lib/server/schools";
 import { mailEnabled } from "@/lib/server/mail";
-import { listTeacherLinks } from "@/lib/server/teachers";
+import { listTeacherLinks, listWishRequestDates } from "@/lib/server/teachers";
+import { dayOf, wishProgress } from "@/lib/wish-period";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { ApprovalSetting } from "./ApprovalSetting";
 import { TeamManager } from "./TeamManager";
+import { WishPeriodSetting } from "./WishPeriodSetting";
 
 export const metadata: Metadata = { title: "Team · Roostr" };
 
@@ -37,6 +39,16 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
   const stored = await getSchoolData(id);
   const teachers = (stored?.data.teachers ?? []).map((t) => ({ id: t.id, name: t.name }));
   const linkOf = new Map((await listTeacherLinks(id)).map((l) => [l.userId, l.teacherId]));
+  // Wie de gegevens bewerkt, kiest de periode voor wensen en ziet wie al iets doorgaf.
+  const canLink = can(membership.role, "gegevens", "bewerken");
+  const wishPeriod = stored?.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null;
+  const progress = canLink
+    ? wishProgress(
+        wishPeriod,
+        teachers.filter((t) => [...linkOf.values()].includes(t.id)).map((t) => ({ teacherId: t.id, name: t.name })),
+        await listWishRequestDates(id),
+      )
+    : null;
   const origin = process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
   return (
@@ -53,7 +65,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
           myMemberId={membership.memberId}
           invitableRoles={allowedRoles}
           isAdmin={isAdmin(membership.role)}
-          canLink={can(membership.role, "gegevens", "bewerken")}
+          canLink={canLink}
           teachers={teachers}
           mailEnabled={mailEnabled()}
           members={org.members.map((m) => {
@@ -71,6 +83,9 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             .filter((i) => i.status === "pending")
             .map((i) => ({ id: i.id, email: i.email, role: i.role ?? "leerkracht" }))}
         />
+        {progress && (
+          <WishPeriodSetting organizationId={id} period={wishPeriod} today={dayOf(new Date())} progress={progress} mailEnabled={mailEnabled()} />
+        )}
         {can(membership.role, "rooster", "berekenen") || can(membership.role, "rooster", "goedkeuren") ? (
           <ApprovalSetting
             organizationId={id}

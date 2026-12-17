@@ -12,6 +12,7 @@ import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests } from "@/lib/server/teachers";
+import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Rooster · Roostr" };
 
@@ -82,6 +83,8 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
           createdAt: r.createdAt.toISOString(),
           sentBy: r.sentBy,
         })),
+        wishPeriod: stored.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null,
+        today: dayOf(new Date()),
         canPublish,
         canApprove,
         requireApproval: stored.requireApproval,

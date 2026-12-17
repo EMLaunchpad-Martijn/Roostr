@@ -1,6 +1,8 @@
 // De e-mails die Roostr verstuurt: uitnodiging, e-mailadres bevestigen en nieuw wachtwoord.
 // Elke mail bestaat als gewone tekst en als eenvoudige HTML met één knop.
 
+import { dayName, type WishPeriod } from "./wish-period";
+
 export type Mail = { subject: string; text: string; html: string };
 
 const escape = (value: string) =>
@@ -58,6 +60,39 @@ export function wishDecisionMail(input: { name?: string | null; schoolName: stri
     button: "Rooster openen",
     url: input.url,
     footer: `Je krijgt deze mail omdat je wensen doorgaf voor het rooster van ${input.schoolName}.`,
+  });
+}
+
+/** De periode om wensen door te geven is ingesteld, of een herinnering voor wie nog niets doorgaf. */
+export function wishPeriodMail(input: {
+  name?: string | null;
+  schoolName: string;
+  period: WishPeriod;
+  // Vandaag als "2027-05-03", om te weten of de periode al loopt.
+  today: string;
+  reminder: boolean;
+  url: string;
+}): Mail {
+  const until = dayName(input.period.until, input.today);
+  const started = input.today >= input.period.from;
+  const when = started ? `tot en met ${until}` : `van ${dayName(input.period.from, input.today)} tot en met ${until}`;
+  return layout({
+    subject: input.reminder
+      ? `Herinnering: geef je wensen door voor het rooster van ${input.schoolName}`
+      : `Geef je wensen door voor het rooster van ${input.schoolName}`,
+    greeting: hello(input.name),
+    lines: input.reminder
+      ? [
+          `Je gaf nog geen wensen door voor het rooster van ${input.schoolName}. Dat kan nog ${when}.`,
+          "Duid aan wanneer je niet kan of liever geen les hebt. Heb je geen wensen, dan hoef je niets te doen.",
+        ]
+      : [
+          `Je kan ${when} doorgeven wanneer je niet kan of liever geen les hebt voor het rooster van ${input.schoolName}.`,
+          "De roostermaker bekijkt wat je doorgeeft voor het nieuwe rooster gemaakt wordt. Daarna kan het niet meer.",
+        ],
+    button: "Mijn wensen doorgeven",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat je als leerkracht gekoppeld bent aan ${input.schoolName} in Roostr.`,
   });
 }
 

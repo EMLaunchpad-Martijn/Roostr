@@ -16,6 +16,7 @@ import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import { ownWeights } from "@/lib/weights";
+import { inWishPeriod, wishPeriodForPlanner, wishPeriodForTeacher, wishPeriodRefusal, wishPeriodState, type WishPeriod } from "@/lib/wish-period";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
@@ -59,6 +60,9 @@ export type SavedContext = {
   myRequest: MyWishRequest | null;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
   wishRequests: OpenWishRequest[];
+  // De periode waarin leerkrachten wensen kunnen doorgeven (null: altijd), en de dag van vandaag op school.
+  wishPeriod: WishPeriod | null;
+  today: string;
 };
 
 type Props = {
@@ -157,6 +161,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   }, [school, view]);
   const entityId = entities.some((e) => e.id === chosenId) ? chosenId : (entities[0]?.id ?? "");
   const myTeacher = myTeacherId ? savedSchool.teachers.find((t) => t.id === myTeacherId) : undefined;
+  // Loopt er een periode om wensen door te geven en gaf deze leerkracht daarin nog niets door? Dan krijgt die een seintje.
+  const wishPeriod = saved?.wishPeriod ?? null;
+  const wishToday = saved?.today ?? "";
+  const wishCall =
+    myTeacher && wishPeriod && wishPeriodState(wishPeriod, wishToday) === "open" &&
+    !(saved?.myRequest && inWishPeriod(wishPeriod, new Date(saved.myRequest.createdAt)))
+      ? wishPeriodForTeacher(wishPeriod, wishToday)
+      : null;
 
   const abWeeks = usesWeeks(school);
   // Welke week het nu is, weten we pas in de browser (de datum van de bezoeker).
@@ -781,6 +793,22 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         </div>
       )}
 
+      {wishCall && (
+        <div className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-marker/40 px-4 py-2.5 text-sm" data-wish-call>
+          <span>{wishCall}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setWishError(null);
+              setWishesOpen("mijn");
+            }}
+            className="font-medium underline underline-offset-2"
+          >
+            Mijn wensen doorgeven
+          </button>
+        </div>
+      )}
+
       {wishesOpen === "mijn" && myTeacher && (
         <MyWishesDialog
           // Opnieuw beginnen zodra er een nieuwere stand van de eigen wensen is.
@@ -788,6 +816,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           grid={savedSchool.grid}
           teacher={myTeacher}
           request={saved?.myRequest ?? null}
+          period={wishPeriodForTeacher(wishPeriod, wishToday)}
+          closed={wishPeriodRefusal(wishPeriod, wishToday) !== null}
           busy={saving}
           error={wishError}
           onSubmit={sendWishes}
@@ -799,6 +829,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           grid={savedSchool.grid}
           teachers={savedSchool.teachers}
           requests={saved.wishRequests}
+          period={wishPeriodForPlanner(wishPeriod, wishToday)}
+          settingsHref={`/scholen/${saved.organizationId}/team#wensen`}
           busy={saving}
           error={wishError}
           dirty={dirty}
