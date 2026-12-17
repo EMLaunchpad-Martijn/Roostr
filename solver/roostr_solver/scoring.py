@@ -1,0 +1,113 @@
+"""De score van een rooster, rechtstreeks nageteld op de geplaatste lessen.
+
+De solver telt strafpunten met hulpvariabelen die alleen in een bewezen beste
+rooster exact zijn. Stopt het zoeken eerder, dan kunnen die te hoog staan. Daarom
+rekent deze module de score na op het rooster zelf, met dezelfde regels als het
+model in solve.py en als de webapp (web/src/lib/schedule-check.ts).
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+
+from .feasibility import open_slots, preferred_room
+from .models import Lesson, Placement, Problem, Score
+
+
+def _gaps_of_day(busy: list[bool]) -> tuple[int, int]:
+    """Springuren en lege lesuren vóór de eerste les op één dag."""
+    if True not in busy:
+        return 0, 0
+    first = busy.index(True)
+    last = len(busy) - 1 - busy[::-1].index(True)
+    return sum(1 for p in range(first + 1, last) if not busy[p]), first
+
+
+def _block_days(problem: Problem, placed: list[Placement]) -> int:
+    """Dagen waarop de les als blokuur staat: twee lesuren na elkaar, zelfde lokaal, niet over de middag."""
+    by_day: dict[int, dict[int, str]] = defaultdict(dict)
+    for p in placed:
+        by_day[p.day][p.period] = p.room_id
+    lunch = problem.grid.lunch_after
+    return sum(
+        1
+        for periods in by_day.values()
+        if any(period != lunch and periods.get(period + 1) == room for period, room in periods.items())
+    )
+
+
+def _spread(problem: Problem, lesson: Lesson, placed: list[Placement]) -> int:
+    """Keren te veel op één dag; een blokuur telt als één keer."""
+    if lesson.hours - lesson.double_periods > len(problem.grid.days):
+        return 0
+    per_day = Counter(p.day for p in placed)
+    excess = sum(max(0, n - 1) for n in per_day.values())
+    return max(0, excess - min(lesson.double_periods, _block_days(problem, placed)))
+
+
+def score_of(problem: Problem, placements: list[Placement]) -> Score:
+    grid = problem.grid
+    n_days, n_periods = len(grid.days), len(grid.periods)
+    slots = open_slots(problem)
+    lessons = {lesson.id: lesson for lesson in problem.lessons}
+    by_lesson: dict[str, list[Placement]] = defaultdict(list)
+    teacher_busy: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    class_busy: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    for p in placements:
+        lesson = lessons.get(p.lesson_id)
+        if lesson is None or (p.day, p.period) not in slots:
+            continue
+        by_lesson[lesson.id].append(p)
+        for tid in lesson.teacher_ids:
+            teacher_busy[tid].add((p.day, p.period))
+        for cid in lesson.class_ids:
+            class_busy[cid].add((p.day, p.period))
+
+    def days_of(busy: set[tuple[int, int]]) -> list[tuple[int, int]]:
+        return [_gaps_of_day([(d, p) in busy for p in range(n_periods)]) for d in range(n_days)]
+
+    class_gaps = class_late = teacher_gaps = 0
+    for cls in problem.classes:
+        for gaps, late in days_of(class_busy[cls.id]):
+            class_gaps += gaps
+            class_late += late
+    wishes_broken = wish_penalty = 0
+    for teacher in problem.teachers:
+        busy = teacher_busy[teacher.id]
+        teacher_gaps += sum(gaps for gaps, _ in days_of(busy))
+        for wish in teacher.wishes:
+            if wish.slot.key() in busy:
+                wishes_broken += 1
+                wish_penalty += wish.weight
+
+    spread = sum(_spread(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
+
+    room_misses = 0
+    for lesson in problem.lessons:
+        home = preferred_room(problem, lesson)
+        if home is not None:
+            room_misses += sum(1 for p in by_lesson[lesson.id] if p.room_id != home)
+
+    now = {(p.lesson_id, p.day, p.period) for p in placements}
+    before = {(p.lesson_id, p.day, p.period) for p in problem.previous if p.lesson_id in lessons and (p.day, p.period) in slots}
+    changes = len(before - now)
+
+    w = problem.weights
+    return Score(
+        penalty=(
+            w.class_gap * class_gaps
+            + w.class_late_start * class_late
+            + w.teacher_gap * teacher_gaps
+            + w.spread * spread
+            + w.wish * wish_penalty
+            + w.home_room * room_misses
+            + w.stability * changes
+        ),
+        class_gaps=class_gaps,
+        class_late_starts=class_late,
+        teacher_gaps=teacher_gaps,
+        spread=spread,
+        wishes_broken=wishes_broken,
+        room_misses=room_misses,
+        changes=changes,
+    )

@@ -31,6 +31,7 @@ from .feasibility import (
     validate_references,
 )
 from .models import Issue, Lesson, Placement, Problem, Score, Solution, Status
+from .scoring import score_of
 
 SlotKey = tuple[int, int]
 
@@ -442,26 +443,19 @@ def _run(solver: cp_model.CpSolver, model: cp_model.CpModel, progress: Progress 
         progress._solver = None
 
 
-def _read(built: _Built, solver: cp_model.CpSolver) -> tuple[list[Placement], Score, dict[int, int]]:
-    """Het rooster, de score en de waarde van elke x- en y-variabele uit een opgelost model."""
+def _read(problem: Problem, built: _Built, solver: cp_model.CpSolver) -> tuple[list[Placement], Score, dict[int, int]]:
+    """Het rooster, de score en de waarde van elke x- en y-variabele uit een opgelost model.
+
+    De score wordt nageteld op het rooster zelf (scoring.py): de hulpvariabelen van
+    het model staan in een niet-bewezen-beste oplossing soms te hoog."""
     placements = [
         Placement(lesson_id=lid, day=s[0], period=s[1], room_id=r)
         for (lid, s, r), v in built.y.items()
         if solver.Value(v)
     ]
     placements.sort(key=lambda p: (p.day, p.period, p.lesson_id))
-    score = Score(
-        penalty=int(solver.ObjectiveValue()),
-        class_gaps=sum(solver.Value(v) for v in built.class_gaps),
-        class_late_starts=sum(solver.Value(v) for v in built.class_late_starts),
-        teacher_gaps=sum(solver.Value(v) for v in built.teacher_gaps),
-        spread=sum(solver.Value(v) for v in built.spread),
-        wishes_broken=sum(1 for v, _ in built.wish_terms if solver.Value(v)),
-        room_misses=sum(1 for xv, yv in built.room_terms if solver.Value(xv) and not solver.Value(yv)),
-        changes=sum(1 for v in built.kept if not solver.Value(v)),
-    )
     values = {v.Index(): solver.Value(v) for v in list(built.x.values()) + list(built.y.values())}
-    return placements, score, values
+    return placements, score_of(problem, placements), values
 
 
 def _assign_rooms(
@@ -553,10 +547,6 @@ def solve(problem: Problem, progress: Progress | None = None) -> Solution:
             rooms = _assign_rooms(problem, placed, blocks, max(10.0, min(30.0, left())))
             built.model.ClearHints()
             if rooms is not None:
-                _, score, _ = _read(times, solver)
-                homes = {lesson.id: preferred_room(problem, lesson) for lesson in problem.lessons}
-                score.room_misses = sum(1 for (lid, _), r in rooms.items() if homes[lid] not in (None, r))
-                score.penalty += problem.weights.home_room * score.room_misses
                 placements = sorted(
                     (Placement(lesson_id=lid, day=s[0], period=s[1], room_id=r) for (lid, s), r in rooms.items()),
                     key=lambda p: (p.day, p.period, p.lesson_id),
@@ -565,9 +555,9 @@ def solve(problem: Problem, progress: Progress | None = None) -> Solution:
                 for (lid, s), r in rooms.items():
                     values[built.x[(lid, s)].Index()] = 1
                     values[built.y[(lid, s, r)].Index()] = 1
-                best = (placements, score, values)
+                best = (placements, score_of(problem, placements), values)
                 if progress is not None:
-                    progress.best_penalty = score.penalty
+                    progress.best_penalty = best[1].penalty
                 # Verder zoeken vanaf dit rooster, nu met tijdstippen en lokalen samen.
                 for v in list(built.x.values()) + list(built.y.values()):
                     built.model.AddHint(v, values[v.Index()])
@@ -586,7 +576,7 @@ def solve(problem: Problem, progress: Progress | None = None) -> Solution:
         if status == cp_model.INFEASIBLE:
             return done(Status.INFEASIBLE, issues=_explain_infeasible(problem, max(1.0, left())))
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            found = _read(built, solver)
+            found = _read(problem, built, solver)
             if best is None or found[1].penalty <= best[1].penalty:
                 best = found
 

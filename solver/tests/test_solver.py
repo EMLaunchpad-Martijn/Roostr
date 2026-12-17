@@ -613,3 +613,35 @@ def test_stopping_a_large_school_returns_a_complete_timetable():
     assert time.monotonic() - started < 100
     assert_valid(problem, result[0])
     assert result[0].status == Status.FEASIBLE
+
+
+def test_score_counted_on_the_timetable_matches_the_model():
+    """De nagetelde score (scoring.py) is dezelfde als wat het model minimaliseert."""
+    from ortools.sat.python import cp_model
+
+    from roostr_solver.scoring import score_of
+    from roostr_solver.solve import _build, _new_solver, _read
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from parity_fixture import scenarios
+
+    problems = scenarios()
+    # Ook met een vorig rooster: verschoven lesuren tellen mee in de strafpunten.
+    moved = demo()
+    first = solve(moved)
+    moved.previous = first.placements
+    moved.teachers[0].unavailable = [Slot(day=p.day, period=p.period) for p in first.placements[:6]]
+    problems.append(("vorig rooster", moved))
+
+    checked = 0
+    for name, problem in problems:
+        built = _build(problem)
+        solver = _new_solver(30)
+        status = solver.Solve(built.model)
+        if status != cp_model.OPTIMAL:
+            continue  # alleen in een bewezen beste rooster zijn de hulpvariabelen exact
+        placements, score, _ = _read(problem, built, solver)
+        assert score.penalty == int(solver.ObjectiveValue()), name
+        assert score_of(problem, placements) == score
+        checked += 1
+    assert checked >= 5
