@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PoweredBy } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
 import { auth } from "@/lib/auth";
 import { invitableRoles, isAdmin } from "@/lib/permissions";
@@ -51,6 +52,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             .map((i) => ({ id: i.id, email: i.email, role: i.role ?? "leerkracht" }))}
         />
       </main>
+      <PoweredBy />
     </>
   );
 }

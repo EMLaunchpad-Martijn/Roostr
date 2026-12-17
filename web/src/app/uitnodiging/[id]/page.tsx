@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
+import { FullLogo } from "@/components/Brand";
 import Link from "next/link";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
@@ -15,7 +15,7 @@ export default function InvitationPage({ params }: PageProps<"/uitnodiging/[id]"
   return (
     <main className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
       <div className="w-full max-w-md">
-        <Image src="/roostr-logo.png" alt="Roostr" width={240} height={161} priority className="mb-10 h-auto w-36" />
+        <FullLogo className="mb-10 w-48" />
         <Suspense fallback={null}>
           <Invitation params={params} />
         </Suspense>

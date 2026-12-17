@@ -1,11 +1,11 @@
-import Image from "next/image";
+import { FullLogo } from "@/components/Brand";
 import Link from "next/link";
 
 export default function Home() {
   return (
     <main className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
       <div className="w-full max-w-xl">
-        <Image src="/roostr-logo.png" alt="Roostr" width={240} height={161} priority className="mb-12 h-auto w-48" />
+        <FullLogo className="mb-12 w-60" />
         <h1 className="text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
           Het lessenrooster van je school, samen gemaakt.
         </h1>

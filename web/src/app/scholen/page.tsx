@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { PoweredBy } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
 import { roleLabels, type RoleName } from "@/lib/permissions";
 import { listSchools } from "@/lib/server/schools";
@@ -54,6 +55,7 @@ async function Schools() {
           <CreateSchoolForm />
         </aside>
       </main>
+      <PoweredBy />
     </>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -8,6 +7,7 @@ import { deleteSchedule, publishSchedule, saveSchedule } from "@/app/scholen/act
 import type { Issue, Pin, Placement, Problem, School, Score, Solution } from "@/lib/types";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { SolvePanel } from "./SolvePanel";
+import { HeaderLogo, PoweredBy } from "./Brand";
 import { DataView } from "./DataView";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
 
@@ -363,6 +363,7 @@ export function Workspace({ school, saved, topBar }: Props) {
       ) : (
         <DataView school={school} issues={checkIssues} />
       )}
+      <PoweredBy />
     </div>
   );
 }
@@ -371,8 +372,7 @@ function DemoBar({ schoolName }: { schoolName: string }) {
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3">
       <Link href="/" className="flex items-center gap-2.5" aria-label="Roostr, naar de startpagina">
-        <Image src="/roostr-mark.png" alt="" width={36} height={31} className="h-7 w-auto" />
-        <Image src="/roostr-wordmark.png" alt="Roostr" width={100} height={22} className="h-5 w-auto" />
+        <HeaderLogo />
       </Link>
       <span className="text-sm text-ink-soft">{schoolName}</span>
       <Link href="/login?mode=registreren" className="ml-auto text-sm font-medium underline underline-offset-2">

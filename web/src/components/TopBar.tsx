@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { HeaderLogo } from "./Brand";
 import Link from "next/link";
 import { signOut } from "@/app/scholen/actions";
 
@@ -13,8 +13,7 @@ export function TopBar({ userName, school, active, children }: Props) {
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3">
       <Link href={userName ? "/scholen" : "/"} className="flex items-center gap-2.5" aria-label="Roostr, naar je scholen">
-        <Image src="/roostr-mark.png" alt="" width={36} height={31} className="h-7 w-auto" />
-        <Image src="/roostr-wordmark.png" alt="Roostr" width={100} height={22} className="h-5 w-auto" />
+        <HeaderLogo />
       </Link>
       {school && (
         <>
