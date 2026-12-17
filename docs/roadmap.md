@@ -36,7 +36,8 @@ pull request.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken, agenda-export (iCal) per klas,
    leerkracht of lokaal, en goedkeuring door de directie met opmerkingen (verplicht als de beheerder dat
    instelt), en vakanties en vrije dagen per school (de Vlaamse schoolvakanties in één klik, eigen vrije dagen
-   erbij) die de agenda overslaat. Nog te doen: opmerkingen bij één les.
+   erbij) die de agenda overslaat. Een opmerking kan ook bij één les staan: de directie klikt de les aan, de les
+   krijgt een teken in het rooster en de roostermaker klikt vanuit de opmerking door naar die les.
 8. **Leerkrachten betrekken (deels klaar).** Klaar: een leerkracht met een account ziet "Mijn rooster" en geeft
    zelf wensen door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een
    mail als het rooster gepubliceerd is. Nog te doen: een vaste periode waarin wensen ingediend kunnen worden.

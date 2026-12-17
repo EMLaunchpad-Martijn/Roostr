@@ -19,6 +19,10 @@ type Props = {
   selected?: Placement | null;
   // De andere lesuren van het blok dat mee verplaatst.
   selectedBlock?: Placement[];
+  // Mag je een les verslepen? Zonder dit kan je ze alleen aanklikken (bv. om er een opmerking bij te schrijven).
+  movable?: boolean;
+  // Hoeveel opmerkingen er bij een les staan, per sleutel (les@dag-uur).
+  noted?: Map<string, number>;
   // Tijdens het verplaatsen: per slot ("dag-uur") of de gekozen les daarheen kan.
   targets?: Map<string, MoveCheck> | null;
   onTarget?: (slot: Slot) => void;
@@ -50,6 +54,8 @@ export function TimetableGrid({
   onSelect,
   selected,
   selectedBlock,
+  movable = true,
+  noted,
   targets,
   onTarget,
   onHoverTarget,
@@ -173,6 +179,8 @@ export function TimetableGrid({
                       showCampus={showCampus}
                       pinned={pinned.has(pinKey(p))}
                       selected={chosen.has(pinKey(p))}
+                      movable={movable}
+                      notes={noted?.get(pinKey(p)) ?? 0}
                       // Tijdens het verplaatsen is een klik op een les een klik op het lesuur.
                       onSelect={onSelect && !check ? (dragging) => onSelect(p, dragging) : undefined}
                       interactive={!!onSelect}
@@ -241,6 +249,8 @@ function LessonBlock({
   showCampus,
   pinned,
   selected,
+  movable,
+  notes,
   onSelect,
   interactive,
   stacked,
@@ -256,6 +266,8 @@ function LessonBlock({
   showCampus: boolean;
   pinned: boolean;
   selected: boolean;
+  movable: boolean;
+  notes: number;
   onSelect?: (dragging: boolean) => void;
   interactive: boolean;
   stacked: boolean;
@@ -305,6 +317,17 @@ function LessonBlock({
           <PinIcon />
         </span>
       )}
+      {notes > 0 && (
+        <span
+          data-noted={notes}
+          title={notes === 1 ? "Er staat een opmerking bij deze les" : `Er staan ${notes} opmerkingen bij deze les`}
+          className="absolute right-1.5 bottom-1.5 flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full bg-ink px-1 text-[0.65rem] leading-none font-semibold text-paper print:hidden"
+        >
+          <NoteIcon />
+          {notes > 1 && notes}
+          <span className="sr-only">{notes === 1 ? "1 opmerking" : `${notes} opmerkingen`}</span>
+        </span>
+      )}
     </>
   );
 
@@ -322,9 +345,9 @@ function LessonBlock({
       data-pinned={pinned || undefined}
       onClick={onSelect ? () => onSelect(false) : undefined}
       aria-pressed={selected}
-      draggable={!!onSelect}
+      draggable={!!onSelect && movable}
       onDragStart={
-        onSelect
+        onSelect && movable
           ? (e) => {
               e.dataTransfer.effectAllowed = "move";
               e.dataTransfer.setData("text/plain", lesson.subject);
@@ -333,12 +356,20 @@ function LessonBlock({
             }
           : undefined
       }
-      title={onSelect ? "Klik om te kiezen, of sleep naar een ander lesuur." : undefined}
+      title={onSelect ? (movable ? "Klik om te kiezen, of sleep naar een ander lesuur." : "Klik om er een opmerking bij te schrijven.") : undefined}
       className={`${className} transition-[filter] hover:brightness-[0.97] ${selected ? "lesson-selected" : ""}`}
       style={style}
     >
       {content}
     </button>
+  );
+}
+
+function NoteIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-3 w-3" aria-hidden fill="currentColor">
+      <path d="M3 2.5h10A1.5 1.5 0 0 1 14.5 4v6A1.5 1.5 0 0 1 13 11.5H8.2L5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5Z" />
+    </svg>
   );
 }
 

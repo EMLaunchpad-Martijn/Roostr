@@ -71,13 +71,43 @@ export function cleanComment(input: unknown): string | null {
   return text.length > 0 && text.length <= maxCommentLength ? text : null;
 }
 
-/** Waarover een opmerking gaat: het weekrooster van één klas, leerkracht of lokaal. */
-export type CommentAbout = { view: "klas" | "leerkracht" | "lokaal"; id: string };
+/** Eén les in het rooster: de lesopdracht en het lesuur waarop ze in deze versie staat. */
+export type CommentLesson = { lesson_id: string; day: number; period: number };
+
+/**
+ * Waarover een opmerking gaat: het weekrooster van één klas, leerkracht of lokaal,
+ * en eventueel één les in dat rooster.
+ */
+export type CommentAbout = { view: "klas" | "leerkracht" | "lokaal"; id: string; lesson?: CommentLesson };
+
+function cleanLesson(input: unknown): CommentLesson | null {
+  if (!input || typeof input !== "object") return null;
+  const { lesson_id, day, period } = input as { lesson_id?: unknown; day?: unknown; period?: unknown };
+  if (typeof lesson_id !== "string" || lesson_id.length === 0 || lesson_id.length > 64) return null;
+  if (!Number.isInteger(day) || (day as number) < 0 || (day as number) > 6) return null;
+  if (!Number.isInteger(period) || (period as number) < 0 || (period as number) > 15) return null;
+  return { lesson_id, day: day as number, period: period as number };
+}
 
 export function cleanAbout(input: unknown): CommentAbout | null {
   if (!input || typeof input !== "object") return null;
-  const { view, id } = input as { view?: unknown; id?: unknown };
+  const { view, id, lesson } = input as { view?: unknown; id?: unknown; lesson?: unknown };
   if (view !== "klas" && view !== "leerkracht" && view !== "lokaal") return null;
   if (typeof id !== "string" || id.length === 0 || id.length > 64) return null;
-  return { view, id };
+  const about: CommentAbout = { view, id };
+  const cleaned = cleanLesson(lesson);
+  if (cleaned) about.lesson = cleaned;
+  return about;
+}
+
+/** Hoeveel opmerkingen er bij elke les staan, per sleutel "les@dag-uur". */
+export function notedLessons(notes: { about: CommentAbout | null }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const note of notes) {
+    const lesson = note.about?.lesson;
+    if (!lesson) continue;
+    const key = `${lesson.lesson_id}@${lesson.day}-${lesson.period}`;
+    out.set(key, (out.get(key) ?? 0) + 1);
+  }
+  return out;
 }

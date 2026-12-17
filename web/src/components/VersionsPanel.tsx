@@ -48,8 +48,8 @@ type Props = {
   canApprove: boolean;
   // Moet een rooster in deze school goedgekeurd zijn voor het gepubliceerd wordt?
   requireApproval: boolean;
-  // Het weekrooster dat nu op het scherm staat, om een opmerking aan te koppelen.
-  about: (CommentAbout & { name: string }) | null;
+  // Het weekrooster dat nu op het scherm staat, en de les die gekozen is, om een opmerking aan te koppelen.
+  about: (CommentAbout & { name: string; lessonName?: string }) | null;
   // De naam bij een opmerking over een klas, leerkracht of lokaal; null als die niet meer bestaat.
   aboutName: (about: CommentAbout) => string | null;
   onGoto: (about: CommentAbout) => void;
@@ -102,6 +102,11 @@ export function VersionsPanel(props: Props) {
   const others = schedules.filter((s) => s.id !== currentId);
   const [name, setName] = useState("");
   const current = schedules.find((s) => s.id === currentId);
+  // Een gekozen les: de opmerking gaat daarover, tenzij je dat uitvinkt.
+  const picked = props.about?.lesson;
+  const lessonKey = picked ? `${picked.lesson_id}@${picked.day}-${picked.period}` : null;
+  const [skipLesson, setSkipLesson] = useState<string | null>(null);
+  const withLesson = lessonKey !== null && skipLesson !== lessonKey;
   const suggested = `Versie ${schedules.length + 1}`;
 
   return (
@@ -303,7 +308,18 @@ export function VersionsPanel(props: Props) {
               }
               className="rounded-md border border-rule bg-paper px-2.5 py-1.5 outline-none focus:border-ink"
             />
-            {props.about && (
+            {lessonKey && props.about?.lessonName && (
+              <label className="flex items-center gap-2 text-xs font-medium" data-about-lesson>
+                <input
+                  type="checkbox"
+                  checked={withLesson}
+                  onChange={(e) => setSkipLesson(e.target.checked ? null : lessonKey)}
+                  className="accent-ink"
+                />
+                Gaat over {props.about.lessonName}
+              </label>
+            )}
+            {props.about && !withLesson && (
               <label className="flex items-center gap-2 text-xs text-ink-soft">
                 <input type="checkbox" checked={withAbout} onChange={(e) => setWithAbout(e.target.checked)} className="accent-ink" />
                 Gaat over het rooster van {props.about.name}
@@ -374,7 +390,12 @@ export function VersionsPanel(props: Props) {
                 disabled={pending}
                 onClick={() => {
                   if (!draft.trim()) return setHint("Schrijf eerst een opmerking.");
-                  props.onComment(current.id, draft, withAbout && props.about ? { view: props.about.view, id: props.about.id } : null);
+                  const about = props.about;
+                  props.onComment(
+                    current.id,
+                    draft,
+                    about && withLesson ? { view: about.view, id: about.id, lesson: about.lesson } : about && withAbout ? { view: about.view, id: about.id } : null,
+                  );
                   setDraft("");
                   setWithAbout(false);
                 }}

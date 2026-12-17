@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanAbout, cleanComment, nextStatus, publishable, publishBlocker, statusAfterReplaced, type ScheduleStatus } from "./approval";
+import { cleanAbout, cleanComment, nextStatus, notedLessons, publishable, publishBlocker, statusAfterReplaced, type ScheduleStatus } from "./approval";
 import { can } from "./permissions";
 
 const all: ScheduleStatus[] = ["concept", "ter_goedkeuring", "goedgekeurd", "afgekeurd", "gepubliceerd"];
@@ -41,6 +41,26 @@ test("opmerkingen worden opgeschoond en begrensd", () => {
   assert.equal(cleanAbout({ view: "school", id: "k1" }), null);
   assert.equal(cleanAbout({ view: "klas", id: "" }), null);
   assert.equal(cleanAbout(null), null);
+});
+
+test("een opmerking bij één les: de les wordt nagekeken en geteld", () => {
+  const lesson = { lesson_id: "wis-1a", day: 0, period: 1 };
+  assert.deepEqual(cleanAbout({ view: "klas", id: "k1", lesson: { ...lesson, room_id: "a101" } }), { view: "klas", id: "k1", lesson });
+  // Een les die niet klopt valt weg; de opmerking blijft bij het weekrooster.
+  assert.deepEqual(cleanAbout({ view: "klas", id: "k1", lesson: { ...lesson, day: 9 } }), { view: "klas", id: "k1" });
+  assert.deepEqual(cleanAbout({ view: "klas", id: "k1", lesson: { ...lesson, period: 1.5 } }), { view: "klas", id: "k1" });
+  assert.deepEqual(cleanAbout({ view: "klas", id: "k1", lesson: { ...lesson, lesson_id: "" } }), { view: "klas", id: "k1" });
+  assert.deepEqual(cleanAbout({ view: "klas", id: "k1", lesson: "wis-1a" }), { view: "klas", id: "k1" });
+  assert.equal(cleanAbout({ lesson }), null);
+
+  const noted = notedLessons([
+    { about: { view: "klas", id: "k1", lesson } },
+    { about: { view: "leerkracht", id: "t1", lesson } },
+    { about: { view: "klas", id: "k1" } },
+    { about: null },
+    { about: { view: "klas", id: "k1", lesson: { ...lesson, period: 2 } } },
+  ]);
+  assert.deepEqual([...noted], [["wis-1a@0-1", 2], ["wis-1a@0-2", 1]]);
 });
 
 test("directie en beheerder keuren goed, de roostermaker en de leerkracht niet", () => {

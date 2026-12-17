@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
 import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
-import type { CommentAbout } from "@/lib/approval";
+import { notedLessons, type CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
@@ -14,7 +14,7 @@ import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
-import { blockOf, checkAllMoves, checkMove, findConflicts, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
+import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import { ownWeights } from "@/lib/weights";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
@@ -308,6 +308,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   }
 
   const pinnedKeys = useMemo(() => new Set(pins.keys()), [pins]);
+  // Lessen waar in deze versie een opmerking bij staat.
+  const noted = useMemo(() => notedLessons(saved?.schedules.find((s) => s.id === currentId)?.notes ?? []), [saved, currentId]);
 
   // Het rooster narekenen in de browser: kwaliteit en overtreden regels. Zo klopt
   // de score ook nadat je zelf een les verplaatst hebt of de gegevens veranderd zijn.
@@ -581,11 +583,23 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setTab("rooster");
     setView(about.view);
     setEntityId(about.id);
+    // Bij een opmerking over één les: die les aanduiden in het rooster.
+    const lesson = about.lesson;
+    setSelected((lesson && placements?.find((p) => pinKey(p) === pinKey(lesson))) || null);
+    setMoving(false);
+    setHoverSlot(null);
+  }
+
+  /** "Wiskunde (1A), maandag het 2de uur": één les in woorden, of null als de lesopdracht niet meer bestaat. */
+  function lessonName(at: { lesson_id: string; day: number; period: number }): string | null {
+    const lesson = school.lessons.find((l) => l.id === at.lesson_id);
+    return lesson ? `${lessonLabel(school, lesson)}, ${slotName(school.grid, at.day, at.period)}` : null;
   }
 
   function aboutName(about: CommentAbout): string | null {
     const list = about.view === "klas" ? school.classes : about.view === "leerkracht" ? school.teachers : school.rooms;
-    return list.find((item) => item.id === about.id)?.name ?? null;
+    const name = list.find((item) => item.id === about.id)?.name ?? null;
+    return (about.lesson && lessonName(about.lesson)) || name;
   }
 
   function remove(id: string) {
@@ -948,6 +962,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 onUndo={undoMove}
               />
             )}
+            {!canGenerate && saved?.canApprove && placements && (
+              <p className="mb-4 rounded-lg bg-mist px-4 py-2 text-sm print:hidden" aria-live="polite" data-comment-hint>
+                {selectedText ? (
+                  <>
+                    <span className="font-semibold">{selectedText}.</span>{" "}
+                    {currentId !== null ? "Schrijf bij Versies een opmerking bij deze les." : "Open een bewaarde versie om er een opmerking bij te schrijven."}
+                  </>
+                ) : (
+                  <span className="text-ink-soft">Klik op een les om er een opmerking bij te schrijven.</span>
+                )}
+              </p>
+            )}
             <div className="relative">
               <TimetableGrid
                 school={school}
@@ -966,8 +992,13 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                         setMoving(dragging);
                         setHoverSlot(null);
                       }
-                    : undefined
+                    : saved?.canApprove
+                      ? // De directie verplaatst niets, maar kiest een les om er een opmerking bij te schrijven.
+                        (p) => setSelected(!!selected && pinKey(selected) === pinKey(p) ? null : p)
+                      : undefined
                 }
+                movable={canGenerate}
+                noted={noted}
                 selected={selected}
                 selectedBlock={moveWhole ? block : undefined}
                 targets={targets}
@@ -1008,7 +1039,22 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 canPublish={saved.canPublish}
                 canApprove={saved.canApprove}
                 requireApproval={saved.requireApproval}
-                about={entityId && entityName ? { view, id: entityId, name: entityName } : null}
+                about={
+                  entityId && entityName
+                    ? {
+                        view,
+                        id: entityId,
+                        name: entityName,
+                        // Een les kiezen kan alleen in een bewaarde versie: daar hoort de opmerking bij.
+                        ...(selected && currentId !== null && lessonName(selected)
+                          ? {
+                              lesson: { lesson_id: selected.lesson_id, day: selected.day, period: selected.period },
+                              lessonName: lessonName(selected)!,
+                            }
+                          : {}),
+                      }
+                    : null
+                }
                 aboutName={aboutName}
                 onGoto={gotoAbout}
                 onRequest={(id, note) => approvalStep((org) => requestApproval(org, id, note))}

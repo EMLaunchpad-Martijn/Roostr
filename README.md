@@ -84,7 +84,7 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   het scherm vergelijk je met een bewaarde versie: welk is beter en welke lessen staan anders.
 - **Goedkeuring door de directie**: de roostermaker legt een bewaarde versie voor, met een bericht erbij. De
   directie (of een beheerder) krijgt een melding, bekijkt het rooster, schrijft opmerkingen (ook bij het rooster
-  van één klas, leerkracht of lokaal) en keurt goed of af; afkeuren vraagt een reden. Het hele verloop blijft bij
+  van één klas, leerkracht of lokaal, of bij één les: die krijgt dan een teken in het rooster) en keurt goed of af; afkeuren vraagt een reden. Het hele verloop blijft bij
   de versie staan. Een beheerder kiest op de teampagina of goedkeuring verplicht is voor het publiceren. Met een
   mailserver gaan de vraag en het antwoord ook per mail, en krijgen leerkrachten een mail als het rooster
   gepubliceerd is.
@@ -132,7 +132,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Leerkrachten met een account: "Mijn rooster", wensen doorgeven en overnemen (3 gebruikers) | `cd web && node e2e/leerkracht.mjs`, zelfde voorwaarden |
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
-| Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen, afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
+| Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen (ook bij één les), afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
 | Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, een heel blok verplaatsen bij zelf plannen, de uitleg als het niet kan, en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
