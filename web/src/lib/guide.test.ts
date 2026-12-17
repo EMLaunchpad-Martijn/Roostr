@@ -10,7 +10,8 @@ const at = (over: Partial<GuideInput>) => {
 
 test("van een lege school tot een gepubliceerd rooster", () => {
   assert.deepEqual([at({}).key, at({}).done], ["gegevens", 0]);
-  assert.match(at({}).text, /Untis of aSc/);
+  assert.match(at({}).text, /Begin bij Gegevens met de lessentabel/);
+  assert.match(at({ classes: 3 }).text, /Je klassen staan er/);
   assert.match(at({ lessons: 12 }).text, /nog geen lokalen/);
   assert.match(at({ lessons: 12, rooms: 4, dirty: true }).text, /Bewaar je wijzigingen/);
   const data = { lessons: 12, rooms: 4 };

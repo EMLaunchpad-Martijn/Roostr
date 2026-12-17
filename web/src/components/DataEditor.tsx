@@ -14,6 +14,7 @@ import {
   removeClass,
   removeRoom,
   removeTeacher,
+  roomsForClasses,
   roomTypeLabels,
   roomTypes,
   sameSlot,
@@ -29,7 +30,9 @@ import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
+import { sameSubject } from "@/lib/lesson-table";
 import { ImportDialog } from "./ImportDialog";
+import { LessonTable, QuickAdd } from "./LessonTable";
 import { WeightSettings } from "./WeightSettings";
 import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
@@ -79,6 +82,8 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
       row.removeAttribute("data-highlight");
     };
   }, [focus]);
+  // Een school zonder lesopdrachten begint in de lessentabel. De keuze blijft staan terwijl je invult.
+  const [lessonView, setLessonView] = useState<LessonView>(() => (data.lessons.length === 0 ? "tabel" : "lijst"));
   const [importing, setImporting] = useState<ImportKind | null>(null);
   const [workbookOpen, setWorkbookOpen] = useState<"excel" | "programma" | null>(null);
 
@@ -140,7 +145,15 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
       </div>
 
       <section className="rounded-xl bg-paper p-5">
-        {section === "lesopdrachten" && <Lessons data={data} update={update} onImport={() => setImporting("lesopdrachten")} />}
+        {section === "lesopdrachten" && (
+          <Lessons
+            data={data}
+            update={update}
+            onImport={() => setImporting("lesopdrachten")}
+            view={lessonView}
+            onView={setLessonView}
+          />
+        )}
         {section === "leerkrachten" && (
           <Teachers
             data={data}
@@ -157,10 +170,27 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
       </section>
 
       {importing && (
-        <ImportDialog kind={importing} data={data} onImport={(next) => update(() => next)} onClose={() => setImporting(null)} />
+        <ImportDialog
+          kind={importing}
+          data={data}
+          onImport={(next) => {
+            update(() => next);
+            // Ingelezen lesopdrachten kijk je na in de lijst: daar staan ook week, blokken en cluster.
+            if (importing === "lesopdrachten") setLessonView("lijst");
+          }}
+          onClose={() => setImporting(null)}
+        />
       )}
       {workbookOpen && (
-        <WorkbookDialog source={workbookOpen} data={data} onImport={(next) => update(() => next)} onClose={() => setWorkbookOpen(null)} />
+        <WorkbookDialog
+          source={workbookOpen}
+          data={data}
+          onImport={(next) => {
+            update(() => next);
+            setLessonView("lijst");
+          }}
+          onClose={() => setWorkbookOpen(null)}
+        />
       )}
     </div>
   );
@@ -195,6 +225,37 @@ function Toolbar({ title, hint, onAdd, addLabel, onImport, children }: {
   );
 }
 
+/** Meerdere namen tegelijk toevoegen aan een lijst; namen die er al staan komen er niet nog eens bij. */
+function QuickNames({ label, placeholder, existing, one, many, onAdd }: {
+  label: string;
+  placeholder: string;
+  existing: string[];
+  one: string;
+  many: string;
+  onAdd: (names: string[]) => void;
+}) {
+  const [status, setStatus] = useState("");
+  return (
+    <div className="mb-3 max-w-xl" data-quick-names>
+      <QuickAdd
+        label={label}
+        placeholder={placeholder}
+        onStatus={setStatus}
+        onAdd={(names) => {
+          const fresh = names.filter((n) => !existing.some((e) => sameSubject(e, n))).map((n) => n.slice(0, 80));
+          if (fresh.length > 0) onAdd(fresh);
+          const known = names.length - fresh.length;
+          if (fresh.length === 0) return known === 1 ? `Die ${one} staat er al.` : `Die ${many} staan er al.`;
+          return `${fresh.length} ${fresh.length === 1 ? one : many} toegevoegd${known > 0 ? `, ${known} stond${known === 1 ? "" : "en"} er al` : ""}.`;
+        }}
+      />
+      <p className="mt-1.5 min-h-5 text-sm text-ink-soft" role="status">
+        {status}
+      </p>
+    </div>
+  );
+}
+
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-lg bg-mist px-4 py-6 text-center text-sm text-ink-soft">{children}</p>;
 }
@@ -219,10 +280,18 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 
 /* ---------- Lesopdrachten ---------- */
 
-function Lessons({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+type LessonView = "lijst" | "tabel";
+
+function Lessons({ data, update, onImport, view, onView }: {
+  data: SchoolData;
+  update: Update;
+  onImport: () => void;
+  view: LessonView;
+  onView: (view: LessonView) => void;
+}) {
   const [filter, setFilter] = useState("");
   const types = useMemo(() => roomTypes(data), [data]);
-  const canAdd = data.teachers.length > 0 && data.classes.length > 0;
+  const canAdd = data.classes.length > 0;
   const shown = filter
     ? data.lessons.filter((l) => l.class_ids.includes(filter) || l.teacher_ids.includes(filter))
     : data.lessons;
@@ -233,17 +302,21 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
     <>
       <Toolbar
         title="Lesopdrachten"
-        hint="Wie geeft welk vak aan welke klas, hoeveel uur per week."
+        hint={
+          view === "tabel"
+            ? "Per klas: hoeveel lesuren elk vak krijgt en wie het geeft."
+            : "Wie geeft welk vak aan welke klas, hoeveel uur per week."
+        }
         onImport={onImport}
         onAdd={
-          canAdd
+          canAdd && view === "lijst"
             ? () =>
                 update((d) => ({
                   ...d,
                   lessons: [
                     ...d.lessons,
                     blankLesson(
-                      d.teachers.some((t) => t.id === filter) ? filter : d.teachers[0].id,
+                      d.teachers.some((t) => t.id === filter) ? filter : (d.teachers[0]?.id ?? null),
                       d.classes.some((c) => c.id === filter) ? filter : d.classes[0].id,
                     ),
                   ],
@@ -252,7 +325,20 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
         }
         addLabel="Lesopdracht toevoegen"
       >
-        {data.lessons.length > 0 && (
+        <div className="flex rounded-lg bg-mist p-0.5" role="group" aria-label="Weergave van de lesopdrachten">
+          {(["tabel", "lijst"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => onView(v)}
+              className={`rounded-md px-3 py-1 text-sm font-medium ${view === v ? "bg-paper shadow-sm" : "text-ink-soft hover:text-ink"}`}
+            >
+              {v === "tabel" ? "Lessentabel" : "Lijst"}
+            </button>
+          ))}
+        </div>
+        {view === "lijst" && data.lessons.length > 0 && (
           <label className="flex items-center gap-2 text-sm">
             Toon
             <select value={filter} onChange={(e) => setFilter(e.target.value)} className="rounded-md border border-rule bg-paper px-2 py-1">
@@ -276,11 +362,20 @@ function Lessons({ data, update, onImport }: { data: SchoolData; update: Update;
         )}
       </Toolbar>
 
-      {data.lessons.length === 0 ? (
+      {view === "tabel" ? (
+        <LessonTable
+          data={data}
+          update={update}
+          onShowList={(classId) => {
+            setFilter(classId);
+            onView("lijst");
+          }}
+        />
+      ) : data.lessons.length === 0 ? (
         <Empty>
           {canAdd
-            ? "Nog geen lesopdrachten. Voeg er een toe of plak ze uit Excel."
-            : "Plak je lesopdrachten uit Excel: Roostr maakt de leerkrachten en klassen dan zelf aan. Of voeg eerst een leerkracht en een klas toe."}
+            ? "Nog geen lesopdrachten. Voeg er een toe, vul de lessentabel in of plak ze uit Excel."
+            : "Vul de lessentabel in, of plak je lesopdrachten uit Excel: Roostr maakt de leerkrachten en klassen dan zelf aan."}
         </Empty>
       ) : (
         <div className="overflow-x-auto">
@@ -370,10 +465,13 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
         <div className="flex items-center">
           <select
             aria-label="Leerkracht"
-            value={lesson.teacher_ids[0]}
-            onChange={(e) => patch({ teacher_ids: [e.target.value, ...lesson.teacher_ids.slice(1).filter((t) => t !== e.target.value)] })}
-            className={cell}
+            value={lesson.teacher_ids[0] ?? ""}
+            onChange={(e) =>
+              patch({ teacher_ids: e.target.value ? [e.target.value, ...lesson.teacher_ids.slice(1).filter((t) => t !== e.target.value)] : [] })
+            }
+            className={`${cell} ${lesson.teacher_ids.length === 0 ? "bg-warn-bg" : ""}`}
           >
+            <option value="">nog geen leerkracht</option>
             {teachers.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -514,8 +612,16 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
           </button>
         )}
       </Toolbar>
+      <QuickNames
+        label="Meerdere leerkrachten tegelijk toevoegen"
+        placeholder="Mevr. Peeters, Dhr. Janssens"
+        existing={data.teachers.map((t) => t.name)}
+        one="leerkracht"
+        many="leerkrachten"
+        onAdd={(names) => update((d) => ({ ...d, teachers: [...d.teachers, ...names.map((n) => blankTeacher(n))] }))}
+      />
       {data.teachers.length === 0 ? (
-        <Empty>Nog geen leerkrachten.</Empty>
+        <Empty>Nog geen leerkrachten. Typ hierboven hun namen, met een komma ertussen, of plak een kolom uit Excel.</Empty>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[56rem] text-sm">
@@ -586,7 +692,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                       label={`${t.name || "Leerkracht"} verwijderen`}
                       onClick={() => {
                         const n = lessonsUsing(data, "teacher", t.id);
-                        if (n === 0 || confirm(`${t.name} geeft ${n} lesopdrachten. Die verdwijnen mee. Toch verwijderen?`)) {
+                        if (n === 0 || confirm(`${t.name} geeft ${n} lesopdrachten. Die blijven staan, maar zonder leerkracht. Toch verwijderen?`)) {
                           update((d) => removeTeacher(d, t.id));
                         }
                       }}
@@ -666,8 +772,16 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
         onAdd={() => update((d) => ({ ...d, classes: [...d.classes, blankClass()] }))}
         addLabel="Klas toevoegen"
       />
+      <QuickNames
+        label="Meerdere klassen tegelijk toevoegen"
+        placeholder="1A, 1B, 1C"
+        existing={data.classes.map((c) => c.name)}
+        one="klas"
+        many="klassen"
+        onAdd={(names) => update((d) => ({ ...d, classes: [...d.classes, ...names.map((n) => blankClass(n))] }))}
+      />
       {data.classes.length === 0 ? (
-        <Empty>Nog geen klassen.</Empty>
+        <Empty>Nog geen klassen. Typ hierboven hun namen, met een komma ertussen.</Empty>
       ) : (
         <table className={`w-full ${withCampus ? "max-w-4xl" : "max-w-3xl"} text-sm`}>
           <thead>
@@ -756,6 +870,21 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
     update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
   const campuses = useMemo(() => campusesOf(data), [data]);
   const missing = campuses.length > 0 ? data.rooms.filter((r) => !r.campus).length : 0;
+  const [quickType, setQuickType] = useState("klas");
+  const [status, setStatus] = useState("");
+  const homeless = data.classes.filter((c) => !c.home_room_id && c.name.trim()).length;
+  const addRooms = (names: string[]) => {
+    const fresh = names.filter((n) => !data.rooms.some((r) => sameSubject(r.name, n))).map((n) => n.slice(0, 80));
+    if (fresh.length > 0) update((d) => ({ ...d, rooms: [...d.rooms, ...fresh.map((n) => blankRoom(n, quickType))] }));
+    const known = names.length - fresh.length;
+    if (fresh.length === 0) return known === 1 ? "Dat lokaal staat er al." : "Die lokalen staan er al.";
+    return `${fresh.length} ${fresh.length === 1 ? "lokaal" : "lokalen"} toegevoegd${known > 0 ? `, ${known} stond${known === 1 ? "" : "en"} er al` : ""}.`;
+  };
+  const classRooms = () => {
+    const { added } = roomsForClasses(data);
+    setStatus(added === 0 ? "Elke klas heeft al een lokaal." : `${added} ${added === 1 ? "klaslokaal" : "klaslokalen"} gemaakt en als vast lokaal van de klas ingesteld.`);
+    if (added > 0) update((d) => roomsForClasses(d).data);
+  };
 
   return (
     <>
@@ -766,8 +895,31 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
         onAdd={() => update((d) => ({ ...d, rooms: [...d.rooms, blankRoom()] }))}
         addLabel="Lokaal toevoegen"
       />
+      <div className="mb-2 flex flex-wrap items-end gap-3" data-room-start>
+        <label className="flex flex-col gap-1 text-xs font-medium text-ink-soft">
+          Soort
+          <select value={quickType} onChange={(e) => setQuickType(e.target.value)} className="rounded-md border border-rule bg-paper px-2 py-1.5 text-sm font-normal text-ink">
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {roomTypeLabels[t] ?? t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="w-full max-w-md">
+          <QuickAdd label="Lokalen toevoegen" placeholder="A101, A102, A103" onAdd={addRooms} onStatus={setStatus} />
+        </div>
+        {homeless > 0 && (
+          <button type="button" onClick={classRooms} className="rounded-md border border-rule bg-paper px-3 py-1.5 text-sm font-medium hover:bg-mist">
+            Geef elke klas een eigen klaslokaal
+          </button>
+        )}
+      </div>
+      <p className="mb-3 min-h-5 text-sm text-ink-soft" role="status" data-room-status>
+        {status}
+      </p>
       {data.rooms.length === 0 ? (
-        <Empty>Nog geen lokalen.</Empty>
+        <Empty>Nog geen lokalen. Typ hierboven de namen, of geef elke klas in één keer een eigen klaslokaal.</Empty>
       ) : (
         <table className="w-full max-w-3xl text-sm" data-rooms>
           <thead>

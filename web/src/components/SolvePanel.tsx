@@ -2,6 +2,7 @@
 
 import { clashAdvice, ruleAdvice, ruleTarget, type RuleTarget } from "@/lib/clash";
 import type { Conflict } from "@/lib/schedule-check";
+import { withoutTeacher } from "@/lib/school-edit";
 import type { Issue, RuleCheck, School, Score, Slot, Solution } from "@/lib/types";
 
 type Props = {
@@ -38,6 +39,7 @@ export function SolvePanel(props: Props) {
   const { solution, score, conflicts, changes, onShowQuality, checkIssues, error, pinCount, onClearPins, hasPlacements } = props;
   const ok = solution && (solution.status === "optimaal" || solution.status === "goed");
   const empty = props.school.lessons.length === 0;
+  const unassigned = withoutTeacher(props.school).length;
 
   return (
     <aside className="flex flex-col gap-5" aria-live="polite">
@@ -92,6 +94,12 @@ export function SolvePanel(props: Props) {
             ) : (
               <p className="mt-2 text-good">Alle lesopdrachten passen in de week. Je kan een rooster maken.</p>
             ))}
+          {unassigned > 0 && (
+            <p className="mt-2 rounded-md bg-warn-bg px-3 py-2" data-unassigned={unassigned}>
+              {unassigned === 1 ? "1 lesopdracht heeft" : `${unassigned} lesopdrachten hebben`} nog geen leerkracht. Ze krijgen wel een
+              plaats in het rooster. Kies de leerkracht bij Gegevens.
+            </p>
+          )}
           {checkIssues && checkIssues.length > 0 && <IssueList issues={checkIssues} />}
         </div>
       )}

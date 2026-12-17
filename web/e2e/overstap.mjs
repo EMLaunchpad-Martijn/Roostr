@@ -77,14 +77,15 @@ assert.deepEqual((await done.innerText()).split("\n"), [
   "Lokalen: 5 toegevoegd",
   "Klassen: 2 toegevoegd",
   "Leerkrachten: 5 toegevoegd",
-  "Lesopdrachten: 8 toegevoegd",
+  "Lesopdrachten: 9 toegevoegd",
   "Beschikbaarheid: 2 toegevoegd",
 ]);
 // De melding noemt het lesnummer uit Untis, niet een rij die de school nooit zag.
-await dialog.getByText("Lesopdrachten (GPU002.TXT), les 8: overgeslagen: geen leerkracht").waitFor();
+// Een les zonder leerkracht komt mee: de leerkracht kies je later.
+await dialog.getByText("Lesopdrachten (GPU002.TXT), les 8: nog geen leerkracht, kies er later een").waitFor();
 await shot("overstap-3-untis-ingelezen");
 await dialog.getByRole("button", { name: "Sluiten" }).click();
-assert.deepEqual(await counts(), [8, 5, 2, 5]);
+assert.deepEqual(await counts(), [9, 5, 2, 5]);
 
 // De koppeling staat als cluster in de lesopdrachten, en de É uit het Windows-bestand is heel gebleven.
 const lessonRow = (subject) => page.locator("tbody tr", { has: page.locator(`input[value="${subject}"]`) });
@@ -102,9 +103,9 @@ await page.getByRole("button", { name: "Overstappen van Untis of aSc" }).click()
 await dialog.getByLabel("Exportbestanden").setInputFiles(untis);
 await plan.waitFor();
 await dialog.getByRole("button", { name: "23 rijen inlezen" }).click();
-await done.getByText("Lesopdrachten: 0 toegevoegd, 8 stonden er al").waitFor();
+await done.getByText("Lesopdrachten: 0 toegevoegd, 9 stonden er al").waitFor();
 await dialog.getByRole("button", { name: "Sluiten" }).click();
-assert.deepEqual(await counts(), [8, 5, 2, 5]);
+assert.deepEqual(await counts(), [9, 5, 2, 5]);
 await shot("overstap-4b-tweede-keer");
 if (await page.getByRole("button", { name: "Wijzigingen bewaren" }).isVisible()) await save();
 
@@ -125,7 +126,9 @@ await rosterDialog.getByRole("alert").getByText("Kies ook GPU001.TXT").waitFor()
 await rosterDialog.getByLabel("Exportbestanden met het rooster").setInputFiles(untis);
 await rosterFound.waitFor();
 assert.equal(await rosterFound.getAttribute("data-roster-import"), "24");
-await rosterFound.getByText("24 lesuren uit Untis staan klaar. Volgens de regels van Roostr botst er niets.").waitFor();
+// De les zonder leerkracht staat niet in het rooster van Untis: dat wordt gemeld, de rest botst niet.
+await rosterFound.getByText(/24 lesuren uit Untis staan klaar\. Volgens de regels van Roostr is er 1 probleem/).waitFor();
+await rosterFound.getByText(/3 lesuren uit de lesopdrachten staan niet in het bestand/).waitFor();
 await shot("overstap-5b-rooster-overnemen");
 await rosterDialog.getByRole("button", { name: "Dit rooster tonen in plaats van het huidige" }).click();
 await rosterDialog.waitFor({ state: "detached" });

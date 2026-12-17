@@ -57,6 +57,12 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   "Mijn account" wijzig je je naam en wachtwoord (andere toestellen worden afgemeld) en verwijder je je account.
   Een school blijft nooit achter zonder beheerder, en een school waar niemand anders aan meewerkt verdwijnt mee.
   De pagina "Privacy en gegevens" zegt in gewone taal wat Roostr bewaart, wie het ziet en hoe je het weghaalt.
+- **Vanaf nul beginnen**: een school zonder gegevens begint in de lessentabel, met de klassen naast elkaar en de
+  vakken onder elkaar. Klassen, vakken en leerkrachten typ je met meerdere tegelijk (of plak je als kolom uit
+  Excel), per klas vul je de lesuren van elk vak in en kies je wie het geeft. De vakken van een klas neem je in
+  één keer over voor een parallelklas, met of zonder leerkrachten. Een leerkracht kiezen mag ook later: een
+  lesopdracht zonder leerkracht krijgt wel een plaats in het rooster, en Roostr zegt hoeveel er nog openstaan.
+  Bij Lokalen geef je elke klas in één klik een eigen klaslokaal.
 - **Aan de slag**: een nieuwe school ziet bovenaan vijf stappen, van gegevens invoeren tot publiceren, met bij de
   stap waar ze staat wat er te doen is en een knop naar het juiste tabblad. De gids volgt vanzelf wat er al
   gebeurd is, je kan ze verbergen, en ze verdwijnt zodra er een rooster gepubliceerd is.
@@ -167,6 +173,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, oproep en herinnering voor wensen, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Beheer in de browser (2 gebruikers): de school hernoemen, verlaten en verwijderen, naam en wachtwoord wijzigen (een tweede toestel wordt afgemeld), een account dat niet weg kan zolang het de enige beheerder is, een account verwijderen met de school erbij, en de pagina over privacy | `cd web && node e2e/beheer.mjs`, zelfde voorwaarden |
+| Vanaf nul in de browser: een lege school vult de lessentabel in (klassen, vakken en leerkrachten met meerdere tegelijk, lesuren en leerkracht per vak, de vakken van een klas overnemen, een vak hernoemen), geeft elke klas een lokaal, bewaart met een vak zonder leerkracht en laat een rooster maken waarin dat vak toch staat | `cd web && node e2e/vanafnul.mjs`, zelfde voorwaarden |
 | De gids "Aan de slag" in de browser: een lege school van stap 1 tot een gepubliceerd rooster, verbergen en terughalen, en een smal scherm | `cd web && node e2e/gids.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen (ook bij één les), afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, een vrije namiddag, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen en dagdelen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |

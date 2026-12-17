@@ -1,0 +1,155 @@
+// End-to-end controle van beginnen vanaf nul: een school zonder gegevens vult in de lessentabel
+// haar klassen, vakken en leerkrachten in, neemt de vakken van een klas over voor een andere,
+// geeft elke klas een lokaal en laat een rooster maken. Een vak zonder leerkracht krijgt wel een
+// plaats in het rooster.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/vanafnul.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { openData } from "./lib.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: shots ? 2 : 1 });
+const page = await context.newPage();
+const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+page.on("dialog", (d) => d.accept());
+const table = page.locator("[data-lesson-table]");
+const status = page.locator("[data-table-status]");
+const add = async (label, text, said) => {
+  await page.getByLabel(label).fill(text);
+  await page.getByLabel(label).press("Enter");
+  await status.getByText(said).waitFor();
+};
+const hours = (subject, name) => page.getByLabel(`Lesuren ${subject} voor ${name}`);
+const teacher = (subject, name) => page.getByLabel(`Leerkracht ${subject} voor ${name}`);
+const classHours = (name) => page.locator(`[data-class="${name}"] [data-class-hours]`).innerText();
+const count = async (section) => (await page.getByRole("button", { name: new RegExp(`^${section}`) }).innerText()).replace(/\D/g, "");
+
+await page.goto(`${base}/login?mode=registreren`);
+await page.getByLabel("Naam").fill("Nora Nul");
+await page.getByLabel("E-mailadres").fill(`nora-nul-${stamp}@example.com`);
+await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
+await page.getByRole("button", { name: "Account maken" }).click();
+await page.waitForURL(/\/scholen$/);
+await page.getByLabel("Naam van de school").fill("Middenschool Het Begin");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+
+// 1. Een lege school begint in de lessentabel, met uitleg in drie stappen.
+await page.getByRole("button", { name: "Naar Gegevens" }).click();
+await table.waitFor();
+assert.match(await page.locator("[data-table-start]").innerText(), /Typ hierboven je klassen/);
+await shot("vanafnul-1-leeg");
+
+// 2. Klassen, vakken en leerkrachten: meerdere namen tegelijk, en wat er al staat komt er niet nog eens bij.
+await add("Klassen toevoegen", "1A, 1B; 2A", "3 klassen toegevoegd.");
+await add("Klassen toevoegen", "1a, 2B", "1 klas toegevoegd, 1 stond er al.");
+await add("Vakken toevoegen", "Nederlands, Wiskunde, Frans, LO", "4 vakken toegevoegd.");
+await add("Leerkrachten toevoegen", "Mevr. Peeters, Dhr. Janssens, Mevr. Jacobs", "3 leerkrachten toegevoegd.");
+assert.deepEqual([await count("Klassen"), await count("Leerkrachten"), await count("Lesopdrachten")], ["4", "3", "0"]);
+assert.equal(await page.locator("[data-table-start]").count(), 0, "de tabel staat er");
+
+// 3. Uren typen maakt de lesopdracht, de leerkracht kies je erbij of later.
+await hours("Nederlands", "1A").fill("5");
+await teacher("Nederlands", "1A").selectOption({ label: "Dhr. Janssens" });
+await hours("Wiskunde", "1A").fill("4");
+await hours("Frans", "1A").fill("3");
+await teacher("Frans", "1A").selectOption({ label: "Mevr. Jacobs" });
+// Eerst de leerkracht kiezen kan ook: de les komt er dan met één lesuur.
+await teacher("LO", "1A").selectOption({ label: "Mevr. Peeters" });
+assert.equal(await hours("LO", "1A").inputValue(), "1");
+await hours("LO", "1A").fill("2");
+assert.equal(await count("Lesopdrachten"), "4");
+assert.equal(await classHours("1A"), "14 van 36 u");
+assert.equal(await table.locator("[data-unassigned]").getAttribute("data-unassigned"), "1", "Wiskunde heeft nog geen leerkracht");
+assert.match(await table.locator("[data-teacher-hours]").innerText(), /Dhr\. Janssens\s*5/);
+
+// Het urenvak leegmaken en opnieuw typen houdt de leerkracht; pas bij het verlaten verdwijnt een lege les.
+await hours("Nederlands", "1A").fill("");
+await hours("Nederlands", "1A").fill("6");
+assert.equal(await teacher("Nederlands", "1A").inputValue() !== "", true, "de leerkracht blijft staan");
+await hours("Nederlands", "1A").fill("5");
+
+// 4. De vakken van 1A overnemen: voor 1B met leerkrachten, voor 2A alleen de lesuren.
+await page.getByLabel("Vakken voor 1B overnemen van een andere klas").selectOption({ label: "1A met leerkrachten" });
+await status.getByText("4 vakken van 1A overgenomen voor 1B.").waitFor();
+assert.equal(await teacher("Frans", "1B").evaluate((el) => el.selectedOptions[0].text), "Mevr. Jacobs");
+await page.getByLabel("Vakken voor 2A overnemen van een andere klas").selectOption({ value: await optionValue("2A", "uren") });
+await status.getByText("4 vakken van 1A overgenomen voor 2A.").waitFor();
+assert.equal(await hours("Nederlands", "2A").inputValue(), "5");
+assert.equal(await teacher("Nederlands", "2A").inputValue(), "", "zonder leerkrachten overgenomen");
+// Wie het vak al geeft, staat bovenaan in de keuzelijst.
+assert.equal(await teacher("Nederlands", "2A").locator("optgroup").first().getAttribute("label"), "Geeft dit vak al");
+await teacher("Nederlands", "2A").selectOption({ label: "Dhr. Janssens" });
+await teacher("Wiskunde", "2A").selectOption({ label: "Mevr. Peeters" });
+await teacher("Frans", "2A").selectOption({ label: "Mevr. Jacobs" });
+await teacher("LO", "2A").selectOption({ label: "Mevr. Peeters" });
+// 2B krijgt geen les: de klas mag gewoon leeg blijven. Nul uren haalt een vak weer weg.
+await hours("LO", "2A").fill("0");
+await hours("LO", "2A").blur();
+assert.equal(await count("Lesopdrachten"), "11");
+// Een vak hernoemen past alle klassen aan.
+await page.getByLabel("Naam van het vak LO").fill("Lichamelijke opvoeding");
+await page.getByLabel("Naam van het vak LO").press("Enter");
+await hours("Lichamelijke opvoeding", "1B").waitFor();
+await shot("vanafnul-2-lessentabel");
+
+// In de lijst staan dezelfde lesopdrachten, met alle instellingen.
+await page.getByRole("button", { name: "Lijst", exact: true }).click();
+assert.equal(await page.locator("tbody tr").count(), 11);
+await page.getByRole("button", { name: "Lessentabel", exact: true }).click();
+await table.waitFor();
+
+// 5. Lokalen: elke klas in één keer een eigen klaslokaal, en een sporthal erbij.
+await page.getByRole("button", { name: /^Lokalen/ }).click();
+await page.getByRole("button", { name: "Geef elke klas een eigen klaslokaal" }).click();
+await page.locator("[data-room-status]").getByText("4 klaslokalen gemaakt en als vast lokaal van de klas ingesteld.").waitFor();
+assert.equal(await page.getByRole("button", { name: "Geef elke klas een eigen klaslokaal" }).count(), 0, "elke klas heeft nu een lokaal");
+await page.locator("[data-room-start] select").selectOption({ label: "Sport" });
+await page.getByLabel("Lokalen toevoegen").fill("Sporthal");
+await page.getByLabel("Lokalen toevoegen").press("Enter");
+await page.locator("[data-room-status]").getByText("1 lokaal toegevoegd.").waitFor();
+assert.equal(await count("Lokalen"), "5");
+await shot("vanafnul-3-lokalen");
+
+// 6. Bewaren kan met een vak zonder leerkracht; na herladen staat alles er nog, nu in de lijst.
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state: "detached" });
+await page.reload();
+await openData(page);
+assert.equal(await page.locator("tbody tr").count(), 11, "na herladen staan de 11 lesopdrachten in de lijst");
+await page.getByRole("button", { name: "Lessentabel", exact: true }).click();
+assert.equal(await hours("Wiskunde", "1A").inputValue(), "4");
+assert.equal(await teacher("Wiskunde", "1A").inputValue(), "");
+
+// 7. De controle meldt de vakken zonder leerkracht, maar een rooster maken kan.
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+const note = page.locator("aside [data-unassigned]");
+await note.waitFor({ timeout: 30_000 });
+assert.match(await note.innerText(), /2 lesopdrachten hebben nog geen leerkracht/);
+await page.getByText("Alle lesopdrachten passen in de week").waitFor();
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByRole("button", { name: /^1A/ }).click();
+assert.equal(await page.locator("[data-lesson]").count(), 14, "1A heeft haar 14 lesuren");
+const wiskunde = page.locator("[data-lesson]", { hasText: /Wiskunde/ }).first();
+assert.match(await wiskunde.innerText(), /geen leerkracht/);
+assert.match(await wiskunde.innerText(), /Lokaal 1A/, "gewone lessen staan in het lokaal van de klas");
+await shot("vanafnul-4-rooster");
+
+await browser.close();
+console.log("Alle controles geslaagd.");
+
+// De keuze "alleen de lesuren van 1A" in de lijst van een klas.
+async function optionValue(name, mode) {
+  return page
+    .getByLabel(`Vakken voor ${name} overnemen van een andere klas`)
+    .locator("option")
+    .evaluateAll((options, m) => options.find((o) => o.value.startsWith(`${m}:`) && o.text.trim().startsWith("1A")).value, mode);
+}

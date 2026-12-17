@@ -1,0 +1,385 @@
+"use client";
+
+import { memo, useId, useMemo, useState } from "react";
+import {
+  classHours,
+  commonSubjects,
+  copyClassTable,
+  openPeriods,
+  renameSubject,
+  sameSubject,
+  setCellHours,
+  setCellTeacher,
+  splitNames,
+  subjectTeachers,
+  tableCell,
+  tableSubjects,
+  teacherHours,
+  usualHours,
+} from "@/lib/lesson-table";
+import { blankClass, blankTeacher, withoutTeacher } from "@/lib/school-edit";
+import type { SchoolData } from "@/lib/school-schema";
+import type { Lesson, SchoolClass, Teacher } from "@/lib/types";
+import type { Update } from "./DataEditor";
+
+const field = "rounded-md border border-rule bg-paper px-2 py-1.5 text-sm outline-none focus:border-ink";
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * De lessentabel: vakken onder elkaar, klassen naast elkaar. In elk vak typ je de lesuren per week
+ * en kies je de leerkracht. Bedoeld voor wie vanaf nul begint: klassen, vakken en leerkrachten
+ * voeg je hier meteen toe, met meerdere namen tegelijk.
+ */
+export function LessonTable({ data, update, onShowList }: { data: SchoolData; update: Update; onShowList: (classId: string) => void }) {
+  // Vakken die al een rij hebben maar nog geen les.
+  const [extra, setExtra] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
+  const subjects = useMemo(() => tableSubjects(data, extra), [data, extra]);
+  const perClass = useMemo(() => classHours(data), [data]);
+  const perTeacher = useMemo(() => teacherHours(data), [data]);
+  const open = openPeriods(data.grid);
+  const unassigned = withoutTeacher(data).length;
+  const subjectList = useId();
+
+  const addClasses = (names: string[]) => {
+    const fresh = names.filter((n) => !data.classes.some((c) => sameSubject(c.name, n))).map((n) => n.slice(0, 80));
+    if (fresh.length > 0) update((d) => ({ ...d, classes: [...d.classes, ...fresh.map((n) => blankClass(n))] }));
+    return added(fresh.length, names.length, "klas", "klassen");
+  };
+  const addTeachers = (names: string[]) => {
+    const fresh = names.filter((n) => !data.teachers.some((t) => sameSubject(t.name, n))).map((n) => n.slice(0, 80));
+    if (fresh.length > 0) update((d) => ({ ...d, teachers: [...d.teachers, ...fresh.map((n) => blankTeacher(n))] }));
+    return added(fresh.length, names.length, "leerkracht", "leerkrachten");
+  };
+  const addSubjects = (names: string[]) => {
+    const fresh = names.filter((n) => !subjects.some((s) => sameSubject(s, n))).map((n) => n.slice(0, 80));
+    if (fresh.length > 0) setExtra((e) => [...e, ...fresh]);
+    return added(fresh.length, names.length, "vak", "vakken");
+  };
+
+  const rename = (from: string, to: string) => {
+    const name = to.trim().slice(0, 80);
+    if (!name || name === from) return;
+    if (subjects.some((s) => s !== from && sameSubject(s, name))) return setStatus(`Het vak ${name} staat er al.`);
+    setExtra((e) => e.map((s) => (sameSubject(s, from) ? name : s)));
+    update((d) => renameSubject(d, from, name));
+  };
+
+  const copy = (from: SchoolClass, to: SchoolClass, withTeachers: boolean) => {
+    const { copied } = copyClassTable(data, from.id, to.id, withTeachers);
+    setStatus(
+      copied === 0
+        ? `${to.name} heeft de vakken van ${from.name} al.`
+        : `${plural(copied, "vak", "vakken")} van ${from.name} overgenomen voor ${to.name}.`,
+    );
+    if (copied > 0) update((d) => copyClassTable(d, from.id, to.id, withTeachers).data);
+  };
+
+  return (
+    <div data-lesson-table>
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <QuickAdd label="Klassen toevoegen" placeholder="1A, 1B, 1C" onAdd={addClasses} onStatus={setStatus} />
+        <QuickAdd label="Vakken toevoegen" placeholder="Nederlands, Wiskunde" onAdd={addSubjects} onStatus={setStatus} list={subjectList} />
+        <QuickAdd label="Leerkrachten toevoegen" placeholder="Mevr. Peeters, Dhr. Janssens" onAdd={addTeachers} onStatus={setStatus} />
+        <datalist id={subjectList}>
+          {commonSubjects
+            .filter((s) => !subjects.some((known) => sameSubject(known, s)))
+            .map((s) => (
+              <option key={s} value={s} />
+            ))}
+        </datalist>
+      </div>
+      <p className="mb-3 min-h-5 text-sm text-ink-soft" role="status" data-table-status>
+        {status || "Typ meerdere namen na elkaar, met een komma ertussen."}
+      </p>
+
+      {data.classes.length === 0 || subjects.length === 0 ? (
+        <ol className="flex list-decimal flex-col gap-1.5 rounded-lg bg-mist py-5 pr-5 pl-9 text-sm leading-relaxed text-ink-soft" data-table-start>
+          <li className={data.classes.length > 0 ? "line-through" : ""}>Typ hierboven je klassen, bijvoorbeeld 1A, 1B, 2A.</li>
+          <li className={subjects.length > 0 ? "line-through" : ""}>Typ de vakken die de klassen krijgen.</li>
+          <li>Vul daarna per klas de lesuren per week in en kies wie het vak geeft. Een leerkracht kiezen mag ook later.</li>
+        </ol>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr>
+                  <th className="sticky left-0 z-10 bg-paper px-2 pb-2 text-left align-bottom text-xs font-medium text-ink-soft">Vak</th>
+                  {data.classes.map((c) => (
+                    <ClassHead key={c.id} schoolClass={c} classes={data.classes} hours={perClass.get(c.id) ?? 0} open={open} onCopy={copy} hasLessons={(id) => (perClass.get(id) ?? 0) > 0} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {subjects.map((subject) => {
+                  const first = subjectTeachers(data, subject).join(" ");
+                  return (
+                    <tr key={subject.toLocaleLowerCase("nl")} data-subject={subject}>
+                      <th scope="row" className="sticky left-0 z-10 border-t border-rule bg-paper py-1 pr-2 text-left font-normal">
+                        <SubjectName subject={subject} onRename={rename} />
+                      </th>
+                      {data.classes.map((c) => {
+                        const cell = tableCell(data, subject, c.id);
+                        return (
+                          <Cell
+                            key={c.id}
+                            subject={subject}
+                            classId={c.id}
+                            className={c.name}
+                            lesson={cell.own}
+                            hours={cell.hours}
+                            note={cell.note}
+                            usual={cell.own ? null : usualHours(data, subject)}
+                            teachers={data.teachers}
+                            first={first}
+                            update={update}
+                            onShowList={onShowList}
+                          />
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {unassigned > 0 && (
+            <p className="mt-4 rounded-md bg-warn-bg px-3 py-2 text-sm" data-unassigned={unassigned}>
+              {plural(unassigned, "lesopdracht heeft", "lesopdrachten hebben")} nog geen leerkracht. Roostr geeft ze wel een plaats in het rooster.
+            </p>
+          )}
+          {data.teachers.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-xs font-medium text-ink-soft">Lesuren per leerkracht</h3>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5" data-teacher-hours>
+                {data.teachers.map((t) => (
+                  <li key={t.id} className="rounded-full bg-mist px-2.5 py-0.5 text-xs">
+                    {t.name || "Zonder naam"} <span className="font-semibold">{perTeacher.get(t.id) ?? 0}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="mt-4 text-xs leading-relaxed text-ink-soft">
+            Een week telt {open} lesuren waarop er les kan zijn. Vakken die twee klassen samen volgen, keuzevakken in een cluster en
+            lessen om de twee weken stel je in bij de lijst.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function added(count: number, asked: number, one: string, many: string): string {
+  const known = asked - count;
+  if (count === 0) return known === 1 ? `Die ${one} staat er al.` : `Die ${many} staan er al.`;
+  return `${plural(count, one, many)} toegevoegd${known > 0 ? `, ${known} stond${known === 1 ? "" : "en"} er al` : ""}.`;
+}
+
+/** Eén of meer namen tegelijk toevoegen: typ ze na elkaar met een komma, of plak een kolom uit Excel. */
+export function QuickAdd({ label, placeholder, onAdd, onStatus, list }: {
+  label: string;
+  placeholder: string;
+  onAdd: (names: string[]) => string;
+  onStatus: (text: string) => void;
+  list?: string;
+}) {
+  const [text, setText] = useState("");
+  const submit = () => {
+    const names = splitNames(text);
+    if (names.length === 0) return;
+    onStatus(onAdd(names));
+    setText("");
+  };
+  return (
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-ink-soft">
+        {label}
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          // Een geplakte kolom uit Excel: elke lijn een naam.
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (!/[\n\t]/.test(pasted.trim())) return;
+            e.preventDefault();
+            setText((text ? `${text}, ` : "") + splitNames(pasted).join(", "));
+          }}
+          placeholder={placeholder}
+          list={list}
+          className={`${field} w-full font-normal text-ink`}
+        />
+      </label>
+      <button type="submit" disabled={splitNames(text).length === 0} className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-deep disabled:opacity-40">
+        Voeg toe
+      </button>
+    </form>
+  );
+}
+
+function ClassHead({ schoolClass, classes, hours, open, onCopy, hasLessons }: {
+  schoolClass: SchoolClass;
+  classes: SchoolClass[];
+  hours: number;
+  open: number;
+  onCopy: (from: SchoolClass, to: SchoolClass, withTeachers: boolean) => void;
+  hasLessons: (id: string) => boolean;
+}) {
+  const others = classes.filter((c) => c.id !== schoolClass.id && hasLessons(c.id));
+  const copy = (value: string) => {
+    const [mode, fromId] = value.split(":");
+    const from = classes.find((c) => c.id === fromId);
+    if (from) onCopy(from, schoolClass, mode === "alles");
+  };
+  return (
+    <th className="min-w-36 px-1 pb-2 text-left align-bottom font-normal" data-class={schoolClass.name}>
+      <span className="block px-1 text-sm font-semibold">{schoolClass.name || "Zonder naam"}</span>
+      <span className={`block px-1 text-xs ${hours > open ? "font-semibold text-alarm" : "text-ink-soft"}`} data-class-hours>
+        {hours} van {open} u
+      </span>
+      {others.length > 0 && (
+        <select
+          aria-label={`Vakken voor ${schoolClass.name} overnemen van een andere klas`}
+          value=""
+          onChange={(e) => copy(e.target.value)}
+          className="mt-1 w-full rounded-md border border-rule bg-paper px-1 py-0.5 text-xs text-ink-soft"
+        >
+          <option value="">Overnemen van…</option>
+          <optgroup label="Alleen de lesuren">
+            {others.map((c) => (
+              <option key={c.id} value={`uren:${c.id}`}>
+                {c.name}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Lesuren en leerkrachten">
+            {others.map((c) => (
+              <option key={c.id} value={`alles:${c.id}`}>
+                {c.name} met leerkrachten
+              </option>
+            ))}
+          </optgroup>
+        </select>
+      )}
+    </th>
+  );
+}
+
+function SubjectName({ subject, onRename }: { subject: string; onRename: (from: string, to: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      aria-label={`Naam van het vak ${subject}`}
+      value={draft ?? subject}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null) onRename(subject, draft);
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") setDraft(null);
+      }}
+      className="w-40 rounded-md border border-transparent bg-transparent px-2 py-1.5 font-medium outline-none hover:border-rule focus:border-ink"
+    />
+  );
+}
+
+const Cell = memo(function Cell({ subject, classId, className, lesson, hours, note, usual, teachers, first, update, onShowList }: {
+  subject: string;
+  classId: string;
+  className: string;
+  /** De gewone lesopdracht van dit vak voor deze klas, als die er is. */
+  lesson: Lesson | null;
+  hours: number;
+  /** Gevuld als het vak hier niet aan te passen is. */
+  note: string | null;
+  /** Hoeveel lesuren dit vak in andere klassen meestal heeft. */
+  usual: number | null;
+  teachers: Teacher[];
+  /** De leerkrachten die dit vak al geven, met een spatie ertussen. */
+  first: string;
+  update: Update;
+  onShowList: (classId: string) => void;
+}) {
+  // Wat er in het urenvak getypt staat zolang het nog geen geldig getal is.
+  const [draft, setDraft] = useState<string | null>(null);
+  if (note) {
+    return (
+      <td className="border-t border-rule px-1 py-1 align-top" data-cell={`${subject}|${className}`}>
+        <button
+          type="button"
+          onClick={() => onShowList(classId)}
+          title="Dit vak staat anders ingesteld. Pas het aan in de lijst."
+          className="w-full rounded-md px-2 py-1.5 text-left hover:bg-mist"
+        >
+          <span className="font-medium">{hours} u</span>
+          <span className="block text-xs text-ink-soft">{note}</span>
+        </button>
+      </td>
+    );
+  }
+  const teacherId = lesson?.teacher_ids[0] ?? "";
+  const known = first ? first.split(" ") : [];
+  const already = teachers.filter((t) => known.includes(t.id));
+  const rest = teachers.filter((t) => !known.includes(t.id));
+  const option = (t: Teacher) => (
+    <option key={t.id} value={t.id}>
+      {t.name || "Zonder naam"}
+    </option>
+  );
+  return (
+    <td className="border-t border-rule px-1 py-1 align-top" data-cell={`${subject}|${className}`}>
+      <div className="flex items-center gap-1">
+        <input
+          aria-label={`Lesuren ${subject} voor ${className}`}
+          type="number"
+          min={0}
+          max={40}
+          value={draft ?? (lesson ? lesson.hours : "")}
+          placeholder={usual ? String(usual) : "0"}
+          onChange={(e) => {
+            const n = Number.parseInt(e.target.value, 10);
+            setDraft(e.target.value);
+            // Een leeg vak is nog geen nul: pas bij het verlaten verdwijnt de les.
+            if (Number.isFinite(n) && n >= 1) update((d) => setCellHours(d, subject, classId, n));
+          }}
+          onBlur={() => {
+            if (draft !== null) {
+              const n = Number.parseInt(draft, 10);
+              if (!Number.isFinite(n) || n < 1) update((d) => setCellHours(d, subject, classId, 0));
+            }
+            setDraft(null);
+          }}
+          className="w-12 rounded-md border border-transparent bg-transparent px-1.5 py-1.5 text-right font-medium outline-none placeholder:font-normal placeholder:text-ink-soft/50 hover:border-rule focus:border-ink focus:bg-paper"
+        />
+        <select
+          aria-label={`Leerkracht ${subject} voor ${className}`}
+          value={teacherId}
+          onChange={(e) => update((d) => setCellTeacher(d, subject, classId, e.target.value || null, usual ?? 1))}
+          className={`min-w-0 flex-1 rounded-md border border-transparent px-1 py-1.5 text-xs outline-none hover:border-rule focus:border-ink ${
+            lesson && !teacherId ? "bg-warn-bg" : "bg-transparent"
+          } ${lesson ? "" : "text-ink-soft"}`}
+        >
+          <option value="">{lesson ? "nog geen leerkracht" : "leerkracht"}</option>
+          {already.length > 0 && rest.length > 0 ? (
+            <>
+              <optgroup label="Geeft dit vak al">{already.map(option)}</optgroup>
+              <optgroup label="Andere leerkrachten">{rest.map(option)}</optgroup>
+            </>
+          ) : (
+            teachers.map(option)
+          )}
+        </select>
+      </div>
+    </td>
+  );
+});

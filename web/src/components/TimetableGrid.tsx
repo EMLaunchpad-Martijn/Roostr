@@ -280,7 +280,7 @@ function LessonBlock({
   animate: boolean;
 }) {
   const tone = subjectTone(lesson.subject);
-  const teacherNames = lesson.teacher_ids.map((id) => shortName(teachers.get(id)?.name ?? id)).join(", ");
+  const teacherNames = lesson.teacher_ids.map((id) => shortName(teachers.get(id)?.name ?? id)).join(", ") || "geen leerkracht";
   const classNames = lesson.class_ids.map((id) => classes.get(id)?.name ?? id).join("+");
   const roomName = `${room?.name ?? placement.room_id}${showCampus && room?.campus ? ` (${room.campus})` : ""}`;
   const details =

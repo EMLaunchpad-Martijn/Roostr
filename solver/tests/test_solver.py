@@ -92,7 +92,7 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         time_to_switch = period == grid.lunch_after or (grid.campus_switch_in_break and period in grid.breaks_after)
         assert time_to_switch, f"{who} wisselt van {here} naar {nxt} na lesuur {period + 1} op dag {day + 1}"
 
-    assert max(teacher_slots.values()) == 1
+    assert max(teacher_slots.values(), default=1) == 1
     assert max(room_slots.values()) == 1
     assert all(len(v) == 1 for v in class_slots.values())
     for (lid, _), n in per_day.items():
@@ -111,6 +111,20 @@ def test_tiny_school_gets_valid_timetable():
     s = solve(p)
     assert_valid(p, s)
     assert s.score is not None and s.score.class_gaps == 0
+
+
+def test_lesson_without_teacher_still_gets_a_place():
+    """De leerkracht is nog niet gekozen: de les krijgt wel een lesuur en een lokaal."""
+    p = tiny()
+    p.lessons[0].teacher_ids = []
+    s = solve(p)
+    assert_valid(p, s)
+    assert sum(1 for pl in s.placements if pl.lesson_id == "wis") == 3
+    # Een school waar nog geen enkele leerkracht ingevuld is, kan ook al een rooster krijgen.
+    p = tiny(teachers=[])
+    for lesson in p.lessons:
+        lesson.teacher_ids = []
+    assert_valid(p, solve(p))
 
 
 def test_demo_school_gets_valid_timetable():

@@ -326,7 +326,7 @@ export function applyImport(
       if (!subject) return skip("geen vak");
       if (subject.length > 80) return skip("de naam van het vak is langer dan 80 tekens");
       if ([...teacherNames, ...classNames].some((n) => n.length > 80)) return skip("een naam is langer dan 80 tekens");
-      if (teacherNames.length === 0) return skip("geen leerkracht");
+      if (teacherNames.length === 0) warn("nog geen leerkracht, kies er later een");
       if (teacherNames.length > 6) return skip("meer dan 6 leerkrachten");
       if (classNames.length === 0) return skip("geen klas");
       if (classNames.length > 20) return skip("meer dan 20 klassen");

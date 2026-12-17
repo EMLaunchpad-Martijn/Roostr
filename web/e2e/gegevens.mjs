@@ -46,8 +46,9 @@ const lessons = [
 ].join("\n");
 await page.getByLabel("Geplakte gegevens").fill(lessons);
 await page.getByRole("button", { name: "6 rijen importeren" }).click();
-await page.getByText("5 lesopdrachten toegevoegd, 3 nieuwe leerkrachten, 2 nieuwe klassen").waitFor();
-await page.getByText("Rij 7: geen leerkracht").waitFor();
+await page.getByText("6 lesopdrachten toegevoegd, 3 nieuwe leerkrachten, 2 nieuwe klassen").waitFor();
+// Frans heeft nog geen leerkracht: de les komt mee en de leerkracht kies je later.
+await page.getByText("Rij 7: nog geen leerkracht, kies er later een").waitFor();
 await shot("1-import");
 await page.getByRole("button", { name: "Sluiten" }).click();
 
@@ -61,6 +62,12 @@ await page.getByRole("button", { name: "Sluiten" }).click();
 
 // Met de hand: een lesopdracht bijmaken en invullen.
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+// Na het inlezen staan de lesopdrachten in de lijst; de lessentabel staat ernaast.
+assert.equal(await page.getByRole("button", { name: "Lijst", exact: true }).getAttribute("aria-pressed"), "true");
+// De les zonder leerkracht valt op en krijgt hier haar leerkracht.
+const frans = page.locator("tbody tr", { has: page.locator('input[aria-label="Vak"][value="Frans"]') });
+assert.equal(await frans.getByLabel("Leerkracht").inputValue(), "", "Frans heeft nog geen leerkracht");
+await frans.getByLabel("Leerkracht").selectOption({ label: "Dhr. Janssens" });
 await page.getByRole("button", { name: "Lesopdracht toevoegen" }).click();
 const lastRow = page.locator("tbody tr").last();
 await lastRow.getByLabel("Vak").fill("Muziek");
@@ -92,7 +99,7 @@ await page.getByRole("button", { name: "Wijzigingen bewaren" }).waitFor({ state:
 await page.reload();
 await openData(page);
 await page.locator("tbody tr").first().waitFor();
-assert.equal(await page.locator("tbody tr").count(), 6, "6 lesopdrachten na herladen");
+assert.equal(await page.locator("tbody tr").count(), 7, "7 lesopdrachten na herladen");
 assert.equal(await page.locator("tbody tr").last().getByLabel("Vak").inputValue(), "Muziek");
 
 // Een rooster maken met de eigen gegevens: Peeters staat maandag het 1ste uur niet ingepland.

@@ -53,12 +53,15 @@ test("lesopdrachten importeren maakt leerkrachten en klassen aan en verdubbelt z
   );
   const { mapping, hasHeader } = guessMapping(rows, "lesopdrachten");
   const result = applyImport(empty(), "lesopdrachten", rows, mapping, hasHeader);
-  assert.equal(result.added, 3);
+  assert.equal(result.added, 4);
   assert.deepEqual(result.created, { leerkrachten: 2, klassen: 2 });
   assert.deepEqual(
     result.skipped.map((s) => s.row),
-    [5, 6],
+    [6],
   );
+  // Frans heeft nog geen leerkracht: de les komt mee, met een waarschuwing.
+  assert.deepEqual(result.warnings, [{ row: 5, reason: "nog geen leerkracht, kies er later een" }]);
+  assert.deepEqual(result.data.lessons[3].teacher_ids, []);
   const lo = result.data.lessons[2];
   assert.equal(lo.room_type, "sport");
   assert.equal(lo.class_ids.length, 2);
@@ -83,7 +86,7 @@ test("soorten lokalen worden genormaliseerd", () => {
   assert.equal(normalizeRoomType("Keuken"), "keuken");
 });
 
-test("een leerkracht of klas verwijderen ruimt de lesopdrachten mee op", () => {
+test("een klas verwijderen ruimt haar lesopdrachten mee op, een leerkracht verwijderen laat ze staan", () => {
   const rows = parseTable("Wiskunde\tPeeters\t1A\t4\nLO\tWillems\t1A+1B\t2");
   let { data } = applyImport(empty(), "lesopdrachten", rows, guessMapping(rows, "lesopdrachten").mapping, false);
   const klas1a = data.classes[0].id;
@@ -91,7 +94,7 @@ test("een leerkracht of klas verwijderen ruimt de lesopdrachten mee op", () => {
   assert.deepEqual(data.lessons.map((l) => l.subject), ["LO"]);
   assert.equal(data.lessons[0].class_ids.length, 1);
   data = removeTeacher(data, data.lessons[0].teacher_ids[0]);
-  assert.equal(data.lessons.length, 0);
+  assert.deepEqual(data.lessons.map((l) => [l.subject, l.teacher_ids]), [["LO", []]]);
   assert.ok(parseSchoolData(data).ok);
 });
 

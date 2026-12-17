@@ -22,8 +22,9 @@ test("het rooster uit Untis overnemen: elke regel vindt haar lesopdracht en er b
   assert.equal(school.cards.length, 30);
   const roster = placeCards(data, school.cards);
   assert.equal(roster.placements.length, 24);
-  assert.deepEqual({ ...roster, placements: [] }, { placements: [], unmatched: [], outside: 0, roomsChosen: 0, noRoom: 0, misfits: [], missing: 0 });
-  assert.deepEqual(findConflicts(data, roster.placements), []);
+  // De les zonder leerkracht (Frans voor 1B, 3 lesuren) staat niet in het rooster van Untis.
+  assert.deepEqual({ ...roster, placements: [] }, { placements: [], unmatched: [], outside: 0, roomsChosen: 0, noRoom: 0, misfits: [], missing: 3 });
+  assert.deepEqual(findConflicts(data, roster.placements).map((c) => c.message), ["Frans (1B): 0 van de 3 lesuren staan in het rooster."]);
   // De koppeling Godsdienst en Zedenleer staat op dezelfde lesuren.
   const slots = (subject: string) =>
     roster.placements
@@ -76,6 +77,6 @@ test("wat niet past wordt gemeld en niet stil weggelaten", async () => {
   assert.equal(roster.outside, 2);
   assert.equal(roster.roomsChosen, 2);
   assert.deepEqual(roster.misfits, ["Wiskunde in SPH"]);
-  // 24 lesuren in de lesopdrachten, 4 geplaatst.
-  assert.equal(roster.missing, 20);
+  // 27 lesuren in de lesopdrachten, 4 geplaatst.
+  assert.equal(roster.missing, 23);
 });

@@ -702,6 +702,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       ? guideSteps({
           lessons: school.lessons.length,
           rooms: school.rooms.length,
+          classes: school.classes.length,
           dirty,
           issues: checkIssues ? checkIssues.length : null,
           hasRoster: placements !== null,

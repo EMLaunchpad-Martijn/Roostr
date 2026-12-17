@@ -25,10 +25,10 @@ export function roomTypes(data: SchoolData): string[] {
 export const blankTeacher = (name = ""): Teacher => ({ id: newId("lkr"), name, unavailable: [], wishes: [] });
 export const blankClass = (name = "", size = 20): SchoolClass => ({ id: newId("klas"), name, size });
 export const blankRoom = (name = "", type = "klas", capacity = 30): Room => ({ id: newId("lok"), name, type, capacity });
-export const blankLesson = (teacherId: string, classId: string): Lesson => ({
+export const blankLesson = (teacherId: string | null, classId: string): Lesson => ({
   id: newId("les"),
   subject: "",
-  teacher_ids: [teacherId],
+  teacher_ids: teacherId ? [teacherId] : [],
   class_ids: [classId],
   hours: 1,
   room_type: "klas",
@@ -39,16 +39,36 @@ export function lessonsUsing(data: SchoolData, kind: "teacher" | "class", id: st
   return data.lessons.filter((l) => (kind === "teacher" ? l.teacher_ids : l.class_ids).includes(id)).length;
 }
 
-/** Verwijdert een leerkracht. Lesopdrachten zonder andere leerkracht verdwijnen mee. */
+/** Verwijdert een leerkracht. De lesopdrachten blijven staan, zo nodig zonder leerkracht. */
 export function removeTeacher(data: SchoolData, id: string): SchoolData {
   return {
     ...data,
     teachers: data.teachers.filter((t) => t.id !== id),
-    lessons: data.lessons
-      .map((l) => (l.teacher_ids.includes(id) ? { ...l, teacher_ids: l.teacher_ids.filter((t) => t !== id) } : l))
-      .filter((l) => l.teacher_ids.length > 0),
+    lessons: data.lessons.map((l) => (l.teacher_ids.includes(id) ? { ...l, teacher_ids: l.teacher_ids.filter((t) => t !== id) } : l)),
   };
 }
+
+/**
+ * Geeft elke klas zonder vast lokaal een eigen klaslokaal ("Lokaal 1A") met genoeg plaatsen. Handig
+ * voor een school die vanaf nul begint: zo heeft elke gewone les meteen een lokaal.
+ */
+export function roomsForClasses(data: SchoolData): { data: SchoolData; added: number } {
+  const taken = new Set(data.rooms.map((r) => r.name.trim().toLocaleLowerCase("nl")));
+  const rooms: Room[] = [];
+  const classes = data.classes.map((c) => {
+    if (c.home_room_id || !c.name.trim()) return c;
+    const name = `Lokaal ${c.name.trim()}`.slice(0, 80);
+    if (taken.has(name.toLocaleLowerCase("nl"))) return c;
+    taken.add(name.toLocaleLowerCase("nl"));
+    const room = { ...blankRoom(name, "klas", Math.max(30, c.size)), ...(c.campus ? { campus: c.campus } : {}) };
+    rooms.push(room);
+    return { ...c, home_room_id: room.id };
+  });
+  return rooms.length === 0 ? { data, added: 0 } : { data: { ...data, classes, rooms: [...data.rooms, ...rooms] }, added: rooms.length };
+}
+
+/** Lesopdrachten waarvoor nog geen leerkracht gekozen is. */
+export const withoutTeacher = (data: Pick<SchoolData, "lessons">): Lesson[] => data.lessons.filter((l) => l.teacher_ids.length === 0);
 
 /** Verwijdert een klas. Lesopdrachten zonder andere klas verdwijnen mee. */
 export function removeClass(data: SchoolData, id: string): SchoolData {

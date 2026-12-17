@@ -110,8 +110,10 @@ test("een school uit Untis: lokalen, klassen, leerkrachten, lessen en tijdwensen
     "Godsdienst | Bart Janssens | 1A + 1B | 2u | Untis 6 | klas | 23",
     "Zedenleer | Élise Dubois | 1A + 1B | 2u | Untis 6 | klas | 23",
     "Frans | Élise Dubois | 1A | 3u | klas",
+    // Een les zonder leerkracht komt mee: de leerkracht kies je later.
+    "Frans | 1B | 3u | klas",
   ]);
-  assert.deepEqual(problems, ["les 8: geen leerkracht"]);
+  assert.deepEqual(problems, ["les 8: nog geen leerkracht, kies er later een"]);
 
   const slots = (name: string, list: "unavailable" | "wishes") => {
     const t = data.teachers.find((x) => x.name === name)!;
@@ -131,7 +133,7 @@ test("een school uit Untis: lokalen, klassen, leerkrachten, lessen en tijdwensen
 
   // Nog eens inlezen verdubbelt niets.
   const again = load(school, result.data);
-  assert.equal(again.data.lessons.length, 8);
+  assert.equal(again.data.lessons.length, 9);
   assert.equal(again.data.teachers.length, 5);
   assert.equal(again.data.rooms.length, 5);
 });

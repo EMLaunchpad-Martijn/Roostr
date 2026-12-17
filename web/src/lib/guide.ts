@@ -15,6 +15,8 @@ export type GuideStep = {
 export type GuideInput = {
   lessons: number;
   rooms: number;
+  /** Hoeveel klassen er al zijn; alleen van belang zolang er geen lesopdrachten zijn. */
+  classes?: number;
   /** Zijn er wijzigingen aan de gegevens die nog niet bewaard zijn? */
   dirty: boolean;
   /** Problemen in de bewaarde gegevens volgens de rekendienst; null zolang dat nog niet nagekeken is. */
@@ -40,7 +42,9 @@ export function guideSteps(input: GuideInput): GuideStep[] {
       tab: "gegevens",
       text:
         input.lessons === 0
-          ? "Zet bij Gegevens de lokalen, klassen, leerkrachten en lesopdrachten van je school. Je leest ze in uit Excel, stapt over van Untis of aSc, of vult ze zelf in. Kijk ook de dagindeling na."
+          ? (input.classes ?? 0) === 0
+            ? "Begin bij Gegevens met de lessentabel: typ je klassen en je vakken, vul per klas de lesuren in en kies wie het vak geeft. Heb je lijsten in Excel, dan kan je ze plakken of inlezen. Kijk ook de dagindeling na."
+            : "Je klassen staan er. Vul nu in de lessentabel per klas de lesuren van elk vak in en kies wie het vak geeft. Een leerkracht kiezen mag ook later."
           : input.rooms === 0
             ? "Er zijn nog geen lokalen. Voeg ze toe bij Gegevens, Lokalen: elke les heeft een lokaal nodig."
             : "Bewaar je wijzigingen aan de gegevens. Daarna kijkt Roostr ze na.",

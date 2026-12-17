@@ -749,7 +749,7 @@ def _improve_times(
     while time.monotonic() < deadline - 0.3 and not (progress is not None and progress.stopped):
         rounds += 1
         free: set[str] = set()
-        if rounds % 2:
+        if rounds % 2 or not teacher_ids:
             chosen = rng.sample(class_ids, min(len(class_ids) - 1, rng.randint(2, size)))
         else:
             gaps = gaps_per_teacher()

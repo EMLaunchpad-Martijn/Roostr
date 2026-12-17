@@ -46,7 +46,7 @@ await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 
 // 1. Een lege school: de gids begint bij de gegevens en brengt je erheen.
-assert.match(await at("gegevens", 1), /lokalen, klassen, leerkrachten en lesopdrachten/);
+assert.match(await at("gegevens", 1), /Begin bij Gegevens met de lessentabel/);
 await shot("gids-1-leeg");
 await guide.getByRole("button", { name: "Naar Gegevens" }).click();
 await page.getByRole("button", { name: /^Lesopdrachten/ }).waitFor();

@@ -116,7 +116,8 @@ class Lesson(BaseModel):
 
     id: str
     subject: str
-    teacher_ids: list[str] = Field(min_length=1)
+    # Leeg: de leerkracht is nog niet gekozen. De les krijgt wel een plaats in het rooster.
+    teacher_ids: list[str] = Field(default_factory=list)
     class_ids: list[str] = Field(min_length=1)
     hours: int = Field(ge=1)
     room_type: str = "klas"

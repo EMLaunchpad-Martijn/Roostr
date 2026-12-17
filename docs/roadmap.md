@@ -16,7 +16,9 @@ pull request.
 3. **Gegevens invoeren (klaar).** Tabellen voor leerkrachten, klassen, lokalen en lesopdrachten; plakken uit Excel
    en Excel- of CSV-bestanden importeren met kolomherkenning; een hele school inlezen uit één Excel-werkmap en
    alle gegevens weer downloaden als werkmap; beschikbaarheid en wensen aanklikken of inlezen; dagindeling per
-   school. Overstappen van een ander programma: de DIF-bestanden van Untis en het XML-bestand van aSc
+   school. Vanaf nul beginnen in de lessentabel (klassen naast elkaar, vakken onder elkaar, lesuren en
+   leerkracht per vak), ook met lesopdrachten waarvoor de leerkracht nog niet gekozen is.
+   Overstappen van een ander programma: de DIF-bestanden van Untis en het XML-bestand van aSc
    Timetables inlezen, en het rooster dat daar gemaakt was overnemen als nieuw rooster (gemaakt volgens de
    documentatie, nog niet getest met het bestand van een echte school). Nog niet: oude .xls-bestanden.
 4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, opnieuw berekenen

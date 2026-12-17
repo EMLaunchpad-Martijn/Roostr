@@ -75,7 +75,8 @@ export const schoolDataSchema = z.object({
       z.object({
         id,
         subject: name,
-        teacher_ids: z.array(id).min(1, "Een lesopdracht heeft een leerkracht nodig.").max(6),
+        // Leeg: de leerkracht is nog niet gekozen (of de plaats is vacant). De les krijgt wel een plaats.
+        teacher_ids: z.array(id).max(6),
         class_ids: z.array(id).min(1, "Een lesopdracht heeft een klas nodig.").max(20),
         hours: z.number().int().min(1).max(40),
         room_type: z.string().trim().min(1).max(30),
