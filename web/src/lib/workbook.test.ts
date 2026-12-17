@@ -5,7 +5,8 @@ import { demoSchool } from "./demo";
 import { applyImport, guessMapping, parseDay, parsePeriods, parseTable } from "./import";
 import { parseSchoolData, type SchoolData } from "./school-schema";
 import type { Placement } from "./types";
-import { applyWorkbook, exampleSheets, planWorkbook, rosterSheets, schoolSheets } from "./workbook";
+import { unzipSync, strFromU8 } from "fflate";
+import { aboutSheet, aboutSheetName, applyWorkbook, exampleSheets, planWorkbook, rosterSheets, schoolSheets, sheetLogo } from "./workbook";
 import { cellText, cleanRows, fileKind, readWorkbook, WorkbookError } from "./xlsx-read";
 import { columnLetter, sheetNames, writeWorkbook } from "./xlsx-write";
 
@@ -311,4 +312,79 @@ test("het rooster als werkmap: lijst en weekroosters per klas, leerkracht en lok
   assert.equal(perTeacher.rows[0][0], teacher.name);
   assert.equal(perRoom.rows[0][0], room.name);
   assert.ok(perRoom.rows[2][1].startsWith(lesson.subject));
+});
+
+const logoPng = () => readFile(new URL("../../public/roostr-logo-liggend.png", import.meta.url)).then((b) => new Uint8Array(b));
+
+test("het rooster met hoofding: logo en titel op elk blad, de koprij blijft vastgezet", async () => {
+  const school = demoData();
+  const lesson = school.lessons[0];
+  const placements: Placement[] = [{ lesson_id: lesson.id, day: 0, period: 0, room_id: school.rooms[0].id }];
+  const logo = sheetLogo(await logoPng());
+  const specs = rosterSheets(school, placements, { title: "Rooster Demoschool", logo });
+  assert.equal(specs[0].frozenRows, 4);
+  const bytes = writeWorkbook(specs);
+  const files = unzipSync(bytes);
+  // Het logo staat één keer in het bestand; elk blad heeft een eigen tekening die ernaar verwijst.
+  assert.deepEqual(files["xl/media/image1.png"], logo.png);
+  assert.deepEqual(Object.keys(files).filter((name) => name.startsWith("xl/media/")), ["xl/media/image1.png"]);
+  for (let i = 1; i <= 4; i++) {
+    assert.match(strFromU8(files[`xl/worksheets/sheet${i}.xml`]), /<drawing r:id="rId1"\/>/);
+    assert.match(strFromU8(files[`xl/worksheets/_rels/sheet${i}.xml.rels`]), new RegExp(`drawings/drawing${i}\\.xml`));
+    assert.match(strFromU8(files[`xl/drawings/_rels/drawing${i}.xml.rels`]), /media\/image1\.png/);
+  }
+  assert.match(strFromU8(files["[Content_Types].xml"]), /Extension="png" ContentType="image\/png"/);
+  assert.match(strFromU8(files["xl/worksheets/sheet1.xml"]), /ySplit="4"/);
+  // Het bestand blijft gewoon leesbaar; de lege rijen van de hoofding vallen weg.
+  const sheets = await readWorkbook(toBuffer(bytes));
+  assert.deepEqual(sheets.map((s) => s.name), ["Alle lessen", "Per klas", "Per leerkracht", "Per lokaal"]);
+  assert.equal(sheets[0].rows[0][0], "Rooster Demoschool");
+  assert.deepEqual(sheets[0].rows[1].slice(0, 3), ["Dag", "Lesuur", "Tijd"]);
+  assert.equal(sheets[1].rows[0][0], "Rooster Demoschool");
+});
+
+test("zonder hoofding staat er geen tekening in de werkmap", () => {
+  const files = unzipSync(writeWorkbook(rosterSheets(demoData(), [])));
+  assert.ok(!Object.keys(files).some((name) => name.includes("drawing") || name.includes("media")));
+  assert.ok(!strFromU8(files["[Content_Types].xml"]).includes("image/png"));
+});
+
+test("het blad “Over dit bestand” telt niet mee bij het inlezen", async () => {
+  const data = demoData();
+  const logo = sheetLogo(await logoPng());
+  const bytes = writeWorkbook([aboutSheet(logo, "17/12/2026"), ...schoolSheets(data)]);
+  const sheets = await readWorkbook(toBuffer(bytes));
+  assert.equal(sheets[0].name, aboutSheetName);
+  assert.match(sheets[0].rows[1][0], /17\/12\/2026/);
+  const plan = planWorkbook(sheets);
+  assert.deepEqual(plan.unknown, []);
+  assert.ok(!plan.parts.some((part) => part.sheet.name === aboutSheetName));
+  // Het eigen bestand weer inlezen in dezelfde school verandert niets: alles staat er al.
+  const again = applyWorkbook(data, plan);
+  assert.deepEqual(again.data.lessons, data.lessons);
+  assert.deepEqual(again.data.teachers.map((t) => t.name), data.teachers.map((t) => t.name));
+  assert.equal(again.data.classes.length, data.classes.length);
+  assert.equal(again.data.rooms.length, data.rooms.length);
+  const lessons = again.parts.find((part) => part.kind === "lesopdrachten")!.result;
+  assert.equal(lessons.added, 0);
+  assert.equal(lessons.skipped.length, data.lessons.length);
+  assert.match(lessons.skipped[0].reason, /staat er al$/);
+});
+
+test("een lesopdracht die er al staat, komt er bij het inlezen niet nog eens bij", () => {
+  const data = demoData();
+  const lesson = data.lessons[0];
+  const teacher = data.teachers.find((t) => t.id === lesson.teacher_ids[0])!.name;
+  const klas = data.classes.find((c) => c.id === lesson.class_ids[0])!.name;
+  const rows = [
+    ["Vak", "Leerkracht", "Klas", "Uren"],
+    [lesson.subject.toUpperCase(), teacher, klas, String(lesson.hours)],
+    [lesson.subject, teacher, klas, String(lesson.hours + 1)],
+    ["Schaken", teacher, klas, "1"],
+    ["Schaken", teacher, klas, "1"],
+  ];
+  const result = applyImport(data, "lesopdrachten", rows, guessMapping(rows, "lesopdrachten").mapping, true);
+  // Andere uren of een nieuw vak komen er wel bij; twee gelijke rijen in één bestand ook.
+  assert.equal(result.added, 3);
+  assert.deepEqual(result.skipped.map((s) => s.row), [2]);
 });

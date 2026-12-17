@@ -105,13 +105,22 @@ const parts = unzipSync(new Uint8Array(await readFile(await xlsx.path())));
 const workbookXml = strFromU8(parts["xl/workbook.xml"]);
 for (const name of ["Alle lessen", "Per klas", "Per leerkracht", "Per lokaal"]) assert.ok(workbookXml.includes(`name="${name}"`), name);
 assert.ok(strFromU8(parts["xl/worksheets/sheet2.xml"]).includes("Wiskunde"), "weekrooster per klas bevat lessen");
+assert.ok(parts["xl/media/image1.png"], "logo in de werkmap");
 
 // Afdrukken: alle klassen, elk op een eigen blad.
-await page.evaluate(() => (window.print = () => {}));
+// In plaats van het afdrukvenster: onthouden of het logo op elk blad al geladen was toen het zou openen.
+await page.evaluate(() => {
+  window.print = () => {
+    const images = [...document.querySelectorAll("[data-print-sheets] img")];
+    window.printedLogos = images.map((img) => img.complete && img.naturalWidth > 0);
+  };
+});
 await page.getByText("Afdrukken", { exact: true }).click();
 await page.getByRole("button", { name: "Alle klassen" }).click();
 await page.locator("[data-print-sheets] .print-page").first().waitFor({ state: "attached" });
 assert.equal(await page.locator("[data-print-sheets] .print-page").count(), 4);
+await page.waitForFunction(() => window.printedLogos);
+assert.deepEqual(await page.evaluate(() => window.printedLogos), [true, true, true, true], "het logo staat op elk afdrukblad");
 await page.emulateMedia({ media: "print" });
 const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, path: shots ? `${shots}/klassen.pdf` : undefined });
 const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;

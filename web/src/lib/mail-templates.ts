@@ -8,11 +8,13 @@ const escape = (value: string) =>
 
 function layout(parts: { subject: string; greeting: string; lines: string[]; button: string; url: string; footer: string }): Mail {
   const text = [parts.greeting, "", ...parts.lines, "", `${parts.button}: ${parts.url}`, "", parts.footer, "", "Roostr"].join("\n");
+  // Het logo komt van de webapp zelf; een mailprogramma dat geen afbeeldingen laadt, toont de naam.
+  const logo = `${new URL(parts.url).origin}/roostr-logo.png`;
   const html = `<!doctype html>
 <html lang="nl">
   <body style="margin:0;padding:32px 16px;background:#eef1f8;font-family:Lexend,Verdana,Arial,sans-serif;color:#00195e;">
     <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
-      <p style="margin:0 0 24px;font-size:22px;font-weight:600;">Roostr</p>
+      <p style="margin:0 0 28px;"><img src="${escape(logo)}" width="134" height="100" alt="Roostr, powered by EM Launchpad" style="display:block;border:0;font-size:22px;font-weight:600;color:#00195e;"></p>
       <p style="margin:0 0 16px;font-size:16px;">${escape(parts.greeting)}</p>
       ${parts.lines.map((line) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;">${escape(line)}</p>`).join("\n      ")}
       <p style="margin:24px 0;">

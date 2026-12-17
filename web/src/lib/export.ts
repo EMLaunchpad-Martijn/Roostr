@@ -42,6 +42,16 @@ export function downloadText(filename: string, text: string, type = "text/csv;ch
   downloadBlob(filename, new Blob([text], { type }));
 }
 
+/** Het liggende logo als bytes, voor in een Excel-werkmap. Lukt het ophalen niet, dan zonder logo. */
+export async function fetchLogo(): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch("/roostr-logo-liggend.png");
+    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function downloadBlob(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

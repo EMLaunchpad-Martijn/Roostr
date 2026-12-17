@@ -8,8 +8,8 @@ import { addScheduleComment, decideApproval, requestApproval, withdrawApproval }
 import type { CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
-import { downloadBlob, downloadText, fileSlug, rosterCsv } from "@/lib/export";
-import { rosterSheets } from "@/lib/workbook";
+import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
+import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
@@ -391,9 +391,17 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     if (!printScope) return;
     const done = () => setPrintScope(null);
     window.addEventListener("afterprint", done);
-    const t = setTimeout(() => window.print(), 100);
+    // Wacht tot het logo op de bladen geladen is (hooguit twee seconden), anders drukt het niet mee af.
+    let cancelled = false;
+    const images = [...document.querySelectorAll<HTMLImageElement>("[data-print-sheets] img")];
+    const loaded = Promise.all(images.map((img) => img.decode().catch(() => undefined)));
+    const patience = new Promise((resolve) => setTimeout(resolve, 2000));
+    const settle = new Promise((resolve) => setTimeout(resolve, 100));
+    Promise.all([Promise.race([loaded, patience]), settle]).then(() => {
+      if (!cancelled) window.print();
+    });
     return () => {
-      clearTimeout(t);
+      cancelled = true;
       window.removeEventListener("afterprint", done);
     };
   }, [printScope]);
@@ -403,10 +411,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setPrintScope(scope);
   }
 
-  function exportExcel() {
+  async function exportExcel() {
     excelMenu.current?.removeAttribute("open");
     if (!placements) return;
-    const bytes = writeWorkbook(rosterSheets(school, placements));
+    const logo = await fetchLogo();
+    const bytes = writeWorkbook(rosterSheets(school, placements, { title: `Rooster ${school.name}`, logo: logo && sheetLogo(logo) }));
     downloadBlob(`${fileSlug(school.name)}-rooster.xlsx`, new Blob([bytes], { type: xlsxMime }));
   }
 

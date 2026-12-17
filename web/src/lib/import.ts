@@ -160,7 +160,8 @@ export type ImportResult = {
   added: number;
   // Wat er automatisch bij kwam (bv. leerkrachten uit een lijst lesopdrachten).
   created: { leerkrachten: number; klassen: number };
-  skipped: { row: number; reason: string }[];
+  // known: de rij is overgeslagen omdat ze er al stond; dat is geen fout.
+  skipped: { row: number; reason: string; known?: true }[];
   // De rij is wel overgenomen, maar één cel niet (bv. een lokaal dat niet bestaat).
   warnings: { row: number; reason: string }[];
 };
@@ -239,6 +240,13 @@ export function applyImport(
   const classByName = new Map(next.classes.map((c) => [normalize(c.name), c]));
   const roomByName = new Map(next.rooms.map((r) => [normalize(r.name), r]));
 
+  // Lesopdrachten die er vóór het inlezen al stonden: hetzelfde vak voor dezelfde klassen,
+  // met dezelfde leerkrachten en evenveel uren. Zo verdubbelt een bestand dat je uit Roostr
+  // downloadde en weer inleest niets.
+  const lessonKey = (subject: string, teacherIds: string[], classIds: string[], hours: number) =>
+    [normalize(subject), [...new Set(teacherIds)].sort().join(","), [...new Set(classIds)].sort().join(","), hours].join("|");
+  const existingLessons = new Set(data.lessons.map((l) => lessonKey(l.subject, l.teacher_ids, l.class_ids, l.hours)));
+
   const teacherFor = (name: string) => {
     let t = teacherByName.get(normalize(name));
     if (!t) {
@@ -262,6 +270,7 @@ export function applyImport(
 
   body.forEach((row, i) => {
     const skip = (reason: string) => result.skipped.push({ row: i + offset, reason });
+    const skipKnown = (reason: string) => result.skipped.push({ row: i + offset, reason, known: true });
     const warn = (reason: string) => result.warnings.push({ row: i + offset, reason });
     // Het eigen of vaste lokaal bij een leerkracht of klas: alleen als dat lokaal bestaat.
     const homeRoom = (raw: string): string | null => {
@@ -285,6 +294,15 @@ export function applyImport(
       if (classNames.length === 0) return skip("geen klas");
       if (classNames.length > 20) return skip("meer dan 20 klassen");
       if (hours === null || hours > 40) return skip("aantal uren is geen getal tussen 1 en 40");
+      const knownTeachers = teacherNames.map((n) => teacherByName.get(normalize(n))?.id);
+      const knownClasses = classNames.map((n) => classByName.get(normalize(n))?.id);
+      if (
+        knownTeachers.every((id) => id !== undefined) &&
+        knownClasses.every((id) => id !== undefined) &&
+        existingLessons.has(lessonKey(subject, knownTeachers as string[], knownClasses as string[], hours))
+      ) {
+        return skipKnown(`${subject} voor ${classNames.join(" + ")} staat er al`);
+      }
 
       // Vaste lokalen: de kolom "Vast lokaal", of een lokaalnaam in de kolom "Soort lokaal".
       const fixed: Room[] = [];
@@ -347,7 +365,7 @@ export function applyImport(
     if (!name) return skip("geen naam");
     if (name.length > 80) return skip("de naam is langer dan 80 tekens");
     if (kind === "leerkrachten") {
-      if (teacherByName.has(normalize(name))) return skip(`${name} bestaat al`);
+      if (teacherByName.has(normalize(name))) return skipKnown(`${name} bestaat al`);
       const days = upTo(get(row, "dagen"), 7);
       const room = homeRoom(get(row, "lokaal"));
       const t = {
@@ -359,7 +377,7 @@ export function applyImport(
       next.teachers.push(t);
       teacherByName.set(normalize(name), t);
     } else if (kind === "klassen") {
-      if (classByName.has(normalize(name))) return skip(`${name} bestaat al`);
+      if (classByName.has(normalize(name))) return skipKnown(`${name} bestaat al`);
       const max = upTo(get(row, "max"), 16);
       const room = homeRoom(get(row, "lokaal"));
       const c = {
@@ -370,7 +388,7 @@ export function applyImport(
       next.classes.push(c);
       classByName.set(normalize(name), c);
     } else {
-      if (roomByName.has(normalize(name))) return skip(`${name} bestaat al`);
+      if (roomByName.has(normalize(name))) return skipKnown(`${name} bestaat al`);
       const r = blankRoom(name, normalizeRoomType(get(row, "soort")), upTo(get(row, "plaatsen"), 2000) ?? 30);
       next.rooms.push(r);
       roomByName.set(normalize(name), r);

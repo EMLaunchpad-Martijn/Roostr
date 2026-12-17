@@ -3,8 +3,11 @@ import "@fontsource-variable/lexend";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  // Nodig voor het logo in het voorbeeld als iemand een link deelt.
+  metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
   title: "Roostr",
   description: "Maak samen het lessenrooster van je school.",
+  openGraph: { title: "Roostr", description: "Maak samen het lessenrooster van je school.", siteName: "Roostr", locale: "nl_BE", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

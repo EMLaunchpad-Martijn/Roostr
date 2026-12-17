@@ -24,6 +24,21 @@ export function FullLogo({ className = "" }: { className?: string }) {
   );
 }
 
+/** Het liggende logo met "powered by EM Launchpad", voor afdrukken en documenten. */
+export function WideLogo({ className = "", eager = false }: { className?: string; eager?: boolean }) {
+  return (
+    <Image
+      src="/roostr-logo-liggend.png"
+      alt="Roostr, powered by EM Launchpad"
+      width={1027}
+      height={300}
+      // Op een afdrukblad moet het logo er staan vóór het afdrukvenster opent.
+      loading={eager ? "eager" : "lazy"}
+      className={`w-auto ${className}`}
+    />
+  );
+}
+
 /** Voettekst onder de werkschermen, waar alleen het compacte logo staat. */
 export function PoweredBy() {
   return (

@@ -41,6 +41,21 @@ const verify = await mailbox.waitFor(ria.email);
 assert.equal(verify.subject, "Bevestig je e-mailadres voor Roostr");
 assert.match(verify.text, /Dag Ria Roostermaker,/);
 
+// Elke mail begint met het logo, en dat adres geeft ook echt de afbeelding.
+const logoUrl = /<img src="([^"]+)"/.exec(verify.text)?.[1];
+assert.equal(logoUrl, `${base}/roostr-logo.png`);
+const logoResponse = await fetch(logoUrl);
+assert.equal(logoResponse.status, 200);
+assert.equal(logoResponse.headers.get("content-type"), "image/png");
+if (shots) {
+  // De mail zoals een mailprogramma ze toont.
+  const mailPage = await newPage();
+  await mailPage.setContent(verify.text.slice(verify.text.indexOf("<!doctype html>"), verify.text.indexOf("</html>") + 7));
+  await mailPage.locator("img").evaluate((img) => img.decode());
+  await mailPage.screenshot({ path: `${shots}/mail-met-logo.png` });
+  await mailPage.close();
+}
+
 // Zonder bevestiging kom je er niet in; aanmelden stuurt wel een nieuwe mail.
 await page.goto(`${base}/scholen`);
 await page.waitForURL(/\/login/);

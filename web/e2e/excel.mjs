@@ -127,7 +127,24 @@ const dataDownload = page.waitForEvent("download");
 await page.getByRole("button", { name: "Gegevens downloaden als Excel" }).click();
 const dataFile = await (await dataDownload).path();
 const names = strFromU8(unzipSync(new Uint8Array(await readFile(dataFile)))["xl/workbook.xml"]);
-for (const name of ["Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid"]) assert.ok(names.includes(`name="${name}"`), name);
+for (const name of ["Over dit bestand", "Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid"]) assert.ok(names.includes(`name="${name}"`), name);
+// Het logo staat op het eerste blad en is het echte logobestand.
+const dataParts = unzipSync(new Uint8Array(await readFile(dataFile)));
+assert.deepEqual(Buffer.from(dataParts["xl/media/image1.png"]), await readFile(new URL("../public/roostr-logo-liggend.png", import.meta.url)));
+assert.ok(strFromU8(dataParts["xl/worksheets/sheet1.xml"]).includes('<drawing r:id="rId1"/>'));
+
+// Hetzelfde bestand weer inlezen in dezelfde school verdubbelt niets.
+const before = [await count("Lesopdrachten"), await count("Leerkrachten"), await count("Klassen"), await count("Lokalen")];
+await page.getByRole("button", { name: "Hele school inlezen uit Excel" }).click();
+await dialog.getByLabel("Excel-werkmap").setInputFiles(dataFile);
+await plan.waitFor();
+assert.equal(await plan.getByText("Niet herkend").count(), 0);
+await dialog.getByRole("button", { name: /rijen inlezen$/ }).click();
+await done.waitFor();
+await done.getByText(`Lesopdrachten: 0 toegevoegd, ${before[0]} stonden er al`).waitFor();
+assert.equal(await dialog.getByText(/vraagt aandacht|vragen aandacht/).count(), 0, "wat er al stond is geen probleem");
+await dialog.getByRole("button", { name: "Sluiten" }).click();
+assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten"), await count("Klassen"), await count("Lokalen")], before);
 
 await newSchool("Middenschool De Kopie");
 await page.getByRole("button", { name: "Hele school inlezen uit Excel" }).click();
@@ -166,6 +183,12 @@ assert.equal(roster.suggestedFilename(), "middenschool-de-kopie-rooster.xlsx");
 const rosterParts = unzipSync(new Uint8Array(await readFile(await roster.path())));
 const perTeacher = strFromU8(rosterParts["xl/worksheets/sheet3.xml"]);
 assert.ok(perTeacher.includes("Claes") && perTeacher.includes("Natuurwetenschappen"));
+// Elk blad begint met het logo en de naam van de school.
+assert.ok(rosterParts["xl/media/image1.png"], "logo in de werkmap");
+for (const n of [1, 2, 3, 4]) {
+  const xml = strFromU8(rosterParts[`xl/worksheets/sheet${n}.xml`]);
+  assert.ok(xml.includes('<drawing r:id="rId1"/>') && xml.includes("Rooster Middenschool De Kopie"), `hoofding op blad ${n}`);
+}
 if (shots) await roster.saveAs(`${shots}/rooster.xlsx`);
 await shot("excel-5-rooster");
 

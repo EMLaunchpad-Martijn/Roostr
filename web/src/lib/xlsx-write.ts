@@ -14,7 +14,13 @@ export type SheetSpec = {
   frozenRows?: number;
   /** Liggend afdrukken, op de breedte van één blad. */
   landscape?: boolean;
+  /** Hoogte van een rij in punten, per rijnummer vanaf 0. */
+  rowHeights?: Record<number, number>;
+  /** Een afbeelding linksboven op het blad (bv. het logo). */
+  image?: SheetImage;
 };
+
+export type SheetImage = { png: Uint8Array; width: number; height: number; description?: string };
 
 // 0 gewoon, 1 kopregel (vet op lichtblauw), 2 titel (vet), 3 blok (terugloop, bovenaan)
 const styleIndex: Record<CellStyle, number> = { kop: 1, titel: 2, blok: 3 };
@@ -55,6 +61,10 @@ export function sheetNames(names: string[]): string[] {
 }
 
 function sheetXml(sheet: SheetSpec): string {
+  const heightOf = (r: number) => {
+    const points = sheet.rowHeights?.[r];
+    return points ? ` ht="${points}" customHeight="1"` : "";
+  };
   const rows = sheet.rows
     .map((row, r) => {
       const cells = row
@@ -69,7 +79,7 @@ function sheetXml(sheet: SheetSpec): string {
           return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(value))}</t></is></c>`;
         })
         .join("");
-      return cells ? `<row r="${r + 1}">${cells}</row>` : "";
+      return cells || heightOf(r) ? `<row r="${r + 1}"${heightOf(r)}>${cells}</row>` : "";
     })
     .join("");
   const cols = sheet.widths?.length
@@ -80,11 +90,29 @@ function sheetXml(sheet: SheetSpec): string {
     : "";
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
     (sheet.landscape ? `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` : "") +
     `${frozen}${cols}<sheetData>${rows}</sheetData>` +
     (sheet.landscape ? `<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>` : "") +
+    (sheet.image ? `<drawing r:id="rId1"/>` : "") +
     `</worksheet>`
+  );
+}
+
+// Excel rekent afbeeldingen in EMU: 9525 per beeldpunt.
+const emu = (px: number) => Math.round(px * 9525);
+
+function drawingXml(image: SheetImage): string {
+  const size = `cx="${emu(image.width)}" cy="${emu(image.height)}"`;
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">` +
+    `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>${emu(4)}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${emu(4)}</xdr:rowOff></xdr:from>` +
+    `<xdr:ext ${size}/><xdr:pic>` +
+    `<xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="${escapeXml(image.description ?? "")}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>` +
+    `<xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
+    `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>` +
+    `</xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`
   );
 }
 
@@ -120,6 +148,14 @@ export function writeWorkbook(sheets: SheetSpec[]): Uint8Array<ArrayBuffer> {
       `${head}<Types xmlns="${pkg}/content-types">` +
         `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
         `<Default Extension="xml" ContentType="application/xml"/>` +
+        (sheets.some((s) => s.image) ? `<Default Extension="png" ContentType="image/png"/>` : "") +
+        sheets
+          .map((s, i) =>
+            s.image
+              ? `<Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`
+              : "",
+          )
+          .join("") +
         `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
         `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
         sheets
@@ -148,8 +184,26 @@ export function writeWorkbook(sheets: SheetSpec[]): Uint8Array<ArrayBuffer> {
     ),
     "xl/styles.xml": strToU8(stylesXml),
   };
+  // Dezelfde afbeelding op meerdere bladen komt maar één keer in het bestand.
+  const media = new Map<Uint8Array, string>();
   sheets.forEach((sheet, i) => {
     files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet));
+    if (!sheet.image) return;
+    let name = media.get(sheet.image.png);
+    if (!name) {
+      name = `image${media.size + 1}.png`;
+      media.set(sheet.image.png, name);
+      files[`xl/media/${name}`] = sheet.image.png;
+    }
+    files[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = strToU8(
+      `${head}<Relationships xmlns="${pkg}/relationships">` +
+        `<Relationship Id="rId1" Type="${rel}/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`,
+    );
+    files[`xl/drawings/drawing${i + 1}.xml`] = strToU8(drawingXml(sheet.image));
+    files[`xl/drawings/_rels/drawing${i + 1}.xml.rels`] = strToU8(
+      `${head}<Relationships xmlns="${pkg}/relationships">` +
+        `<Relationship Id="rId1" Type="${rel}/image" Target="../media/${name}"/></Relationships>`,
+    );
   });
   return zipSync(files, { level: 6 }) as Uint8Array<ArrayBuffer>;
 }

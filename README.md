@@ -1,3 +1,5 @@
+<p align="center"><img src="web/public/roostr-logo-liggend.png" alt="Roostr, powered by EM Launchpad" width="420"></p>
+
 # Roostr
 
 Roostr is een webtool waarmee een schoolteam samen het volledige lessenrooster maakt: de computer puzzelt, de AI legt
@@ -46,7 +48,9 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
 - **Hele school uit één Excel-werkmap**: kies één .xlsx-bestand met een tabblad per soort gegevens. Roostr herkent
   aan de kopregel en de naam van elk tabblad wat erin staat, toont dat eerst, en leest dan lokalen, klassen,
   leerkrachten, lesopdrachten en beschikbaarheid in de juiste volgorde in. Een voorbeeldbestand zit erbij. Alle
-  gegevens download je ook weer als werkmap, bijvoorbeeld als reservekopie of om in Excel verder te werken.
+  gegevens download je ook weer als werkmap, bijvoorbeeld als reservekopie of om in Excel verder te werken. Lees je
+  dat bestand later weer in dezelfde school in, dan komt alleen erbij wat nieuw is; wat er al stond, wordt niet
+  verdubbeld.
 - **Zelf plannen**: klik op een les en kies Verplaatsen, of versleep ze. Roostr kleurt elk lesuur (kan, kan maar
   minder goed, kan niet) en legt uit waarom iets niet kan. Staat er al een les van dezelfde klas of leerkracht, dan
   wisselen ze van plaats. Elke verplaatsing kan je ongedaan maken.

@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import type { Placement, School } from "@/lib/types";
+import { WideLogo } from "./Brand";
 import { TimetableGrid, type ViewKind } from "./TimetableGrid";
 
 export type PrintScope = { view: ViewKind; ids: string[] };
@@ -25,7 +25,7 @@ export function PrintSheets({ school, placements, scope }: { school: School; pla
               </p>
               <h1 className="text-2xl font-semibold tracking-tight">{names.get(id) ?? id}</h1>
             </div>
-            <Image src="/roostr-wordmark.png" alt="Roostr" width={90} height={20} className="h-4 w-auto" />
+            <WideLogo className="h-9" eager />
           </header>
           <TimetableGrid
             school={school}

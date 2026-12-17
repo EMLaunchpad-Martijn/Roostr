@@ -49,7 +49,7 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
 
   const plan = file?.plan;
   const problems = result?.parts.flatMap((p) => [
-    ...p.result.skipped.map((s) => ({ sheet: p.sheet, row: s.row, text: `overgeslagen: ${s.reason}` })),
+    ...p.result.skipped.filter((s) => !s.known).map((s) => ({ sheet: p.sheet, row: s.row, text: `overgeslagen: ${s.reason}` })),
     ...p.result.warnings.map((w) => ({ sheet: p.sheet, row: w.row, text: w.reason })),
   ]);
 
@@ -72,6 +72,7 @@ export function WorkbookDialog({ data, onImport, onClose }: Props) {
                   {kindLabels[p.kind]}: {p.result.added} toegevoegd
                   {p.result.created.leerkrachten > 0 && `, ${p.result.created.leerkrachten} nieuwe leerkrachten`}
                   {p.result.created.klassen > 0 && `, ${p.result.created.klassen} nieuwe klassen`}
+                  {p.result.skipped.some((s) => s.known) && `, ${p.result.skipped.filter((s) => s.known).length} stonden er al`}
                 </li>
               ))}
             </ul>

@@ -5,7 +5,7 @@ import { roomTypeLabels } from "./school-edit";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import type { WorkbookSheet } from "./xlsx-read";
-import type { SheetCell, SheetSpec } from "./xlsx-write";
+import type { SheetCell, SheetImage, SheetSpec } from "./xlsx-write";
 
 const kop = (labels: string[]): SheetCell[] => labels.map((value) => ({ value, style: "kop" as const }));
 
@@ -139,6 +139,31 @@ const sheetWords: Record<ImportKind, string[]> = {
   beschikbaarheid: ["beschikbaar", "afwezig", "wensen", "desiderata"],
 };
 
+/** Het blad met het logo en wat uitleg dat Roostr zelf in een werkmap zet; bij het inlezen telt het niet mee. */
+export const aboutSheetName = "Over dit bestand";
+
+/** Het logo van Roostr op de maat waarop het in een werkmap staat. */
+export const sheetLogo = (png: Uint8Array): SheetImage => ({ png, width: 178, height: 52, description: "Roostr, powered by EM Launchpad" });
+
+export function aboutSheet(logo: SheetImage | null, today: string): SheetSpec {
+  return {
+    name: aboutSheetName,
+    widths: [100],
+    rowHeights: { 0: 48 },
+    image: logo ?? undefined,
+    rows: [
+      [],
+      [{ value: "Gegevens van de school, uit Roostr", style: "titel" }],
+      [`Gedownload op ${today}.`],
+      [],
+      ["Elk tabblad is een lijst: lesopdrachten, leerkrachten, klassen, lokalen en beschikbaarheid."],
+      ["Je kan de lijsten in Excel aanvullen en dit bestand weer inlezen in Roostr met “Hele school inlezen uit Excel”."],
+      ["Laat de eerste rij van elk tabblad staan: aan die kolomnamen herkent Roostr wat er staat."],
+      ["Wat al in Roostr staat, wordt bij het inlezen niet verdubbeld."],
+    ],
+  };
+}
+
 export type SheetPlan = {
   kind: ImportKind;
   sheet: WorkbookSheet;
@@ -160,6 +185,7 @@ export function planWorkbook(sheets: WorkbookSheet[]): WorkbookPlan {
   const parts: SheetPlan[] = [];
   const unknown: WorkbookSheet[] = [];
   for (const sheet of sheets) {
+    if (sheet.name === aboutSheetName) continue;
     const name = normalize(sheet.name);
     const candidates = importOrder.flatMap((kind) => {
       const { mapping, hasHeader } = guessMapping(sheet.rows, kind);
@@ -266,7 +292,22 @@ type View = "klas" | "leerkracht" | "lokaal";
  * Het rooster als werkmap: een lijst van alle lessen, en per klas, leerkracht en
  * lokaal een weekrooster onder elkaar (dagen als kolommen, lesuren als rijen).
  */
-export function rosterSheets(school: SchoolData, placements: Placement[]): SheetSpec[] {
+export function rosterSheets(
+  school: SchoolData,
+  placements: Placement[],
+  // Met een titel (en logo) begint elk blad met een hoofding van drie rijen.
+  brand?: { title: string; logo?: SheetImage | null },
+): SheetSpec[] {
+  const branded = (sheet: SheetSpec): SheetSpec =>
+    brand
+      ? {
+          ...sheet,
+          rows: [[], [{ value: brand.title, style: "titel" }], [], ...sheet.rows],
+          rowHeights: { 0: 48 },
+          image: brand.logo ?? undefined,
+          frozenRows: sheet.frozenRows ? sheet.frozenRows + 3 : undefined,
+        }
+      : sheet;
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
   const teachers = new Map(school.teachers.map((t) => [t.id, t.name]));
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
@@ -347,5 +388,5 @@ export function rosterSheets(school: SchoolData, placements: Placement[]): Sheet
     grids("klas", "Per klas", byName(school.classes)),
     grids("leerkracht", "Per leerkracht", byName(school.teachers)),
     grids("lokaal", "Per lokaal", byName(school.rooms)),
-  ];
+  ].map(branded);
 }

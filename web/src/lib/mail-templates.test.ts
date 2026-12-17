@@ -59,3 +59,11 @@ test("mails rond goedkeuring en publiceren", async () => {
   assert.match(published.text, /^Dag Lien,/);
   assert.match(published.html, /href="https:\/\/roostr\.example\/scholen\/abc"/);
 });
+
+test("elke mail begint met het logo, opgehaald bij de site van de link", () => {
+  const mail = verificationMail({ name: "Tom", url: "https://roostr.example/api/auth/verify?token=abc" });
+  assert.match(mail.html, /<img src="https:\/\/roostr\.example\/roostr-logo\.png" width="134" height="100" alt="Roostr, powered by EM Launchpad"/);
+  assert.ok(!mail.text.includes("roostr-logo"));
+  const invite = invitationMail({ schoolName: "X", inviterName: "Y", roleLabel: "Directie", url: "http://localhost:3001/uitnodiging/1" });
+  assert.match(invite.html, /src="http:\/\/localhost:3001\/roostr-logo\.png"/);
+});

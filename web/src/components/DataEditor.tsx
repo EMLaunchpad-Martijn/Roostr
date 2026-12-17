@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo, useState } from "react";
-import { downloadBlob } from "@/lib/export";
+import { downloadBlob, fetchLogo } from "@/lib/export";
 import type { ImportKind } from "@/lib/import";
 import {
   availabilityOf,
@@ -22,7 +22,7 @@ import {
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
-import { schoolSheets } from "@/lib/workbook";
+import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
 import { ImportDialog } from "./ImportDialog";
@@ -60,8 +60,10 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
   const [importing, setImporting] = useState<ImportKind | null>(null);
   const [workbookOpen, setWorkbookOpen] = useState(false);
 
-  function downloadData() {
-    const sheets = schoolSheets(data);
+  async function downloadData() {
+    const logo = await fetchLogo();
+    const today = new Intl.DateTimeFormat("nl-BE", { dateStyle: "long" }).format(new Date());
+    const sheets = [aboutSheet(logo && sheetLogo(logo), today), ...schoolSheets(data)];
     downloadBlob("roostr-gegevens.xlsx", new Blob([writeWorkbook(sheets)], { type: xlsxMime }));
   }
   const counts: Record<Section, number | null> = {
