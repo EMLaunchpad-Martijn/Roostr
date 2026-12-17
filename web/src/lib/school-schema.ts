@@ -34,7 +34,7 @@ export const schoolDataSchema = z.object({
     holidays: z
       .array(
         z
-          .object({ name: z.string().trim().max(80), start: isoDay, end: isoDay })
+          .object({ name: z.string().trim().max(80), start: isoDay, end: isoDay, part: z.enum(["voormiddag", "namiddag"]).nullish() })
           .refine((h) => h.start <= h.end, "Een vrije periode eindigt niet vóór ze begint."),
       )
       .max(100)

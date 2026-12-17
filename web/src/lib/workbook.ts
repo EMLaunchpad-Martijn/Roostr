@@ -1,7 +1,7 @@
 // Schoolgegevens en roosters als Excel-werkmap: wat erin komt te staan, en hoe
 // Roostr in een werkmap van de school herkent welk tabblad wat is.
 import { blockSize } from "./blocks";
-import { holidaysOf, parseDate } from "./holidays";
+import { holidaysOf, parseDate, partOf } from "./holidays";
 import { usesWeeks } from "./weeks";
 import { applyImport, guessMapping, importFields, type ImportKind, type ImportResult, type Mapping } from "./import";
 import { roomTypeLabels } from "./school-edit";
@@ -158,8 +158,11 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Vrije dagen",
       frozenRows: 1,
-      widths: [30, 14, 14],
-      rows: [kop(["Naam", "Van", "Tot en met"]), ...holidaysOf(data.grid).map((h): SheetCell[] => [h.name, belgianDate(h.start), belgianDate(h.end)])],
+      widths: [30, 14, 14, 14],
+      rows: [
+        kop(["Naam", "Van", "Tot en met", "Dagdeel"]),
+        ...holidaysOf(data.grid).map((h): SheetCell[] => [h.name, belgianDate(h.start), belgianDate(h.end), partOf(h) ?? ""]),
+      ],
     },
   ];
 }
@@ -337,14 +340,15 @@ export function exampleSheets(): SheetSpec[] {
     ),
     klas(
       [
-        ["Herfstvakantie", "02/11/2026", "08/11/2026"],
-        ["Wapenstilstand", "11/11/2026", null],
-        ["Pedagogische studiedag", "25/11/2026", null],
-        ["Kerstvakantie", "21/12/2026", "03/01/2027"],
+        ["Herfstvakantie", "02/11/2026", "08/11/2026", null],
+        ["Wapenstilstand", "11/11/2026", null, null],
+        ["Pedagogische studiedag", "25/11/2026", null, null],
+        ["Oudercontact", "17/12/2026", null, "namiddag"],
+        ["Kerstvakantie", "21/12/2026", "03/01/2027", null],
       ],
       "Vrije dagen",
-      ["Naam", "Van", "Tot en met"],
-      [30, 14, 14],
+      ["Naam", "Van", "Tot en met", "Dagdeel"],
+      [30, 14, 14, 14],
     ),
   ];
 }

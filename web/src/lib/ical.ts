@@ -2,7 +2,7 @@
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 import { usesCampuses } from "./campuses";
-import { addDays, freeDay, holidaysOf } from "./holidays";
+import { addDays, freeAt, hasHalfDays, holidaysOf, lastMorningPeriod, partOfPeriod } from "./holidays";
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
@@ -142,6 +142,9 @@ export function rosterIcs(
     return { ok: false, error: "Voor de agenda heeft elk lesuur een beginuur nodig, bv. 8.25. Vul dat in bij Gegevens, Dagindeling." };
   }
 
+  const holidays = holidaysOf(school.grid);
+  // Met halve vrije dagen loopt een afspraak niet over de grens tussen voormiddag en namiddag.
+  const halfDayEnd = hasHalfDays(holidays) ? lastMorningPeriod(school.grid) : -1;
   // Opeenvolgende lesuren van dezelfde les in hetzelfde lokaal samenvoegen.
   const blocks: { lesson: Lesson; room: string; day: number; first: number; last: number }[] = [];
   for (const p of mine) {
@@ -152,14 +155,14 @@ export function rosterIcs(
       prev.room === p.room_id &&
       prev.day === p.day &&
       prev.last + 1 === p.period &&
-      prev.last !== school.grid.lunch_after;
+      prev.last !== school.grid.lunch_after &&
+      prev.last !== halfDayEnd;
     if (joins) prev.last = p.period;
     else blocks.push({ lesson: lessons.get(p.lesson_id)!, room: p.room_id, day: p.day, first: p.period, last: p.period });
   }
   blocks.sort((a, b) => a.day - b.day || a.first - b.first);
 
   const end = schoolYearEnd(today);
-  const holidays = holidaysOf(school.grid);
   // Elke week van nu tot het einde van het schooljaar, met de week (A of B) erbij.
   const calendarWeeks: { monday: Date; week: Week }[] = [];
   for (let monday = mondayOf(today); monday.getTime() <= end.getTime(); monday = addDays(monday, 7)) {
@@ -182,7 +185,7 @@ export function rosterIcs(
     const dates = calendarWeeks
       .filter((w) => !week || w.week === week)
       .map((w) => addDays(w.monday, b.day))
-      .filter((date) => date.getTime() <= end.getTime() && !freeDay(holidays, date));
+      .filter((date) => date.getTime() <= end.getTime() && !freeAt(holidays, date, partOfPeriod(school.grid, b.first)));
     if (dates.length === 0) continue;
     events++;
     const classNames = b.lesson.class_ids.map((id) => classes.get(id) ?? id).join(" + ");

@@ -34,6 +34,9 @@ const year = today.getMonth() >= 7 ? today.getFullYear() : today.getFullYear() -
 // Een woensdag over minstens een week: de facultatieve verlofdag van deze school.
 const dayOff = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
 while (dayOff.getDay() !== 3) dayOff.setDate(dayOff.getDate() + 1);
+// Een donderdag half juni, nooit een feestdag: die namiddag is er oudercontact en dus geen les.
+const halfDay = new Date(year + 1, 5, 8);
+while (halfDay.getDay() !== 4) halfDay.setDate(halfDay.getDate() + 1);
 
 await page.goto(`${base}/login?mode=registreren`);
 await page.getByLabel("Naam").fill("Vera Vakantie");
@@ -108,19 +111,32 @@ await rowOf("Pedagogische studiedag").getByLabel("Laatste dag van Pedagogische s
 await rowOf("Pedagogische studiedag").getByLabel("Eerste dag van Pedagogische studiedag").fill(iso(today));
 assert.deepEqual(await period("Pedagogische studiedag"), [iso(today), iso(today)]);
 
-// 3. Vrije dagen plakken uit Excel: één nieuwe, één die er al staat, één zonder datum.
+// 3. Vrije dagen plakken uit Excel: een hele dag, een vrije namiddag, één die er al staat, één zonder datum.
 await holidays.getByRole("button", { name: "Plakken uit Excel" }).click();
 await page.getByLabel("Geplakte gegevens").fill(
-  ["Naam\tVan\tTot en met", `Facultatieve verlofdag\t${belgian(dayOff)}\t`, `Zomer\t01/07/${year + 1}\t31/08/${year + 1}`, "Sportdag\tin mei\t"].join("\n"),
+  [
+    "Naam\tVan\tTot en met\tDagdeel",
+    `Facultatieve verlofdag\t${belgian(dayOff)}\t\t`,
+    `Oudercontact\t${belgian(halfDay)}\t\tnamiddag`,
+    `Zomer\t01/07/${year + 1}\t31/08/${year + 1}\t`,
+    "Sportdag\tin mei\t\t",
+  ].join("\n"),
 );
-await page.getByRole("button", { name: "3 rijen importeren" }).click();
-await page.getByText("1 vakantie of vrije dag toegevoegd").waitFor();
+await page.getByRole("button", { name: "4 rijen importeren" }).click();
+await page.getByText("2 vakanties en vrije dagen toegevoegd").waitFor();
 await page.getByText(/is geen datum/).waitFor();
 await shot("vakanties-1-plakken");
 await page.getByRole("button", { name: "Sluiten" }).click();
-assert.equal(await rows.count(), filled + 2);
+assert.equal(await rows.count(), filled + 3);
 assert.deepEqual(await period("Facultatieve verlofdag"), [iso(dayOff), iso(dayOff)]);
-await holidays.locator("[data-holiday-summary]").getByText(`${filled + 2} vrije periodes`).waitFor();
+await holidays.locator("[data-holiday-summary]").getByText(`${filled + 3} vrije periodes`).waitFor();
+// Het dagdeel staat erbij en is met de hand te kiezen; een hele dag blijft een hele dag.
+const part = (name) => rowOf(name).getByLabel(`Dagdeel van ${name}`);
+assert.equal(await part("Oudercontact").inputValue(), "namiddag");
+assert.equal(await part("Facultatieve verlofdag").inputValue(), "");
+await part("Oudercontact").selectOption({ label: "alleen de voormiddag" });
+assert.equal(await part("Oudercontact").inputValue(), "voormiddag");
+await part("Oudercontact").selectOption({ label: "alleen de namiddag" });
 
 // 4. Week A en B: tellen vakantieweken mee? De uitleg verandert mee met de keuze.
 const weekStart = page.locator("[data-week-start]");
@@ -134,8 +150,9 @@ await save();
 await page.reload();
 await openData(page);
 await page.getByRole("button", { name: "Dagindeling" }).click();
-assert.equal(await rows.count(), filled + 2);
+assert.equal(await rows.count(), filled + 3);
 assert.deepEqual(await period("Facultatieve verlofdag"), [iso(dayOff), iso(dayOff)]);
+assert.equal(await part("Oudercontact").inputValue(), "namiddag");
 assert.ok(await weekStart.getByLabel("Vakantieweken tellen niet mee").isChecked());
 
 // 6. Bij het rooster staat dat er vandaag geen les is.
@@ -153,17 +170,20 @@ await page.getByRole("button", { name: "Naar agenda" }).click();
 const ics = (await readFile(await (await download).path(), "utf8")).replace(/\r\n /g, "");
 const toDate = (text) => Date.UTC(Number(text.slice(0, 4)), Number(text.slice(4, 6)) - 1, Number(text.slice(6, 8)));
 const occurrences = new Map(); // jjjjmmdd -> aantal afspraken
+const hours = new Map(); // jjjjmmdd -> de beginuren van de afspraken op die dag
 const events = ics.split("BEGIN:VEVENT").slice(1);
 assert.ok(events.length >= 20, `${events.length} afspraken`); // opeenvolgende uren van één vak zijn samen één afspraak
 for (const event of events) {
-  const start = /DTSTART;TZID=Europe\/Brussels:(\d{8})/.exec(event)[1];
+  const [, start, hour] = /DTSTART;TZID=Europe\/Brussels:(\d{8})T(\d{4})/.exec(event);
   const rule = /RRULE:FREQ=WEEKLY;(INTERVAL=2;)?UNTIL=(\d{8})/.exec(event);
   const skipped = new Set([...event.matchAll(/EXDATE;TZID=Europe\/Brussels:(\d{8})/g)].map((m) => m[1]));
   const step = (rule?.[1] ? 14 : 7) * 24 * 60 * 60 * 1000;
   const until = rule ? toDate(rule[2]) : toDate(start);
   for (let t = toDate(start); t <= until; t += step) {
     const day = new Date(t).toISOString().slice(0, 10).replaceAll("-", "");
-    if (!skipped.has(day)) occurrences.set(day, (occurrences.get(day) ?? 0) + 1);
+    if (skipped.has(day)) continue;
+    occurrences.set(day, (occurrences.get(day) ?? 0) + 1);
+    hours.set(day, [...(hours.get(day) ?? []), hour]);
   }
 }
 assert.ok(occurrences.size > 0);
@@ -172,6 +192,14 @@ assert.ok(!occurrences.has(compact(dayOff)), "op de facultatieve verlofdag staat
 for (const day of occurrences.keys()) {
   assert.ok(day < `${year + 1}0701` || day > `${year + 1}0831`, `les op ${day}, in de zomervakantie`);
   assert.notEqual(day, `${year}1111`, "les op 11 november");
+}
+// Op de dag van het oudercontact is er alleen in de voormiddag les; een week eerder de hele dag.
+if (halfDay > today) {
+  const weekBefore = new Date(halfDay.getFullYear(), halfDay.getMonth(), halfDay.getDate() - 7);
+  const at = (day) => (hours.get(compact(day)) ?? []).sort();
+  assert.ok(at(weekBefore).some((h) => h < "1200") && at(weekBefore).some((h) => h > "1200"), `gewone donderdag: ${at(weekBefore)}`);
+  assert.ok(at(halfDay).length > 0, "op de voormiddag van het oudercontact is er les");
+  assert.ok(at(halfDay).every((h) => h < "1200"), `les in de namiddag van het oudercontact: ${at(halfDay)}`);
 }
 // Er zijn wel degelijk woensdagen met les, en nergens meer dan één volle lesdag.
 assert.ok([...occurrences.keys()].some((day) => new Date(toDate(day)).getUTCDay() === 3));

@@ -67,8 +67,10 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   A-week is, kies je bij de dagindeling, net als of vakantieweken meetellen in de afwisseling.
 - **Vakanties en vrije dagen**: bij de dagindeling vul je de Vlaamse schoolvakanties van een schooljaar in één
   klik in (berekend volgens de regels van de Vlaamse overheid voor het secundair onderwijs) en voeg je de eigen
-  vrije dagen van de school toe, met de hand of geplakt uit Excel. De agenda slaat die dagen over, bij het
-  rooster staat wat er nu of binnenkort vrij is, en de lijst gaat mee in de Excel-werkmap van de school.
+  vrije dagen van de school toe, met de hand of geplakt uit Excel. Een vrije dag kan ook een halve dag zijn:
+  alleen de voormiddag of alleen de namiddag, bijvoorbeeld voor een oudercontact. De agenda slaat die dagen en
+  dagdelen over, bij het rooster staat wat er nu of binnenkort vrij is, en de lijst gaat mee in de
+  Excel-werkmap van de school.
 - **Campussen**: heeft de school meer dan één campus, dan vul je bij elk lokaal de campus in en geef je een klas
   haar eigen campus. Een klas krijgt haar lessen op haar campus, behalve in een vaklokaal dat alleen elders
   bestaat. Geen leerkracht en geen klas heeft twee lesuren na elkaar op een andere campus: wisselen kan in de
@@ -161,7 +163,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | De gids "Aan de slag" in de browser: een lege school van stap 1 tot een gepubliceerd rooster, verbergen en terughalen, en een smal scherm | `cd web && node e2e/gids.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen (ook bij één les), afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
-| Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
+| Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, een vrije namiddag, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen en dagdelen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
 | Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, een heel blok verplaatsen bij zelf plannen, de uitleg als het niet kan, en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
 | Botsende regels in de browser: geen rooster mogelijk, de twee regels die niet samen kunnen met "Loslaten volstaat", doorklikken naar de leerkracht, de beschikbaarheid aanpassen en dan wel een rooster; de assistent krijgt de uitleg mee | `cd web && node e2e/botsing.mjs`, zelfde voorwaarden |

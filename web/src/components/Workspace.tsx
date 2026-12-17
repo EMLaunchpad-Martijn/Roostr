@@ -13,7 +13,7 @@ import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/li
 import { currentStep, guideSteps } from "@/lib/guide";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
-import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } from "@/lib/holidays";
+import { describePeriod, holidaysOf, isHolidayWeek, longDate, partOf, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
@@ -211,7 +211,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     const { holiday, now: running } = found;
     const name = holiday.name || "Vrij";
     if (!running) return `Binnenkort geen les: ${name} ${describePeriod(holiday)}.`;
-    return holiday.start === holiday.end ? `Vandaag is er geen les: ${name}.` : `Nu geen les: ${name}, tot en met ${longDate(holiday.end)}.`;
+    const half = partOf(holiday) ? ` in de ${partOf(holiday)}` : "";
+    return holiday.start === holiday.end
+      ? `Vandaag is er${half} geen les: ${name}.`
+      : `Nu${half} geen les: ${name}, tot en met ${longDate(holiday.end)}.`;
   }, [school.grid, todayText]);
   const hoursFor = (id: string) => {
     const lessons = school.lessons.filter((l) =>

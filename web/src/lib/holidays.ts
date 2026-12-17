@@ -1,6 +1,6 @@
 // Vakanties en lesvrije dagen. Op die dagen is er geen les: de agenda slaat ze over en,
 // als de school dat kiest, tellen vakantieweken niet mee in de afwisseling van week A en B.
-import type { Holiday, TimeGrid } from "./types";
+import type { DayPart, Holiday, TimeGrid } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -56,16 +56,55 @@ export function shortDate(value: string, year = false): string {
   return d ? `${d.getUTCDate()} ${months[d.getUTCMonth()]}${year ? ` ${d.getUTCFullYear()}` : ""}` : value;
 }
 
-/** "op woensdag 11 november 2026" of "van 2 tot en met 8 november 2026". */
-export function describePeriod(h: Pick<Holiday, "start" | "end">): string {
-  if (h.start === h.end) return `op ${longDate(h.start)}`;
+/**
+ * "op woensdag 11 november 2026" of "van 2 tot en met 8 november 2026"; bij een halve dag komt
+ * erbij "in de namiddag" of "telkens in de voormiddag".
+ */
+export function describePeriod(h: Pick<Holiday, "start" | "end" | "part">): string {
+  const part = partOf(h);
+  if (h.start === h.end) return `op ${longDate(h.start)}${part ? ` in de ${part}` : ""}`;
+  const half = part ? `, telkens in de ${part}` : "";
   const a = parseIsoDate(h.start);
   const b = parseIsoDate(h.end);
-  if (!a || !b) return `van ${h.start} tot en met ${h.end}`;
+  if (!a || !b) return `van ${h.start} tot en met ${h.end}${half}`;
   const sameMonth = a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear();
   const from = sameMonth ? String(a.getUTCDate()) : shortDate(h.start, a.getUTCFullYear() !== b.getUTCFullYear());
-  return `van ${from} tot en met ${shortDate(h.end, true)}`;
+  return `van ${from} tot en met ${shortDate(h.end, true)}${half}`;
 }
+
+// ── Halve vrije dagen ───────────────────────────────────────────────────────
+
+/** Het dagdeel van een vrije periode; null als de hele dag vrij is. */
+export const partOf = (h: Pick<Holiday, "part">): DayPart | null => (h.part === "voormiddag" || h.part === "namiddag" ? h.part : null);
+
+/** Leest "voormiddag", "VM", "namiddag", "nm", "hele dag" of niets. `undefined` als het iets anders is. */
+export function parseDayPart(raw: string): DayPart | null | undefined {
+  const text = raw.trim().toLowerCase().replace(/[.\s]+/g, " ").trim();
+  if (text === "" || /^(de )?(hele|volledige|ganse) dag$|^(heel|hele|volledig|dag|ja|-)$/.test(text)) return null;
+  if (/^(de )?(voormiddag|vm|v m|voor|ochtend|morgen|halve dag voormiddag)$/.test(text)) return "voormiddag";
+  if (/^(de )?(namiddag|nm|n m|na|middag|halve dag namiddag)$/.test(text)) return "namiddag";
+  return undefined;
+}
+
+/**
+ * Het laatste lesuur van de voormiddag: het lesuur voor de middagpauze, of zonder middagpauze
+ * de eerste helft van de dag.
+ */
+export const lastMorningPeriod = (grid: Pick<TimeGrid, "periods" | "lunch_after">): number =>
+  grid.lunch_after ?? Math.ceil(grid.periods.length / 2) - 1;
+
+/** In welk dagdeel dit lesuur valt. */
+export const partOfPeriod = (grid: Pick<TimeGrid, "periods" | "lunch_after">, period: number): DayPart =>
+  period <= lastMorningPeriod(grid) ? "voormiddag" : "namiddag";
+
+/** Is er op deze dag (middernacht UTC) in dit dagdeel geen les? */
+export function freeAt(holidays: Holiday[], date: Date, part: DayPart): boolean {
+  const day = isoDate(date);
+  return holidays.some((h) => h.start <= day && day <= h.end && (partOf(h) === null || partOf(h) === part));
+}
+
+/** Staat er een halve vrije dag in de lijst? */
+export const hasHalfDays = (holidays: Holiday[]): boolean => holidays.some((h) => partOf(h) !== null);
 
 /** De vrije dagen van de school: alleen geldige periodes, op datum gesorteerd. */
 export function holidaysOf(grid: Pick<TimeGrid, "holidays">): Holiday[] {
@@ -74,10 +113,10 @@ export function holidaysOf(grid: Pick<TimeGrid, "holidays">): Holiday[] {
     .sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
 }
 
-/** De vakantie of vrije dag waarin deze dag (middernacht UTC) valt. */
+/** De vakantie of vrije dag waarin deze dag (middernacht UTC) valt. Een halve vrije dag telt hier niet: dan is er nog les. */
 export function freeDay(holidays: Holiday[], date: Date): Holiday | undefined {
   const day = isoDate(date);
-  return holidays.find((h) => h.start <= day && day <= h.end);
+  return holidays.find((h) => h.start <= day && day <= h.end && partOf(h) === null);
 }
 
 /** Is er van maandag tot en met vrijdag van deze week geen enkele lesdag? */
@@ -87,13 +126,16 @@ export function isHolidayWeek(holidays: Holiday[], monday: Date): boolean {
   return true;
 }
 
-/** Voegt periodes toe die er nog niet staan (zelfde begin en einde = dezelfde periode). */
+/** Begin, einde en dagdeel: twee periodes met dezelfde sleutel zijn dezelfde periode. */
+export const holidayKey = (h: Pick<Holiday, "start" | "end" | "part">) => `${h.start}|${h.end}|${partOf(h) ?? ""}`;
+
+/** Voegt periodes toe die er nog niet staan (zelfde begin, einde en dagdeel = dezelfde periode). */
 export function mergeHolidays(existing: Holiday[], added: Holiday[]): Holiday[] {
-  const seen = new Set(existing.map((h) => `${h.start}|${h.end}`));
+  const seen = new Set(existing.map(holidayKey));
   const out = [...existing];
   for (const h of added) {
-    if (seen.has(`${h.start}|${h.end}`)) continue;
-    seen.add(`${h.start}|${h.end}`);
+    if (seen.has(holidayKey(h))) continue;
+    seen.add(holidayKey(h));
     out.push(h);
   }
   return out.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));

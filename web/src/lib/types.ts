@@ -21,8 +21,14 @@ export type TimeGrid = {
   campus_switch_in_break?: boolean;
 };
 
-/** Een vakantie of lesvrije dag, van `start` tot en met `end` (jjjj-mm-dd). */
-export type Holiday = { name: string; start: string; end: string };
+/** Een halve dag: de lesuren tot en met de middagpauze, of die erna. */
+export type DayPart = "voormiddag" | "namiddag";
+
+/**
+ * Een vakantie of lesvrije dag, van `start` tot en met `end` (jjjj-mm-dd). Met `part` is op die
+ * dagen alleen de voormiddag of de namiddag vrij.
+ */
+export type Holiday = { name: string; start: string; end: string; part?: DayPart | null };
 
 export type Teacher = {
   id: string;

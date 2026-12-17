@@ -24,11 +24,11 @@ import {
 import type { SchoolData } from "@/lib/school-schema";
 import { blockSize, blockSizes, maxBlocks } from "@/lib/blocks";
 import { campusesOf, usesCampuses } from "@/lib/campuses";
-import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, schoolYearStart } from "@/lib/holidays";
+import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, partOf, schoolYearStart } from "@/lib/holidays";
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
-import type { Holiday, Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
+import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
 import { ImportDialog } from "./ImportDialog";
 import { WeightSettings } from "./WeightSettings";
 import { WorkbookDialog } from "./WorkbookDialog";
@@ -915,7 +915,8 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
         <p className="mt-1 max-w-3xl text-sm text-ink-soft">
           Op deze dagen is er geen les. De agenda die leerkrachten en klassen downloaden slaat ze over. Vul de Vlaamse
           schoolvakanties in één keer in en voeg daarna de eigen vrije dagen van de school toe, zoals een pedagogische
-          studiedag of een facultatieve verlofdag.
+          studiedag of een facultatieve verlofdag. Is alleen de voormiddag of de namiddag vrij, bijvoorbeeld voor een
+          oudercontact of een klassenraad, kies dat dan bij de dag: de namiddag begint na de middagpauze.
         </p>
       </div>
       {holidays.length > 0 && (
@@ -949,6 +950,16 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
                   className={dateInput}
                 />
               </label>
+              <select
+                aria-label={`Dagdeel van ${h.name || `vrije periode ${i + 1}`}`}
+                value={partOf(h) ?? ""}
+                onChange={(e) => edit(i, { part: e.target.value === "" ? undefined : (e.target.value as DayPart) })}
+                className="rounded-md border border-rule bg-paper px-2 py-1 outline-none focus:border-ink"
+              >
+                <option value="">de hele dag</option>
+                <option value="voormiddag">alleen de voormiddag</option>
+                <option value="namiddag">alleen de namiddag</option>
+              </select>
               <button
                 type="button"
                 onClick={() => setHolidays(holidays.filter((_, n) => n !== i))}

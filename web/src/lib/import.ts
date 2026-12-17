@@ -1,6 +1,6 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
 import { maxBlocks, parseBlocks } from "./blocks";
-import { holidaysOf, parseDate } from "./holidays";
+import { holidayKey, holidaysOf, parseDate, parseDayPart } from "./holidays";
 import { blankClass, blankRoom, blankTeacher, newId, sameSlot } from "./school-edit";
 import { parseWeek, type Week } from "./weeks";
 import type { SchoolData } from "./school-schema";
@@ -54,6 +54,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "naam", label: "Naam", synonyms: ["naam", "vakantie", "vrije dag", "omschrijving", "periode"] },
     { key: "van", label: "Van", required: true, synonyms: ["van", "begin", "start", "datum", "eerste dag", "vanaf", "begindatum", "startdatum"] },
     { key: "tot", label: "Tot en met", synonyms: ["tot", "tot en met", "t m", "tem", "einde", "eind", "laatste dag", "einddatum"] },
+    { key: "deel", label: "Dagdeel", synonyms: ["dagdeel", "deel", "halve dag", "voormiddag of namiddag", "wanneer", "deel van de dag"] },
   ],
 };
 
@@ -420,10 +421,13 @@ export function applyImport(
       if (end < start) return skip("de laatste dag valt vóór de eerste");
       const label = get(row, "naam");
       if (label.length > 80) return skip("de naam is langer dan 80 tekens");
+      const part = parseDayPart(get(row, "deel"));
+      if (part === undefined) return skip(`"${get(row, "deel")}" is geen dagdeel (schrijf voormiddag, namiddag of niets)`);
       const current = holidaysOf(next.grid);
-      if (current.some((h) => h.start === start && h.end === end)) return skipKnown(`${label || "deze periode"} staat er al`);
+      if (current.some((h) => holidayKey(h) === holidayKey({ start, end, part }))) return skipKnown(`${label || "deze periode"} staat er al`);
       if (current.length >= 100) return skip("er staan al 100 vrije periodes");
-      const holidays = [...current, { name: label || (start === end ? "Vrije dag" : "Vakantie"), start, end }];
+      const fallback = part ? `Vrije ${part}` : start === end ? "Vrije dag" : "Vakantie";
+      const holidays = [...current, { name: label || fallback, start, end, ...(part ? { part } : {}) }];
       next.grid = { ...next.grid, holidays: holidays.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)) };
       result.added++;
       return;

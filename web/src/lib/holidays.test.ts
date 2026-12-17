@@ -4,12 +4,16 @@ import {
   describePeriod,
   easter,
   flemishHolidays,
+  freeAt,
   freeDay,
   holidaysOf,
   isHolidayWeek,
   isoDate,
+  lastMorningPeriod,
   mergeHolidays,
   parseDate,
+  parseDayPart,
+  partOfPeriod,
   schoolYearStart,
   upcomingHoliday,
 } from "./holidays";
@@ -297,4 +301,103 @@ test("ongeldige vrije dagen worden geweigerd", () => {
   assert.ok(!bad({ name: "x", start: "2027-02-30", end: "2027-03-01" }).ok);
   assert.ok(!bad({ name: "x", start: "2027-03-02", end: "2027-03-01" }).ok);
   assert.ok(bad({ name: "", start: "2027-03-01", end: "2027-03-01" }).ok);
+});
+
+// ── Halve vrije dagen ───────────────────────────────────────────────────────
+
+test("een halve vrije dag: alleen de voormiddag of de namiddag is vrij", () => {
+  const contact: Holiday = { name: "Oudercontact", start: "2026-12-17", end: "2026-12-17", part: "namiddag" };
+  const exams: Holiday = { name: "Proefwerken", start: "2026-12-07", end: "2026-12-11", part: "voormiddag" };
+  assert.equal(describePeriod(contact), "op donderdag 17 december 2026 in de namiddag");
+  assert.equal(describePeriod(exams), "van 7 tot en met 11 december 2026, telkens in de voormiddag");
+  // Er is die dag nog les: het is geen vrije dag en een week vol halve dagen is geen vakantieweek.
+  assert.equal(freeDay([contact], utc("2026-12-17")), undefined);
+  assert.ok(!isHolidayWeek([exams], utc("2026-12-07")));
+  assert.ok(freeAt([contact], utc("2026-12-17"), "namiddag"));
+  assert.ok(!freeAt([contact], utc("2026-12-17"), "voormiddag"));
+  assert.ok(!freeAt([contact], utc("2026-12-18"), "namiddag"));
+  // Een hele vrije dag is in beide dagdelen vrij.
+  assert.ok(freeAt(flemishHolidays(2026), utc("2026-11-11"), "voormiddag") && freeAt(flemishHolidays(2026), utc("2026-11-11"), "namiddag"));
+  // Dezelfde dag in een ander dagdeel is een andere periode.
+  const morning: Holiday = { ...contact, name: "Klassenraad", part: "voormiddag" };
+  assert.equal(mergeHolidays([contact], [morning, contact]).length, 2);
+});
+
+test("voormiddag en namiddag: de grens ligt bij de middagpauze", () => {
+  const periods = ["8.25", "9.15", "10.20", "11.10", "12.55", "13.45", "14.45", "15.35"];
+  assert.equal(lastMorningPeriod({ periods, lunch_after: 3 }), 3);
+  assert.equal(partOfPeriod({ periods, lunch_after: 3 }, 3), "voormiddag");
+  assert.equal(partOfPeriod({ periods, lunch_after: 3 }, 4), "namiddag");
+  // Een school met vijf lesuren voor de middag.
+  assert.equal(partOfPeriod({ periods, lunch_after: 4 }, 4), "voormiddag");
+  // Zonder middagpauze: de eerste helft van de dag.
+  assert.equal(lastMorningPeriod({ periods }), 3);
+  assert.equal(lastMorningPeriod({ periods: periods.slice(0, 7) }), 3);
+});
+
+test("een dagdeel zoals mensen het schrijven", () => {
+  for (const text of ["namiddag", "Namiddag", "NM", "n.m.", "de namiddag", "middag"]) assert.equal(parseDayPart(text), "namiddag", text);
+  for (const text of ["voormiddag", "VM", "v.m.", "ochtend"]) assert.equal(parseDayPart(text), "voormiddag", text);
+  for (const text of ["", "  ", "hele dag", "de hele dag", "volledige dag"]) assert.equal(parseDayPart(text), null, text);
+  assert.equal(parseDayPart("soms"), undefined);
+});
+
+test("agenda: op een halve vrije dag valt alleen dat dagdeel weg", () => {
+  const s = school();
+  // Dinsdag een blokuur wiskunde over de twee lesuren; in dit raster is het 2de lesuur de namiddag.
+  s.lessons[0] = { ...s.lessons[0], hours: 4 };
+  const block: Placement[] = [...roster, { lesson_id: "wis", day: 1, period: 0, room_id: "k1" }, { lesson_id: "wis", day: 1, period: 1, room_id: "k1" }];
+  const tuesday = (ics: string) => eventsOf(ics, "Wiskunde").filter((e) => e.includes("DTSTART;TZID=Europe/Brussels:20261020"));
+  // Zonder halve dagen is het blokuur één afspraak.
+  const whole = rosterIcs(s, block, "klas", "1a", new Date(2026, 9, 20));
+  assert.ok(whole.ok);
+  assert.equal(tuesday(whole.ics).length, 1);
+  // Met een vrije namiddag op dinsdag 17 november: twee afspraken, en alleen de tweede slaat die dag over.
+  s.grid.holidays = [{ name: "Oudercontact", start: "2026-11-17", end: "2026-11-17", part: "namiddag" }];
+  const half = rosterIcs(s, block, "klas", "1a", new Date(2026, 9, 20));
+  assert.ok(half.ok);
+  const [first, second] = tuesday(half.ics);
+  assert.match(first, /DTSTART;TZID=Europe\/Brussels:20261020T082500/);
+  assert.deepEqual(dates(first, "EXDATE"), []);
+  assert.match(second, /DTSTART;TZID=Europe\/Brussels:20261020T091500/);
+  assert.deepEqual(dates(second, "EXDATE"), ["20261117"]);
+  // De maandagles in het 2de lesuur (alleen week A) merkt er niets van.
+  assert.ok(eventsOf(half.ics, "Aardrijkskunde").every((e) => dates(e, "EXDATE").length === 0));
+});
+
+test("halve vrije dagen plakken, bewaren en via Excel heen en terug", async () => {
+  const rows = [
+    ["Naam", "Datum", "Dagdeel"],
+    ["Oudercontact", "17/12/2026", "namiddag"],
+    ["Klassenraad", "17/12/2026", "VM"],
+    ["Sportdag", "18/12/2026", "hele dag"],
+    ["", "21/05/2027", "nm"],
+    ["Raar", "22/05/2027", "soms"],
+    ["Oudercontact nog eens", "17/12/2026", "Namiddag"],
+  ];
+  const { mapping, hasHeader } = guessMapping(rows, "vrijedagen");
+  assert.ok(hasHeader);
+  assert.notEqual(mapping.deel, null);
+  const result = applyImport(school(), "vrijedagen", rows, mapping, hasHeader);
+  assert.equal(result.added, 4);
+  assert.deepEqual(holidaysOf(result.data.grid), [
+    { name: "Oudercontact", start: "2026-12-17", end: "2026-12-17", part: "namiddag" },
+    { name: "Klassenraad", start: "2026-12-17", end: "2026-12-17", part: "voormiddag" },
+    { name: "Sportdag", start: "2026-12-18", end: "2026-12-18" },
+    { name: "Vrije namiddag", start: "2027-05-21", end: "2027-05-21", part: "namiddag" },
+  ]);
+  assert.deepEqual(result.skipped.map((x) => [x.row, !!x.known]), [[6, false], [7, true]]);
+  assert.match(result.skipped[0].reason, /geen dagdeel/);
+  const parsed = parseSchoolData(result.data);
+  assert.ok(parsed.ok);
+
+  const bytes = writeWorkbook(schoolSheets(result.data as SchoolData));
+  const sheets = await readWorkbook(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  const blank = school();
+  blank.lessons = [];
+  const back = applyWorkbook(blank, planWorkbook(sheets));
+  assert.deepEqual(holidaysOf(back.data.grid), holidaysOf(result.data.grid));
+
+  const bad = parseSchoolData({ ...school(), grid: { ...school().grid, holidays: [{ name: "x", start: "2027-03-01", end: "2027-03-01", part: "avond" }] } });
+  assert.ok(!bad.ok);
 });
