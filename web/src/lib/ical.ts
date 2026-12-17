@@ -1,7 +1,8 @@
 // Een weekrooster als agendabestand (.ics) voor Outlook, Google Agenda of Apple Agenda.
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
-import { mondayOf, weekOfDate } from "./weeks";
+import { addDays, freeDay, holidaysOf } from "./holidays";
+import { mondayOf, weekOfMonday, type Week } from "./weeks";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
 
@@ -83,11 +84,34 @@ const timezone = [
 
 export type CalendarResult = { ok: true; ics: string; events: number } | { ok: false; error: string };
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Zet een lijst lesdagen om in zo weinig mogelijk herhaalde afspraken: een reeks om de `step`
+ * dagen met de overgeslagen dagen (vakantie) als uitzondering. Past een dag niet in het ritme
+ * (de A/B-afwisseling verschoof na een vakantieweek), dan begint daar een nieuwe reeks.
+ */
+export function toSeries(dates: Date[], step: number): { dates: Date[]; skipped: Date[] }[] {
+  const series: { dates: Date[]; skipped: Date[] }[] = [];
+  for (const date of dates) {
+    const current = series.at(-1);
+    const days = current ? Math.round((date.getTime() - current.dates[0].getTime()) / DAY) : -1;
+    if (!current || days % step !== 0) {
+      series.push({ dates: [date], skipped: [] });
+      continue;
+    }
+    for (let d = current.dates.at(-1)!.getTime() + step * DAY; d < date.getTime(); d += step * DAY) current.skipped.push(new Date(d));
+    current.dates.push(date);
+  }
+  return series;
+}
+
 /**
  * Het rooster van één klas, leerkracht of lokaal als wekelijks herhaalde afspraken,
  * van deze week tot 30 juni. Lesuren van dezelfde les die op elkaar volgen in
  * hetzelfde lokaal (een blokuur) worden één afspraak. Een les van week A of week B
- * komt om de twee weken terug, te beginnen in de eerstvolgende week van die soort.
+ * komt alleen in de weken van die soort. Vakanties en vrije dagen van de school
+ * (dagindeling) worden overgeslagen.
  */
 export function rosterIcs(
   school: SchoolData & { name?: string },
@@ -131,9 +155,13 @@ export function rosterIcs(
   }
   blocks.sort((a, b) => a.day - b.day || a.first - b.first);
 
-  const monday = mondayOf(today);
-  const thisWeek = weekOfDate(school.grid, today);
-  const until = `${ymd(schoolYearEnd(today))}T215959Z`;
+  const end = schoolYearEnd(today);
+  const holidays = holidaysOf(school.grid);
+  // Elke week van nu tot het einde van het schooljaar, met de week (A of B) erbij.
+  const calendarWeeks: { monday: Date; week: Week }[] = [];
+  for (let monday = mondayOf(today); monday.getTime() <= end.getTime(); monday = addDays(monday, 7)) {
+    calendarWeeks.push({ monday, week: weekOfMonday(school.grid, monday, today) });
+  }
   const stamp = `${ymd(new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())))}T000000Z`;
   const lines = [
     "BEGIN:VCALENDAR",
@@ -145,27 +173,39 @@ export function rosterIcs(
     "X-WR-TIMEZONE:Europe/Brussels",
     ...timezone,
   ];
+  let events = 0;
   for (const b of blocks) {
-    const date = new Date(monday);
     const week = b.lesson.week;
-    // Een A-les in een B-week (of omgekeerd) begint pas volgende week.
-    date.setUTCDate(date.getUTCDate() + b.day + (week && week !== thisWeek ? 7 : 0));
+    const dates = calendarWeeks
+      .filter((w) => !week || w.week === week)
+      .map((w) => addDays(w.monday, b.day))
+      .filter((date) => date.getTime() <= end.getTime() && !freeDay(holidays, date));
+    if (dates.length === 0) continue;
+    events++;
     const classNames = b.lesson.class_ids.map((id) => classes.get(id) ?? id).join(" + ");
     const teacherNames = b.lesson.teacher_ids.map((id) => teachers.get(id) ?? id).join(", ");
     const summary = view === "klas" ? b.lesson.subject : `${b.lesson.subject} ${classNames}`;
-    lines.push(
-      "BEGIN:VEVENT",
-      `UID:${b.lesson.id}-${b.day}-${b.first}-${view}-${entityId}@roostr`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART;TZID=Europe/Brussels:${ymd(date)}T${hm(times[b.first]!.start)}`,
-      `DTEND;TZID=Europe/Brussels:${ymd(date)}T${hm(times[b.last]!.end)}`,
-      `RRULE:FREQ=WEEKLY;${week ? "INTERVAL=2;" : ""}UNTIL=${until}`,
-      `SUMMARY:${text(summary)}`,
-      `LOCATION:${text(rooms.get(b.room) ?? "")}`,
-      `DESCRIPTION:${text(`${teacherNames}\nKlas ${classNames}${week ? `\nWeek ${week}, om de twee weken` : ""}`)}`,
-      "END:VEVENT",
-    );
+    toSeries(dates, week ? 14 : 7).forEach((series, index) => {
+      const first = series.dates[0];
+      const last = series.dates.at(-1)!;
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:${b.lesson.id}-${b.day}-${b.first}-${view}-${entityId}${index ? `-${index + 1}` : ""}@roostr`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=Europe/Brussels:${ymd(first)}T${hm(times[b.first]!.start)}`,
+        `DTEND;TZID=Europe/Brussels:${ymd(first)}T${hm(times[b.last]!.end)}`,
+      );
+      // 21.59 uur UTC is 's avonds laat in België, zomer en winter: de laatste les telt nog mee.
+      if (series.dates.length > 1) lines.push(`RRULE:FREQ=WEEKLY;${week ? "INTERVAL=2;" : ""}UNTIL=${ymd(last)}T215959Z`);
+      for (const skipped of series.skipped) lines.push(`EXDATE;TZID=Europe/Brussels:${ymd(skipped)}T${hm(times[b.first]!.start)}`);
+      lines.push(
+        `SUMMARY:${text(summary)}`,
+        `LOCATION:${text(rooms.get(b.room) ?? "")}`,
+        `DESCRIPTION:${text(`${teacherNames}\nKlas ${classNames}${week ? `\nWeek ${week}` : ""}`)}`,
+        "END:VEVENT",
+      );
+    });
   }
   lines.push("END:VCALENDAR");
-  return { ok: true, ics: lines.map(fold).join("\r\n") + "\r\n", events: blocks.length };
+  return { ok: true, ics: lines.map(fold).join("\r\n") + "\r\n", events };
 }

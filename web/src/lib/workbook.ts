@@ -1,5 +1,6 @@
 // Schoolgegevens en roosters als Excel-werkmap: wat erin komt te staan, en hoe
 // Roostr in een werkmap van de school herkent welk tabblad wat is.
+import { holidaysOf, parseDate } from "./holidays";
 import { usesWeeks } from "./weeks";
 import { applyImport, guessMapping, importFields, type ImportKind, type ImportResult, type Mapping } from "./import";
 import { roomTypeLabels } from "./school-edit";
@@ -14,7 +15,7 @@ const kop = (labels: string[]): SheetCell[] => labels.map((value) => ({ value, s
  * De volgorde waarin een werkmap wordt ingelezen: lokalen eerst, zodat klassen,
  * leerkrachten en lesopdrachten ernaar kunnen verwijzen.
  */
-export const importOrder: ImportKind[] = ["lokalen", "klassen", "leerkrachten", "lesopdrachten", "beschikbaarheid"];
+export const importOrder: ImportKind[] = ["lokalen", "klassen", "leerkrachten", "lesopdrachten", "beschikbaarheid", "vrijedagen"];
 
 export const kindLabels: Record<ImportKind, string> = {
   lesopdrachten: "Lesopdrachten",
@@ -22,7 +23,11 @@ export const kindLabels: Record<ImportKind, string> = {
   klassen: "Klassen",
   lokalen: "Lokalen",
   beschikbaarheid: "Beschikbaarheid",
+  vrijedagen: "Vrije dagen",
 };
+
+/** "2026-11-02" -> "02/11/2026", zoals Excel in België een datum toont. */
+const belgianDate = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Opeenvolgende lesuren samen: [0,1,2,5] -> "1-3, 6" */
 function periodRanges(periods: number[]): string {
@@ -121,6 +126,12 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
       widths: [26, 14, 12, 18],
       rows: [kop(["Leerkracht", "Dag", "Lesuur", "Soort"]), ...availability],
     },
+    {
+      name: "Vrije dagen",
+      frozenRows: 1,
+      widths: [30, 14, 14],
+      rows: [kop(["Naam", "Van", "Tot en met"]), ...holidaysOf(data.grid).map((h): SheetCell[] => [h.name, belgianDate(h.start), belgianDate(h.end)])],
+    },
   ];
 }
 
@@ -139,6 +150,7 @@ const sheetWords: Record<ImportKind, string[]> = {
   klassen: ["klas", "klassen", "groep", "leerlingen"],
   lokalen: ["lokaal", "lokalen", "ruimte"],
   beschikbaarheid: ["beschikbaar", "afwezig", "wensen", "desiderata"],
+  vrijedagen: ["vrije dag", "vakantie", "verlof", "kalender", "jaarkalender"],
 };
 
 /** Het blad met het logo en wat uitleg dat Roostr zelf in een werkmap zet; bij het inlezen telt het niet mee. */
@@ -193,8 +205,10 @@ export function planWorkbook(sheets: WorkbookSheet[]): WorkbookPlan {
       const { mapping, hasHeader } = guessMapping(sheet.rows, kind);
       const complete = hasHeader && importFields[kind].every((f) => !f.required || mapping[f.key] !== null);
       if (!complete) return [];
-      const mapped = Object.values(mapping).filter((v) => v !== null).length;
+      // "Van" en "tot" staan ook boven uren of bedragen: het zijn pas vrije dagen als er een datum onder staat.
       const named = sheetWords[kind].some((w) => name.includes(w));
+      if (kind === "vrijedagen" && !named && !sheet.rows.slice(1, 6).some((row) => parseDate(row[mapping.van!] ?? ""))) return [];
+      const mapped = Object.values(mapping).filter((v) => v !== null).length;
       return [{ kind, mapping, score: mapped + (named ? 100 : 0) }];
     });
     candidates.sort((a, b) => b.score - a.score);
@@ -287,6 +301,17 @@ export function exampleSheets(): SheetSpec[] {
       "Beschikbaarheid",
       ["Leerkracht", "Dag", "Lesuur", "Soort"],
       [22, 14, 12, 18],
+    ),
+    klas(
+      [
+        ["Herfstvakantie", "02/11/2026", "08/11/2026"],
+        ["Wapenstilstand", "11/11/2026", null],
+        ["Pedagogische studiedag", "25/11/2026", null],
+        ["Kerstvakantie", "21/12/2026", "03/01/2027"],
+      ],
+      "Vrije dagen",
+      ["Naam", "Van", "Tot en met"],
+      [30, 14, 14],
     ),
   ];
 }

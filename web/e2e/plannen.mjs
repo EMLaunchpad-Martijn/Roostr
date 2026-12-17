@@ -69,6 +69,8 @@ await cell.hover({ position: { x: 12, y: 12 } });
 await cell.hover();
 await shot("slepen");
 await page.mouse.up();
+// Het scherm werkt kort na het loslaten bij.
+for (let i = 0; i < 50 && (await where("Muziek"))[0] !== to; i++) await page.waitForTimeout(100);
 assert.deepEqual(await where("Muziek"), [to], "slepen verplaatst de les");
 
 // Opnieuw berekenen met "zo weinig mogelijk wijzigen": de vastgezette les blijft staan.

@@ -1,10 +1,11 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
+import { holidaysOf, parseDate } from "./holidays";
 import { blankClass, blankRoom, blankTeacher, newId, sameSlot } from "./school-edit";
 import { parseWeek, type Week } from "./weeks";
 import type { SchoolData } from "./school-schema";
 import type { Room, Slot } from "./types";
 
-export type ImportKind = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "beschikbaarheid";
+export type ImportKind = "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen" | "beschikbaarheid" | "vrijedagen";
 
 export type Field = { key: string; label: string; required?: boolean; synonyms: string[] };
 
@@ -44,6 +45,11 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "dag", label: "Dag", required: true, synonyms: ["dag", "dagen", "weekdag"] },
     { key: "lesuur", label: "Lesuur", synonyms: ["lesuur", "lesuren", "uur", "uren"] },
     { key: "soort", label: "Niet of liever niet", synonyms: ["soort", "beschikbaarheid", "wat", "type", "niet of liever niet"] },
+  ],
+  vrijedagen: [
+    { key: "naam", label: "Naam", synonyms: ["naam", "vakantie", "vrije dag", "omschrijving", "periode"] },
+    { key: "van", label: "Van", required: true, synonyms: ["van", "begin", "start", "datum", "eerste dag", "vanaf", "begindatum", "startdatum"] },
+    { key: "tot", label: "Tot en met", synonyms: ["tot", "tot en met", "t m", "tem", "einde", "eind", "laatste dag", "einddatum"] },
   ],
 };
 
@@ -363,6 +369,24 @@ export function applyImport(
       else updated.unavailable.push(...slots);
       next.teachers[next.teachers.findIndex((t) => t.id === teacher.id)] = updated;
       teacherByName.set(normalize(teacherName), updated);
+      result.added++;
+      return;
+    }
+
+    if (kind === "vrijedagen") {
+      const start = parseDate(get(row, "van"));
+      if (!start) return skip(`"${get(row, "van")}" is geen datum (schrijf bv. 2/11/2026)`);
+      const endCell = get(row, "tot");
+      const end = endCell ? parseDate(endCell) : start;
+      if (!end) return skip(`"${endCell}" is geen datum (schrijf bv. 8/11/2026)`);
+      if (end < start) return skip("de laatste dag valt vóór de eerste");
+      const label = get(row, "naam");
+      if (label.length > 80) return skip("de naam is langer dan 80 tekens");
+      const current = holidaysOf(next.grid);
+      if (current.some((h) => h.start === start && h.end === end)) return skipKnown(`${label || "deze periode"} staat er al`);
+      if (current.length >= 100) return skip("er staan al 100 vrije periodes");
+      const holidays = [...current, { name: label || (start === end ? "Vrije dag" : "Vakantie"), start, end }];
+      next.grid = { ...next.grid, holidays: holidays.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)) };
       result.added++;
       return;
     }

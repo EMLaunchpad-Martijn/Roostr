@@ -18,7 +18,7 @@ const examples: Record<ImportKind, string> = {
   leerkrachten: "Naam\nMevr. Peeters\nDhr. Janssens",
   klassen: "Klas\tLeerlingen\n1A\t24\n1B\t22",
   lokalen: "Lokaal\tSoort\tPlaatsen\nA101\tKlas\t28\nLabo 1\tLabo\t24",
-  beschikbaarheid: "Leerkracht\tDag\tLesuur\tSoort\nMevr. Peeters\tWoensdag\thele dag\tNiet beschikbaar\nDhr. Janssens\tVrijdag\t7-8\tLiever niet",
+  beschikbaarheid: "Leerkracht\tDag\tLesuur\tSoort\nMevr. Peeters\tWoensdag\thele dag\tNiet beschikbaar\nDhr. Janssens\tVrijdag\t7-8\tLiever niet",  vrijedagen: "Naam\tVan\tTot en met\nHerfstvakantie\t2/11/2026\t8/11/2026\nPedagogische studiedag\t14/10/2026\t",
 };
 
 const hints: Record<ImportKind, string> = {
@@ -27,7 +27,7 @@ const hints: Record<ImportKind, string> = {
   klassen: "",
   lokalen: "",
   beschikbaarheid:
-    "Eén rij per leerkracht en dag. Bij lesuur mag een nummer, een reeks zoals 1-4 of “hele dag”. Wat er al stond voor die lesuren wordt vervangen.",
+    "Eén rij per leerkracht en dag. Bij lesuur mag een nummer, een reeks zoals 1-4 of “hele dag”. Wat er al stond voor die lesuren wordt vervangen.",  vrijedagen: "Eén rij per vakantie of vrije dag. Voor één dag mag “tot en met” leeg blijven. Wat er al staat, komt er geen tweede keer bij.",
 };
 
 type Book = { fileName: string; sheets: WorkbookSheet[]; index: number };
@@ -108,7 +108,7 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
         {result ? (
           <>
             <p className="rounded-md bg-good-bg px-4 py-3 text-sm text-good">
-              {result.added} {kind} toegevoegd
+              {result.added} {kindLabels[kind].toLowerCase()} toegevoegd
               {result.created.leerkrachten > 0 && `, ${result.created.leerkrachten} nieuwe leerkrachten`}
               {result.created.klassen > 0 && `, ${result.created.klassen} nieuwe klassen`}. Vergeet niet te bewaren.
             </p>

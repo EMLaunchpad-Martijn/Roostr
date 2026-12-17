@@ -168,7 +168,8 @@ const example = await exampleDownload;
 assert.equal(example.suggestedFilename(), "roostr-voorbeeld.xlsx");
 await dialog.getByLabel("Excel-werkmap").setInputFiles(await example.path());
 await plan.waitFor();
-assert.equal(await plan.locator("tbody tr").count(), 5);
+// Lokalen, klassen, leerkrachten, lesopdrachten, beschikbaarheid en vrije dagen.
+assert.equal(await plan.locator("tbody tr").count(), 6);
 await dialog.getByRole("button", { name: "Annuleren" }).click();
 
 // 6. Een rooster maken met de ingelezen gegevens en het downloaden als werkmap.

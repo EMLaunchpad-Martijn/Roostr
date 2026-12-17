@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { describePeriod, holidaysOf } from "../holidays";
 import { busiestWeekHours, usesWeeks } from "../weeks";
 import {
   checkAllMoves,
@@ -107,6 +108,18 @@ export function overview(ctx: AssistantContext): string {
         ]
       : []),
   ];
+  const holidays = holidaysOf(school.grid);
+  if (holidays.length > 0) {
+    lines.push(
+      `Vakanties en vrije dagen (geen les, de agenda slaat ze over): ${holidays.map((h) => `${h.name || "vrij"} ${describePeriod(h)}`).join("; ")}.${
+        usesWeeks(school)
+          ? school.grid.ab_skip_holidays
+            ? " Weken zonder lesdag tellen niet mee in de afwisseling van week A en B."
+            : " De weken A en B wisselen elke kalenderweek af, ook tijdens een vakantie."
+          : ""
+      }`,
+    );
+  }
   if (!placements) lines.push("Rooster: er staat nog geen rooster op het scherm.");
   else {
     const { score } = qualityReport(school, placements);

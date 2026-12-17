@@ -8,6 +8,15 @@ const id = z.string().min(1).max(64);
 const name = z.string().trim().min(1, "Een naam mag niet leeg zijn.").max(80);
 const slot = z.object({ day: z.number().int().min(0).max(6), period: z.number().int().min(0).max(15) });
 
+// Een echte kalenderdag: 2027-02-30 bestaat niet.
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }, "Dit is geen geldige datum.");
+
 export const schoolDataSchema = z.object({
   grid: z.object({
     days: z.array(name).min(1).max(7),
@@ -19,6 +28,15 @@ export const schoolDataSchema = z.object({
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullish(),
+    holidays: z
+      .array(
+        z
+          .object({ name: z.string().trim().max(80), start: isoDay, end: isoDay })
+          .refine((h) => h.start <= h.end, "Een vrije periode eindigt niet vóór ze begint."),
+      )
+      .max(100)
+      .optional(),
+    ab_skip_holidays: z.boolean().optional(),
   }),
   teachers: z
     .array(

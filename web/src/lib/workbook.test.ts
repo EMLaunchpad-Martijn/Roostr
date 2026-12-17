@@ -194,9 +194,9 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
 
   const sheets = await readWorkbook(toBuffer(writeWorkbook(schoolSheets(data))));
-  assert.deepEqual(sheets.map((s) => s.name), ["Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid"]);
+  assert.deepEqual(sheets.map((s) => s.name), ["Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid", "Vrije dagen"]);
   const plan = planWorkbook(sheets);
-  assert.deepEqual(plan.parts.map((p) => p.kind), ["lokalen", "klassen", "leerkrachten", "lesopdrachten", "beschikbaarheid"]);
+  assert.deepEqual(plan.parts.map((p) => p.kind), ["lokalen", "klassen", "leerkrachten", "lesopdrachten", "beschikbaarheid", "vrijedagen"]);
   assert.equal(plan.unknown.length, 0);
 
   const blank: SchoolData = { grid: data.grid, teachers: [], classes: [], rooms: [], lessons: [] };

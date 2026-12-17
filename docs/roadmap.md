@@ -17,8 +17,8 @@ pull request.
    met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
    leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen
    in stappen voor grote scholen, en A- en B-weken (een lesopdracht staat elke week, of alleen in week A of
-   week B; een A-les en een B-les delen een lesuur). Nog te doen: verplaatsingstijd tussen campussen, vakanties
-   en lesvrije dagen in de A/B-telling, en de solver meten op de echte gegevens van de testschool.
+   week B; een A-les en een B-les delen een lesuur; vakantieweken tellen mee of niet, naar keuze van de school).
+   Nog te doen: verplaatsingstijd tussen campussen, en de solver meten op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).
@@ -29,7 +29,8 @@ pull request.
    is, en meerdere oplossingen naast elkaar voorstellen.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken, agenda-export (iCal) per klas,
    leerkracht of lokaal, en goedkeuring door de directie met opmerkingen (verplicht als de beheerder dat
-   instelt). Nog te doen: vakanties overslaan in de agenda, en opmerkingen bij één les.
+   instelt), en vakanties en vrije dagen per school (de Vlaamse schoolvakanties in één klik, eigen vrije dagen
+   erbij) die de agenda overslaat. Nog te doen: opmerkingen bij één les.
 8. **Leerkrachten betrekken (deels klaar).** Klaar: een leerkracht met een account ziet "Mijn rooster" en geeft
    zelf wensen door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een
    mail als het rooster gepubliceerd is. Nog te doen: een vaste periode waarin wensen ingediend kunnen worden.

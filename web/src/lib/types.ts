@@ -12,7 +12,14 @@ export type TimeGrid = {
   lunch_after?: number;
   // Een dag (jjjj-mm-dd) in een A-week, voor scholen met A- en B-weken. Zonder: de week van 1 september.
   a_week_start?: string | null;
+  // Vakanties en lesvrije dagen: de agenda slaat ze over.
+  holidays?: Holiday[];
+  // Aan: weken zonder lesdag tellen niet mee in de afwisseling van week A en week B.
+  ab_skip_holidays?: boolean;
 };
+
+/** Een vakantie of lesvrije dag, van `start` tot en met `end` (jjjj-mm-dd). */
+export type Holiday = { name: string; start: string; end: string };
 
 export type Teacher = {
   id: string;

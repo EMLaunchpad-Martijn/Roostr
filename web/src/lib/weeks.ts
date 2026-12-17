@@ -1,6 +1,9 @@
 // A- en B-weken: een lesopdracht staat elke week, of alleen in de A-week of de B-week.
 // Dezelfde regels als de solver (solver/roostr_solver/feasibility.py: weeks_of, in_week, week_count).
+import { holidaysOf, isHolidayWeek, parseIsoDate } from "./holidays";
 import type { Lesson, TimeGrid } from "./types";
+
+export { parseIsoDate };
 
 export type Week = "A" | "B";
 export const WEEKS: Week[] = ["A", "B"];
@@ -43,14 +46,6 @@ export function mondayOf(date: Date): Date {
   return d;
 }
 
-/** "2026-09-01" -> datum om middernacht UTC, of null als het geen geldige datum is. */
-export function parseIsoDate(value: string | null | undefined): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
-  if (!m) return null;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? d : null;
-}
-
 /**
  * De maandag van een A-week. De school kiest zelf een datum (dagindeling); zonder
  * keuze is de week van 1 september van het lopende schooljaar een A-week.
@@ -62,10 +57,31 @@ export function aWeekStart(grid: Pick<TimeGrid, "a_week_start">, today: Date = n
   return mondayOf(new Date(year, 8, 1));
 }
 
-/** Is de week van `date` een A-week of een B-week? De weken wisselen elke kalenderweek af. */
-export function weekOfDate(grid: Pick<TimeGrid, "a_week_start">, date: Date = new Date()): Week {
-  const weeks = Math.round((mondayOf(date).getTime() - aWeekStart(grid, date).getTime()) / (7 * DAY));
+type Cycle = Pick<TimeGrid, "a_week_start" | "holidays" | "ab_skip_holidays">;
+
+/**
+ * Week A of B voor de week die op `monday` (middernacht UTC) begint. Gewoon wisselen de weken
+ * elke kalenderweek af. Met `ab_skip_holidays` tellen weken zonder lesdag (maandag tot vrijdag
+ * vrij) niet mee: na de herfstvakantie gaat de afwisseling verder waar ze was. Voor een
+ * vakantieweek zelf is het antwoord de week van de eerstvolgende lesweek.
+ */
+export function weekOfMonday(grid: Cycle, monday: Date, today: Date = new Date()): Week {
+  const start = aWeekStart(grid, today);
+  const holidays = grid.ab_skip_holidays ? holidaysOf(grid) : [];
+  const distance = Math.round((monday.getTime() - start.getTime()) / (7 * DAY));
+  let weeks = distance;
+  // Verder dan tien jaar van de gekozen A-week rekenen we niet week per week terug.
+  if (holidays.length > 0 && Math.abs(distance) <= 520) {
+    weeks = 0;
+    const [from, to, sign] = distance >= 0 ? [start, monday, 1] : [monday, start, -1];
+    for (let w = from.getTime(); w < to.getTime(); w += 7 * DAY) if (!isHolidayWeek(holidays, new Date(w))) weeks += sign;
+  }
   return weeks % 2 === 0 ? "A" : "B";
+}
+
+/** Is de week van `date` een A-week of een B-week? */
+export function weekOfDate(grid: Cycle, date: Date = new Date()): Week {
+  return weekOfMonday(grid, mondayOf(date), date);
 }
 
 /** Lesuren in de drukste week. Lessen met dezelfde cluster staan tegelijk en tellen één keer als `clusters` aan staat. */

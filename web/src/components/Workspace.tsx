@@ -11,13 +11,14 @@ import { compareSchedules } from "@/lib/compare";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
+import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { checkAllMoves, checkMove, findConflicts, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
-import { busiestWeekHours, usesWeeks, weekOfDate, type Week } from "@/lib/weeks";
+import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate, type Week } from "@/lib/weeks";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
 import { MoveBar } from "./MoveBar";
 import { PrintSheets, type PrintScope } from "./PrintSheets";
@@ -162,6 +163,20 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     () => null,
   );
   const currentWeek = abWeeks && todayText ? weekOfDate(school.grid, new Date(todayText)) : null;
+  // Met "vakantieweken tellen niet mee" heeft een week zonder lesdag zelf geen letter.
+  const holidayWeek =
+    !!todayText && !!school.grid.ab_skip_holidays && isHolidayWeek(holidaysOf(school.grid), mondayOf(new Date(todayText)));
+  // Wat er nu of binnen drie weken vrij is, zodat niemand een rooster voor een vakantieweek zit te bekijken.
+  const holidayNote = useMemo(() => {
+    if (!todayText) return null;
+    const now = new Date(todayText);
+    const found = upcomingHoliday(holidaysOf(school.grid), new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+    if (!found) return null;
+    const { holiday, now: running } = found;
+    const name = holiday.name || "Vrij";
+    if (!running) return `Binnenkort geen les: ${name} ${describePeriod(holiday)}.`;
+    return holiday.start === holiday.end ? `Vandaag is er geen les: ${name}.` : `Nu geen les: ${name}, tot en met ${longDate(holiday.end)}.`;
+  }, [school.grid, todayText]);
   const hoursFor = (id: string) => {
     const lessons = school.lessons.filter((l) =>
       view === "klas" ? l.class_ids.includes(id) : view === "leerkracht" ? l.teacher_ids.includes(id) : false,
@@ -852,7 +867,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                       className={`rounded px-2.5 py-1 font-medium ${weekFilter === w ? "bg-ink text-paper" : "hover:bg-mist"}`}
                     >
                       {w ? `Week ${w}` : "Beide weken"}
-                      {w && w === currentWeek && <span className="font-normal opacity-80"> (nu)</span>}
+                      {w && w === currentWeek && <span className="font-normal opacity-80"> ({holidayWeek ? "na de vakantie" : "nu"})</span>}
                     </button>
                   ))}
                 </div>
@@ -900,6 +915,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                     </button>
                   )}
                 </>
+              )}
+              {holidayNote && (
+                <p className="basis-full text-sm text-ink-soft" data-holiday-note>
+                  {holidayNote}
+                </p>
               )}
             </div>
             {canGenerate && placements && (

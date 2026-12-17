@@ -49,7 +49,11 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   en een B-les mogen op hetzelfde lesuur staan, ook voor dezelfde klas, leerkracht of hetzelfde lokaal: zo krijgt
   een klas aardrijkskunde in de ene week en geschiedenis in de andere, zonder springuur. Je bekijkt het rooster
   voor beide weken samen of per week; afdruk, Excel, CSV en de agenda nemen de weken mee. Welke kalenderweek een
-  A-week is, kies je bij de dagindeling.
+  A-week is, kies je bij de dagindeling, net als of vakantieweken meetellen in de afwisseling.
+- **Vakanties en vrije dagen**: bij de dagindeling vul je de Vlaamse schoolvakanties van een schooljaar in één
+  klik in (berekend volgens de regels van de Vlaamse overheid voor het secundair onderwijs) en voeg je de eigen
+  vrije dagen van de school toe, met de hand of geplakt uit Excel. De agenda slaat die dagen over, bij het
+  rooster staat wat er nu of binnenkort vrij is, en de lijst gaat mee in de Excel-werkmap van de school.
 - **Hele school uit één Excel-werkmap**: kies één .xlsx-bestand met een tabblad per soort gegevens. Roostr herkent
   aan de kopregel en de naam van elk tabblad wat erin staat, toont dat eerst, en leest dan lokalen, klassen,
   leerkrachten, lesopdrachten en beschikbaarheid in de juiste volgorde in. Een voorbeeldbestand zit erbij. Alle
@@ -63,7 +67,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
 - **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), het hele rooster naar
   Excel (een werkmap met alle lessen en een weekrooster per klas, leerkracht en lokaal, of een CSV-bestand), en
-  het rooster van één klas, leerkracht of lokaal naar de agenda (iCal, wekelijks tot 30 juni).
+  het rooster van één klas, leerkracht of lokaal naar de agenda (iCal, wekelijks tot 30 juni, zonder de vakanties
+  en vrije dagen van de school).
 - **Roosterversies**: een berekend rooster bewaar je als versie; één versie is de gepubliceerde. Het rooster op
   het scherm vergelijk je met een bewaarde versie: welk is beter en welke lessen staan anders.
 - **Goedkeuring door de directie**: de roostermaker legt een bewaarde versie voor, met een bericht erbij. De
@@ -117,6 +122,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | E-mail in de browser: adres bevestigen, uitnodiging per mail, wachtwoord vergeten | `cd web && node e2e/email.mjs` tegen een webapp met een nagebootste mailserver (zie bovenaan het bestand) |
 | Gegevens invoeren en importeren in de browser | `cd web && node e2e/gegevens.mjs`, zelfde voorwaarden |
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen, afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
+| Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |

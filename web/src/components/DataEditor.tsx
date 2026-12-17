@@ -22,10 +22,11 @@ import {
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
-import { busiestWeekHours, usesWeeks, weekOfDate } from "@/lib/weeks";
+import { describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, schoolYearStart } from "@/lib/holidays";
+import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
-import type { Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
+import type { Holiday, Issue, Lesson, Room, SchoolClass, Teacher } from "@/lib/types";
 import { ImportDialog } from "./ImportDialog";
 import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
@@ -124,7 +125,7 @@ export function DataEditor({ data, update, issues }: { data: SchoolData; update:
         )}
         {section === "klassen" && <Classes data={data} update={update} onImport={() => setImporting("klassen")} />}
         {section === "lokalen" && <Rooms data={data} update={update} onImport={() => setImporting("lokalen")} />}
-        {section === "dagindeling" && <GridSettings data={data} update={update} />}
+        {section === "dagindeling" && <GridSettings data={data} update={update} onImportHolidays={() => setImporting("vrijedagen")} />}
       </section>
 
       {importing && (
@@ -730,14 +731,21 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
 // Vlaamse rangtelwoorden: 1ste, 2de, 3de ... 8ste.
 const ordinal = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
 
-/** Voor scholen met A- en B-weken: welke kalenderweek is een A-week? */
-function WeekStart({ data, update }: { data: SchoolData; update: Update }) {
-  // De datum van vandaag is er pas in de browser; op de server blijft de zin weg.
-  const today = useSyncExternalStore(
+// De datum van vandaag is er pas in de browser; op de server is hij null.
+const useToday = () =>
+  useSyncExternalStore(
     () => () => {},
     () => new Date().toDateString(),
     () => null,
   );
+
+/** Voor scholen met A- en B-weken: welke kalenderweek is een A-week? */
+function WeekStart({ data, update }: { data: SchoolData; update: Update }) {
+  const today = useToday();
+  const skip = !!data.grid.ab_skip_holidays;
+  const now = today ? new Date(today) : null;
+  const week = now && weekOfDate(data.grid, now);
+  const holidayWeek = now && skip && isHolidayWeek(holidaysOf(data.grid), mondayOf(now));
   return (
     <div className="flex flex-col gap-2" data-week-start>
       <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
@@ -749,10 +757,140 @@ function WeekStart({ data, update }: { data: SchoolData; update: Update }) {
           className="rounded-md border border-rule bg-paper px-2 py-1 font-normal"
         />
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={skip}
+          onChange={(e) => update((x) => ({ ...x, grid: { ...x.grid, ab_skip_holidays: e.target.checked } }))}
+          className="mt-1 accent-ink"
+        />
+        Vakantieweken tellen niet mee
+      </label>
       <p className="text-sm text-ink-soft">
-        De weken wisselen elke kalenderweek af. Kies je geen dag, dan is de week van 1 september een A-week.
-        {today && ` Deze week is week ${weekOfDate(data.grid, new Date(today))}.`} Roostr gebruikt dit voor de agenda
-        en om te tonen welke week het nu is.
+        {skip
+          ? "De weken wisselen af, maar een week zonder lesdag (zie de vakanties hieronder) telt niet mee: na de herfstvakantie gaat de afwisseling verder waar ze was."
+          : "De weken wisselen elke kalenderweek af, ook tijdens een vakantie."}{" "}
+        Kies je geen dag, dan is de week van 1 september een A-week.
+        {week && (holidayWeek ? ` Deze week is er geen les; de eerstvolgende lesweek is week ${week}.` : ` Deze week is week ${week}.`)} Roostr
+        gebruikt dit voor de agenda en om te tonen welke week het nu is.
+      </p>
+    </div>
+  );
+}
+
+/** Vakanties en lesvrije dagen: de agenda slaat ze over. */
+function Holidays({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+  const today = useToday();
+  const holidays = data.grid.holidays ?? [];
+  const setHolidays = (next: Holiday[]) => update((x) => ({ ...x, grid: { ...x.grid, holidays: next } }));
+  const edit = (index: number, patch: Partial<Holiday>) =>
+    setHolidays(
+      holidays.map((h, i) => {
+        if (i !== index) return h;
+        const changed = { ...h, ...patch };
+        // Een einde vóór het begin schuift mee, zodat de periode geldig blijft.
+        if (changed.end < changed.start) return patch.start ? { ...changed, end: changed.start } : { ...changed, start: changed.end };
+        return changed;
+      }),
+    );
+  const firstYear = today ? schoolYearStart(new Date(today)) : null;
+  const dateInput = "rounded-md border border-rule bg-paper px-2 py-1";
+  return (
+    <div className="flex flex-col gap-3" data-holidays>
+      <div>
+        <h3 className="text-sm font-semibold">Vakanties en vrije dagen</h3>
+        <p className="mt-1 max-w-3xl text-sm text-ink-soft">
+          Op deze dagen is er geen les. De agenda die leerkrachten en klassen downloaden slaat ze over. Vul de Vlaamse
+          schoolvakanties in één keer in en voeg daarna de eigen vrije dagen van de school toe, zoals een pedagogische
+          studiedag of een facultatieve verlofdag.
+        </p>
+      </div>
+      {holidays.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {holidays.map((h, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-holiday>
+              <input
+                aria-label={`Naam van vrije periode ${i + 1}`}
+                value={h.name}
+                maxLength={80}
+                onChange={(e) => edit(i, { name: e.target.value })}
+                className="w-56 rounded-md border border-rule bg-paper px-2 py-1 outline-none focus:border-ink"
+              />
+              <label className="flex items-center gap-2">
+                <span className="text-ink-soft">van</span>
+                <input
+                  type="date"
+                  aria-label={`Eerste dag van ${h.name || `vrije periode ${i + 1}`}`}
+                  value={h.start}
+                  onChange={(e) => e.target.value && edit(i, { start: e.target.value })}
+                  className={dateInput}
+                />
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="text-ink-soft">tot en met</span>
+                <input
+                  type="date"
+                  aria-label={`Laatste dag van ${h.name || `vrije periode ${i + 1}`}`}
+                  value={h.end}
+                  onChange={(e) => e.target.value && edit(i, { end: e.target.value })}
+                  className={dateInput}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setHolidays(holidays.filter((_, n) => n !== i))}
+                aria-label={`${h.name || `Vrije periode ${i + 1}`} verwijderen`}
+                className="font-medium text-alarm underline underline-offset-2"
+              >
+                Verwijderen
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        {firstYear !== null &&
+          [firstYear, firstYear + 1].map((year) => (
+            <button
+              key={year}
+              type="button"
+              onClick={() => setHolidays(mergeHolidays(holidays, flemishHolidays(year)))}
+              className="font-medium underline underline-offset-2"
+            >
+              Schoolvakanties {year}-{year + 1} invullen
+            </button>
+          ))}
+        {holidays.length < 100 && today && (
+          <button
+            type="button"
+            onClick={() => {
+              const now = new Date(today);
+              const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+              setHolidays([...holidays, { name: "Vrije dag", start: day, end: day }]);
+            }}
+            className="font-medium underline underline-offset-2"
+          >
+            Vrije dag toevoegen
+          </button>
+        )}
+        <button type="button" onClick={onImport} className="font-medium underline underline-offset-2">
+          Plakken uit Excel
+        </button>
+      </div>
+      {holidays.length > 0 && (
+        <p className="text-sm text-ink-soft" data-holiday-summary>
+          {holidays.length === 1 ? "1 vrije periode" : `${holidays.length} vrije periodes`}. De eerstvolgende:{" "}
+          {(() => {
+            const day = today ? new Date(today) : null;
+            const iso = day ? `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}` : "";
+            const next = holidaysOf(data.grid).find((h) => h.end >= iso);
+            return next ? `${next.name || "vrij"} ${describePeriod(next)}.` : "geen meer in deze lijst.";
+          })()}
+        </p>
+      )}
+      <p className="max-w-3xl text-xs text-ink-soft">
+        De schoolvakanties volgen de regels van de Vlaamse overheid voor het secundair onderwijs. Wijkt jouw school
+        ervan af, pas de data dan hier aan.
       </p>
     </div>
   );
@@ -760,7 +898,7 @@ function WeekStart({ data, update }: { data: SchoolData; update: Update }) {
 
 const allDays = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag"];
 
-function GridSettings({ data, update }: { data: SchoolData; update: Update }) {
+function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; update: Update; onImportHolidays: () => void }) {
   const { days, periods, lunch_after } = data.grid;
 
   return (
@@ -873,6 +1011,9 @@ function GridSettings({ data, update }: { data: SchoolData; update: Update }) {
           />
           <SlotLegend states={["vrij", "gesloten"]} />
         </div>
+      </div>
+      <div className="mt-8 border-t border-rule pt-6">
+        <Holidays data={data} update={update} onImport={onImportHolidays} />
       </div>
     </>
   );

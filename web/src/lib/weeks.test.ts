@@ -98,7 +98,7 @@ test("agenda: een A-les en een B-les komen om de twee weken, elk in hun eigen we
   // Week A is nu: de A-les begint deze week, de B-les volgende week, allebei om de twee weken.
   assert.match(of("Aardrijkskunde")[0], /DTSTART;TZID=Europe\/Brussels:20261214T091500/);
   assert.match(of("Aardrijkskunde")[0], /RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=/);
-  assert.match(of("Aardrijkskunde")[0], /Week A\\, om de twee weken/);
+  assert.match(of("Aardrijkskunde")[0], /DESCRIPTION:An\\nKlas 1A\\nWeek A\r\n/);
   assert.match(of("Geschiedenis")[0], /DTSTART;TZID=Europe\/Brussels:20261221T091500/);
   assert.match(of("Geschiedenis")[0], /RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=/);
 
