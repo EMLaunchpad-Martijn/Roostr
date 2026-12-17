@@ -753,7 +753,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       {topBar ?? <DemoBar schoolName={school.name} />}
 
       <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
-        <nav className="flex gap-1 rounded-lg bg-paper p-1" aria-label="Onderdelen">
+        <nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-paper p-1" aria-label="Onderdelen">
           {tabs.map((t) => (
             <button
               key={t}
@@ -763,7 +763,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 setTab(t);
               }}
               aria-current={tab === t ? "page" : undefined}
-              className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 ${
                 tab === t ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
               }`}
             >
