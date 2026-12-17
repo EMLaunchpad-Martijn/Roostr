@@ -35,6 +35,8 @@ type Props = {
   compact?: boolean;
   // Alleen de lessen van deze week (en die van elke week). Zonder: beide weken, met A of B op de les.
   week?: Week | null;
+  // Alleen deze dag tonen (op een smal scherm); zonder: de hele week.
+  onlyDay?: number | null;
 };
 
 export const pinKey = (p: { lesson_id: string; day: number; period: number }) => `${p.lesson_id}@${p.day}-${p.period}`;
@@ -63,8 +65,10 @@ export function TimetableGrid({
   animate,
   compact,
   week = null,
+  onlyDay = null,
 }: Props) {
   const { grid } = school;
+  const shownDays = onlyDay !== null && onlyDay < grid.days.length ? [onlyDay] : grid.days.map((_, day) => day);
   // Op papier heeft elke rij een vaste hoogte, zodat een blad altijd op één pagina past,
   // ook met veel lesuren of met keuzevakken die tegelijk staan.
   const rowHeight = compact ? "overflow-hidden" : "min-h-16";
@@ -106,14 +110,14 @@ export function TimetableGrid({
     <div className={compact ? "" : "overflow-x-auto"}>
       <div
         role="grid"
-        aria-label="Weekrooster"
-        className="grid min-w-[44rem] gap-px"
-        style={{ gridTemplateColumns: `4.5rem repeat(${grid.days.length}, minmax(7.5rem, 1fr))` }}
+        aria-label={shownDays.length === 1 ? "Dagrooster" : "Weekrooster"}
+        className={`grid gap-px ${shownDays.length === 1 ? "" : "min-w-[44rem]"}`}
+        style={{ gridTemplateColumns: `4.5rem repeat(${shownDays.length}, minmax(7.5rem, 1fr))` }}
       >
         <div />
-        {grid.days.map((day) => (
+        {shownDays.map((day) => (
           <div key={day} role="columnheader" className="px-2 pb-3 text-sm font-semibold">
-            {day}
+            {grid.days[day]}
           </div>
         ))}
 
@@ -124,9 +128,9 @@ export function TimetableGrid({
             time={time}
             breakAfter={breaksAfter.has(period)}
             lunchAfter={lunchAfter === period}
-            days={grid.days.length}
+            days={shownDays.length}
           >
-            {grid.days.map((_, day) => {
+            {shownDays.map((day) => {
               const k = `${day}-${period}`;
               if (closed.has(k)) {
                 return <div key={k} role="gridcell" aria-label="Geen les" className={`closed-slot ${rowHeight} rounded-md`} style={rowStyle} />;

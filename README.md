@@ -49,6 +49,9 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   roostermaker ziet wie al klaar is en wie nog niet. Met een mailserver gaat er op vraag een mail naar de
   leerkrachten en een herinnering naar wie nog niets doorgaf. Zonder periode kan doorgeven altijd.
 
+- **Op een telefoon**: het rooster toont één dag tegelijk, vandaag eerst, met knoppen voor de andere dagen en voor
+  de hele week. De lijst van klassen, leerkrachten en lokalen wordt een keuzelijst, zodat het rooster bovenaan
+  blijft staan.
 - **Gegevens invoeren**: leerkrachten, klassen, lokalen en lesopdrachten bewerk je in tabellen. Je plakt ze uit
   Excel of kiest een Excel-bestand (.xlsx) of CSV-bestand; Roostr herkent de kolommen ("Leerkracht", "Lkr",
   "Docent") en maakt bij een lijst lesopdrachten de leerkrachten en klassen zelf aan. Beschikbaarheid en wensen
@@ -164,6 +167,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Overstappen in de browser: de bestanden van Untis en het XML-bestand van aSc Timetables inlezen, twee keer inlezen verdubbelt niets, een rooster maken met de ingelezen gegevens, en het rooster uit het oude programma overnemen | `cd web && node e2e/overstap.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |
+| Het rooster op een telefoon (demoschool): één dag tegelijk, een andere dag kiezen, de hele week, en de keuzelijst van klassen | `cd web && node e2e/telefoon.mjs` met webapp en rekendienst gestart |
 | Grote school in de browser: berekenen op de achtergrond, stoppen, deeltijds en vaste lokalen | `cd web && node e2e/berekenen.mjs`, zelfde voorwaarden als accounts |
 | AI-assistent in de browser, tegen een nagebootste Claude API | `cd web && node e2e/assistent.mjs`; start de webapp daarvoor met `ANTHROPIC_BASE_URL=http://127.0.0.1:8790 ANTHROPIC_API_KEY=test` |
 

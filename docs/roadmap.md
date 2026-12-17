@@ -28,7 +28,7 @@ pull request.
    Nog te doen: de solver meten op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
    iets niet kan, wisselen met een andere les en ongedaan maken, en een heel blok in één keer verplaatsen of
-   vastzetten. Daarbij: kwaliteitsrapport per leerkracht, klas en
+   vastzetten. Op een telefoon toont het rooster één dag tegelijk. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).
 6. **AI-assistent (deels klaar).** Klaar: zijpaneel met Claude dat vragen over het rooster en de gegevens
    beantwoordt, uitlegt waarom een verplaatsing niet kan, en voorstellen klaarzet (beschikbaarheid, wensen, maxima,

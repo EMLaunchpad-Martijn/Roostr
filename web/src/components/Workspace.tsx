@@ -8,6 +8,7 @@ import { addScheduleComment, decideApproval, requestApproval, withdrawApproval }
 import { notedLessons, type CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
+import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
@@ -183,6 +184,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     () => new Date().toDateString(),
     () => null,
   );
+  // Op een telefoon toont het rooster één dag: vandaag, of de dag die je kiest.
+  const narrow = useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia("(max-width: 639px)");
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia("(max-width: 639px)").matches,
+    () => false,
+  );
+  const [dayChoice, setDayChoice] = useState<DayChoice>(null);
+  const onlyDay = shownDay(narrow, dayChoice, todayText ? todayIndex(school.grid.days, new Date(todayText)) : null, school.grid.days.length);
   const currentWeek = abWeeks && todayText ? weekOfDate(school.grid, new Date(todayText)) : null;
   // Met "vakantieweken tellen niet mee" heeft een week zonder lesdag zelf geen letter.
   const holidayWeek =
@@ -959,7 +972,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 </button>
               </div>
             )}
-            <div className="flex flex-col gap-1" role="tablist" aria-label="Rooster bekijken per">
+            {/* Onder elkaar naast het rooster; op een smal scherm naast elkaar erboven. */}
+            <div className="flex gap-1 lg:flex-col" role="tablist" aria-label="Rooster bekijken per">
               {(Object.keys(viewLabels) as ViewKind[]).map((v) => (
                 <button
                   key={v}
@@ -972,7 +986,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                     setEntityId(list[0]?.id ?? "");
                     setHoverSlot(null);
                   }}
-                  className={`rounded-md px-3 py-1.5 text-left text-sm font-semibold ${
+                  className={`flex-1 rounded-md px-3 py-1.5 text-center text-sm font-semibold lg:flex-none lg:text-left ${
                     view === v ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper"
                   }`}
                 >
@@ -980,7 +994,21 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 </button>
               ))}
             </div>
-            <ul className="flex flex-col border-t border-rule pt-3" aria-label={viewLabels[view]}>
+            {/* Op een smal scherm een keuzelijst, zodat het rooster niet onder een lange lijst verdwijnt. */}
+            <select
+              value={entityId}
+              onChange={(e) => setEntityId(e.target.value)}
+              aria-label={`Kies uit ${viewLabels[view].toLowerCase()}`}
+              className="rounded-lg bg-paper px-3 py-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-rule)] lg:hidden"
+            >
+              {entities.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                  {view !== "lokaal" ? ` (${hoursFor(e.id)} u)` : ""}
+                </option>
+              ))}
+            </select>
+            <ul className="hidden flex-col border-t border-rule pt-3 lg:flex" aria-label={viewLabels[view]}>
               {entities.map((e) => (
                 <li key={e.id}>
                   <button
@@ -1094,12 +1122,37 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 )}
               </p>
             )}
+            {narrow && (
+              <div className="mb-4 flex gap-1 rounded-lg bg-mist p-1 print:hidden" role="group" aria-label="Welke dag" data-day-switch>
+                {school.grid.days.map((day, i) => (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-label={day}
+                    aria-pressed={onlyDay === i}
+                    onClick={() => setDayChoice(i)}
+                    className={`flex-1 rounded-md py-1.5 text-sm font-semibold ${onlyDay === i ? "bg-ink text-paper" : "text-ink-soft"}`}
+                  >
+                    {dayShort(school.grid.days, i)}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-pressed={onlyDay === null}
+                  onClick={() => setDayChoice("week")}
+                  className={`flex-1 rounded-md py-1.5 text-sm font-semibold ${onlyDay === null ? "bg-ink text-paper" : "text-ink-soft"}`}
+                >
+                  Week
+                </button>
+              </div>
+            )}
             <div className="relative">
               <TimetableGrid
                 school={school}
                 view={view}
                 entityId={entityId}
                 placements={placements}
+                onlyDay={onlyDay}
                 week={abWeeks ? weekFilter : null}
                 pinned={pinnedKeys}
                 onSelect={
