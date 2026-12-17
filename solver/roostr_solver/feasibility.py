@@ -21,6 +21,14 @@ def open_slots(problem: Problem) -> set[tuple[int, int]]:
     }
 
 
+def block_starts(problem: Problem) -> set[tuple[int, int]]:
+    """Slots waar een blokuur kan beginnen: dit lesuur en het volgende zijn open,
+    en de middagpauze valt er niet tussen."""
+    slots = open_slots(problem)
+    lunch = problem.grid.lunch_after
+    return {(d, p) for (d, p) in slots if (d, p + 1) in slots and p != lunch}
+
+
 def lesson_size(problem: Problem, lesson: Lesson) -> int:
     if lesson.size is not None:
         return lesson.size
@@ -96,6 +104,7 @@ def check_feasibility(problem: Problem) -> list[Issue]:
     teachers = {t.id: t for t in problem.teachers}
     classes = {c.id: c for c in problem.classes}
     grid = problem.grid
+    starts = block_starts(problem)
 
     # Clusters: lessen in dezelfde cluster moeten evenveel uren hebben.
     clusters: dict[str, list[Lesson]] = defaultdict(list)
@@ -128,6 +137,17 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 message=f"Klas {cls.name} heeft {hours} lesuren, maar de week telt maar {n_open} open slots.",
                 refs=[cls.id],
             ))
+        elif cls.max_periods_per_day is not None:
+            per_day = defaultdict(int)
+            for d, _ in slots:
+                per_day[d] += 1
+            cap = sum(min(n, cls.max_periods_per_day) for n in per_day.values())
+            if hours > cap:
+                issues.append(Issue(
+                    code="klas_max_per_dag",
+                    message=f"Klas {cls.name} heeft {hours} lesuren, maar met max. {cls.max_periods_per_day} per dag passen er maar {cap}.",
+                    refs=[cls.id],
+                ))
 
     # Leerkrachten: niet meer uren dan beschikbare slots.
     for teacher in problem.teachers:
@@ -183,6 +203,30 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                     message=f"{label} heeft {lesson.hours} uur, maar met max. {lesson.max_per_day} per dag passen er maar {cap}.",
                     refs=[lesson.id],
                 ))
+
+        if lesson.double_periods:
+            n = lesson.double_periods
+            word = "blokuur" if n == 1 else "blokuren"
+            if 2 * n > lesson.hours:
+                issues.append(Issue(
+                    code="blokuren_te_veel",
+                    message=f"{label} heeft {lesson.hours} uur per week; daar passen geen {n} {word} van twee lesuren in.",
+                    refs=[lesson.id],
+                ))
+            elif lesson.max_per_day == 1:
+                issues.append(Issue(
+                    code="blokuur_max_per_dag",
+                    message=f"{label} heeft een blokuur, maar mag maar 1 uur per dag staan. Zet het maximum per dag op 2 of haal het blokuur weg.",
+                    refs=[lesson.id],
+                ))
+            else:
+                block_days = {d for (d, p) in starts if (d, p) in free and (d, p + 1) in free}
+                if n > len(block_days):
+                    issues.append(Issue(
+                        code="blokuur_past_niet",
+                        message=f"{label} heeft {n} {word} nodig, maar er zijn maar {len(block_days)} dagen waarop twee lesuren na elkaar kunnen.",
+                        refs=[lesson.id, *lesson.teacher_ids],
+                    ))
 
     # Lokaaltypes: totale vraag per slot-uur tegenover aanbod.
     demand: dict[str, int] = defaultdict(int)

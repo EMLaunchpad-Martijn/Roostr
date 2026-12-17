@@ -1,0 +1,131 @@
+"""Maakt web/src/lib/fixtures/solver-parity.json.
+
+De webapp rekent de kwaliteitsscore van een rooster zelf na (schedule-check.ts),
+bv. nadat je een les versleept. Dit script laat de solver een paar scholen
+oplossen en bewaart het rooster met de score, zodat een test in de webapp kan
+nagaan dat beide dezelfde uitkomst geven.
+
+Gebruik (na `pip install -e .`): python scripts/parity_fixture.py
+"""
+
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+
+from roostr_solver.models import Problem, Slot, Status, Wish
+from roostr_solver.solve import solve
+
+ROOT = Path(__file__).resolve().parents[2]
+DEMO = ROOT / "web" / "src" / "data" / "demo-school.json"
+OUT = ROOT / "web" / "src" / "lib" / "fixtures" / "solver-parity.json"
+
+
+def demo() -> Problem:
+    data = json.loads(DEMO.read_text(encoding="utf-8"))
+    data.pop("name", None)
+    return Problem.model_validate(data)
+
+
+def scenarios() -> list[tuple[str, Problem]]:
+    out = [("demoschool", demo())]
+
+    # De helft van de demoschool met heel veel wensen: niet alles kan gehaald worden.
+    rng = random.Random(11)
+    p = demo()
+    p.classes = [c for c in p.classes if c.id in ("1a", "1b")]
+    p.lessons = [lesson for lesson in p.lessons if set(lesson.class_ids) <= {"1a", "1b"}]
+    for teacher in p.teachers:
+        for day in range(5):
+            for period in range(8):
+                if rng.random() < 0.45:
+                    teacher.wishes.append(Wish(slot=Slot(day=day, period=period), weight=rng.randint(1, 5)))
+    out.append(("veel wensen", p))
+
+    # Krappe beschikbaarheid: springuren en late starts zijn niet te vermijden.
+    out.append((
+        "krappe beschikbaarheid",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4", "5", "6"], "lunch_after": 3},
+            "teachers": [
+                {"id": "an", "name": "An", "unavailable": [{"day": 0, "period": 2}, {"day": 0, "period": 3}, {"day": 1, "period": 1}]},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": 0}, {"day": 0, "period": 1}, {"day": 1, "period": 0}]},
+                {"id": "cas", "name": "Cas", "unavailable": [{"day": 0, "period": p} for p in range(5)],
+                 "wishes": [{"slot": {"day": 1, "period": p}, "weight": p + 1} for p in range(6)]},
+            ],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}, {"id": "1b", "name": "1B", "size": 20}],
+            "rooms": [
+                {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+                {"id": "k2", "name": "K2", "type": "klas", "capacity": 25},
+                {"id": "zaal", "name": "Sportzaal", "type": "sport", "capacity": 60},
+            ],
+            "lessons": [
+                {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+                {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 4},
+                {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 3},
+                {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 3},
+                {"id": "lo", "subject": "LO", "teacher_ids": ["cas"], "class_ids": ["1a", "1b"], "hours": 2, "room_type": "sport", "double_periods": 1},
+            ],
+        }),
+    ))
+
+    # Kleine school met blokuren en een vak dat vaker dan één keer per dag moet.
+    out.append((
+        "blokuren",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3", "4"], "lunch_after": 1, "closed": [{"day": 2, "period": 3}]},
+            "teachers": [
+                {"id": "an", "name": "An", "wishes": [{"slot": {"day": 0, "period": 0}, "weight": 3}]},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": 1}, {"day": 1, "period": 0}]},
+            ],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}, {"id": "1b", "name": "1B", "size": 20}],
+            "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}, {"id": "k2", "name": "K2", "type": "klas", "capacity": 25}],
+            "lessons": [
+                {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 5, "double_periods": 2},
+                {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 4, "double_periods": 1},
+                {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 4},
+                {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 3, "double_periods": 1},
+            ],
+        }),
+    ))
+
+    # Twee leerkrachten die elk maar één lesuur kunnen: de klas krijgt springuren.
+    out.append((
+        "springuren",
+        Problem.model_validate({
+            "grid": {"days": ["Ma"], "periods": ["1", "2", "3", "4", "5"]},
+            "teachers": [
+                {"id": "an", "name": "An", "unavailable": [{"day": 0, "period": p} for p in (0, 2, 3, 4)]},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": p} for p in (0, 1, 2, 3)]},
+            ],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}],
+            "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}],
+            "lessons": [
+                {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 1},
+            ],
+        }),
+    ))
+    return out
+
+
+def main() -> None:
+    cases = []
+    for name, problem in scenarios():
+        problem.time_limit_s = 60
+        solution = solve(problem)
+        # Alleen bij een bewezen beste rooster zijn de tellingen van de solver exact.
+        assert solution.status == Status.OPTIMAL, (name, solution.status, solution.issues)
+        print(f"{name}: {solution.score}")
+        cases.append({
+            "name": name,
+            "school": problem.model_dump(mode="json", exclude={"pins", "previous", "weights", "time_limit_s"}),
+            "placements": [pl.model_dump() for pl in solution.placements],
+            "score": solution.score.model_dump(exclude={"changes"}),
+        })
+    OUT.write_text(json.dumps(cases, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

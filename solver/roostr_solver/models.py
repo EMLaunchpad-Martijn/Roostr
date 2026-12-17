@@ -37,6 +37,11 @@ class TimeGrid(BaseModel):
         default_factory=list,
         description="Slots waarin nooit les is, bv. woensdagnamiddag.",
     )
+    lunch_after: int | None = Field(
+        default=None,
+        ge=0,
+        description="Na dit lesuur (index) valt de middagpauze. Een blokuur loopt daar nooit over.",
+    )
 
 
 class Teacher(BaseModel):
@@ -57,6 +62,9 @@ class SchoolClass(BaseModel):
     id: str
     name: str
     size: int = Field(default=20, ge=0)
+    max_periods_per_day: int | None = Field(
+        default=None, ge=1, description="Harde regel: max. lesuren per dag voor deze klas."
+    )
 
 
 class Room(BaseModel):
@@ -86,6 +94,14 @@ class Lesson(BaseModel):
     max_per_day: int | None = Field(
         default=None, ge=1, description="Harde regel: max. uren van deze les per dag."
     )
+    double_periods: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Aantal blokuren: twee lesuren na elkaar op dezelfde dag in hetzelfde "
+            "lokaal. De overige uren staan los."
+        ),
+    )
     cluster: str | None = Field(
         default=None,
         description=(
@@ -111,6 +127,18 @@ class Weights(BaseModel):
     teacher_gap: int = Field(default=3, ge=0)
     spread: int = Field(default=2, ge=0)
     wish: int = Field(default=1, ge=0)
+    stability: int = Field(
+        default=4,
+        ge=0,
+        description="Per lesuur dat verschuift tegenover het vorige rooster (zie Problem.previous).",
+    )
+
+
+class Placement(BaseModel):
+    lesson_id: str
+    day: int
+    period: int
+    room_id: str
 
 
 class Problem(BaseModel):
@@ -120,6 +148,13 @@ class Problem(BaseModel):
     rooms: list[Room]
     lessons: list[Lesson]
     pins: list[Pin] = Field(default_factory=list)
+    previous: list[Placement] = Field(
+        default_factory=list,
+        description=(
+            "Het vorige rooster. Als het meegegeven wordt, verandert de solver er zo "
+            "weinig mogelijk aan (zachte regel met gewicht `stability`)."
+        ),
+    )
     weights: Weights = Field(default_factory=Weights)
     time_limit_s: float = Field(default=20.0, gt=0, le=600)
 
@@ -140,13 +175,6 @@ class Issue(BaseModel):
     refs: list[str] = Field(default_factory=list)
 
 
-class Placement(BaseModel):
-    lesson_id: str
-    day: int
-    period: int
-    room_id: str
-
-
 class Score(BaseModel):
     penalty: int = 0
     class_gaps: int = 0
@@ -154,6 +182,7 @@ class Score(BaseModel):
     teacher_gaps: int = 0
     spread: int = 0
     wishes_broken: int = 0
+    changes: int = 0
 
 
 class Solution(BaseModel):

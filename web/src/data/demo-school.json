@@ -404,7 +404,8 @@
         "1a"
       ],
       "hours": 2,
-      "room_type": "techniek"
+      "room_type": "techniek",
+      "double_periods": 1
     },
     {
       "id": "ict-1a",
@@ -428,7 +429,8 @@
         "1a"
       ],
       "hours": 2,
-      "room_type": "sport"
+      "room_type": "sport",
+      "double_periods": 1
     },
     {
       "id": "muziek-1a",
@@ -573,7 +575,8 @@
         "1b"
       ],
       "hours": 2,
-      "room_type": "techniek"
+      "room_type": "techniek",
+      "double_periods": 1
     },
     {
       "id": "ict-1b",
@@ -597,7 +600,8 @@
         "1b"
       ],
       "hours": 2,
-      "room_type": "sport"
+      "room_type": "sport",
+      "double_periods": 1
     },
     {
       "id": "muziek-1b",
@@ -742,7 +746,8 @@
         "2a"
       ],
       "hours": 2,
-      "room_type": "techniek"
+      "room_type": "techniek",
+      "double_periods": 1
     },
     {
       "id": "ict-2a",
@@ -766,7 +771,8 @@
         "2a"
       ],
       "hours": 2,
-      "room_type": "sport"
+      "room_type": "sport",
+      "double_periods": 1
     },
     {
       "id": "muziek-2a",
@@ -911,7 +917,8 @@
         "2b"
       ],
       "hours": 2,
-      "room_type": "techniek"
+      "room_type": "techniek",
+      "double_periods": 1
     },
     {
       "id": "ict-2b",
@@ -935,7 +942,8 @@
         "2b"
       ],
       "hours": 2,
-      "room_type": "sport"
+      "room_type": "sport",
+      "double_periods": 1
     },
     {
       "id": "muziek-2b",

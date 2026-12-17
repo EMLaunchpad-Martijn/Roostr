@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from roostr_solver.api import app
-from roostr_solver.models import Problem, Solution, Status
+from roostr_solver.models import Problem, Slot, Solution, Status
 from roostr_solver.solve import solve
 
 DEMO = Path(__file__).resolve().parents[2] / "web" / "src" / "data" / "demo-school.json"
@@ -205,3 +205,95 @@ def test_demo_school_has_no_gaps_or_late_starts():
     s = solve(demo())
     assert s.score.class_gaps == 0
     assert s.score.class_late_starts == 0
+
+
+def blocks_of(problem: Problem, solution: Solution, lesson_id: str) -> int:
+    """Telt de dagen waarop de les twee lesuren na elkaar in hetzelfde lokaal staat."""
+    by_day = defaultdict(dict)
+    for p in solution.placements:
+        if p.lesson_id == lesson_id:
+            by_day[p.day][p.period] = p.room_id
+    lunch = problem.grid.lunch_after
+    return sum(
+        1
+        for periods in by_day.values()
+        if any(p + 1 in periods and periods[p] == periods[p + 1] and p != lunch for p in periods)
+    )
+
+
+def test_double_period_is_scheduled_as_block():
+    p = tiny(lessons=[
+        {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3},
+        {"id": "nw", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "double_periods": 1},
+    ])
+    s = solve(p)
+    assert_valid(p, s)
+    assert blocks_of(p, s, "nw") == 1
+    assert s.score is not None and s.score.spread <= 1  # het blokuur zelf kost geen strafpunt
+
+
+def test_double_period_never_spans_lunch():
+    grid = {"days": ["Ma"], "periods": ["1", "2", "3", "4"], "lunch_after": 1}
+    lessons = [{"id": "lo", "subject": "LO", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "double_periods": 1}]
+    # An kan alleen het 2de en 3de uur: precies over de middag, dus geen blokuur mogelijk.
+    teachers = [{"id": "an", "name": "An", "unavailable": [{"day": 0, "period": 0}, {"day": 0, "period": 3}]}, {"id": "bert", "name": "Bert"}]
+    s = solve(tiny(grid=grid, lessons=lessons, teachers=teachers))
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokuur_past_niet"
+    # Met het 1ste uur erbij lukt het wel, en dan vóór de middag.
+    teachers[0]["unavailable"] = [{"day": 0, "period": 3}]
+    p = tiny(grid=grid, lessons=lessons, teachers=teachers)
+    s = solve(p)
+    assert_valid(p, s)
+    assert sorted(pl.period for pl in s.placements) == [0, 1]
+
+
+def test_too_many_double_periods_is_explained():
+    s = solve(tiny(lessons=[
+        {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3, "double_periods": 2},
+    ]))
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokuren_te_veel"
+
+
+def test_class_max_periods_per_day():
+    p = tiny(
+        grid={"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3"]},
+        classes=[{"id": "1a", "name": "1A", "size": 20, "max_periods_per_day": 2}],
+    )
+    s = solve(p)
+    assert_valid(p, s)
+    per_day = Counter(pl.day for pl in s.placements)
+    assert max(per_day.values()) <= 2
+
+    too_strict = tiny(classes=[{"id": "1a", "name": "1A", "size": 20, "max_periods_per_day": 2}])
+    s = solve(too_strict)  # 5 lesuren in 2 dagen van max. 2
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "klas_max_per_dag"
+
+
+def test_recalculating_keeps_previous_timetable_where_possible():
+    p = demo()
+    first = solve(p)
+    assert_valid(p, first)
+
+    # Zonder wijziging in de gegevens blijft alles staan.
+    same = demo()
+    same.previous = first.placements
+    again = solve(same)
+    assert_valid(same, again)
+    assert again.score is not None and again.score.changes == 0
+
+    # Eén leerkracht valt een lesuur weg: alleen het nodige verschuift.
+    changed = demo()
+    victim = first.placements[0]
+    lesson = next(lesson for lesson in changed.lessons if lesson.id == victim.lesson_id)
+    teacher = next(t for t in changed.teachers if t.id == lesson.teacher_ids[0])
+    teacher.unavailable.append(Slot(day=victim.day, period=victim.period))
+    changed.previous = first.placements
+    moved = solve(changed)
+    assert_valid(changed, moved)
+    assert moved.score is not None and 1 <= moved.score.changes <= 12
+    before = {(pl.lesson_id, pl.day, pl.period) for pl in first.placements}
+    after = {(pl.lesson_id, pl.day, pl.period) for pl in moved.placements}
+    assert len(before - after) == moved.score.changes

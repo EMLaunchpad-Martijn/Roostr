@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 from ortools.sat.python import cp_model
 
-from .feasibility import check_feasibility, open_slots, suitable_rooms, validate_references
+from .feasibility import block_starts, check_feasibility, open_slots, suitable_rooms, validate_references
 from .models import Issue, Lesson, Placement, Problem, Score, Solution, Status
 
 SlotKey = tuple[int, int]
@@ -35,6 +35,8 @@ class _Built:
     teacher_gaps: list[cp_model.IntVar] = field(default_factory=list)
     spread: list[cp_model.IntVar] = field(default_factory=list)
     wish_terms: list[tuple[cp_model.IntVar, int]] = field(default_factory=list)
+    # x-variabelen van het vorige rooster: 0 betekent dat dat lesuur verschoven is.
+    kept: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
 
@@ -82,10 +84,13 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
     n_days, n_periods = len(grid.days), len(grid.periods)
     slots = sorted(open_slots(problem))
     teachers = {t.id: t for t in problem.teachers}
+    starts = sorted(block_starts(problem))
 
     x: dict[tuple[str, SlotKey], cp_model.IntVar] = {}
     y: dict[tuple[str, SlotKey, str], cp_model.IntVar] = {}
     built = _Built(model=model, x=x, y=y)
+    # (les, dag) -> 1 als er die dag een blokuur van die les staat.
+    block_on_day: dict[tuple[str, int], cp_model.LinearExpr] = {}
 
     def switch(issue: Issue):
         """Een schakelaar voor een versoepelbare regel (of None als we niet zoeken)."""
@@ -124,6 +129,29 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
             for d in range(n_days):
                 day_slots = [s for s in slots if s[0] == d]
                 add(sum(x[(lesson.id, s)] for s in day_slots) <= lesson.max_per_day, lit)
+
+        # Blokuren: twee lesuren na elkaar, zelfde dag, zelfde lokaal, niet over de middag.
+        if lesson.double_periods:
+            n = lesson.double_periods
+            lit = switch(Issue(code="regel_blokuur", message=f"{_label(problem, lesson)}: {n} {'blokuur' if n == 1 else 'blokuren'}", refs=[lesson.id]))
+            block_vars: dict[SlotKey, cp_model.IntVar] = {}
+            for s in starts:
+                nxt = (s[0], s[1] + 1)
+                b = model.NewBoolVar(f"b_{lesson.id}_{s[0]}_{s[1]}")
+                model.AddImplication(b, x[(lesson.id, s)])
+                model.AddImplication(b, x[(lesson.id, nxt)])
+                for r in rooms:
+                    model.Add(y[(lesson.id, s, r)] == y[(lesson.id, nxt, r)]).OnlyEnforceIf(b)
+                block_vars[s] = b
+            if block_vars:
+                add(sum(block_vars.values()) == n, lit)
+            else:
+                add(x[(lesson.id, slots[0])] >= 2, lit)  # nergens plaats voor een blokuur
+            for d in range(n_days):
+                on_day = [b for s, b in block_vars.items() if s[0] == d]
+                if on_day:
+                    model.Add(sum(on_day) <= 1)
+                    block_on_day[(lesson.id, d)] = sum(on_day)
 
     # Leerkracht niet beschikbaar (hard) + nooit twee lessen tegelijk.
     by_teacher: dict[str, list[Lesson]] = defaultdict(list)
@@ -188,6 +216,10 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
             model.Add(sum(x[(lesson.id, s)] for lesson in reps) == b)
             busy[s] = b
         class_busy[cls.id] = busy
+        if cls.max_periods_per_day is not None:
+            lit = switch(Issue(code="regel_klas_max_per_dag", message=f"Klas {cls.name}: max. {cls.max_periods_per_day} lesuren per dag", refs=[cls.id]))
+            for d in range(n_days):
+                add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)
 
     # Lokalen: nooit twee lessen tegelijk.
     by_room_slot: dict[tuple[str, SlotKey], list] = defaultdict(list)
@@ -224,16 +256,27 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
             built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tid}_{d}")
 
     # Spreiding: per les liefst max. één uur per dag (als er genoeg dagen zijn).
+    # Een blokuur telt als één keer: op een blokuurdag zijn twee uren dus in orde.
     for lesson in problem.lessons:
-        if lesson.hours > n_days:
+        if lesson.hours - lesson.double_periods > n_days:
             continue
         for d in range(n_days):
             day_slots = [s for s in slots if s[0] == d]
             if len(day_slots) < 2:
                 continue
             excess = model.NewIntVar(0, len(day_slots), f"sp_{lesson.id}_{d}")
-            model.Add(excess >= sum(x[(lesson.id, s)] for s in day_slots) - 1)
+            model.Add(excess >= sum(x[(lesson.id, s)] for s in day_slots) - 1 - block_on_day.get((lesson.id, d), 0))
             built.spread.append(excess)
+
+    # Zo weinig mogelijk wijzigen tegenover het vorige rooster.
+    previous = {(p.lesson_id, (p.day, p.period)): p.room_id for p in problem.previous}
+    for (lid, s), room in previous.items():
+        if (lid, s) not in x:
+            continue
+        model.AddHint(x[(lid, s)], 1)
+        if (lid, s, room) in y:
+            model.AddHint(y[(lid, s, room)], 1)
+        built.kept.append(x[(lid, s)])
 
     w = problem.weights
     model.Minimize(
@@ -242,6 +285,7 @@ def _build(problem: Problem, with_switches: bool = False) -> _Built:
         + w.teacher_gap * sum(built.teacher_gaps)
         + w.spread * sum(built.spread)
         + w.wish * sum(v * weight for v, weight in built.wish_terms)
+        + w.stability * sum(1 - v for v in built.kept)
     )
     return built
 
@@ -313,6 +357,7 @@ def solve(problem: Problem) -> Solution:
         teacher_gaps=sum(solver.Value(v) for v in built.teacher_gaps),
         spread=sum(solver.Value(v) for v in built.spread),
         wishes_broken=sum(1 for v, _ in built.wish_terms if solver.Value(v)),
+        changes=sum(1 for v in built.kept if not solver.Value(v)),
     )
     return Solution(
         status=Status.OPTIMAL if status == cp_model.OPTIMAL else Status.FEASIBLE,
