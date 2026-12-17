@@ -68,7 +68,8 @@ berekent, met de hand bijstuurt, bewaart, publiceert, afdrukt en per klas, leerk
   verdubbeld.
 - **Zelf plannen**: klik op een les en kies Verplaatsen, of versleep ze. Roostr kleurt elk lesuur (kan, kan maar
   minder goed, kan niet) en legt uit waarom iets niet kan. Staat er al een les van dezelfde klas of leerkracht, dan
-  wisselen ze van plaats. Elke verplaatsing kan je ongedaan maken.
+  wisselen ze van plaats. Een blok (twee, drie of vier lesuren na elkaar) verhuist in zijn geheel en blijft in één
+  lokaal; wie alleen één lesuur wil verplaatsen, vinkt "Het hele blok" uit. Elke verplaatsing kan je ongedaan maken.
 - **Kwaliteit**: per leerkracht, klas en lokaal zie je lesuren, springuren, late starts, wensen en bezetting. Past
   een bewaard rooster niet meer bij gewijzigde gegevens, dan staat erbij welke regels het overtreedt.
 - **Afdrukken en exporteren**: één blad per klas, leerkracht of lokaal (ook als pdf), het hele rooster naar
@@ -130,7 +131,7 @@ Of alles samen met Docker: `docker compose up --build`.
 | Goedkeuring in de browser (beheerder, directie en leerkracht): voorleggen, opmerkingen, afkeuren, goedkeuren, publiceren | `cd web && node e2e/goedkeuring.mjs`, zelfde voorwaarden |
 | Vakanties en vrije dagen in de browser: schoolvakanties invullen, eigen vrije dagen toevoegen en plakken, de A/B-telling rond vakanties, en een agenda zonder les op vrije dagen | `cd web && node e2e/vakanties.mjs`, zelfde voorwaarden |
 | Campussen in de browser: lokalen en klassen met een campus plakken en aanvullen, de melding bij een lokaal zonder campus, een rooster waarin niemand zonder pauze van campus wisselt, verplaatsingen bij Kwaliteit en de uitleg bij zelf plannen | `cd web && node e2e/campussen.mjs`, zelfde voorwaarden |
-| Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, de uitleg bij zelf plannen en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
+| Blokken van drie en vier lesuren in de browser: lessen met "2x4" plakken, de lengte van een blok kiezen, een rooster met halve praktijkdagen, een heel blok verplaatsen bij zelf plannen, de uitleg als het niet kan, en de werkmap | `cd web && node e2e/blokken.mjs`, zelfde voorwaarden |
 | A- en B-weken in de browser: lessen met een week plakken, een rooster waarin de A-les en de B-les een lesuur delen, per week bekijken, afdruk, Excel, CSV en agenda, en een week die te vol zit | `cd web && node e2e/abweken.mjs`, zelfde voorwaarden |
 | Excel in de browser: hele school inlezen uit één werkmap, downloaden en weer inlezen, rooster als werkmap | `cd web && node e2e/excel.mjs`, zelfde voorwaarden |
 | Zelf plannen, kwaliteit, afdrukken en exporteren in de browser | `cd web && node e2e/plannen.mjs` met webapp en rekendienst gestart |

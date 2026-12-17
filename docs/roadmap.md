@@ -24,7 +24,8 @@ pull request.
    (bv. een halve dag praktijk), in te vullen als "2x4" of met een keuzelijst.
    Nog te doen: de school zelf laten kiezen wat zwaarst weegt, en de solver meten op de echte gegevens van de testschool.
 5. **Handmatig plannen (klaar).** Lessen verplaatsen met klikken of slepen, live conflictcontrole, uitleg waarom
-   iets niet kan, wisselen met een andere les en ongedaan maken. Daarbij: kwaliteitsrapport per leerkracht, klas en
+   iets niet kan, wisselen met een andere les en ongedaan maken, en een heel blok in één keer verplaatsen of
+   vastzetten. Daarbij: kwaliteitsrapport per leerkracht, klas en
    lokaal, afdrukken (pdf) en export naar Excel (werkmap met weekroosters, of CSV).
 6. **AI-assistent (deels klaar).** Klaar: zijpaneel met Claude dat vragen over het rooster en de gegevens
    beantwoordt, uitlegt waarom een verplaatsing niet kan, en voorstellen klaarzet (beschikbaarheid, wensen, maxima,

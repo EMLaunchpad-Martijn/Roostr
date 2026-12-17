@@ -274,14 +274,14 @@ export function checkMoveTool(ctx: AssistantContext, input: MoveInput & { naar_d
   const period = findPeriod(ctx.school, input.naar_lesuur);
   if (isError(period)) return period.error;
   if (day === found.source.day && period === found.source.period) return "De les staat daar al.";
-  const check = checkMove(ctx.school, ctx.placements!, found.source, { day, period }, pinnedKeys(ctx));
+  const check = checkMove(ctx.school, ctx.placements!, found.source, { day, period }, pinnedKeys(ctx), undefined, true);
   return `${lessonLabel(ctx.school, found.lesson)} naar ${slotName(ctx.school.grid, day, period)}: ${verdict(check)}`;
 }
 
 export function findSlots(ctx: AssistantContext, input: MoveInput): string {
   const found = findPlacement(ctx, input);
   if (isError(found)) return found.error;
-  const checks = [...checkAllMoves(ctx.school, ctx.placements!, found.source, pinnedKeys(ctx))].map(([key, check]) => {
+  const checks = [...checkAllMoves(ctx.school, ctx.placements!, found.source, pinnedKeys(ctx), true)].map(([key, check]) => {
     const [day, period] = key.split("-").map(Number);
     return { day, period, check };
   });
@@ -443,7 +443,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (isError(day)) return { text: day.error };
       const period = findPeriod(school, input.naar_lesuur);
       if (isError(period)) return { text: period.error };
-      const check = checkMove(school, ctx.placements!, found.source, { day, period }, pinnedKeys(ctx));
+      const check = checkMove(school, ctx.placements!, found.source, { day, period }, pinnedKeys(ctx), undefined, true);
       // Een verplaatsing die een harde regel breekt, wordt niet voorgesteld.
       if (check.kind === "kan_niet") return { text: `Dit kan niet voorgesteld worden. ${verdict(check)}` };
       const result = done({ ...base, kind: "verplaats", source: found.source, to: { day, period } });

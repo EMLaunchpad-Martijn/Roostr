@@ -117,7 +117,7 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
     betaZodTool({
       name: "verplaatsing_nakijken",
       description:
-        "Kijkt na of één les naar een ander lesuur kan en zegt waarom niet, of wat het gevolg is voor de strafpunten. Wijzigt niets. Gebruik dit voor 'kan ... naar ...?' en altijd voor je een verplaatsing voorstelt.",
+        "Kijkt na of één les naar een ander lesuur kan en zegt waarom niet, of wat het gevolg is voor de strafpunten. Wijzigt niets. Staat de les in een blok (twee, drie of vier lesuren na elkaar), dan verplaatst het hele blok: het lesuur dat je opgeeft komt op het doel en de rest van het blok schuift mee. Gebruik dit voor 'kan ... naar ...?' en altijd voor je een verplaatsing voorstelt.",
       inputSchema: z.object({
         ...lesVelden,
         van_dag: dag.describe("De dag waarop de les nu staat."),

@@ -109,8 +109,39 @@ assert.equal(lo.length, 2);
 assert.equal(lo[1].period - lo[0].period, 1);
 await shot("2-rooster");
 
-// 4. Zelf plannen: één uur uit een blok van vier halen kan niet, met uitleg.
-await page.locator("button[data-lesson]", { hasText: "Praktijk" }).first().click();
+// 4. Zelf plannen: een blok verhuist in zijn geheel, het lesuur dat je kiest komt op het doel.
+const praktijkHour = page.locator("button[data-lesson]", { hasText: /^\s*Praktijk/ }).first();
+await praktijkHour.click();
+await page.getByText(/Praktijk voor 3A, \S+ het \S+ tot en met het \S+ uur in Werkplaats/).waitFor();
+const whole = page.getByLabel("Het hele blok (4 lesuren)");
+assert.ok(await whole.isChecked(), "het hele blok gaat standaard mee");
+assert.equal(await page.locator("button[data-lesson][aria-pressed=true]").count(), 4, "de vier lesuren van het blok zijn gekozen");
+await page.getByRole("button", { name: "Verplaatsen" }).click();
+const open = await page.locator("[data-target=goed], [data-target=minder]").evaluateAll((cells) => cells.map((c) => c.dataset.slot));
+assert.ok(open.length > 0, "het blok kan ergens anders staan");
+const before = (await where("Praktijk")).map((day) => day.map((x) => x.period).join(","));
+await page.locator(`[data-slot="${open[0]}"]`).hover();
+assert.match(await page.locator("[data-explain]").innerText(), /Het blok staat dan op \S+ van het \S+ tot en met het \S+ uur\./);
+await shot("3-blok-verplaatsen");
+await page.locator(`[data-slot="${open[0]}"]`).click();
+await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).waitFor();
+const movedTo = await where("Praktijk");
+assert.equal(movedTo.length, 2, "praktijk staat nog op twee dagen");
+for (const day of movedTo) {
+  const periods = day.map((x) => x.period).join(",");
+  assert.ok(periods === "0,1,2,3" || periods === "4,5,6,7", `praktijk staat na het verplaatsen op lesuren ${periods}`);
+  assert.ok(day.every((x) => x.text.includes("Werkplaats")));
+}
+assert.equal(await page.locator("[data-conflicts]").count(), 0, "het rooster overtreedt nog altijd geen regels");
+assert.equal(await page.locator("button[data-lesson][aria-pressed=true]").count(), 4, "het verplaatste blok blijft gekozen");
+await shot("4-blok-verplaatst");
+await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).click();
+assert.deepEqual((await where("Praktijk")).map((day) => day.map((x) => x.period).join(",")), before);
+
+// Eén lesuur uit een blok van vier halen kan niet, met uitleg.
+await praktijkHour.click();
+await whole.uncheck();
+assert.equal(await page.locator("button[data-lesson][aria-pressed=true]").count(), 1);
 await page.getByRole("button", { name: "Verplaatsen" }).click();
 const refused = await page.locator("[data-target=kan_niet]").evaluateAll((cells) => cells.map((c) => c.dataset.slot));
 let explained = null;
@@ -119,7 +150,7 @@ for (const slot of refused) {
   const why = await page.locator("[data-explain=kan_niet]").innerText();
   if (/2 blokken van 4 lesuren nodig/.test(why)) {
     explained = why;
-    await shot("3-waarom-niet");
+    await shot("5-waarom-niet");
     break;
   }
 }

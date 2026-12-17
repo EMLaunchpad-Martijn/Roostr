@@ -14,7 +14,7 @@ import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
-import { checkAllMoves, checkMove, findConflicts, qualityReport, slotName, type Move } from "@/lib/schedule-check";
+import { blockOf, checkAllMoves, checkMove, findConflicts, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
 import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution } from "@/lib/types";
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
@@ -130,6 +130,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Handmatig plannen: de gekozen les, of je ze aan het verplaatsen bent, en de weg terug.
   const [selected, setSelected] = useState<Placement | null>(null);
   const [moving, setMoving] = useState(false);
+  // Staat de gekozen les in een blok, dan gaat het hele blok mee, tenzij je dat uitvinkt.
+  const [wholeBlock, setWholeBlock] = useState(true);
   const [hoverSlot, setHoverSlot] = useState<Slot | null>(null);
   const [history, setHistory] = useState<Snapshot[]>([]);
   // Bij opnieuw berekenen: het bestaande rooster zo veel mogelijk laten staan.
@@ -290,12 +292,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     void job.current?.stop();
   }
 
-  function togglePin(p: Placement) {
+  /** Zet een les vast of maakt ze los; een blok gaat in zijn geheel mee. */
+  function togglePin(list: Placement[]) {
     setPins((current) => {
       const next = new Map(current);
-      const k = pinKey(p);
-      if (next.has(k)) next.delete(k);
-      else next.set(k, toPin(p));
+      const loosen = next.has(pinKey(list[0]));
+      for (const p of list) {
+        if (loosen) next.delete(pinKey(p));
+        else next.set(pinKey(p), toPin(p));
+      }
       return next;
     });
   }
@@ -315,9 +320,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   );
 
   // Tijdens het verplaatsen: voor elk lesuur of de gekozen les daarheen kan, en waarom niet.
+  const block = useMemo(() => (selected && placements ? blockOf(school, placements, selected) : []), [selected, placements, school]);
+  const moveWhole = wholeBlock && block.length > 1;
   const targets = useMemo(
-    () => (moving && selected && placements ? checkAllMoves(school, placements, selected, pinnedKeys) : null),
-    [moving, selected, placements, school, pinnedKeys],
+    () => (moving && selected && placements ? checkAllMoves(school, placements, selected, pinnedKeys, moveWhole) : null),
+    [moving, selected, placements, school, pinnedKeys, moveWhole],
   );
   const hoverCheck = hoverSlot ? targets?.get(`${hoverSlot.day}-${hoverSlot.period}`) : undefined;
 
@@ -329,16 +336,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     // Een les die je zelf verplaatst, staat daarna vast op haar nieuwe plek.
     setPins((current) => {
       const next = new Map(current);
-      for (const p of move.moved) {
-        next.delete(pinKey({ lesson_id: p.lesson_id, day: source.day, period: source.period }));
-        next.set(pinKey(p), toPin(p));
-      }
+      for (const p of move.from) next.delete(pinKey(p));
+      for (const p of move.moved) next.set(pinKey(p), toPin(p));
       return next;
     });
     setCurrentId(null);
     setSolution(null);
     setChanges(null);
-    setSelected(move.moved.find((p) => p.lesson_id === source.lesson_id) ?? null);
+    setSelected(move.moved[move.from.findIndex((p) => pinKey(p) === pinKey(source))] ?? null);
     setMoving(false);
     setHoverSlot(null);
   }
@@ -375,7 +380,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       return { ok: true, note: "De les staat vast en blijft op haar plaats als je opnieuw berekent." };
     }
     if (p.kind !== "verplaats") return outdated;
-    const check = checkMove(school, placements, current, p.to, pinnedKeys);
+    // De assistent verplaatst een blok altijd in zijn geheel.
+    const check = checkMove(school, placements, current, p.to, pinnedKeys, undefined, true);
     if (!check.move) return { ok: false, error: `Dit kan niet meer. ${check.reasons[0] ?? ""}`.trim() };
     applyMove(current, check.move);
     return { ok: true, note: "Verplaatst. Boven het rooster kan je dit ongedaan maken." };
@@ -602,7 +608,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     selected && selectedLesson
       ? `${selectedLesson.subject} voor ${selectedLesson.class_ids
           .map((id) => school.classes.find((c) => c.id === id)?.name ?? id)
-          .join(" + ")}, ${slotName(school.grid, selected.day, selected.period)} in ${
+          .join(" + ")}, ${
+          moveWhole
+            ? `${school.grid.days[selected.day].toLowerCase()} het ${ordinal(block[0].period + 1)} tot en met het ${ordinal(block.at(-1)!.period + 1)} uur`
+            : slotName(school.grid, selected.day, selected.period)
+        } in ${
           school.rooms.find((r) => r.id === selected.room_id)?.name ?? "een lokaal"
         }`
       : null;
@@ -927,9 +937,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 selected={selectedText}
                 pinned={!!selected && pinnedKeys.has(pinKey(selected))}
                 moving={moving}
+                block={block.length > 1 ? { size: block.length, whole: wholeBlock, onChange: setWholeBlock } : null}
                 explain={hoverSlot && hoverCheck ? { where: slotName(school.grid, hoverSlot.day, hoverSlot.period), check: hoverCheck } : null}
                 canUndo={history.length > 0}
-                onPin={() => selected && togglePin(selected)}
+                onPin={() => selected && togglePin(moveWhole ? block : [selected])}
                 onMove={() => setMoving(true)}
                 onCancel={() => (moving ? (setMoving(false), setHoverSlot(null)) : setSelected(null))}
                 onUndo={undoMove}
@@ -949,12 +960,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                         const same = !!selected && pinKey(selected) === pinKey(p);
                         // Nog eens klikken op de gekozen les laat ze weer los.
                         setSelected(same && !dragging ? null : p);
+                        if (!same) setWholeBlock(true);
                         setMoving(dragging);
                         setHoverSlot(null);
                       }
                     : undefined
                 }
                 selected={selected}
+                selectedBlock={moveWhole ? block : undefined}
                 targets={targets}
                 onTarget={moveTo}
                 onHoverTarget={setHoverSlot}

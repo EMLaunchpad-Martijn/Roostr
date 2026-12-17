@@ -7,6 +7,8 @@ type Props = {
   selected: string | null;
   pinned: boolean;
   moving: boolean;
+  // De gekozen les staat in een blok: verplaats je het hele blok of alleen dit lesuur?
+  block?: { size: number; whole: boolean; onChange: (whole: boolean) => void } | null;
   // Uitleg bij het lesuur waar de muis op staat of waar net op geklikt is.
   explain: { where: string; check: MoveCheck } | null;
   canUndo: boolean;
@@ -19,14 +21,14 @@ type Props = {
 const quiet = "rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist";
 
 /** De balk boven het rooster: wat je met de gekozen les kan doen, en waarom iets niet kan. */
-export function MoveBar({ selected, pinned, moving, explain, canUndo, onPin, onMove, onCancel, onUndo }: Props) {
+export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onPin, onMove, onCancel, onUndo }: Props) {
   return (
     <div className="mb-4 flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-mist px-4 py-2 text-sm print:hidden" aria-live="polite">
       {!selected ? (
         <p className="text-ink-soft">Klik op een les om ze vast te zetten of te verplaatsen. Je kan een les ook verslepen.</p>
       ) : moving ? (
         <>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-64 flex-1">
             <p className="font-semibold">{selected}</p>
             {explain ? (
               <Explanation {...explain} />
@@ -39,13 +41,15 @@ export function MoveBar({ selected, pinned, moving, explain, canUndo, onPin, onM
               </p>
             )}
           </div>
+          {block && <WholeBlock {...block} />}
           <button type="button" onClick={onCancel} className={quiet}>
             Annuleren
           </button>
         </>
       ) : (
         <>
-          <p className="min-w-0 flex-1 font-semibold">{selected}</p>
+          <p className="min-w-64 flex-1 font-semibold">{selected}</p>
+          {block && <WholeBlock {...block} />}
           <button type="button" onClick={onMove} className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-deep">
             Verplaatsen
           </button>
@@ -80,6 +84,16 @@ function Explanation({ where, check }: { where: string; check: MoveCheck }) {
       {shown.map((r) => (/[.!]$/.test(r) ? r : `${r[0].toUpperCase()}${r.slice(1)}.`)).join(" ")}
       {more > 0 && ` En nog ${more} ${more === 1 ? "andere reden" : "andere redenen"}.`}
     </p>
+  );
+}
+
+/** Een blok gaat in zijn geheel mee; uitvinken verplaatst alleen het gekozen lesuur. */
+function WholeBlock({ size, whole, onChange }: { size: number; whole: boolean; onChange: (whole: boolean) => void }) {
+  return (
+    <label className="inline-flex items-center gap-2" data-whole-block>
+      <input type="checkbox" checked={whole} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-ink" />
+      Het hele blok ({size} lesuren)
+    </label>
   );
 }
 

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import cases from "./fixtures/solver-parity.json";
 import { blockLabel, blockSize, looseUnits, maxBlocks, parseBlocks } from "./blocks";
 import { applyImport, guessMapping, parseTable } from "./import";
-import { checkAllMoves, findConflicts, scoreOf } from "./schedule-check";
+import { blockOf, checkAllMoves, checkMove, findConflicts, scoreOf } from "./schedule-check";
 import { parseSchoolData, type SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 import { applyWorkbook, planWorkbook, schoolSheets } from "./workbook";
@@ -86,6 +86,107 @@ test("zelf plannen: één uur uit een blok van vier halen kan niet", () => {
     if (check.reasons.some((r) => /blokken van 4 lesuren nodig/.test(r))) refused++;
   }
   assert.ok(refused > 0);
+});
+
+// Een eigen rooster voor de verplaatsingen: praktijk maandag- en woensdagvoormiddag, technologie
+// dinsdag (blok van drie en een los uur na de middag), Nederlands maandagnamiddag.
+const roster: Placement[] = [
+  ...[0, 1, 2, 3].map((p) => place("prak", 0, p, "w1")),
+  ...[0, 1, 2, 3].map((p) => place("prak", 2, p, "w1")),
+  ...[0, 1, 2, 4].map((p) => place("tech", 1, p)),
+  ...[4, 5, 6].map((p) => place("ned", 0, p)),
+];
+const at = (lesson_id: string, day: number, period: number) => roster.find((p) => p.lesson_id === lesson_id && p.day === day && p.period === period)!;
+const periodsOf = (list: Placement[], lesson_id: string, day: number) =>
+  list.filter((p) => p.lesson_id === lesson_id && p.day === day).map((p) => p.period).sort((a, b) => a - b);
+
+test("zelf plannen: welke lesuren samen een blok vormen", () => {
+  assert.deepEqual(findConflicts(school, roster), []);
+  assert.deepEqual(blockOf(school, roster, at("prak", 0, 2)).map((p) => p.period), [0, 1, 2, 3]);
+  assert.deepEqual(blockOf(school, roster, at("tech", 1, 1)).map((p) => p.period), [0, 1, 2]);
+  // Het losse uur na de middag hoort niet bij het blok, en een les zonder blokken is altijd één lesuur.
+  assert.deepEqual(blockOf(school, roster, at("tech", 1, 4)).map((p) => p.period), [4]);
+  assert.deepEqual(blockOf(school, roster, at("ned", 0, 5)).map((p) => p.period), [5]);
+});
+
+test("zelf plannen: een heel blok verhuist naar een andere halve dag", () => {
+  // Het tweede lesuur van het blok vastnemen en op dinsdag het 6de uur loslaten: het blok zou op 5 tot 8 staan.
+  // Daar staat het losse uur technologie, en dat kan niet naar maandag: Bert is er dan niet.
+  const clash = checkMove(school, roster, at("prak", 0, 1), { day: 1, period: 5 }, new Set(), undefined, true);
+  assert.equal(clash.kind, "kan_niet");
+  assert.match(clash.reasons.join(" "), /Technologie \(3A\) kan niet op ma het 1ste uur: Bert is dan niet beschikbaar/);
+  // Met technologie helemaal in de voormiddag is de namiddag vrij en verhuist het blok.
+  const free = [...roster.filter((p) => !(p.lesson_id === "tech" && p.period === 4)), place("tech", 1, 3)];
+  const source = free.find((p) => p.lesson_id === "prak" && p.day === 0 && p.period === 1)!;
+  const check = checkMove(school, free, source, { day: 1, period: 5 }, new Set(), undefined, true);
+  assert.notEqual(check.kind, "kan_niet", check.reasons.join(" "));
+  assert.match(check.reasons[0], /^Het blok staat dan op di van het 5de tot en met het 8ste uur\.$/);
+  assert.deepEqual(periodsOf(check.move!.placements, "prak", 1), [4, 5, 6, 7]);
+  assert.deepEqual(periodsOf(check.move!.placements, "prak", 0), []);
+  assert.deepEqual(findConflicts(school, check.move!.placements), []);
+  // Zonder "het hele blok" gaat alleen dat ene lesuur, en dat breekt het blok.
+  assert.equal(checkMove(school, free, source, { day: 1, period: 5 }).kind, "kan_niet");
+});
+
+test("zelf plannen: een blok dat buiten de lesdag of op een gesloten lesuur valt, wordt geweigerd met uitleg", () => {
+  const late = checkMove(school, roster, at("prak", 0, 0), { day: 1, period: 6 }, new Set(), undefined, true);
+  assert.equal(late.kind, "kan_niet");
+  assert.match(late.reasons[0], /Het blok van 4 lesuren past daar niet: het zou na het laatste lesuur eindigen\./);
+  const early = checkMove(school, roster, at("prak", 0, 3), { day: 1, period: 1 }, new Set(), undefined, true);
+  assert.match(early.reasons[0], /het zou voor het 1ste lesuur beginnen/);
+  const shut = checkMove(school, roster, at("prak", 0, 0), { day: 2, period: 3 }, new Set(), undefined, true);
+  assert.equal(shut.kind, "kan_niet");
+  assert.match(shut.reasons[0], /Het blok van 4 lesuren past daar niet: op wo het 5de uur is er geen les\./);
+});
+
+test("zelf plannen: een blok wisselt met de lessen die in de weg staan", () => {
+  // Praktijk van maandagvoormiddag naar maandagnamiddag: Nederlands (5de tot 7de uur) komt naar de voormiddag.
+  const check = checkMove(school, roster, at("prak", 0, 0), { day: 0, period: 4 }, new Set(), undefined, true);
+  assert.notEqual(check.kind, "kan_niet", check.reasons.join(" "));
+  const after = check.move!.placements;
+  assert.deepEqual(findConflicts(school, after), []);
+  assert.deepEqual(periodsOf(after, "prak", 0), [4, 5, 6, 7]);
+  assert.deepEqual(periodsOf(after, "ned", 0), [0, 1, 2]);
+  assert.equal(check.move!.from.length, 4);
+  assert.deepEqual(check.move!.from.map((p) => p.period), check.move!.moved.map((p) => p.period - 4));
+  assert.ok(check.reasons.some((r) => /Wisselt van plaats met Nederlands \(3A\)/.test(r)), check.reasons.join(" "));
+  // Staat één van die lessen vast, dan kan het niet.
+  const pinned = checkMove(school, roster, at("prak", 0, 0), { day: 0, period: 4 }, new Set(["ned@0-5"]), undefined, true);
+  assert.equal(pinned.kind, "kan_niet");
+  assert.match(pinned.reasons[0], /staat daar vast/);
+});
+
+test("zelf plannen: een blok één lesuur opschuiven", () => {
+  // Technologie van 1-3 naar 2-4: het eerste lesuur vastnemen en op het tweede loslaten.
+  const check = checkMove(school, roster, at("tech", 1, 0), { day: 1, period: 1 }, new Set(), undefined, true);
+  assert.notEqual(check.kind, "kan_niet", check.reasons.join(" "));
+  assert.deepEqual(periodsOf(check.move!.placements, "tech", 1), [1, 2, 3, 4]);
+  assert.deepEqual(findConflicts(school, check.move!.placements), []);
+  // Alle doelen in één keer: wat kan, levert een rooster zonder overtredingen op.
+  let open = 0;
+  for (const c of checkAllMoves(school, roster, at("prak", 2, 0), new Set(), true).values()) {
+    if (!c.move) continue;
+    open++;
+    assert.deepEqual(findConflicts(school, c.move.placements), []);
+    assert.equal(c.move.placements.length, roster.length);
+  }
+  assert.ok(open > 0);
+});
+
+test("zelf plannen: een blok dat verhuist, blijft in één lokaal dat vrij is", () => {
+  // Een tweede klas heeft dinsdagnamiddag praktijk in Werkplaats 1.
+  const busy: SchoolData = {
+    ...school,
+    teachers: [...school.teachers, { ...school.teachers[0], id: "dirk", name: "Dirk", unavailable: [] }],
+    classes: [...school.classes, { ...school.classes[0], id: "3b", name: "3B" }],
+    lessons: [...school.lessons, { ...lesson("prak"), id: "prak-b", teacher_ids: ["dirk"], class_ids: ["3b"], hours: 4, double_periods: 1 }],
+  };
+  const withB = [...roster.filter((p) => !(p.lesson_id === "tech" && p.period === 4)), place("tech", 1, 3), ...[4, 5, 6, 7].map((p) => place("prak-b", 1, p, "w1"))];
+  assert.deepEqual(findConflicts(busy, withB), []);
+  const source = withB.find((p) => p.lesson_id === "prak" && p.day === 0 && p.period === 0)!;
+  const check = checkMove(busy, withB, source, { day: 1, period: 4 }, new Set(), undefined, true);
+  assert.notEqual(check.kind, "kan_niet", check.reasons.join(" "));
+  assert.deepEqual(check.move!.moved.map((p) => p.room_id), ["w2", "w2", "w2", "w2"]);
 });
 
 const empty = (): SchoolData => ({

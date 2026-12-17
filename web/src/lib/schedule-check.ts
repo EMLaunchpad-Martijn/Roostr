@@ -548,17 +548,37 @@ export type Move = {
   placements: Placement[];
   // Waar de versleepte les (en de lessen uit dezelfde cluster) nu staat.
   moved: Placement[];
+  // Waar die lesuren eerst stonden, in dezelfde volgorde als `moved`.
+  from: Placement[];
   // Lessen die van plaats wisselden: van de doelplek naar de oude plek.
   swapped: { from: Placement; to: Placement }[];
 };
 
 /**
- * Verplaatst één lesuur naar een ander slot. Lessen uit dezelfde cluster gaan mee.
- * Staat er op de doelplek al een les van dezelfde klas of leerkracht, dan wisselen
- * die van plaats. Een les gaat naar haar eigen lokaal als dat vrij is, houdt anders
- * haar lokaal, en krijgt een ander passend vrij lokaal als ook dat bezet is.
+ * De lesuren die samen met dit lesuur een blok vormen, op volgorde: dezelfde lesopdracht,
+ * na elkaar in hetzelfde lokaal, niet over de middag. Zonder blok alleen het lesuur zelf.
  */
-export function moveLesson(school: SchoolData, placements: Placement[], source: Placement, to: Slot): Move {
+export function blockOf(school: SchoolData, placements: Placement[], source: Placement): Placement[] {
+  const lesson = school.lessons.find((l) => l.id === source.lesson_id);
+  if (!lesson || !(lesson.double_periods ?? 0)) return [source];
+  const sameDay = new Map(
+    placements.filter((p) => p.lesson_id === source.lesson_id && p.day === source.day && p.room_id === source.room_id).map((p) => [p.period, p]),
+  );
+  const run = [sameDay.get(source.period) ?? source];
+  for (let period = source.period - 1; sameDay.has(period) && period !== school.grid.lunch_after; period--) run.unshift(sameDay.get(period)!);
+  for (let period = source.period + 1; sameDay.has(period) && period - 1 !== school.grid.lunch_after; period++) run.push(sameDay.get(period)!);
+  return run.length >= blockSize(lesson) ? run : [source];
+}
+
+/**
+ * Verplaatst één lesuur naar een ander slot, of met `whole` het hele blok waar het lesuur
+ * in zit: het gekozen lesuur komt op het doel en de rest van het blok schuift mee.
+ * Lessen uit dezelfde cluster gaan mee. Staat er op de doelplek al een les van dezelfde
+ * klas of leerkracht, dan wisselen die van plaats. Een les gaat naar haar eigen lokaal als
+ * dat vrij is, houdt anders haar lokaal, en krijgt een ander passend vrij lokaal als ook
+ * dat bezet is. Een blok blijft in één lokaal.
+ */
+export function moveLesson(school: SchoolData, placements: Placement[], source: Placement, to: Slot, whole = false): Move {
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
   const groupOf = (p: Placement): Placement[] => {
     const cluster = lessons.get(p.lesson_id)?.cluster;
@@ -566,24 +586,40 @@ export function moveLesson(school: SchoolData, placements: Placement[], source: 
     return placements.filter((q) => q.day === p.day && q.period === p.period && lessons.get(q.lesson_id)?.cluster === cluster);
   };
 
-  const going = groupOf(source);
-  const goingSet = new Set(going);
-  const mine = going.map((p) => lessons.get(p.lesson_id)).filter((l): l is Lesson => !!l);
-  const coming: Placement[] = [];
-  for (const p of placements) {
-    if (p.day !== to.day || p.period !== to.period || goingSet.has(p) || coming.includes(p)) continue;
-    const lesson = lessons.get(p.lesson_id);
-    if (!lesson) continue;
-    // Een les van de andere week staat niet in de weg: een A-les en een B-les delen een lesuur.
-    const clash = mine.some(
-      (own) =>
-        weeksOverlap(own, lesson) &&
-        (lesson.teacher_ids.some((t) => own.teacher_ids.includes(t)) || lesson.class_ids.some((c) => own.class_ids.includes(c))),
-    );
-    if (clash) for (const q of groupOf(p)) if (!coming.includes(q)) coming.push(q);
+  // Elk lesuur van het blok met zijn oude en zijn nieuwe plek.
+  const unit = whole ? blockOf(school, placements, source) : [source];
+  const steps = unit.map((p) => ({
+    from: { day: p.day, period: p.period },
+    to: { day: to.day, period: to.period + p.period - source.period },
+    going: groupOf(p),
+  }));
+  const goingSet = new Set(steps.flatMap((step) => step.going));
+  // Wie op een doelplek in de weg staat, gaat naar een plek die vrijkomt. Schuift een blok
+  // één lesuur op, dan komt alleen het eerste lesuur vrij en is alleen het laatste nieuw.
+  const sourceKeys = new Set(steps.map((step) => slotKey(step.from.day, step.from.period)));
+  const targetKeys = new Set(steps.map((step) => slotKey(step.to.day, step.to.period)));
+  const vacated = steps.filter((step) => !targetKeys.has(slotKey(step.from.day, step.from.period))).map((step) => step.from);
+  const fresh = steps.filter((step) => !sourceKeys.has(slotKey(step.to.day, step.to.period))).map((step) => slotKey(step.to.day, step.to.period));
+  const coming: { placement: Placement; back: Slot }[] = [];
+  const isComing = (p: Placement) => coming.some((c) => c.placement === p);
+  for (const step of steps) {
+    const mine = step.going.map((p) => lessons.get(p.lesson_id)).filter((l): l is Lesson => !!l);
+    const back = vacated[fresh.indexOf(slotKey(step.to.day, step.to.period))] ?? step.from;
+    for (const p of placements) {
+      if (p.day !== step.to.day || p.period !== step.to.period || goingSet.has(p) || isComing(p)) continue;
+      const lesson = lessons.get(p.lesson_id);
+      if (!lesson) continue;
+      // Een les van de andere week staat niet in de weg: een A-les en een B-les delen een lesuur.
+      const clash = mine.some(
+        (own) =>
+          weeksOverlap(own, lesson) &&
+          (lesson.teacher_ids.some((t) => own.teacher_ids.includes(t)) || lesson.class_ids.some((c) => own.class_ids.includes(c))),
+      );
+      if (clash) for (const q of groupOf(p)) if (!isComing(q)) coming.push({ placement: q, back });
+    }
   }
 
-  const rest = placements.filter((p) => !goingSet.has(p) && !coming.includes(p));
+  const rest = placements.filter((p) => !goingSet.has(p) && !isComing(p));
   // Bezette lokalen per lesuur en per week.
   const weeks = weeksOf(school);
   const roomKeys = (roomId: string, k: string, lesson: Lesson | undefined) =>
@@ -603,14 +639,30 @@ export function moveLesson(school: SchoolData, placements: Placement[], source: 
     for (const key of roomKeys(room, k, lesson)) taken.add(key);
     return { lesson_id: p.lesson_id, day: slot.day, period: slot.period, room_id: room };
   };
+  // Een heel blok krijgt één lokaal dat op al zijn lesuren vrij is.
+  const placeRun = (run: { p: Placement; slot: Slot }[]): Placement[] => {
+    const lesson = lessons.get(run[0].p.lesson_id);
+    const busy = (roomId: string) => run.some(({ slot }) => roomKeys(roomId, slotKey(slot.day, slot.period), lesson).some((key) => taken.has(key)));
+    let room = run[0].p.room_id;
+    if (busy(room) && lesson) room = school.rooms.find((r) => roomSuits(school, lesson, r) && !busy(r.id))?.id ?? room;
+    for (const { slot } of run) for (const key of roomKeys(room, slotKey(slot.day, slot.period), lesson)) taken.add(key);
+    return run.map(({ p, slot }) => ({ lesson_id: p.lesson_id, day: slot.day, period: slot.period, room_id: room }));
+  };
 
-  const moved = going.map((p) => place(p, to));
-  const back = { day: source.day, period: source.period };
-  const swapped = coming.map((p) => ({ from: p, to: place(p, back) }));
+  const from: Placement[] = [];
+  const moved: Placement[] = [];
+  const pairs = steps.flatMap((step) => step.going.map((p) => ({ p, slot: step.to })));
+  for (const lessonId of new Set(pairs.map((pair) => pair.p.lesson_id))) {
+    const run = pairs.filter((pair) => pair.p.lesson_id === lessonId);
+    const together = run.length > 1 && run.every((pair) => pair.p.room_id === run[0].p.room_id);
+    from.push(...run.map((pair) => pair.p));
+    moved.push(...(together ? placeRun(run) : run.map((pair) => place(pair.p, pair.slot))));
+  }
+  const swapped = coming.map((c) => ({ from: c.placement, to: place(c.placement, c.back) }));
   const next = [...rest, ...moved, ...swapped.map((s) => s.to)].sort(
     (a, b) => a.day - b.day || a.period - b.period || a.lesson_id.localeCompare(b.lesson_id),
   );
-  return { placements: next, moved, swapped };
+  return { placements: next, moved, from, swapped };
 }
 
 export type MoveCheck = {
@@ -654,14 +706,33 @@ export function checkMove(
   // Sleutels (les@dag-uur) van vastgezette lessen: die wisselen niet zomaar van plaats.
   pinned: Set<string> = new Set(),
   base?: { conflicts: Conflict[]; score: Score },
+  // Het hele blok verplaatsen waar dit lesuur in zit, in plaats van alleen dit lesuur.
+  whole = false,
 ): MoveCheck {
   const lesson = school.lessons.find((l) => l.id === source.lesson_id);
-  const closed = school.grid.closed.some((s) => s.day === to.day && s.period === to.period);
-  if (!lesson || closed) {
+  const isClosed = (period: number) => school.grid.closed.some((s) => s.day === to.day && s.period === period);
+  if (!lesson || isClosed(to.period)) {
     return { kind: "kan_niet", reasons: ["Op dat lesuur is er geen les."], move: null, delta: 0 };
   }
+  // Een blok dat meeschuift, moet helemaal binnen de lesdag vallen.
+  const unit = whole ? blockOf(school, placements, source) : [source];
+  const periods = unit.map((p) => to.period + p.period - source.period);
+  const first = Math.min(...periods);
+  const last = Math.max(...periods);
+  if (unit.length > 1) {
+    const outside = first < 0 || last >= school.grid.periods.length;
+    const shut = periods.find((period) => !outside && isClosed(period));
+    if (outside || shut !== undefined) {
+      const why = outside
+        ? first < 0
+          ? "het zou voor het 1ste lesuur beginnen"
+          : "het zou na het laatste lesuur eindigen"
+        : `op ${slotName(school.grid, to.day, shut!)} is er geen les`;
+      return { kind: "kan_niet", reasons: [`Het blok van ${unit.length} lesuren past daar niet: ${why}.`], move: null, delta: 0 };
+    }
+  }
   const before = base ?? { conflicts: findConflicts(school, placements), score: scoreOf(school, placements) };
-  const move = moveLesson(school, placements, source, to);
+  const move = moveLesson(school, placements, source, to, whole);
 
   const fixed = move.swapped.filter((s) => pinned.has(`${s.from.lesson_id}@${s.from.day}-${s.from.period}`));
   if (fixed.length > 0) {
@@ -686,17 +757,27 @@ export function checkMove(
     const names = move.swapped.map((s) => lessonLabel(school, school.lessons.find((l) => l.id === s.from.lesson_id)!));
     reasons.unshift(`Wisselt van plaats met ${[...new Set(names)].join(" en ")}.`);
   }
+  if (unit.length > 1) {
+    const dayName = (school.grid.days[to.day] ?? `dag ${to.day + 1}`).toLowerCase();
+    reasons.unshift(`Het blok staat dan op ${dayName} van het ${ordinal(first + 1)} tot en met het ${ordinal(last + 1)} uur.`);
+  }
   return { kind: delta > 0 ? "minder" : "goed", reasons, move, delta };
 }
 
 /** Alle mogelijke doelplekken voor één les, per slot ("dag-uur"). */
-export function checkAllMoves(school: SchoolData, placements: Placement[], source: Placement, pinned: Set<string> = new Set()): Map<string, MoveCheck> {
+export function checkAllMoves(
+  school: SchoolData,
+  placements: Placement[],
+  source: Placement,
+  pinned: Set<string> = new Set(),
+  whole = false,
+): Map<string, MoveCheck> {
   const base = { conflicts: findConflicts(school, placements), score: scoreOf(school, placements) };
   const out = new Map<string, MoveCheck>();
   school.grid.days.forEach((_, day) =>
     school.grid.periods.forEach((_, period) => {
       if (day === source.day && period === source.period) return;
-      out.set(slotKey(day, period), checkMove(school, placements, source, { day, period }, pinned, base));
+      out.set(slotKey(day, period), checkMove(school, placements, source, { day, period }, pinned, base, whole));
     }),
   );
   return out;

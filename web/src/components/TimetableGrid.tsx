@@ -17,6 +17,8 @@ type Props = {
   // Zonder deze functie is het rooster alleen-lezen.
   onSelect?: (p: Placement, dragging: boolean) => void;
   selected?: Placement | null;
+  // De andere lesuren van het blok dat mee verplaatst.
+  selectedBlock?: Placement[];
   // Tijdens het verplaatsen: per slot ("dag-uur") of de gekozen les daarheen kan.
   targets?: Map<string, MoveCheck> | null;
   onTarget?: (slot: Slot) => void;
@@ -47,6 +49,7 @@ export function TimetableGrid({
   pinned,
   onSelect,
   selected,
+  selectedBlock,
   targets,
   onTarget,
   onHoverTarget,
@@ -67,6 +70,7 @@ export function TimetableGrid({
   // Met meer dan één campus staat de campus bij het lokaal, zodat je een verplaatsing ziet.
   const showCampus = usesCampuses(school);
   const closed = new Set(grid.closed.map((s) => `${s.day}-${s.period}`));
+  const chosen = new Set([...(selected ? [selected] : []), ...(selectedBlock ?? [])].map(pinKey));
   const unavailable = new Set(
     view === "leerkracht" ? (teachers.get(entityId)?.unavailable ?? []).map((s) => `${s.day}-${s.period}`) : [],
   );
@@ -168,7 +172,7 @@ export function TimetableGrid({
                       room={rooms.get(p.room_id)}
                       showCampus={showCampus}
                       pinned={pinned.has(pinKey(p))}
-                      selected={!!selected && pinKey(selected) === pinKey(p)}
+                      selected={chosen.has(pinKey(p))}
                       // Tijdens het verplaatsen is een klik op een les een klik op het lesuur.
                       onSelect={onSelect && !check ? (dragging) => onSelect(p, dragging) : undefined}
                       interactive={!!onSelect}
