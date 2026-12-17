@@ -20,27 +20,30 @@ services:
           property: connectionString
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      - key: SOLVER_HOSTPORT
-        fromService:
-          type: pserv
-          name: roostr-rekendienst
-          property: hostport
+      # Het openbare adres van de rekendienst, bv. https://roostr-rekendienst.onrender.com.
+      # Render kent het pas na het aanmaken: vul het daarna in bij Environment van de webapp.
+      - key: SOLVER_URL
+        sync: false
       - key: ROOSTR_SOLVER_TOKEN
         fromService:
-          type: pserv
+          type: web
           name: roostr-rekendienst
           envVarKey: ROOSTR_SOLVER_TOKEN
       # Optioneel: de AI-assistent. Leeg laten zet de assistent uit; vul later in bij Environment.
       - key: ANTHROPIC_API_KEY
         sync: false
 
-  # De rekendienst (OR-Tools) die het rooster puzzelt. Alleen de webapp kan hem bereiken.
-  # Een private service is nooit gratis: kleinste formaat, ongeveer 7 dollar per maand.
-  - type: pserv
+  # De rekendienst (OR-Tools) die het rooster puzzelt. Gratis, dus een gewone web service met een
+  # openbaar adres: alleen wie ROOSTR_SOLVER_TOKEN kent (de webapp) mag rekenen. Gratis betekent ook:
+  # een tiende van een processor, en in slaap na 15 minuten zonder verzoek.
+  # Sneller en afgeschermd: type pserv met plan 0.5c-512mb (ongeveer 7 dollar per maand) en in de
+  # webapp SOLVER_HOSTPORT (fromService, property hostport) in plaats van SOLVER_URL.
+  - type: web
     name: roostr-rekendienst
     runtime: docker
     region: frankfurt
-    plan: 0.5c-512mb
+    plan: free
+    healthCheckPath: /health
     branch: claude/project-thread-9hecjn
     rootDir: solver
     dockerfilePath: ./Dockerfile
