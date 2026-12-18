@@ -110,7 +110,7 @@ async function ClassScreen({ params, searchParams }: { params: Promise<{ token: 
 
   return (
     <div className="flex min-h-screen flex-col gap-[2vw] px-[4vw] py-[2.5vw] text-[clamp(1rem,1.5vw,2.2rem)]" data-class-screen>
-      <ScreenRefresh seconds={60} />
+      <ScreenRefresh seconds={60} stamp={new Date().toISOString()} />
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <h1 className="text-[2.4em] leading-none font-semibold tracking-tight">{klass.name}</h1>
@@ -214,7 +214,7 @@ async function RoomScreen({
 
   return (
     <div className="flex min-h-screen flex-col gap-[2vw] px-[4vw] py-[2.5vw] text-[clamp(1rem,1.5vw,2.2rem)]" data-room-screen={name}>
-      <ScreenRefresh seconds={60} />
+      <ScreenRefresh seconds={60} stamp={new Date().toISOString()} />
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <h1 className="text-[2.4em] leading-none font-semibold tracking-tight">{name}</h1>

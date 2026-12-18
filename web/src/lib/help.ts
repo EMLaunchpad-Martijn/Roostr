@@ -279,6 +279,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Onderaan bij Vervangingen maak je een link voor een scherm in de leraarskamer: wie afwezig is, de vervangingen en de activiteiten van vandaag en morgen.",
       "Het scherm werkt zich elke minuut bij. Er staat geen reden of opmerking bij een afwezigheid.",
+      "Valt het internet weg, dan blijft het scherm staan met onderaan een rode balk \"Niet bijgewerkt sinds …\". Zodra de verbinding terug is, werkt het zich vanzelf weer bij. Dat geldt ook voor het digibord en het deurbordje.",
     ],
   },
   {

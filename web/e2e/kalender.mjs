@@ -140,6 +140,21 @@ assert.equal(
 await screenDay.locator("[data-screen-absent]").getByText("Afwezig: Mevr. Peeters").waitFor();
 assert.ok(!(await screen.locator("[data-screen]").innerText()).includes("Begeleidt Sportdag"), "geen opmerkingen op het scherm");
 await shot(screen, "kalender-scherm");
+// Zonder internet blijft het scherm staan, met een melding dat het niet meer bijgewerkt wordt.
+const wall = await screen.context().newPage();
+await wall.clock.install();
+await wall.goto(screen.url());
+await wall.locator("[data-screen]").waitFor();
+await wall.context().setOffline(true);
+await wall.clock.runFor(4 * 60_000);
+const stale = wall.locator("[data-screen-stale]");
+await stale.waitFor();
+assert.match(await stale.innerText(), /^Niet bijgewerkt sinds \d\d:\d\d\. Er is geen internetverbinding\./);
+assert.equal(await wall.locator("[data-screen-activities]").count() > 0, true, "wat er stond, blijft staan");
+await shot(wall, "kalender-scherm-offline");
+await wall.context().setOffline(false);
+await wall.clock.runFor(70_000);
+await stale.waitFor({ state: "detached", timeout: 20_000 });
 await screen.context().close();
 await ria.goto(`${schoolUrl}/kalender`);
 

@@ -239,6 +239,11 @@ pull request.
 44. **Hoogstens zoveel lesuren na elkaar (klaar, na de MVP).** Per leerkracht een maximum aantal lesuren na elkaar
    (harde regel). De middagpauze onderbreekt de reeks, een korte pauze niet. Ook in Excel ("Max na elkaar"), bij zelf
    plannen met uitleg, en als voorstel van de assistent.
+45. **Schermen aan de muur blijven werken zonder internet (klaar, na de MVP).** Het scherm in de leraarskamer, het
+   digibord en het deurbordje vragen eerst of Roostr bereikbaar is voor ze verversen. Zonder verbinding blijft wat er
+   stond staan, met een rode balk "Niet bijgewerkt sinds …"; daarna werkt het scherm zich vanzelf weer bij (voordien
+   toonde de browser een foutpagina tot iemand de pagina opnieuw laadde). Na vijf minuten zonder verversing laadt een
+   scherm met internet de pagina helemaal opnieuw, bv. na een nieuwe versie van Roostr.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

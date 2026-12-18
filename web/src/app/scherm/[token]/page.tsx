@@ -63,7 +63,7 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
 
   return (
     <div className="flex min-h-screen flex-col gap-8 px-[4vw] py-[3vw] text-[clamp(1rem,1.4vw,2rem)]" data-screen>
-      <ScreenRefresh seconds={60} />
+      <ScreenRefresh seconds={60} stamp={new Date().toISOString()} />
       <header className="flex flex-wrap items-center justify-between gap-6">
         <div className="flex items-center gap-3">
           <SchoolLogo src={logo} schoolName={school.schoolName} className="mr-3 h-[2.6em] max-w-[14em]" />
