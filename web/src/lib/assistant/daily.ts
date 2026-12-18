@@ -6,6 +6,7 @@ import type { DutyPlan } from "../duties";
 import { addDays, isoDate, longDate, parseIsoDate } from "../holidays";
 import { screenActivities, screenBoard, screenStatusLabels } from "../screen";
 import type { SchoolData } from "../school-schema";
+import type { StagePlan } from "../stages";
 import { absencePartLabels, careOn, dayIndexOf, nextSchoolDay, schoolOpen, type SubstitutionDay, withMoves } from "../substitutions";
 import type { Placement } from "../types";
 
@@ -36,6 +37,7 @@ export function dailySummary(
   duties: DutyPlan | null,
   care: CarePlan | null,
   activities: ActivityPlan | null = null,
+  stages: StagePlan | null = null,
 ): string {
   placements = withMoves(data, placements, date, day.moves);
   const open = dayIndexOf(data.grid, date) !== null && data.grid.periods.some((_, p) => schoolOpen(data, date, p));
@@ -58,7 +60,7 @@ export function dailySummary(
     lines.push(openCount > 0 ? `Nog te regelen: ${openCount} van ${board.rows.length}.` : "Alles is geregeld.");
     for (const r of board.rows) lines.push(`- ${r.when}: ${r.what}${r.room ? ` in ${r.room}` : ""}, voor ${r.absent}: ${screenStatusLabels[r.status]}${r.who ? ` ${r.who}` : ""}`);
   } else lines.push("Geen lessen of toezichten die daardoor wegvallen.");
-  const cancelled = careOn(data, care, date, day.absences).cancelled;
+  const cancelled = careOn(data, care, date, day.absences, stages).cancelled;
   if (cancelled.length > 0) {
     lines.push(`Begeleiding die vervalt: ${cancelled.length}.`);
     for (const c of cancelled) lines.push(`- ${c.slot.period + 1}de lesuur: begeleiding door ${name(c.item.staffId)} (${c.why})`);

@@ -398,6 +398,9 @@ pull request.
 84. **Hoe vol de week van een begeleider is (klaar, na de MVP).** In het weekoverzicht per begeleider staat hoeveel
    uren begeleiding ingepland zijn (van hoeveel gevraagd), de eigen lesuren en, als die ingevuld is, de opdracht:
    samen meer, minder of precies de opdracht. Handig voor kine, logo en zorg in het buitengewoon onderwijs.
+85. **Begeleiding plakken uit Excel (klaar, na de MVP).** Bij Begeleiding plak je een lijst uit Excel: leerling
+   (initialen of een code), klas (een groepje: "1A en 1B"), begeleider (naam of code), keer per week en vakken die de
+   leerling niet mag missen. Met of zonder kopregel; fouten en dubbels worden per rij gemeld, de goede rijen komen erbij.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

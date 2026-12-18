@@ -1,0 +1,107 @@
+// Begeleiding plakken uit Excel of een CSV: één rij per leerling en begeleider. Met een kopregel herkent
+// Roostr de kolommen aan hun naam; zonder kopregel geldt de volgorde Leerling, Klas, Begeleider, Keer per
+// week, Niet missen. Een groepje uit meer klassen: de klassen met "en" of een puntkomma ertussen. Vakken die
+// de leerling niet mag missen ook met een puntkomma of "en". Wat niet klopt, wordt per rij gemeld.
+// Alleen initialen of een code: geen naam en geen diagnose (dat staat ook bij het plakken).
+import { LABEL_MAX, MAX_CLASSES, MAX_SESSIONS, subjectsOfClasses, type CareItem } from "./care";
+import { parseTable } from "./import";
+import type { SchoolData } from "./school-schema";
+
+type Field = "label" | "klas" | "staff" | "sessions" | "avoid";
+
+export const careColumns: { field: Field; name: string; synonyms: string[] }[] = [
+  { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode", "groepje"] },
+  { field: "klas", name: "Klas", synonyms: ["klas", "klassen", "klasgroep", "groep"] },
+  { field: "staff", name: "Begeleider", synonyms: ["begeleider", "therapeut", "kine", "logo", "zorg", "personeelslid"] },
+  { field: "sessions", name: "Keer per week", synonyms: ["keer per week", "per week", "uren per week", "aantal", "keer", "uren"] },
+  { field: "avoid", name: "Niet missen", synonyms: ["niet missen", "mag niet missen", "vakken niet missen", "niet tijdens"] },
+];
+
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+/** "1A en 1B", "1A; 1B" of "1A/1B" in losse namen. */
+const splitList = (raw: string) =>
+  raw
+    .split(/;|\/|\s+en\s+|\s*&\s*/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+export type CareImport = { items: CareItem[]; errors: string[] };
+
+/** Leest geplakte begeleidingen. `newId` maakt een sleutel; wat al in `existing` staat, komt er niet nog eens bij. */
+export function parseCareRows(
+  text: string,
+  data: Pick<SchoolData, "classes" | "teachers" | "lessons">,
+  newId: () => string,
+  existing: CareItem[] = [],
+): CareImport {
+  const rows = parseTable(text).filter((r) => r.some((c) => c.trim() !== ""));
+  if (rows.length === 0) return { items: [], errors: ["Plak eerst de rijen uit Excel."] };
+  const known = new Map(careColumns.flatMap((c) => c.synonyms.map((s) => [norm(s), c.field] as const)));
+  const header = rows[0].map((c) => known.get(norm(c)) ?? null);
+  const hasHeader = header.filter(Boolean).length >= 2;
+  const columns: (Field | null)[] = hasHeader ? header : careColumns.map((c) => c.field);
+  const body = hasHeader ? rows.slice(1) : rows;
+  if (hasHeader && !columns.includes("label")) return { items: [], errors: ["Er is geen kolom Leerling."] };
+
+  const findClass = (raw: string) => data.classes.find((c) => norm(c.name) === norm(raw));
+  const findStaff = (raw: string) => {
+    const key = norm(raw);
+    return data.teachers.find((t) => norm(t.name) === key || (t.code && norm(t.code) === key)) ?? data.teachers.filter((t) => norm(t.name).includes(key) && key.length >= 3).at(0);
+  };
+  const items: CareItem[] = [];
+  const errors: string[] = [];
+  body.forEach((row, i) => {
+    const line = i + (hasHeader ? 2 : 1);
+    const cell = (field: Field) => {
+      const index = columns.indexOf(field);
+      return index >= 0 ? (row[index] ?? "").trim() : "";
+    };
+    const label = cell("label");
+    if (!label) return;
+    const problems: string[] = [];
+    if (label.length > LABEL_MAX) problems.push(`initialen of een code van hoogstens ${LABEL_MAX} tekens`);
+    const classNames = splitList(cell("klas"));
+    const classes = classNames.map(findClass);
+    if (classNames.length === 0) problems.push("geen klas");
+    classNames.forEach((name, k) => {
+      if (!classes[k]) problems.push(`klas "${name}" bestaat niet`);
+    });
+    if (classNames.length > MAX_CLASSES) problems.push(`hoogstens ${MAX_CLASSES} klassen`);
+    const staffRaw = cell("staff");
+    const staff = staffRaw ? findStaff(staffRaw) : undefined;
+    if (!staffRaw) problems.push("geen begeleider");
+    else if (!staff) problems.push(`begeleider "${staffRaw}" staat niet bij het personeel`);
+    let sessions = 1;
+    const sessionsRaw = cell("sessions");
+    if (sessionsRaw) {
+      const n = Number(sessionsRaw.replace(",", "."));
+      if (!Number.isInteger(n) || n < 1 || n > MAX_SESSIONS) problems.push(`keer per week: 1 tot ${MAX_SESSIONS}`);
+      else sessions = n;
+    }
+    const classIds = [...new Set(classes.flatMap((c) => (c ? [c.id] : [])))];
+    // Vakken zoals ze in de lesopdrachten van die klassen staan; een onbekend vak wordt gemeld.
+    const subjects = subjectsOfClasses(data, classIds);
+    const avoid: string[] = [];
+    for (const raw of splitList(cell("avoid"))) {
+      const subject = subjects.find((s) => norm(s) === norm(raw));
+      if (subject) avoid.push(subject);
+      else if (classIds.length === classes.length) problems.push(`vak "${raw}" staat niet bij de lesopdrachten van die klas`);
+    }
+    const same = (o: CareItem) => staff && o.staffId === staff.id && norm(o.label) === norm(label) && o.classIds.length === classIds.length && o.classIds.every((c) => classIds.includes(c));
+    if (problems.length === 0 && [...existing, ...items].some(same)) problems.push(`staat er al bij ${staff!.name}`);
+    if (problems.length > 0) {
+      errors.push(`Rij ${line} (${label}): ${problems.join(", ")}.`);
+      return;
+    }
+    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: [...new Set(avoid)] });
+  });
+  if (items.length === 0 && errors.length === 0) errors.push("Er staan geen leerlingen in.");
+  return { items, errors };
+}

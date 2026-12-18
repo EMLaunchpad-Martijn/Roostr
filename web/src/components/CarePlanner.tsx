@@ -21,6 +21,7 @@ import {
   type CarePlan,
   type CareSlot,
 } from "@/lib/care";
+import { careColumns, parseCareRows } from "@/lib/care-import";
 import { careSheets } from "@/lib/daily-sheets";
 import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
 import { sheetLogo } from "@/lib/workbook";
@@ -90,6 +91,20 @@ export function CarePlanner(props: Props) {
     if (!label || !draft.staffId || !draft.classId || plan.items.length >= MAX_ITEMS) return;
     update({ ...plan, items: [...plan.items, { id: newId(), staffId: draft.staffId, label, classIds: [draft.classId], sessions: draft.sessions, avoid: [] }] });
     setDraft({ ...draft, label: "" });
+  };
+  const [pasted, setPasted] = useState("");
+  const [pasteErrors, setPasteErrors] = useState<string[]>([]);
+  const importPasted = () => {
+    const result = parseCareRows(pasted, school, newId, plan.items);
+    const room = Math.max(0, MAX_ITEMS - plan.items.length);
+    const items = result.items.slice(0, room);
+    const errors = result.items.length > room ? [...result.errors, `Hoogstens ${MAX_ITEMS} begeleidingen: ${result.items.length - room} rijen niet toegevoegd.`] : result.errors;
+    setPasteErrors(errors);
+    if (items.length > 0) {
+      update({ ...plan, items: [...plan.items, ...items] });
+      setMessage({ ok: true, text: `${items.length === 1 ? "1 begeleiding" : `${items.length} begeleidingen`} toegevoegd. Vergeet niet te bewaren.` });
+    }
+    if (errors.length === 0) setPasted("");
   };
   const change = (id: string, patch: Partial<CareItem>) => update({ ...plan, items: plan.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
   const remove = (id: string) => update({ items: plan.items.filter((i) => i.id !== id), slots: plan.slots.filter((s) => s.itemId !== id) });
@@ -243,6 +258,30 @@ export function CarePlanner(props: Props) {
                     Toevoegen
                   </button>
                 </form>
+                <details className="mt-4 text-sm" data-care-paste>
+                  <summary className="cursor-pointer font-medium">Begeleiding plakken uit Excel</summary>
+                  <p className="mt-2 text-ink-soft">
+                    Kopieer de rijen in Excel en plak ze hieronder, één leerling en begeleider per rij, met alleen initialen of een code. Met een kopregel
+                    herkent Roostr de kolommen; zonder kopregel geldt deze volgorde: {careColumns.map((c) => c.name).join(", ")}. Een groepje uit meer
+                    klassen: &ldquo;1A en 1B&rdquo;. Vakken die de leerling niet mag missen: &ldquo;Wiskunde en PAV&rdquo;.
+                  </p>
+                  <textarea aria-label="Geplakte begeleiding" value={pasted} onChange={(e) => setPasted(e.target.value)} rows={5} className={`${field} mt-2 w-full`} />
+                  <button
+                    type="button"
+                    onClick={importPasted}
+                    disabled={!pasted.trim()}
+                    className="mt-2 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-60"
+                  >
+                    Begeleidingen toevoegen
+                  </button>
+                  {pasteErrors.length > 0 && (
+                    <ul className="mt-2 flex flex-col gap-1 text-alarm" role="alert" data-care-paste-errors={pasteErrors.length}>
+                      {pasteErrors.map((e) => (
+                        <li key={e}>{e}</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
               </section>
             )}
 

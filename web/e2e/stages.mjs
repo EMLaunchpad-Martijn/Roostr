@@ -132,7 +132,7 @@ await page.goto(`${schoolUrl}/begeleiding`);
 await page.getByLabel("Leerling of groepje").fill("L.V.");
 await page.getByLabel("Klas", { exact: true }).selectOption({ label: "3VZ" });
 await page.getByLabel("Keer per week", { exact: true }).fill("1");
-await page.getByRole("button", { name: "Toevoegen" }).click();
+await page.getByRole("button", { name: "Toevoegen", exact: true }).click();
 const careLv = page.locator('[data-care-item="L.V."]');
 await careLv.locator("[data-care-stage]").waitFor();
 assert.match(await careLv.locator("[data-care-stage]").innerText(), /Op stage bij Bakkerij Smet, van .* elke donderdag\./);

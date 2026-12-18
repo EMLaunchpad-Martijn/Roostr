@@ -52,7 +52,7 @@ const add = async (label, klas, staff, times) => {
   await ria.getByLabel("Klas", { exact: true }).selectOption({ label: klas });
   await ria.getByLabel("Begeleider", { exact: true }).selectOption({ label: staff });
   await ria.getByLabel("Keer per week", { exact: true }).fill(String(times));
-  await ria.getByRole("button", { name: "Toevoegen" }).click();
+  await ria.getByRole("button", { name: "Toevoegen", exact: true }).click();
   await ria.locator(`[data-care-item="${label}"]`).waitFor();
 };
 await add("J.D.", "1A", "Mevr. Peeters", 2);
@@ -100,6 +100,16 @@ assert.equal(await ria.getByRole("button", { name: "Plan alles in" }).isVisible(
 assert.ok(await ria.locator('[data-care-week="Dhr. Janssens"]').isVisible());
 await shot(ria, "begeleiding-2-afdruk");
 await ria.emulateMedia({ media: "screen" });
+
+// Begeleiding plakken uit Excel: een goede rij komt erbij, een rij met een onbekende klas en een dubbel worden gemeld.
+await ria.locator("[data-care-paste] summary").click();
+await ria.getByLabel("Geplakte begeleiding").fill("Leerling\tKlas\tBegeleider\tKeer per week\nM.N.\t1A\tDhr. Janssens\t1\nO.P.\t9ZZ\tDhr. Janssens\t1\nK.L.\t1A\tDhr. Janssens\t1");
+await ria.getByRole("button", { name: "Begeleidingen toevoegen" }).click();
+await ria.locator('[data-care-item="M.N."]').waitFor();
+const careErrors = await ria.locator("[data-care-paste-errors] li").allInnerTexts();
+assert.deepEqual(careErrors, ['Rij 3 (O.P.): klas "9ZZ" bestaat niet.', "Rij 4 (K.L.): staat er al bij Dhr. Janssens."]);
+await ria.getByRole("button", { name: "Begeleiding van M.N. weghalen" }).click();
+await ria.locator('[data-care-item="M.N."]').waitFor({ state: "detached" });
 
 // Een groepje uit 1A en 1B bij Dhr. Willems: alleen op een uur waarop beide klassen les hebben.
 await add("Sova", "1A", "Dhr. Willems", 1);

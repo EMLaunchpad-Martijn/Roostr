@@ -9,6 +9,7 @@ import { getMembership, getSession } from "@/lib/server/session";
 import { assistantEnabled, assistantErrorMessage, runAssistant, type AssistantEvent } from "@/lib/assistant/run";
 import { checkWithSolver } from "@/lib/solver-client";
 import { dailySummary, resolveDate } from "@/lib/assistant/daily";
+import { getStagePlan } from "@/lib/server/stages";
 import { getCarePlan } from "@/lib/server/care";
 import { getDutyPlan } from "@/lib/server/duties";
 import { listSchedules } from "@/lib/server/schools";
@@ -77,8 +78,13 @@ async function dailyWork(organizationId: string, input: string | undefined): Pro
   const stored = await getDailySchoolData(organizationId);
   const published = scheduleOn(await listSchedules(organizationId), date);
   if (!stored || !published) return "Er is nog geen gepubliceerd rooster, dus ook geen vervangingen.";
-  const [day, duties, care] = await Promise.all([getSubstitutionDay(organizationId, date), getDutyPlan(organizationId), getCarePlan(organizationId)]);
-  return dailySummary(stored.data, published.placements, date, day, duties, care, stored.activities);
+  const [day, duties, care, stages] = await Promise.all([
+    getSubstitutionDay(organizationId, date),
+    getDutyPlan(organizationId),
+    getCarePlan(organizationId),
+    getStagePlan(organizationId),
+  ]);
+  return dailySummary(stored.data, published.placements, date, day, duties, care, stored.activities, stages);
 }
 
 const refuse = (error: string, status: number) => Response.json({ error }, { status });

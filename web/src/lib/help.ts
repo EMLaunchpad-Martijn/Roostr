@@ -247,7 +247,7 @@ export const helpTopics: HelpTopic[] = [
     path: "begeleiding",
     page: "Begeleiding",
     steps: [
-      "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week.",
+      "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week. Een lijst in Excel? Kopieer de rijen en gebruik Begeleiding plakken uit Excel.",
       "Duid aan welke vakken de leerling niet mag missen. Plan alles in zoekt uren waarop de klas les heeft en de begeleider vrij is.",
       "Bij elk bewaard item toont Weekrooster het rooster van de leerling met de begeleiding erin.",
       "Het weekoverzicht per begeleider toont hoeveel uren begeleiding ingepland zijn, de eigen lesuren en, als die bij Leerkrachten ingevuld is, de opdracht.",
