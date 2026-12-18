@@ -168,7 +168,7 @@ pull request.
    lezen, niet in Smartschool of Informat zelf. Een echte koppeling met die platformen blijft buiten de MVP.
 27. **Waar is wie? (klaar, na de MVP).** Per lesuur van een dag (standaard het lesuur van nu) voor elke klas en elke
    leerkracht waar ze zijn: welk lokaal, welk vak, bij wie, met de vervangingen, examens, uitstappen en afwezigheden van
-   die dag. Met een zoekveld, voor het secretariaat of wie een collega zoekt. De link "Team" staat nu rechts bovenaan.
+   die dag, ook therapeuten of begeleiders die een leerling uit de les halen. Met een zoekveld, voor het secretariaat of wie een collega zoekt. De link "Team" staat nu rechts bovenaan.
 28. **Toegankelijkheid (klaar, na de MVP).** Een browsertest kijkt elke pagina na met axe-core op de regels van WCAG 2.1
    A en AA (ook de onderdelen van Gegevens, het digibord, het deurbordje en drie pagina's op een telefoon). Verbeterd:
    het contrast van de vakkleuren in het rooster (minstens 5:1), het rooster als echte tabel voor een schermlezer (rijen

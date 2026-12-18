@@ -7,12 +7,14 @@ import { TopBar } from "@/components/TopBar";
 import { WhereFilter } from "@/components/WhereFilter";
 import { pruneActivityPlan } from "@/lib/activities";
 import { scheduleOn } from "@/lib/approval";
+import { pruneCarePlan } from "@/lib/care";
 import { clock, ord } from "@/lib/class-day";
 import { pruneExamPlan } from "@/lib/exams";
 import { longDate, parseIsoDate } from "@/lib/holidays";
 import { periodTimes } from "@/lib/ical";
 import { can } from "@/lib/permissions";
 import { getActivityPlan } from "@/lib/server/activities";
+import { getCarePlan } from "@/lib/server/care";
 import { getExamPlan } from "@/lib/server/exams";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -64,7 +66,11 @@ async function Where({ params, searchParams }: { params: Promise<{ id: string }>
           schedule.placements,
           date,
           await getSubstitutionDay(id, date),
-          { activities: pruneActivityPlan(data, await getActivityPlan(id)), exams: pruneExamPlan(data, await getExamPlan(id)) },
+          {
+            activities: pruneActivityPlan(data, await getActivityPlan(id)),
+            exams: pruneExamPlan(data, await getExamPlan(id)),
+            care: pruneCarePlan(data, await getCarePlan(id)),
+          },
           period,
         )
       : null;

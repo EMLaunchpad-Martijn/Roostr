@@ -147,6 +147,24 @@ const icsText = await readFile(await ics.path(), "utf8");
 assert.ok(icsText.startsWith("BEGIN:VCALENDAR") && icsText.includes("RRULE:FREQ=WEEKLY") && icsText.includes("SUMMARY:Begeleiding J.D. (1A)"), icsText.slice(0, 400));
 
 
+// 4b. Waar is wie? Op een lesuur met begeleiding staat Mevr. Peeters bij de klas van de leerling, zonder initialen.
+await ria.goto(`${schoolUrl}/begeleiding`);
+const [slotDay, slotPeriod] = (await ria.locator('[data-care-item="J.D."] [data-care-slot]').first().getAttribute("data-care-slot")).split("-").map(Number);
+let whereDate = null;
+for (let i = 0; i < 35 && !whereDate; i++) {
+  const d = new Date(Date.now() + i * 86400000);
+  if ((d.getDay() + 6) % 7 !== slotDay) continue;
+  const iso = d.toISOString().slice(0, 10);
+  await kp.goto(`${schoolUrl}/waar?datum=${iso}&lesuur=${slotPeriod + 1}`);
+  await kp.getByRole("heading", { name: "Waar is wie?" }).waitFor();
+  if ((await kp.locator('[data-where-row="Mevr. Peeters"][data-kind="begeleiding"]').count()) > 0) whereDate = iso;
+}
+assert.ok(whereDate, "Mevr. Peeters staat op een lesdag in Waar is wie? met begeleiding");
+const careRow = kp.locator('[data-where-row="Mevr. Peeters"]');
+assert.match(await careRow.innerText(), /Begeleiding van leerlingen\s+1A/);
+assert.equal(await kp.locator("[data-where]").getByText("J.D.").count(), 0, "geen initialen in Waar is wie?");
+await shot(kp, "begeleiding-3b-waar");
+
 // 5. Mevr. Peeters is afwezig op een dag met begeleiding: bij de vervangingen staat dat die vervalt.
 await ria.goto(`${schoolUrl}/vervangingen`);
 const planner = ria.locator("[data-substitutions]");

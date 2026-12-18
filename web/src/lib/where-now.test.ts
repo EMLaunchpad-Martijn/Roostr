@@ -104,3 +104,17 @@ test("een uitstap met begeleider en een examen met toezichter", () => {
   // In de namiddag heeft 1A geen gewone les meer (examendag).
   assert.deepEqual(rows(whereAt(data, placements, MONDAY, emptyDay(), { ...none, exams }, 3).classes)[0], ["1A", "geen-les", "Geen les", "", ""]);
 });
+
+test("begeleiding van leerlingen: de begeleider staat bij de klas, zonder de initialen; valt weg als ze afwezig is", () => {
+  const care = {
+    items: [{ id: "k1", staffId: "carl", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }],
+    slots: [{ itemId: "k1", day: 0, period: 0 }],
+  };
+  const at = whereAt(data, placements, MONDAY, emptyDay(), { ...none, care }, 0);
+  assert.deepEqual(rows(at.teachers)[2], ["Meester Carl", "begeleiding", "Begeleiding van leerlingen", "", "1A"]);
+  assert.ok(!JSON.stringify(at).includes("J.D."));
+  // Op een ander lesuur en zonder plan: gewoon geen les.
+  assert.equal(whereAt(data, placements, MONDAY, emptyDay(), { ...none, care }, 1).teachers[2].kind, "vrij");
+  const absent: SubstitutionDay = { absences: [{ teacherId: "carl", part: null, note: "" }], substitutions: [] };
+  assert.equal(whereAt(data, placements, MONDAY, absent, { ...none, care }, 0).teachers[2].kind, "afwezig");
+});

@@ -2,15 +2,16 @@
 // secretariaat (een ouder belt, een leerling moet opgehaald worden) en voor wie een collega zoekt.
 // Een afwezige leerkracht staat er als "afwezig", zonder reden of notitie.
 import { activitiesOn, withActivities, type ActivityPlan } from "./activities";
+import type { CarePlan } from "./care";
 import { classDay } from "./class-day";
 import { examRoomOf, type ExamPlan } from "./exams";
 import { partOfPeriod } from "./holidays";
 import { periodTimes } from "./ical";
 import type { SchoolData } from "./school-schema";
-import { absentAt, affectedLessons, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay } from "./substitutions";
+import { absentAt, affectedLessons, careOn, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay } from "./substitutions";
 import type { Placement } from "./types";
 
-export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "activiteit" | "vrij" | "geen-les" | "afwezig";
+export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "begeleiding" | "activiteit" | "vrij" | "geen-les" | "afwezig";
 
 export type WhereRow = {
   id: string;
@@ -51,7 +52,7 @@ export function whereAt(
   placements: Placement[],
   date: string,
   day: SubstitutionDay,
-  plans: { activities: ActivityPlan | null; exams: ExamPlan | null },
+  plans: { activities: ActivityPlan | null; exams: ExamPlan | null; care?: CarePlan | null },
   period: number,
 ): WhereAt {
   const roomName = (id: string | null) => data.rooms.find((r) => r.id === id)?.name ?? "";
@@ -83,7 +84,7 @@ export function whereAt(
     return { id: c.id, name: c.name, kind: item.kind === "examen" ? "examen" : item.kind === "activiteit" ? "activiteit" : "vrij", what: item.title, where: item.kind === "examen" ? item.detail : "", who: "", changed: true };
   });
 
-  // Leerkrachten: afwezig, op uitstap, toezicht bij een examen, een vervanging, of de eigen les.
+  // Leerkrachten: afwezig, op uitstap, toezicht bij een examen, een vervanging, begeleiding van leerlingen of de eigen les.
   const daily = withActivities(data, plans.activities);
   const decided = relevantSubstitutions(affectedLessons(daily, placements, date, day.absences), day.substitutions);
   const held = open ? lessonsOn(daily, placements, date).filter((x) => x.placement.period === period) : [];
@@ -99,6 +100,13 @@ export function whereAt(
   );
   const trips = activitiesOn(plans.activities, date).filter((a) => a.part === null || a.part === part);
   const lessons = new Map(data.lessons.map((l) => [l.id, l]));
+  // Begeleiding van leerlingen die doorgaat (niet weggevallen door afwezigheid of een klas die er niet is).
+  // Zonder de initialen van de leerling: die ziet alleen de begeleider zelf en wie het rooster maakt.
+  const care = plans.care ?? null;
+  const dayIndex = dayIndexOf(data.grid, date);
+  const cancelledCare = new Set(careOn(data, care, date, day.absences).cancelled.map((c) => c.slot));
+  const careItems = new Map((care?.items ?? []).map((i) => [i.id, i]));
+  const careNow = open && care ? care.slots.filter((s) => s.day === dayIndex && s.period === period && careItems.has(s.itemId) && !cancelledCare.has(s)) : [];
 
   const teachers = data.teachers.map((t): WhereRow => {
     if (!open) return none(t.id, t.name);
@@ -121,6 +129,9 @@ export function whereAt(
         changed: true,
       };
     }
+    const sessions = careNow.map((s) => careItems.get(s.itemId)!).filter((i) => i.staffId === t.id);
+    if (sessions.length > 0)
+      return { id: t.id, name: t.name, kind: "begeleiding", what: "Begeleiding van leerlingen", where: "", who: classList(sessions.flatMap((i) => i.classIds)), changed: false };
     const own = held.filter((x) => x.lesson.teacher_ids.includes(t.id) && !x.lesson.class_ids.every((c) => examClasses.has(c)));
     if (own.length > 0)
       return {
