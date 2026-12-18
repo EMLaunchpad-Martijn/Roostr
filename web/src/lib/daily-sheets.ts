@@ -5,6 +5,7 @@ import type { CarePlan } from "./care";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
 import { longDate } from "./holidays";
+import { familySchedule, meetingTime, type ParentEvening } from "./parent-evening";
 import type { SchoolData } from "./school-schema";
 import {
   absencePartLabels,
@@ -223,6 +224,58 @@ export function councilSheets(data: SchoolData, plan: CouncilPlan, brand?: Sheet
         frozenRows: 1,
         widths: [24, 28, 10, 10, 40, 12],
         rows: [kop(["Leerkracht", "Datum", "Van", "Tot", "Klassen", "Wachten (klassenraden)"]), ...perTeacher],
+      },
+    ],
+    brand,
+  );
+}
+
+/** Het oudercontact: per leerkracht de gesprekken na elkaar, en per gezin wanneer het bij wie moet zijn. */
+export function parentEveningSheets(data: SchoolData, e: ParentEvening, brand?: SheetBrand): SheetSpec[] {
+  const name = namesOf(data);
+  const families = new Map(e.families.map((f) => [f.id, f]));
+  const room = (teacherId: string) => {
+    const id = data.teachers.find((t) => t.id === teacherId)?.home_room_id;
+    return id ? (data.rooms.find((r) => r.id === id)?.name ?? "") : "";
+  };
+  const byTeacher = [...e.meetings].sort(
+    (a, b) => name.teacher(a.teacherId).localeCompare(name.teacher(b.teacherId), "nl") || a.index - b.index,
+  );
+  const familiesSorted = [...e.families].sort(
+    (a, b) => name.classes(a.classId ? [a.classId] : []).localeCompare(name.classes(b.classId ? [b.classId] : []), "nl") || a.label.localeCompare(b.label, "nl"),
+  );
+  return withBrand(
+    [
+      {
+        name: "Per leerkracht",
+        frozenRows: 1,
+        widths: [24, 12, 8, 8, 22, 10],
+        rows: [
+          kop(["Leerkracht", "Lokaal", "Van", "Tot", "Leerling", "Klas"]),
+          ...byTeacher.map((m): SheetCell[] => {
+            const f = families.get(m.familyId);
+            const t = meetingTime(e, m.index);
+            return [name.teacher(m.teacherId), room(m.teacherId), clock(t.start), clock(t.end), f?.label ?? "", f?.classId ? name.classes([f.classId]) : ""];
+          }),
+        ],
+      },
+      {
+        name: "Per gezin",
+        frozenRows: 1,
+        widths: [22, 10, 8, 8, 24, 12],
+        rows: [
+          kop(["Leerling", "Klas", "Van", "Tot", "Leerkracht", "Lokaal"]),
+          ...familiesSorted.flatMap((f) =>
+            familySchedule(e, f.id).meetings.map((m): SheetCell[] => [
+              f.label,
+              f.classId ? name.classes([f.classId]) : "",
+              clock(m.start),
+              clock(m.end),
+              name.teacher(m.teacherId),
+              room(m.teacherId),
+            ]),
+          ),
+        ],
       },
     ],
     brand,

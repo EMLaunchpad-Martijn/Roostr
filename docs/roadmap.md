@@ -93,5 +93,11 @@ pull request.
    mensen moeten wachten tussen hun klassenraden. Met de hand verplaatsen kan, met een waarschuwing bij een botsing.
    Afdrukbaar en naar Excel; een leerkracht ziet de eigen klassenraden, ook bij "Mijn dag".
 
+15. **Oudercontact (klaar, na de MVP).** De school kiest de avond (datum, van, tot) en hoe lang een gesprek duurt, en
+   vult per leerling (korte naam of code) de leerkrachten in die de ouders willen spreken, met de hand of geplakt uit
+   Excel, eventueel met "liefst vroeg" of "liefst laat". Roostr zet de gesprekken zo dat geen leerkracht en geen gezin
+   twee gesprekken tegelijk heeft en ouders zo weinig mogelijk wachten. Een overzicht per leerkracht, briefjes voor
+   de ouders om af te drukken en Excel; een leerkracht ziet alleen de eigen gesprekken, ook bij "Mijn dag".
+
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

@@ -55,11 +55,17 @@ export default function PrivacyPage() {
               code. Een naam of een diagnose hoort daar niet in;
             </li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
+            <li>
+              het oudercontact: per leerling een korte naam of code (bv. de voornaam en de eerste letter van de
+              familienaam), de klas, welke leerkrachten de ouders willen spreken, of ze liefst vroeg of laat komen, en
+              het uur van elk gesprek. Namen of contactgegevens van ouders horen daar niet in;
+            </li>
             <li>opmerkingen bij een rooster, en uitnodigingen met het e-mailadres en de rol van de collega.</li>
           </ul>
           <p>
             Roostr werkt met klassen en hun aantal leerlingen. Namen of andere gegevens van leerlingen vraagt Roostr
-            niet en heeft het niet nodig; bij begeleiding volstaan initialen of een code.
+            niet en heeft het niet nodig; bij begeleiding volstaan initialen of een code, bij het oudercontact een korte
+            naam of code.
           </p>
           <p>
             In je browser staat een cookie om aangemeld te blijven. Daarnaast onthoudt je browser of je de gids
@@ -71,7 +77,8 @@ export default function PrivacyPage() {
           <p>
             De gegevens van een school zijn alleen zichtbaar voor wie door die school is uitgenodigd. Elk lid kan de
             gegevens van de school lezen, behalve de begeleiding van leerlingen: die zien alleen de beheerder, de
-            roostermaker, de directie en de begeleider zelf (alleen de eigen leerlingen). Wat iemand kan wijzigen,
+            roostermaker, de directie en de begeleider zelf (alleen de eigen leerlingen), en het oudercontact: een
+            leerkracht ziet daar alleen de eigen gesprekken. Wat iemand kan wijzigen,
             hangt af van de rol:
           </p>
           <ul className={list}>

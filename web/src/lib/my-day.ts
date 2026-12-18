@@ -5,6 +5,7 @@ import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
+import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
 import {
   absentAt,
@@ -24,7 +25,7 @@ import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
 
-export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "reservatie" | "klassenraad";
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "reservatie" | "klassenraad" | "oudercontact";
 
 /** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
 export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
@@ -56,6 +57,8 @@ export type MyDayInput = {
   bookings: Booking[];
   // Het plan voor de klassenraden: een klassenraad op deze dag komt na de lessen.
   councils?: CouncilPlan | null;
+  // Het oudercontact: de gesprekken van deze leerkracht als het op deze dag valt.
+  parentEvening?: ParentEvening | null;
 };
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
@@ -229,7 +232,25 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     }
   }
 
-  const order: Record<DayEntryKind, number> = { les: 0, overname: 1, begeleiding: 2, reservatie: 3, toezicht: 4, klassenraad: 5 };
+  // Oudercontact, na de lessen: één onderdeel met het eerste en het laatste gesprek.
+  const evening = input.parentEvening;
+  if (evening && evening.date === date) {
+    const talks = teacherSchedule(evening, teacherId);
+    if (talks.length > 0) {
+      entries.push({
+        key: "oudercontact",
+        at: data.grid.periods.length * 2 + 50,
+        when: `${clock(talks[0].start)} tot ${clock(talks.at(-1)!.end)}`,
+        kind: "oudercontact",
+        title: evening.name || "Oudercontact",
+        place: "",
+        status: "gewoon",
+        note: `${talks.length === 1 ? "1 gesprek" : `${talks.length} gesprekken`}.`,
+      });
+    }
+  }
+
+  const order: Record<DayEntryKind, number> = { les: 0, overname: 1, begeleiding: 2, reservatie: 3, toezicht: 4, klassenraad: 5, oudercontact: 6 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
 }

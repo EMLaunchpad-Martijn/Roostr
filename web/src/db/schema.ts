@@ -5,6 +5,7 @@ import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
 import type { CareItem, CareSlot } from "@/lib/care";
 import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
+import type { ParentEvening } from "@/lib/parent-evening";
 import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
@@ -208,6 +209,16 @@ export const councilPlan = pgTable("council_plan", {
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
   plan: jsonb("plan").$type<CouncilPlan>().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+// Oudercontact: de gezinnen met de leerkrachten die ze willen spreken, en de gesprekken. Eén per school.
+export const parentEvening = pgTable("parent_evening", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  plan: jsonb("plan").$type<ParentEvening>().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

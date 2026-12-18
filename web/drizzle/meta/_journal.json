@@ -71,6 +71,13 @@
       "when": 1797556401441,
       "tag": "0009_council_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797557086758,
+      "tag": "0010_parent_evening",
+      "breakpoints": true
     }
   ]
 }
