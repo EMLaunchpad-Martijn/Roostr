@@ -58,6 +58,8 @@ export const schedule = pgTable(
     // Wie deze versie goedkeurde en wanneer; blijft staan als de versie later vervangen wordt.
     approvedAt: timestamp("approved_at"),
     approvedBy: text("approved_by").references(() => user.id, { onDelete: "set null" }),
+    // Voor een geplande versie (status gepland): de eerste dag waarop dit rooster geldt (JJJJ-MM-DD).
+    validFrom: text("valid_from"),
   },
   (t) => [index("schedule_organization_idx").on(t.organizationId)],
 );

@@ -50,3 +50,10 @@ test("de mail bij het publiceren noemt de eigen wijzigingen, of zegt dat er niet
   assert.ok(many.text.includes("- Wijziging 12") && !many.text.includes("- Wijziging 13"));
   assert.match(many.text, /En nog 2 wijzigingen: je ziet ze allemaal in Roostr\./);
 });
+
+test("de mail bij een roosterwissel noemt de datum", () => {
+  const mail = publishedMail({ name: "An", schoolName: "Sint-Jozef", url: "https://roostr.example/scholen/x", changes: ["Frans (1A): erbij maandag het 3de uur"], from: "maandag 22 februari 2027" });
+  assert.equal(mail.subject, "Vanaf maandag 22 februari 2027 geldt een nieuw rooster in Sint-Jozef");
+  assert.match(mail.text, /Vanaf maandag 22 februari 2027 geldt een nieuw lessenrooster in Sint-Jozef\. Tot dan blijft het huidige rooster gelden\./);
+  assert.match(mail.text, /Dit verandert er voor jou:/);
+});

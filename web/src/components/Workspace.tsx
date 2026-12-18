@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { deleteSchedule, handleWishRequest, publishSchedule, saveSchedule, saveSchoolData, submitWishes } from "@/app/scholen/actions";
+import { deleteSchedule, handleWishRequest, planSchedule, publishSchedule, saveSchedule, saveSchoolData, submitWishes, unplanSchedule } from "@/app/scholen/actions";
 import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
 import { notedLessons, type CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
@@ -83,7 +83,7 @@ export type SavedContext = {
   // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
   next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
   // Voor een leerkracht: wat er in het gepubliceerde rooster verandert tegenover het vorige gepubliceerde rooster.
-  myChanges?: { publishedId: string; since: string; items: string[] } | null;
+  myChanges?: { publishedId: string; since: string; from?: string | null; items: string[] } | null;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
   wishRequests: OpenWishRequest[];
   // De periode waarin leerkrachten wensen kunnen doorgeven (null: altijd), en de dag van vandaag op school.
@@ -677,6 +677,25 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     });
   }
 
+  function plan(id: string, validFrom: string) {
+    if (!saved) return;
+    startSaving(async () => {
+      setError(null);
+      const result = await planSchedule(saved.organizationId, id, validFrom);
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
+  }
+
+  function unplan(id: string) {
+    if (!saved) return;
+    startSaving(async () => {
+      const result = await unplanSchedule(saved.organizationId, id);
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
+  }
+
   /** Voert een stap van de goedkeuring uit en haalt daarna de nieuwe toestand op. */
   function approvalStep(run: (organizationId: string) => Promise<{ ok: true } | { ok: false; error: string }>) {
     if (!saved) return;
@@ -956,7 +975,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           onHide={() => setGuideHidden(true)}
         />
       )}
-      {myChanges && !changesSeen && <MyChangesPanel items={myChanges.items} since={myChanges.since} onHide={() => setChangesSeen(true)} />}
+      {myChanges && !changesSeen && <MyChangesPanel items={myChanges.items} since={myChanges.since} from={myChanges.from ?? null} onHide={() => setChangesSeen(true)} />}
       {saved && next && !nextHidden && <NextStepsPanel steps={next} organizationId={saved.organizationId} onHide={() => setNextHidden(true)} />}
 
       {canEdit && saved && saved.wishRequests.length > 0 && (
@@ -1381,6 +1400,9 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 onCompare={setCompareWith}
                 onSave={save}
                 onPublish={publish}
+                onPlan={plan}
+                onUnplan={unplan}
+                today={saved.today}
                 onDelete={remove}
               />
             )}

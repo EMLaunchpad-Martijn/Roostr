@@ -124,7 +124,7 @@ export const MAX_MAIL_CHANGES = 12;
  * Het nieuwe rooster is gepubliceerd. Met `changes` (een leerkracht met een account, en er was al een
  * rooster) staat erbij wat er voor die leerkracht verandert; een lege lijst zegt dat er niets verandert.
  */
-export function publishedMail(input: { name?: string | null; schoolName: string; url: string; changes?: string[] | null }): Mail {
+export function publishedMail(input: { name?: string | null; schoolName: string; url: string; changes?: string[] | null; from?: string | null }): Mail {
   const changes = input.changes;
   const extra = changes && changes.length > MAX_MAIL_CHANGES ? changes.length - MAX_MAIL_CHANGES : 0;
   const changeLines = !changes
@@ -137,10 +137,12 @@ export function publishedMail(input: { name?: string | null; schoolName: string;
           ...(extra > 0 ? [`En nog ${extra} ${extra === 1 ? "wijziging" : "wijzigingen"}: je ziet ze allemaal in Roostr.`] : []),
         ];
   return layout({
-    subject: `Het nieuwe rooster van ${input.schoolName} staat klaar`,
+    subject: input.from ? `Vanaf ${input.from} geldt een nieuw rooster in ${input.schoolName}` : `Het nieuwe rooster van ${input.schoolName} staat klaar`,
     greeting: hello(input.name),
     lines: [
-      `Het lessenrooster van ${input.schoolName} is gepubliceerd.`,
+      input.from
+        ? `Vanaf ${input.from} geldt een nieuw lessenrooster in ${input.schoolName}. Tot dan blijft het huidige rooster gelden.`
+        : `Het lessenrooster van ${input.schoolName} is gepubliceerd.`,
       ...changeLines,
       "Open Roostr om je eigen rooster te bekijken, af te drukken of in je agenda te zetten.",
     ],

@@ -2,7 +2,7 @@
 // (of een beheerder) keurt goed of af, en pas daarna kan de versie gepubliceerd
 // worden als de school dat zo instelt. Alles zuivere functies, zonder database.
 
-export type ScheduleStatus = "concept" | "ter_goedkeuring" | "goedgekeurd" | "afgekeurd" | "gepubliceerd";
+export type ScheduleStatus = "concept" | "ter_goedkeuring" | "goedgekeurd" | "afgekeurd" | "gepubliceerd" | "gepland";
 
 export const statusLabels: Record<ScheduleStatus, string> = {
   concept: "Concept",
@@ -10,6 +10,8 @@ export const statusLabels: Record<ScheduleStatus, string> = {
   goedgekeurd: "Goedgekeurd",
   afgekeurd: "Afgekeurd",
   gepubliceerd: "Gepubliceerd",
+  // Gepubliceerd vanaf een datum in de toekomst (een roosterwissel).
+  gepland: "Gepland",
 };
 
 export type ApprovalAction = "vragen" | "intrekken" | "goedkeuren" | "afkeuren";
@@ -31,7 +33,22 @@ export function nextStatus(status: ScheduleStatus, action: ApprovalAction): Sche
 /** Mag deze versie gepubliceerd worden? Met verplichte goedkeuring alleen na een akkoord. */
 export function publishable(status: ScheduleStatus, requireApproval: boolean): boolean {
   if (status === "gepubliceerd") return false;
-  return requireApproval ? status === "goedgekeurd" : true;
+  // Een geplande versie was al publiceerbaar toen ze gepland werd.
+  return requireApproval ? status === "goedgekeurd" || status === "gepland" : true;
+}
+
+/** Mag deze versie gepland worden vanaf een latere datum? Zoals publiceren, maar niet opnieuw voor een geplande versie. */
+export function plannable(status: ScheduleStatus, requireApproval: boolean): boolean {
+  return status !== "gepland" && publishable(status, requireApproval);
+}
+
+/**
+ * Welk rooster geldt op een datum: een gepland rooster vanaf zijn datum, anders het gepubliceerde.
+ * Voor de dagelijkse werking (vervangingen, Mijn dag, lokalen, het scherm, lessen tellen).
+ */
+export function scheduleOn<T extends { status: ScheduleStatus; validFrom?: string | null }>(list: T[], date: string): T | null {
+  const planned = list.find((s) => s.status === "gepland" && s.validFrom && s.validFrom <= date);
+  return planned ?? list.find((s) => s.status === "gepubliceerd") ?? null;
 }
 
 /** Waarom publiceren nu niet kan, in gewone taal; null als het wel kan. */
@@ -47,7 +64,7 @@ export function statusAfterReplaced(wasApproved: boolean): ScheduleStatus {
   return wasApproved ? "goedgekeurd" : "concept";
 }
 
-export type CommentKind = "opmerking" | "gevraagd" | "ingetrokken" | "goedgekeurd" | "afgekeurd" | "gepubliceerd";
+export type CommentKind = "opmerking" | "gevraagd" | "ingetrokken" | "goedgekeurd" | "afgekeurd" | "gepubliceerd" | "gepland" | "niet_gepland";
 
 export const kindLabels: Record<CommentKind, string> = {
   opmerking: "schreef een opmerking",
@@ -56,6 +73,8 @@ export const kindLabels: Record<CommentKind, string> = {
   goedgekeurd: "keurde goed",
   afgekeurd: "keurde af",
   gepubliceerd: "publiceerde dit rooster",
+  gepland: "plande dit rooster",
+  niet_gepland: "zette de planning van dit rooster stop",
 };
 
 export const maxCommentLength = 1000;

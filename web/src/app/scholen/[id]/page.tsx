@@ -45,7 +45,8 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
   const canApprove = can(membership.role, "rooster", "goedkeuren");
   const all = await listSchedules(id);
   // Leerkrachten zien alleen het gepubliceerde rooster, geen concepten.
-  const visible = canGenerate || canPublish ? all : all.filter((s) => s.status === "gepubliceerd");
+  // Wie het rooster niet maakt, ziet het gepubliceerde rooster en een gepland rooster (een roosterwissel).
+  const visible = canGenerate || canPublish ? all : all.filter((s) => s.status === "gepubliceerd" || s.status === "gepland");
 
   // Het verloop van de goedkeuring is voor wie concepten ziet, niet voor leerkrachten.
   const comments = canGenerate || canApprove ? await listScheduleComments(id, visible.map((s) => s.id)) : [];
@@ -84,11 +85,20 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
     : null;
   const myCare = myTeacherId ? careOf(fullCare, myTeacherId).length : 0;
   // Een nieuw rooster: wat er voor deze leerkracht verandert tegenover het vorige gepubliceerde rooster.
-  const previous = myTeacherId && published ? await previousPublished(id, published.id) : null;
+  // Een gepland rooster (roosterwissel) gaat voor: dan wat er vanaf die datum verandert.
+  const planned = all.find((s) => s.status === "gepland" && s.validFrom);
+  const previous = myTeacherId && published && !planned ? await previousPublished(id, published.id) : null;
   const myChanges =
-    myTeacherId && published && previous
-      ? { publishedId: published.id, since: previous.name, items: teacherChanges(stored.data, previous.placements, published.placements, myTeacherId).map((c) => c.text) }
-      : null;
+    myTeacherId && published && planned
+      ? {
+          publishedId: `${planned.id}@${planned.validFrom}`,
+          since: published.name,
+          from: planned.validFrom,
+          items: teacherChanges(stored.data, published.placements, planned.placements, myTeacherId).map((c) => c.text),
+        }
+      : myTeacherId && published && previous
+        ? { publishedId: published.id, since: previous.name, items: teacherChanges(stored.data, previous.placements, published.placements, myTeacherId).map((c) => c.text) }
+        : null;
 
   return (
     <Workspace
@@ -132,6 +142,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
           id: s.id,
           name: s.name,
           status: s.status,
+          validFrom: s.validFrom ?? null,
           notes: comments
             .filter((c) => c.scheduleId === s.id)
             .map((c) => ({

@@ -191,6 +191,27 @@ await tp.getByRole("button", { name: "Mijn rooster" }).waitFor();
 assert.equal(await tp.locator("[data-my-changes]").count(), 0, "na Gezien blijft het weg");
 console.log(`Tweede rooster: ${changeCount} wijzigingen voor Dhr. Janssens.`);
 
+// Een roosterwissel: Ria plant een nieuwe versie vanaf over twee weken. Tom krijgt nu al een mail, ziet de versie
+// met "Vanaf …" in de lijst, en daarna zet Ria de planning weer stop.
+const future = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByRole("button", { name: "Bewaren" }).click();
+await page.locator("[data-plan-later] summary").click();
+await page.getByLabel("Geldt vanaf").fill(future);
+await page.getByRole("button", { name: "Publiceren vanaf deze datum" }).click();
+await page.locator(`[data-planned="${future}"]`).waitFor();
+const plannedMail = await mailbox.waitFor(tom.email);
+assert.match(plannedMail.subject, /^Vanaf \S+ \d+ \S+ \d{4} geldt een nieuw rooster in Sint-Jozefscollege$/);
+assert.match(plannedMail.text, /Tot dan blijft het huidige rooster gelden\./);
+assert.match(plannedMail.text, /Dit verandert er voor jou|Voor jou verandert er niets/);
+await shot(page, "2c-gepland");
+await tp.goto(schoolUrl);
+await tp.locator('[data-status="gepland"]', { hasText: /^Vanaf / }).waitFor();
+assert.equal(await tp.locator('[data-status="gepubliceerd"]').count(), 1, "het huidige rooster blijft gepubliceerd");
+await page.getByRole("button", { name: "Planning stopzetten" }).click();
+await page.locator('[data-status="gepland"]').waitFor({ state: "detached" });
+
 // Ria regelt een vervanging en kiest Tom (Dhr. Janssens) als vervanger: hij krijgt een mail met wat, wanneer en waar.
 await page.goto(`${schoolUrl}/vervangingen`);
 const planner = page.locator("[data-substitutions]");
@@ -250,21 +271,21 @@ await page.goto(schoolUrl);
 await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
 await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
 await page.getByRole("button", { name: "Bewaren" }).click();
-await page.getByRole("button", { name: /^Versie 3/ }).waitFor();
+await page.getByRole("button", { name: /^Versie 4/ }).waitFor();
 await page.getByLabel("Opmerking").fill("Graag nakijken voor vrijdag.");
 await page.getByRole("button", { name: "Goedkeuring vragen" }).click();
 const asked = await mailbox.waitFor(tom.email);
-assert.equal(asked.subject, "Rooster ter goedkeuring: Versie 3");
+assert.equal(asked.subject, "Rooster ter goedkeuring: Versie 4");
 assert.match(asked.text, /Ria Roostermaker vraagt je goedkeuring/);
 assert.match(asked.text, /Bericht erbij: Graag nakijken voor vrijdag\./);
 await tp.goto(mailbox.linkIn(asked, `${base}/scholen/`));
 await tp.locator("[data-approval-requests]").waitFor();
-await tp.getByRole("button", { name: /^Versie 3/ }).click();
+await tp.getByRole("button", { name: /^Versie 4/ }).click();
 await tp.getByLabel("Opmerking").fill("LO liever niet op vrijdagnamiddag.");
 await tp.getByRole("button", { name: "Afkeuren" }).click();
 const refused = await mailbox.waitFor(ria.email);
-assert.equal(refused.subject, "Afgekeurd: Versie 3");
-assert.match(refused.text, /Tom Leerkracht heeft het rooster "Versie 3" van Sint-Jozefscollege afgekeurd\./);
+assert.equal(refused.subject, "Afgekeurd: Versie 4");
+assert.match(refused.text, /Tom Leerkracht heeft het rooster "Versie 4" van Sint-Jozefscollege afgekeurd\./);
 assert.match(refused.text, /Opmerking: LO liever niet op vrijdagnamiddag\./);
 await shot(tp, "2b-afgekeurd");
 

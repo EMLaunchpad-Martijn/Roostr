@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { member, schedule, scheduleComment, schoolData, teacherLink, user, wishRequest } from "@/db/schema";
-import { publishBlocker } from "@/lib/approval";
+import { plannable, publishBlocker } from "@/lib/approval";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
 import { invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
@@ -23,6 +23,7 @@ import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
+import { longDate, parseIsoDate } from "@/lib/holidays";
 import type { Pin, Placement, Score } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -155,7 +156,7 @@ export async function publishSchedule(organizationId: string, scheduleId: string
       .where(and(eq(schedule.organizationId, organizationId), eq(schedule.status, "gepubliceerd"), ne(schedule.id, scheduleId)));
     await tx
       .update(schedule)
-      .set({ status: "gepubliceerd" })
+      .set({ status: "gepubliceerd", validFrom: null })
       .where(and(eq(schedule.organizationId, organizationId), eq(schedule.id, scheduleId)));
     await tx.insert(scheduleComment).values({
       id: randomUUID(),
@@ -165,31 +166,94 @@ export async function publishSchedule(organizationId: string, scheduleId: string
       kind: "gepubliceerd",
     });
   });
-  if (mailEnabled()) {
-    const publisherId = ok.session.user.id;
-    const schoolName = ok.membership.schoolName;
-    // Na het antwoord: een school met honderd leerkrachten mag het publiceren niet vertragen.
-    after(async () => {
-      const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-      const readers = (await listReaders(organizationId)).filter((r) => r.userId !== publisherId);
-      // Wie als leerkracht gekoppeld is, leest in de mail wat er voor haar of hem verandert tegenover het vorige rooster.
-      const [previous, stored, links] = await Promise.all([previousPublished(organizationId, scheduleId), getSchoolData(organizationId), listTeacherLinks(organizationId)]);
-      const teacherOf = new Map(links.map((l) => [l.userId, l.teacherId]));
-      const changesFor = (userId: string) => {
-        const teacherId = teacherOf.get(userId);
-        if (!previous || !stored || !teacherId || !stored.data.teachers.some((t) => t.id === teacherId)) return null;
-        return teacherChanges(stored.data, previous.placements, target.placements, teacherId).map((c) => c.text);
-      };
-      for (const reader of readers) {
-        try {
-          await sendMail(reader.email, publishedMail({ name: reader.name, schoolName, url: `${origin}/scholen/${organizationId}`, changes: changesFor(reader.userId) }));
-        } catch (e) {
-          console.error("Een leerkracht verwittigen over het nieuwe rooster lukte niet:", e);
-        }
-      }
-    });
-  }
+  // Tegenover het vorige gepubliceerde rooster: wat er voor elke leerkracht verandert.
+  notifyReaders(organizationId, ok.session.user.id, ok.membership.schoolName, target.placements, () => previousPublished(organizationId, scheduleId), null);
   revalidatePath(`/scholen/${organizationId}`);
+  return { ok: true };
+}
+
+/**
+ * Mailt iedereen van de school (behalve wie publiceert) dat er een nieuw rooster is. Wie als leerkracht
+ * gekoppeld is, leest erin wat er voor haar of hem verandert tegenover `base`. Na het antwoord: een school
+ * met honderd leerkrachten mag het publiceren niet vertragen.
+ */
+function notifyReaders(
+  organizationId: string,
+  publisherId: string,
+  schoolName: string,
+  placements: Placement[],
+  base: () => Promise<{ placements: Placement[] } | null>,
+  from: string | null,
+) {
+  if (!mailEnabled()) return;
+  after(async () => {
+    const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+    const readers = (await listReaders(organizationId)).filter((r) => r.userId !== publisherId);
+    const [previous, stored, links] = await Promise.all([base(), getSchoolData(organizationId), listTeacherLinks(organizationId)]);
+    const teacherOf = new Map(links.map((l) => [l.userId, l.teacherId]));
+    const changesFor = (userId: string) => {
+      const teacherId = teacherOf.get(userId);
+      if (!previous || !stored || !teacherId || !stored.data.teachers.some((t) => t.id === teacherId)) return null;
+      return teacherChanges(stored.data, previous.placements, placements, teacherId).map((c) => c.text);
+    };
+    for (const reader of readers) {
+      try {
+        await sendMail(reader.email, publishedMail({ name: reader.name, schoolName, url: `${origin}/scholen/${organizationId}`, changes: changesFor(reader.userId), from }));
+      } catch (e) {
+        console.error("Een leerkracht verwittigen over het nieuwe rooster lukte niet:", e);
+      }
+    }
+  });
+}
+
+/**
+ * Plant een versie als nieuw rooster vanaf een latere datum (een roosterwissel). Tot dan blijft het
+ * gepubliceerde rooster gelden; op die dag neemt deze versie vanzelf over. Er is hoogstens één geplande versie.
+ */
+export async function planSchedule(organizationId: string, scheduleId: string, validFrom: string): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "rooster", "publiceren");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen roosters publiceren." };
+  if (!parseIsoDate(validFrom)) return { ok: false, error: "Kies een geldige datum." };
+  const today = dayOf(new Date());
+  if (validFrom <= today) return { ok: false, error: "Kies een datum na vandaag. Moet het rooster vandaag al gelden? Publiceer het dan meteen." };
+  const all = await db
+    .select({ id: schedule.id, status: schedule.status, placements: schedule.placements })
+    .from(schedule)
+    .where(eq(schedule.organizationId, organizationId));
+  const target = all.find((s) => s.id === scheduleId);
+  if (!target) return { ok: false, error: "Deze versie bestaat niet meer." };
+  const current = all.find((s) => s.status === "gepubliceerd");
+  if (!current) return { ok: false, error: "Er is nog geen gepubliceerd rooster. Publiceer deze versie dan meteen." };
+  if (!plannable(target.status, await requiresApproval(organizationId))) {
+    return { ok: false, error: publishBlocker(target.status, await requiresApproval(organizationId)) ?? "Deze versie kan niet gepland worden." };
+  }
+  await db.transaction(async (tx) => {
+    // Een eerder geplande versie wordt weer een gewone versie.
+    await tx
+      .update(schedule)
+      .set({ status: sql`case when ${schedule.approvedAt} is null then 'concept' else 'goedgekeurd' end`, validFrom: null })
+      .where(and(eq(schedule.organizationId, organizationId), eq(schedule.status, "gepland")));
+    await tx.update(schedule).set({ status: "gepland", validFrom }).where(and(eq(schedule.organizationId, organizationId), eq(schedule.id, scheduleId)));
+    await tx.insert(scheduleComment).values({ id: randomUUID(), scheduleId, organizationId, userId: ok.session.user.id, kind: "gepland", body: `vanaf ${longDate(validFrom)}` });
+  });
+  notifyReaders(organizationId, ok.session.user.id, ok.membership.schoolName, target.placements, async () => current, longDate(validFrom));
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true };
+}
+
+/** Zet de planning van een geplande versie stop: ze wordt weer een gewone versie. */
+export async function unplanSchedule(organizationId: string, scheduleId: string): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "rooster", "publiceren");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen roosters publiceren." };
+  const changed = await db
+    .update(schedule)
+    .set({ status: sql`case when ${schedule.approvedAt} is null then 'concept' else 'goedgekeurd' end`, validFrom: null })
+    .where(and(eq(schedule.organizationId, organizationId), eq(schedule.id, scheduleId), eq(schedule.status, "gepland")))
+    .returning({ id: schedule.id });
+  if (changed.length > 0) {
+    await db.insert(scheduleComment).values({ id: randomUUID(), scheduleId, organizationId, userId: ok.session.user.id, kind: "niet_gepland" });
+  }
+  revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true };
 }
 

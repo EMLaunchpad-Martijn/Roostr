@@ -1,6 +1,7 @@
 // De AI-assistent van een school. Alleen voor leden die het rooster mogen maken.
 // Het antwoord komt als regels JSON (één gebeurtenis per regel), zodat de browser
 // kan tonen wat de assistent aan het opzoeken is en het antwoord ziet groeien.
+import { scheduleOn } from "@/lib/approval";
 import { z } from "zod";
 import { can } from "@/lib/permissions";
 import { parseSchoolData } from "@/lib/school-schema";
@@ -74,7 +75,7 @@ async function dailyWork(organizationId: string, input: string | undefined): Pro
   const date = resolveDate(input, dayOf(new Date()));
   if (!date) return "Die datum begrijp ik niet. Gebruik vandaag, morgen of een datum zoals 2027-03-01.";
   const stored = await getDailySchoolData(organizationId);
-  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  const published = scheduleOn(await listSchedules(organizationId), date);
   if (!stored || !published) return "Er is nog geen gepubliceerd rooster, dus ook geen vervangingen.";
   const [day, duties, care] = await Promise.all([getSubstitutionDay(organizationId, date), getDutyPlan(organizationId), getCarePlan(organizationId)]);
   return dailySummary(stored.data, published.placements, date, day, duties, care, stored.activities);

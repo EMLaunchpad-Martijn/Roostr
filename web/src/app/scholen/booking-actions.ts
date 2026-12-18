@@ -1,5 +1,6 @@
 "use server";
 
+import { scheduleOn } from "@/lib/approval";
 import { revalidatePath } from "next/cache";
 import { bookingProblem, MAX_BOOKING_NOTE } from "@/lib/bookings";
 import { parseIsoDate } from "@/lib/holidays";
@@ -20,7 +21,7 @@ export async function bookRoom(organizationId: string, date: string, roomId: str
   if (!Number.isInteger(period)) return { ok: false, error: "Dat lesuur bestaat niet." };
   const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
-  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };
   const problem = bookingProblem(stored.data, published.placements, date, roomId, period, await listBookings(organizationId, date));
   if (problem) return { ok: false, error: problem };

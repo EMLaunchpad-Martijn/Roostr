@@ -52,7 +52,10 @@ pull request.
    krijgt een teken in het rooster en de roostermaker klikt vanuit de opmerking door naar die les. Bij een nieuw
    gepubliceerd rooster leest elke leerkracht met een account in de mail en bovenaan "Mijn rooster" wat er voor
    haar of hem verandert tegenover het vorige gepubliceerde rooster (lessen op een ander moment, erbij, weg of in een
-   ander lokaal), tot ze op "Gezien" klikt.
+   ander lokaal), tot ze op "Gezien" klikt. Een roosterwissel (bv. na de krokusvakantie): de roostermaker publiceert
+   een versie vanaf een latere datum. Tot dan blijft het huidige rooster gelden; iedereen krijgt meteen een mail met
+   wat er voor hem of haar verandert, en op die dag neemt het nieuwe rooster vanzelf over. Vervangingen, Mijn dag,
+   lokalen, het scherm in de leraarskamer en Lessen tellen gebruiken voor elke dag het rooster dat dan geldt.
 8. **Leerkrachten betrekken (klaar).** Een leerkracht met een account ziet "Mijn rooster" en geeft zelf wensen
    door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een mail als het
    rooster gepubliceerd is. De roostermaker kiest een vaste periode waarin wensen doorgegeven kunnen worden, ziet

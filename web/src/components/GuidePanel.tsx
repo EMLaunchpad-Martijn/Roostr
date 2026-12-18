@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { currentStep, type GuideStep, type NextStep } from "@/lib/guide";
+import { longDate } from "@/lib/holidays";
 
 const tabNames = { gegevens: "Gegevens", rooster: "Rooster" } as const;
 const changed = "roostr-gids";
@@ -158,13 +159,14 @@ export function NextStepsPanel({ steps, organizationId, onHide }: { steps: NextS
 }
 
 /** Voor een leerkracht na een nieuw gepubliceerd rooster: wat er tegenover het vorige rooster verandert. */
-export function MyChangesPanel({ items, since, onHide }: { items: string[]; since: string; onHide: () => void }) {
+export function MyChangesPanel({ items, since, from = null, onHide }: { items: string[]; since: string; from?: string | null; onHide: () => void }) {
   if (items.length === 0) return null;
   return (
-    <section aria-label="Wat verandert er voor jou" data-my-changes={items.length} className="mx-6 mt-4 rounded-lg bg-paper px-5 py-4 shadow-[inset_0_0_0_1px_var(--color-rule)]">
+    <section aria-label="Wat verandert er voor jou" data-my-changes={items.length} data-from={from ?? undefined} className="mx-6 mt-4 rounded-lg bg-paper px-5 py-4 shadow-[inset_0_0_0_1px_var(--color-rule)]">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-base font-semibold">
-          Er is een nieuw rooster. Voor jou {items.length === 1 ? "verandert dit" : `veranderen ${items.length} dingen`}:
+          {from ? `Vanaf ${longDate(from)} geldt een nieuw rooster.` : "Er is een nieuw rooster."} Voor jou{" "}
+          {items.length === 1 ? "verandert dit" : `veranderen ${items.length} dingen`}:
         </h2>
         <button type="button" onClick={onHide} className="ml-auto text-sm text-ink-soft underline underline-offset-2 hover:text-ink">
           Gezien
@@ -178,7 +180,7 @@ export function MyChangesPanel({ items, since, onHide }: { items: string[]; sinc
         ))}
         {items.length > 15 && <li>En nog {items.length - 15} andere: je ziet alles in je rooster hieronder.</li>}
       </ul>
-      <p className="mt-2 text-sm text-ink-soft">Tegenover het vorige rooster ({since}).</p>
+      <p className="mt-2 text-sm text-ink-soft">{from ? `Tegenover het huidige rooster (${since}).` : `Tegenover het vorige rooster (${since}).`}</p>
     </section>
   );
 }

@@ -69,3 +69,23 @@ test("directie en beheerder keuren goed, de roostermaker en de leerkracht niet",
   assert.ok(!can("roostermaker", "rooster", "goedkeuren"));
   assert.ok(!can("leerkracht", "rooster", "goedkeuren"));
 });
+
+test("een gepland rooster: geldt vanaf zijn datum, en kan niet opnieuw gepland worden", async () => {
+  const { plannable, publishable, scheduleOn } = await import("./approval");
+  const list = [
+    { id: "oud", status: "gepubliceerd" as const, validFrom: null },
+    { id: "nieuw", status: "gepland" as const, validFrom: "2027-02-22" },
+    { id: "ander", status: "concept" as const, validFrom: null },
+  ];
+  assert.equal(scheduleOn(list, "2027-02-19")?.id, "oud");
+  assert.equal(scheduleOn(list, "2027-02-22")?.id, "nieuw");
+  assert.equal(scheduleOn(list, "2027-03-01")?.id, "nieuw");
+  assert.equal(scheduleOn([list[2]], "2027-03-01"), null);
+  assert.equal(plannable("concept", false), true);
+  assert.equal(plannable("concept", true), false);
+  assert.equal(plannable("goedgekeurd", true), true);
+  assert.equal(plannable("gepland", false), false);
+  assert.equal(plannable("gepubliceerd", false), false);
+  // Een gepland rooster kan wel meteen gepubliceerd worden.
+  assert.equal(publishable("gepland", true), true);
+});

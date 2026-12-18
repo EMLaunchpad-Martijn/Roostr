@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { scheduleOn } from "@/lib/approval";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
@@ -52,7 +53,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   const wanted = typeof query.leerkracht === "string" && school.teachers.some((t) => t.id === query.leerkracht) ? query.leerkracht : null;
   const teacherId = canPickAnyone ? (wanted ?? own) : own && school.teachers.some((t) => t.id === own) ? own : null;
 
-  const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
+  const published = scheduleOn(await listSchedules(id), date) ?? null;
   let result = null;
   let withdrawable = false;
   let taskLessons: { lessonId: string; period: number; label: string; task: string }[] = [];

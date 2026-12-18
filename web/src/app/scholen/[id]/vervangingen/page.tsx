@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { scheduleOn } from "@/lib/approval";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
@@ -51,7 +52,7 @@ async function Substitutions({
   const isSchoolDay = (d: string) => dayIndexOf(school.grid, d) !== null && school.grid.periods.some((_, p) => schoolOpen(school, d, p));
   const date = asked ?? (isSchoolDay(today) ? today : nextSchoolDay(school, today));
 
-  const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
+  const published = scheduleOn(await listSchedules(id), date) ?? null;
   const placements = published?.placements ?? [];
   const day = await getSubstitutionDay(id, date);
   const plan = await getDutyPlan(id);

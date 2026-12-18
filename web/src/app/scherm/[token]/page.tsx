@@ -10,6 +10,7 @@ import { findScreenSchool } from "@/lib/server/screen";
 import { getActivityPlan } from "@/lib/server/activities";
 import { pruneActivityPlan, withActivities } from "@/lib/activities";
 import { listSchedules } from "@/lib/server/schools";
+import { scheduleOn } from "@/lib/approval";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
@@ -45,12 +46,14 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
   const start = asked ?? today;
   const first = isSchoolDay(start) ? start : nextSchoolDay(data, start);
   const second = nextSchoolDay(data, first);
-  const published = (await listSchedules(school.organizationId)).find((s) => s.status === "gepubliceerd") ?? null;
+  const schedules = await listSchedules(school.organizationId);
+  // Met een roosterwissel: per dag het rooster dat dan geldt.
+  const published = scheduleOn(schedules, first);
   const plan = await getDutyPlan(school.organizationId);
   const boards = published
     ? await Promise.all([first, second].map(async (date) => ({
           date,
-          board: screenBoard(data, published.placements, date, await getSubstitutionDay(school.organizationId, date), plan),
+          board: screenBoard(data, (scheduleOn(schedules, date) ?? published).placements, date, await getSubstitutionDay(school.organizationId, date), plan),
           activities: screenActivities(data, activityPlan, date),
         })))
     : [];

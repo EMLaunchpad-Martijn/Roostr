@@ -77,3 +77,12 @@ test("over meerdere maanden, en de laatste lesdag voor de vakantie", () => {
   assert.equal(monthLabel("2027-01", true), "jan 2027");
   assert.deepEqual(countLessons(data, placements, "2027-03-12", "2027-03-01", {}).rows, []);
 });
+
+test("met een roosterwissel telt elke dag het rooster dat dan geldt", () => {
+  // Vanaf maandag 8 maart staat Frans 1B op maandag in plaats van dinsdag.
+  const later: Placement[] = [{ lesson_id: "frans", day: 0, period: 1, room_id: "r1" }];
+  const count = countLessons(data, (d) => (d >= "2027-03-08" ? later : placements), "2027-03-01", "2027-03-12", { classId: "1b" });
+  // Oud: di 2 maart. Nieuw: ma 8 maart (di 9 telt niet meer).
+  assert.equal(count.rows.find((r) => r.lessonId === "frans")!.total, 2);
+  assert.equal(count.rows.find((r) => r.lessonId === "lo")!.total, 1);
+});

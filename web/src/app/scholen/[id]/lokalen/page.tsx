@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { scheduleOn } from "@/lib/approval";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
@@ -37,7 +38,7 @@ async function Rooms({ params, searchParams }: { params: Promise<{ id: string }>
   const asked = typeof query.datum === "string" && parseIsoDate(query.datum) ? query.datum : null;
   const isSchoolDay = (d: string) => dayIndexOf(school.grid, d) !== null && school.grid.periods.some((_, p) => schoolOpen(school, d, p));
   const date = asked ?? (isSchoolDay(today) ? today : nextSchoolDay(school, today));
-  const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
+  const published = scheduleOn(await listSchedules(id), date) ?? null;
 
   return (
     <>

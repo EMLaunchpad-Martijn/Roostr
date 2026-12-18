@@ -5,6 +5,7 @@ import {
   kindLabels,
   maxCommentLength,
   nextStatus,
+  plannable,
   publishBlocker,
   publishable,
   statusLabels,
@@ -12,6 +13,7 @@ import {
   type CommentKind,
   type ScheduleStatus,
 } from "@/lib/approval";
+import { longDate } from "@/lib/holidays";
 import type { Pin, Placement, Score } from "@/lib/types";
 
 export type ScheduleNote = {
@@ -27,6 +29,8 @@ export type SavedSchedule = {
   id: string;
   name: string;
   status: ScheduleStatus;
+  // Voor een geplande versie: de eerste dag waarop ze geldt.
+  validFrom?: string | null;
   // Het verloop: opmerkingen en de stappen van de goedkeuring, oudste eerst.
   notes: ScheduleNote[];
   createdAt: string;
@@ -64,6 +68,11 @@ type Props = {
   hasRoster: boolean;
   onSave: (name: string) => void;
   onPublish: (id: string) => void;
+  // Publiceren vanaf een latere datum, en die planning weer stopzetten.
+  onPlan: (id: string, validFrom: string) => void;
+  onUnplan: (id: string) => void;
+  // Vandaag (JJJJ-MM-DD), voor de vroegste datum om te plannen.
+  today: string;
   onDelete: (id: string) => void;
 };
 
@@ -82,15 +91,56 @@ const badgeStyles: Record<ScheduleStatus, string | null> = {
   goedgekeurd: "bg-good-bg text-good",
   afgekeurd: "bg-alarm-bg text-alarm",
   gepubliceerd: "bg-good text-paper",
+  gepland: "bg-ink text-paper",
 };
 
-function StatusBadge({ status }: { status: ScheduleStatus }) {
+const shortDay = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", timeZone: "UTC" });
+const fromLabel = (date: string) => `Vanaf ${shortDay.format(new Date(`${date}T12:00:00Z`))}`;
+
+function StatusBadge({ status, validFrom }: { status: ScheduleStatus; validFrom?: string | null }) {
   const style = badgeStyles[status];
   if (!style) return null;
   return (
     <span data-status={status} className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>
-      {statusLabels[status]}
+      {status === "gepland" && validFrom ? fromLabel(validFrom) : statusLabels[status]}
     </span>
+  );
+}
+
+/** Een rooster publiceren vanaf een latere datum, bijvoorbeeld na de krokusvakantie. */
+function PlanLater({ today, pending, onPlan }: { today: string; pending: boolean; onPlan: (date: string) => void }) {
+  const [date, setDate] = useState("");
+  const min = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return (
+    <details className="rounded-md bg-mist px-3 py-2" data-plan-later>
+      <summary className="cursor-pointer font-medium">Publiceren vanaf een latere datum</summary>
+      <form
+        className="mt-2 flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (date) onPlan(date);
+        }}
+      >
+        <p className="text-xs leading-relaxed text-ink-soft">
+          Voor een roosterwissel: het huidige rooster blijft gelden tot die dag. Iedereen krijgt nu al een mail met wat er voor hem of
+          haar verandert.
+        </p>
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          Geldt vanaf
+          <input
+            type="date"
+            min={min}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+            className="rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm font-normal outline-none focus:border-ink"
+          />
+        </label>
+        <button type="submit" disabled={pending || !date} className="rounded-md bg-ink px-3 py-1.5 font-medium text-paper disabled:opacity-60">
+          Publiceren vanaf deze datum
+        </button>
+      </form>
+    </details>
   );
 }
 
@@ -102,6 +152,7 @@ export function VersionsPanel(props: Props) {
   const others = schedules.filter((s) => s.id !== currentId);
   const [name, setName] = useState("");
   const current = schedules.find((s) => s.id === currentId);
+  const hasPublished = schedules.some((s) => s.status === "gepubliceerd");
   // Een gekozen les: de opmerking gaat daarover, tenzij je dat uitvinkt.
   const picked = props.about?.lesson;
   const lessonKey = picked ? `${picked.lesson_id}@${picked.day}-${picked.period}` : null;
@@ -160,7 +211,7 @@ export function VersionsPanel(props: Props) {
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-medium">{s.name}</span>
-                  <StatusBadge status={s.status} />
+                  <StatusBadge status={s.status} validFrom={s.validFrom} />
                 </span>
                 <span className="text-xs text-ink-soft">
                   {dateFormat.format(new Date(s.createdAt))}
@@ -206,6 +257,15 @@ export function VersionsPanel(props: Props) {
               {publishBlocker(current.status, requireApproval)}
             </p>
           )}
+          {current.status === "gepland" && current.validFrom && (
+            <p className="text-xs leading-relaxed" data-planned={current.validFrom}>
+              Dit rooster geldt vanaf {longDate(current.validFrom)}. Tot dan blijft het gepubliceerde rooster gelden; op die dag neemt dit
+              rooster vanzelf over.
+            </p>
+          )}
+          {canPublish && hasPublished && plannable(current.status, requireApproval) && (
+            <PlanLater today={props.today} pending={pending} onPlan={(date) => props.onPlan(current.id, date)} />
+          )}
           <div className="flex flex-wrap items-center gap-3">
             {canPublish && publishable(current.status, requireApproval) && (
               <button
@@ -214,7 +274,12 @@ export function VersionsPanel(props: Props) {
                 onClick={() => props.onPublish(current.id)}
                 className="rounded-md bg-good px-3 py-1.5 font-medium text-paper disabled:opacity-80"
               >
-                Publiceren
+                {current.status === "gepland" ? "Nu publiceren" : "Publiceren"}
+              </button>
+            )}
+            {canPublish && current.status === "gepland" && (
+              <button type="button" disabled={pending} onClick={() => props.onUnplan(current.id)} className="font-medium underline underline-offset-2">
+                Planning stopzetten
               </button>
             )}
             {canGenerate && current.status === "ter_goedkeuring" && (
@@ -259,7 +324,8 @@ export function VersionsPanel(props: Props) {
                 return (
                   <li key={note.id} data-note={note.kind} className="text-xs leading-relaxed">
                     <p className="text-ink-soft">
-                      <span className="font-medium text-ink">{note.author ?? "Iemand"}</span> {kindLabels[note.kind]}
+                      <span className="font-medium text-ink">{note.author ?? (note.kind === "gepubliceerd" && note.body ? "Roostr" : "Iemand")}</span>{" "}
+                      {kindLabels[note.kind]}
                       {note.about && aboutName && (
                         <>
                           {" bij "}

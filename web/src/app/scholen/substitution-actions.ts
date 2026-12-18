@@ -1,5 +1,6 @@
 "use server";
 
+import { scheduleOn } from "@/lib/approval";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { longDate, parseIsoDate } from "@/lib/holidays";
@@ -68,7 +69,7 @@ export async function saveSubstitutionDay(
   if (dayIndexOf(school.grid, date) === null) return { ok: false, error: "Op die dag is er geen les." };
   const clean = cleanSubstitutionDay(school, input);
   if (!clean.ok) return clean;
-  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return { ok: false, error: "Publiceer eerst een rooster: vervangingen gaan over het gepubliceerde rooster." };
   const affected = affectedLessons(school, published.placements, date, clean.value.absences);
   const plan = await getDutyPlan(organizationId);
@@ -139,7 +140,7 @@ export async function fillSubstitutionDays(
   const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   const school = stored.data;
-  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  const published = scheduleOn(await listSchedules(organizationId), wanted[0]);
   if (!published) return { ok: false, error: "Publiceer eerst een rooster: vervangingen gaan over het gepubliceerde rooster." };
   const plan = await getDutyPlan(organizationId);
   const carePlan = pruneCarePlan(school, await getCarePlan(organizationId));
@@ -219,7 +220,7 @@ export async function reportOwnAbsence(
   if (dayIndexOf(stored.data.grid, date) === null || !stored.data.grid.periods.some((_, p) => schoolOpen(stored.data, date, p))) {
     return { ok: false, error: "Op die dag is er geen les." };
   }
-  if (!(await listSchedules(organizationId)).some((s) => s.status === "gepubliceerd")) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };
+  if (!scheduleOn(await listSchedules(organizationId), date)) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };
   const part = input.part === "voormiddag" || input.part === "namiddag" ? input.part : null;
   const note = typeof input.note === "string" ? input.note.trim() : "";
   if (note.length > MAX_OWN_NOTE) return { ok: false, error: `De opmerking is langer dan ${MAX_OWN_NOTE} tekens.` };
@@ -258,7 +259,7 @@ export async function withdrawOwnAbsence(organizationId: string, date: string): 
   const stored = await getDailySchoolData(organizationId);
   if (!stored || !teacherId) return { ok: false, error: "Je account is niet aan een leerkracht gekoppeld." };
   if (!parseIsoDate(date)) return { ok: false, error: "Die datum bestaat niet." };
-  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  const published = scheduleOn(await listSchedules(organizationId), date);
   const day = await getSubstitutionDay(organizationId, date);
   const refusal = canWithdrawOwnAbsence(stored.data, published?.placements ?? [], date, day, teacherId, await getDutyPlan(organizationId));
   if (refusal) return { ok: false, error: refusal };
@@ -279,7 +280,7 @@ export async function saveOwnTasks(organizationId: string, date: string, input: 
   if (!stored || !teacherId || !stored.data.teachers.some((t) => t.id === teacherId)) return { ok: false, error: "Je account is niet aan een leerkracht gekoppeld." };
   if (!parseIsoDate(date)) return { ok: false, error: "Die datum bestaat niet." };
   if (date < dayOf(new Date())) return { ok: false, error: "Opdrachten klaarzetten kan alleen voor vandaag of later." };
-  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };
   const day = await getSubstitutionDay(organizationId, date);
   if (!day.absences.some((a) => a.teacherId === teacherId)) return { ok: false, error: "Je staat die dag niet afwezig." };

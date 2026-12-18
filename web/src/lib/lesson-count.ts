@@ -71,7 +71,7 @@ export function lastDayBeforeBreak(data: Pick<SchoolData, "grid">, from: string,
  */
 export function countLessons(
   data: SchoolData,
-  placements: Placement[],
+  placements: Placement[] | ((date: string) => Placement[]),
   from: string,
   until: string,
   filter: { teacherId?: string | null; classId?: string | null },
@@ -99,7 +99,9 @@ export function countLessons(
     if (data.grid.periods.some((_, p) => schoolOpen(data, date, p))) schoolDays++;
     const examClasses = examDays.get(date);
     const d = parseIsoDate(date)!;
-    for (const { lesson, placement } of lessonsOn(data, placements, date)) {
+    // Met een roosterwissel (een gepland rooster) geeft `placements` per dag het rooster dat dan geldt.
+    const onDay = typeof placements === "function" ? placements(date) : placements;
+    for (const { lesson, placement } of lessonsOn(data, onDay, date)) {
       if (!ids.has(lesson.id)) continue;
       // Een les met meerdere klassen gaat door voor de andere klassen, maar niet voor de gekozen klas als die weg is.
       if (filter.classId && freeFor(holidays, d, partOfPeriod(data.grid, placement.period), [filter.classId])) continue;

@@ -7,6 +7,7 @@ import { LessonCountActions } from "@/components/LessonCountActions";
 import { TopBar } from "@/components/TopBar";
 import { addDays, isoDate, longDate, parseIsoDate, schoolYearStart } from "@/lib/holidays";
 import { countLessons, lastDayBeforeBreak, MAX_COUNT_DAYS, monthLabel, nextExamDay } from "@/lib/lesson-count";
+import { scheduleOn } from "@/lib/approval";
 import { can } from "@/lib/permissions";
 import { pruneExamPlan } from "@/lib/exams";
 import { getDailySchoolData } from "@/lib/server/activities";
@@ -39,7 +40,8 @@ async function LessonCountContent({ params, searchParams }: { params: Promise<{ 
   if (!stored) notFound();
   // Met de activiteiten erbij: een uitstap van de klas telt niet als les.
   const school = stored.data;
-  const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
+  const schedules = await listSchedules(id);
+  const published = schedules.find((s) => s.status === "gepubliceerd") ?? null;
   const exams = pruneExamPlan(school, await getExamPlan(id));
 
   const today = dayOf(new Date());
@@ -60,7 +62,7 @@ async function LessonCountContent({ params, searchParams }: { params: Promise<{ 
   const voor = teacher ? `l:${teacher.id}` : klass ? `k:${klass.id}` : "";
   const subject = teacher?.name ?? klass?.name ?? "";
 
-  const count = published ? countLessons(school, published.placements, from, until, { teacherId: teacher?.id ?? null, classId: klass?.id ?? null }, exams) : null;
+  const count = published ? countLessons(school, (d) => scheduleOn(schedules, d)?.placements ?? [], from, until, { teacherId: teacher?.id ?? null, classId: klass?.id ?? null }, exams) : null;
   const withYear = count ? new Set(count.months.map((m) => m.slice(0, 4))).size > 1 : false;
 
   // Snelle keuzes voor de einddatum.
