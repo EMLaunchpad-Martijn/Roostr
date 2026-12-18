@@ -383,7 +383,8 @@ pull request.
    bezoeken staan bij Mijn dag en in het agenda-abonnement, en wie op bezoek is, krijgt geen vervanging of ruil
    voorgesteld. Bij "Waar is wie?" staat de begeleider op stagebezoek (klas en stageplaats, niet de leerling).
    Stages en bezoeken naar Excel. Wordt de begeleider afwezig gemeld, dan tonen Vervangingen en Stages welk bezoek
-   verzet moet worden (en op die dag stelt Roostr geen bezoek voor). Zit in de back-up.
+   verzet moet worden (en op die dag stelt Roostr geen bezoek voor). Een stagelijst plak je in één keer uit Excel.
+   Zit in de back-up.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

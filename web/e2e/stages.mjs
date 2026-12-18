@@ -1,6 +1,6 @@
 // End-to-end controle van de stages: twee leerlingen van 3VZ (BuSO-demo) op stage in dezelfde gemeente, bezoeken
 // laten voorstellen (aansluitend op dezelfde dag), bewaren, een bezoek zelf verzetten, en het bezoek bij Mijn dag
-// van de stagebegeleider, Waar is wie?, Excel, en een afwezige begeleider.
+// van de stagebegeleider, Waar is wie?, Excel, een afwezige begeleider en stages plakken uit Excel.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/stages.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -147,6 +147,24 @@ await shot(page, "stages-3-vervangingen");
 await page.goto(`${schoolUrl}/stages`);
 await page.locator('[data-stage="K.P."] [data-visit-problem]').filter({ hasText: "Mevr. Wouters is die dag afwezig gemeld." }).waitFor();
 await page.locator('[data-stage-open]:not([data-stage-open="0"])').waitFor();
+
+// 8. Stages plakken uit Excel: een goede rij komt erbij, een rij met een onbekende klas wordt gemeld.
+const be = (isoDay) => isoDay.split("-").reverse().join("/");
+await page.locator("[data-stage-paste] summary").click();
+await page.getByLabel("Geplakte stages").fill(
+  [
+    "Leerling\tKlas\tStageplaats\tGemeente\tVan\tTot\tDagen\tBegeleider",
+    `Z.D.\t3VZ\tRusthuis De Linde\tGent\t${be(start)}\t${be(end)}\tdonderdag\tMevr. Wouters`,
+    `A.B.\t9ZZ\tGarage\tGent\t${be(start)}\t${be(end)}\tdonderdag\t`,
+  ].join("\n"),
+);
+await page.getByRole("button", { name: "Stages toevoegen" }).click();
+await page.locator('[data-stage="Z.D."]').waitFor();
+assert.match(await page.locator('[data-stage="Z.D."]').innerText(), /Rusthuis De Linde, Gent/);
+assert.equal(await page.locator("[data-stage-paste-errors]").getAttribute("data-stage-paste-errors"), "1");
+assert.match(await page.locator("[data-stage-paste-errors]").innerText(), /Rij 3 \(A\.B\.\): klas "9ZZ" bestaat niet/);
+await page.getByRole("button", { name: "Stages bewaren" }).click();
+await page.getByRole("status").filter({ hasText: "De stages zijn bewaard." }).waitFor();
 
 await browser.close();
 console.log("Alle controles geslaagd.");

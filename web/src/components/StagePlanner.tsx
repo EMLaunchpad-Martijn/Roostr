@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { saveStagePlan } from "@/app/scholen/stage-actions";
 import type { ActivityPlan } from "@/lib/activities";
 import { stageSheets } from "@/lib/daily-sheets";
+import { parseStageRows, stageColumns } from "@/lib/stage-import";
 import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
 import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
@@ -64,6 +65,8 @@ export function StagePlanner(props: Props) {
   const days = school.grid.days.length;
   const blank = (): Draft => ({ id: null, label: "", classId: school.classes[0]?.id ?? "", place: "", town: "", start: today, end: today, weekdays: [], mentorId: null, visits: 2, length: 2 });
   const [draft, setDraft] = useState<Draft>(blank);
+  const [pasted, setPasted] = useState("");
+  const [pasteErrors, setPasteErrors] = useState<string[]>([]);
 
   const teacherName = (id: string | null) => school.teachers.find((t) => t.id === id)?.name ?? "nog niet gekozen";
   const className = (id: string) => school.classes.find((c) => c.id === id)?.name ?? "?";
@@ -93,6 +96,17 @@ export function StagePlanner(props: Props) {
       update({ ...plan, placements: [...plan.placements, placement] });
     }
     setDraft({ ...blank(), classId: draft.classId, place: "", start: draft.start, end: draft.end, weekdays: draft.weekdays, mentorId: draft.mentorId });
+  };
+  const importPasted = () => {
+    const room = MAX_PLACEMENTS - plan.placements.length;
+    const { placements, errors } = parseStageRows(pasted, school, newId);
+    const added = placements.slice(0, Math.max(0, room));
+    if (placements.length > added.length) errors.push(`Hoogstens ${MAX_PLACEMENTS} stages: ${placements.length - added.length} niet toegevoegd.`);
+    setPasteErrors(errors);
+    if (added.length === 0) return;
+    update({ ...plan, placements: [...plan.placements, ...added] });
+    setPasted("");
+    setMessage({ ok: true, text: added.length === 1 ? "1 stage toegevoegd. Kijk ze na en bewaar." : `${added.length} stages toegevoegd. Kijk ze na en bewaar.` });
   };
   const remove = (id: string) => update({ placements: plan.placements.filter((p) => p.id !== id), visits: plan.visits.filter((v) => v.placementId !== id) });
   const removeVisit = (id: string) => update({ ...plan, visits: plan.visits.filter((v) => v.id !== id) });
@@ -282,6 +296,31 @@ export function StagePlanner(props: Props) {
                     {draftError}
                   </p>
                 )}
+                <details className="mt-4 text-sm" data-stage-paste>
+                  <summary className="cursor-pointer font-medium">Stages plakken uit Excel</summary>
+                  <p className="mt-2 text-ink-soft">
+                    Kopieer de rijen in Excel en plak ze hieronder, één leerling per rij. Met een kopregel herkent Roostr de kolommen; zonder kopregel
+                    geldt deze volgorde: {stageColumns.map((c) => c.name).join(", ")}. Datums zoals 11/01/2027, stagedagen zoals &ldquo;di en do&rdquo;
+                    (leeg: elke lesdag), de begeleider met naam of code.
+                  </p>
+                  <textarea
+                    aria-label="Geplakte stages"
+                    value={pasted}
+                    onChange={(e) => setPasted(e.target.value)}
+                    rows={5}
+                    className={`${field} mt-2 w-full`}
+                  />
+                  <button type="button" onClick={importPasted} disabled={!pasted.trim()} className={`${outline} mt-2 disabled:opacity-60`}>
+                    Stages toevoegen
+                  </button>
+                  {pasteErrors.length > 0 && (
+                    <ul className="mt-2 flex flex-col gap-1 text-alarm" role="alert" data-stage-paste-errors={pasteErrors.length}>
+                      {pasteErrors.map((e) => (
+                        <li key={e}>{e}</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
               </section>
             )}
 
