@@ -205,3 +205,18 @@ test("stages en bezoeken naar Excel", async () => {
   assert.deepEqual(stages.rows[1], ["L.V.", "OV3 A", "Bakkerij Smet", "Brugge", "van maandag 1 februari 2027 tot en met vrijdag 26 februari 2027, elke dinsdag", "An", "1 van 2"]);
   assert.deepEqual(visits.rows[1], ["dinsdag 16 februari 2027", "3de tot 4de lesuur", "An", "L.V.", "OV3 A", "Bakkerij Smet", "Brugge"]);
 });
+
+test("een afwezige begeleider: geen bezoek die dag, en het bezoek moet verzet worden", async () => {
+  const { absentVisits } = await import("./stages");
+  const data = school();
+  const plan: StagePlan = { placements: [stage("s")], visits: [{ id: "v", placementId: "s", date: "2027-02-16", from: 2, to: 3, teacherId: "an" }] };
+  const absences = { "2027-02-16": [{ teacherId: "an", part: "namiddag" as const }] };
+  assert.equal(stageIssues(data, { ...input, absences }, plan).visits.get("v"), "An is die dag afwezig gemeld.");
+  assert.ok(!visitOptions(data, { ...input, absences }, { ...plan, visits: [] }, "s", "2027-01-01").some((o) => o.date === "2027-02-16"));
+  // Alleen in de voormiddag afwezig (lesuren 1 en 2): het bezoek op het 3de en 4de kan nog.
+  const morning = { "2027-02-16": [{ teacherId: "an", part: "voormiddag" as const }] };
+  assert.equal(stageIssues(data, { ...input, absences: morning }, plan).visits.has("v"), false);
+  assert.equal(absentVisits(data, plan, "2027-02-16", absences["2027-02-16"]).length, 1);
+  assert.equal(absentVisits(data, plan, "2027-02-16", morning["2027-02-16"]).length, 0);
+  assert.equal(absentVisits(data, plan, "2027-02-16", [{ teacherId: "bert", part: null }]).length, 0);
+});

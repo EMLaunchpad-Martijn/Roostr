@@ -16,7 +16,7 @@ import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import type { CarePlan } from "@/lib/care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "@/lib/meetings";
-import { visitBusy, type StagePlan } from "@/lib/stages";
+import { absentVisits, visitBusy, visitHours, type StagePlan } from "@/lib/stages";
 import { breakName, type DutyPlan } from "@/lib/duties";
 import { moveOptions, moveText, roomChanges, roomOnly, type MoveOption } from "@/lib/lesson-moves";
 import {
@@ -142,6 +142,7 @@ export function SubstitutionPlanner(props: Props) {
   const dirty = JSON.stringify(day) !== saved;
   const recent = useMemo(() => new Map(Object.entries(props.recent)), [props.recent]);
   const care = useMemo(() => careOn(school, props.carePlan, date, day.absences), [school, props.carePlan, date, day.absences]);
+  const stageAway = useMemo(() => absentVisits(school, props.stagePlan ?? null, date, day.absences), [school, props.stagePlan, date, day.absences]);
   const standby = useMemo(() => standbyOn(school, props.meetingPlan ?? null, date), [school, props.meetingPlan, date]);
   const busy = useMemo(
     () => new Set([...care.busy, ...meetingBusy(school, props.meetingPlan ?? null, date), ...visitBusy(props.stagePlan ?? null, date), ...coverBusy(school, placements, props.dutyPlan, date, day)]),
@@ -892,6 +893,29 @@ export function SubstitutionPlanner(props: Props) {
                 {care.cancelled.map(({ item, slot, why }) => (
                   <li key={`${item.id}-${slot.period}`} data-cancelled-care-item={item.label}>
                     <span className="font-medium">{periodName(slot.period)}</span>: {item.label} uit {item.classIds.map((c) => className.get(c) ?? "?").join(", ")} bij {name(item.staffId)} ({why})
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {stageAway.length > 0 && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="stage-title" data-absent-visits={stageAway.length}>
+              <h2 id="stage-title" className="text-lg font-semibold">
+                Stagebezoeken die niet doorgaan
+              </h2>
+              <p className="mt-1 text-sm text-ink-soft print:hidden">
+                Verzet ze bij{" "}
+                <Link href={`/scholen/${organizationId}/stages`} className="font-medium underline underline-offset-2">
+                  Stages
+                </Link>{" "}
+                (bewaar eerst de vervangingen).
+              </p>
+              <ul className="mt-3 flex flex-col gap-1 text-sm">
+                {stageAway.map(({ visit, placement }) => (
+                  <li key={visit.id}>
+                    <span className="font-medium">{visitHours(visit)}</span>: {name(visit.teacherId)} bij {placement.place}
+                    {placement.town ? `, ${placement.town}` : ""} ({className.get(placement.classId) ?? "?"})
                   </li>
                 ))}
               </ul>

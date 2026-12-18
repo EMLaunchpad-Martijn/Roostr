@@ -135,7 +135,7 @@ export const absencePartLabels: Record<"dag" | DayPart, string> = {
 };
 
 /** Is deze leerkracht op dit lesuur afwezig? */
-export function absentAt(grid: Pick<SchoolData["grid"], "periods" | "lunch_after">, absences: Absence[], teacherId: string, period: number): boolean {
+export function absentAt(grid: Pick<SchoolData["grid"], "periods" | "lunch_after">, absences: Pick<Absence, "teacherId" | "part">[], teacherId: string, period: number): boolean {
   return absences.some((a) => a.teacherId === teacherId && (a.part === null || a.part === partOfPeriod(grid, period)));
 }
 

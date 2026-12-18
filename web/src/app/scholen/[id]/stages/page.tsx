@@ -6,7 +6,8 @@ import { StagePlanner } from "@/components/StagePlanner";
 import { TopBar } from "@/components/TopBar";
 import { pruneActivityPlan } from "@/lib/activities";
 import { can } from "@/lib/permissions";
-import { onlyMentor, pruneStagePlan } from "@/lib/stages";
+import { onlyMentor, pruneStagePlan, type AbsencesByDate } from "@/lib/stages";
+import { listSubstitutionDays } from "@/lib/server/substitutions";
 import { getActivityPlan } from "@/lib/server/activities";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -42,6 +43,12 @@ async function Stages({ params }: { params: Promise<{ id: string }> }) {
   // Wie de stages niet regelt, ziet alleen de stages die hij of zij begeleidt.
   const seesAll = can(membership.role, "rooster", "publiceren");
   const full = pruneStagePlan(school, stagePlan);
+  // Wie op een dag van een stage afwezig gemeld is (alleen wie en welk dagdeel, geen opmerking): daar geen bezoek.
+  const today = dayOf(new Date());
+  const last = full.placements.reduce((max, p) => (p.end > max ? p.end : max), today);
+  const absences: AbsencesByDate = {};
+  if (seesAll && full.placements.length > 0)
+    for (const d of await listSubstitutionDays(id, today, last)) absences[d.date] = d.absences.map((a) => ({ teacherId: a.teacherId, part: a.part }));
 
   return (
     <>
@@ -52,12 +59,13 @@ async function Stages({ params }: { params: Promise<{ id: string }> }) {
           school={school}
           schedules={shown}
           activities={pruneActivityPlan(school, activityPlan)}
+          absences={absences}
           published={published ? { name: published.name } : null}
           initial={seesAll ? full : onlyMentor(full, myTeacherId)}
           canEdit={can(membership.role, "gegevens", "bewerken")}
           seesAll={seesAll}
           myTeacherId={myTeacherId}
-          today={dayOf(new Date())}
+          today={today}
         />
       </main>
       <div className="print:hidden">

@@ -1,6 +1,6 @@
 // End-to-end controle van de stages: twee leerlingen van 3VZ (BuSO-demo) op stage in dezelfde gemeente, bezoeken
 // laten voorstellen (aansluitend op dezelfde dag), bewaren, een bezoek zelf verzetten, en het bezoek bij Mijn dag
-// van de stagebegeleider.
+// van de stagebegeleider, Waar is wie?, Excel, en een afwezige begeleider.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/stages.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -132,6 +132,21 @@ assert.equal(await row.getAttribute("data-kind"), "stagebezoek");
 assert.match(await row.innerText(), /Stagebezoek/);
 assert.match(await row.innerText(), /Garage Peeters, Brugge|Bakkerij Smet, Brugge/);
 assert.doesNotMatch(await row.innerText(), /K\.P\.|L\.V\./);
+
+// 7. Mevr. Wouters wordt die dag afwezig gemeld: Vervangingen zegt dat haar stagebezoeken niet doorgaan,
+// en bij Stages staat het bezoek als probleem.
+await page.goto(`${schoolUrl}/vervangingen?datum=${visitDate}`);
+await page.locator("[data-substitutions]").waitFor();
+await page.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Wouters" });
+const away = page.locator("[data-absent-visits]");
+await away.waitFor();
+assert.match(await away.innerText(), /Mevr\. Wouters bij Garage Peeters, Brugge \(3VZ\)/);
+await page.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await page.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+await shot(page, "stages-3-vervangingen");
+await page.goto(`${schoolUrl}/stages`);
+await page.locator('[data-stage="K.P."] [data-visit-problem]').filter({ hasText: "Mevr. Wouters is die dag afwezig gemeld." }).waitFor();
+await page.locator('[data-stage-open]:not([data-stage-open="0"])').waitFor();
 
 await browser.close();
 console.log("Alle controles geslaagd.");

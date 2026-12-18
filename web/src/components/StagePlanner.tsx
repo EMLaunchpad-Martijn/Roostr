@@ -25,6 +25,7 @@ import {
   stageWhen,
   visitHours,
   visitOptions,
+  type AbsencesByDate,
   type ScheduleLike,
   type StagePlacement,
   type StagePlan,
@@ -36,6 +37,7 @@ type Props = {
   school: SchoolData & { name: string };
   schedules: ScheduleLike[];
   activities: ActivityPlan;
+  absences: AbsencesByDate;
   published: { name: string } | null;
   initial: StagePlan;
   canEdit: boolean;
@@ -58,7 +60,7 @@ export function StagePlanner(props: Props) {
   const [saved, setSaved] = useState(() => JSON.stringify(props.initial));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const input = useMemo(() => ({ schedules: props.schedules, activities: props.activities }), [props.schedules, props.activities]);
+  const input = useMemo(() => ({ schedules: props.schedules, activities: props.activities, absences: props.absences }), [props.schedules, props.activities, props.absences]);
   const days = school.grid.days.length;
   const blank = (): Draft => ({ id: null, label: "", classId: school.classes[0]?.id ?? "", place: "", town: "", start: today, end: today, weekdays: [], mentorId: null, visits: 2, length: 2 });
   const [draft, setDraft] = useState<Draft>(blank);

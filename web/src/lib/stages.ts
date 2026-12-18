@@ -10,7 +10,7 @@ import { scheduleOn, type ScheduleStatus } from "./approval";
 import { addDays, isoDate, longDate, parseIsoDate, partOfPeriod, weekdayNames } from "./holidays";
 import { ordinal } from "./lesson-table";
 import type { SchoolData } from "./school-schema";
-import { dayIndexOf, lessonsOn, schoolOpen } from "./substitutions";
+import { absentAt, dayIndexOf, lessonsOn, schoolOpen, type Absence } from "./substitutions";
 import type { Placement } from "./types";
 
 export type StagePlacement = {
@@ -50,7 +50,10 @@ export const MAX_STAGE_DAYS = 366;
 /** Een schema met de rooster-versies zoals de pagina ze doorgeeft: gepubliceerd en gepland. */
 export type ScheduleLike = { status: ScheduleStatus; validFrom?: string | null; placements: Placement[] };
 
-export type StageInput = { schedules: ScheduleLike[]; activities?: ActivityPlan | null };
+/** Wie afwezig gemeld is, per datum (alleen wie en welk dagdeel: geen opmerkingen). */
+export type AbsencesByDate = Record<string, Pick<Absence, "teacherId" | "part">[]>;
+
+export type StageInput = { schedules: ScheduleLike[]; activities?: ActivityPlan | null; absences?: AbsencesByDate };
 
 export type VisitOption = { date: string; from: number; to: number; score: number; reasons: string[] };
 
@@ -100,6 +103,7 @@ function busyReason(data: SchoolData, input: StageInput, teacherId: string, date
   const day = dayIndexOf(data.grid, date);
   if (day === null || period < 0 || period >= data.grid.periods.length) return "Dat lesuur bestaat niet.";
   if (teacher.unavailable.some((s) => s.day === day && s.period === period)) return `${teacher.name} is dan niet beschikbaar.`;
+  if (absentAt(data.grid, input.absences?.[date] ?? [], teacherId, period)) return `${teacher.name} is die dag afwezig gemeld.`;
   const key = `${teacherId}@${date}`;
   let busy = cache.get(key);
   if (!busy) {
@@ -265,6 +269,14 @@ export function visitBusy(plan: StagePlan | null, date: string): Set<string> {
   const busy = new Set<string>();
   for (const v of plan?.visits ?? []) if (v.date === date) for (let p = v.from; p <= v.to; p++) busy.add(`${v.teacherId}@${p}`);
   return busy;
+}
+
+/** De stagebezoeken op een datum van wie (een deel van het bezoek) afwezig gemeld is: die moeten verzet worden. */
+export function absentVisits(data: Pick<SchoolData, "grid">, plan: StagePlan | null, date: string, absences: Pick<Absence, "teacherId" | "part">[]) {
+  return visitsOn(plan, date).filter(({ visit }) => {
+    for (let p = visit.from; p <= visit.to; p++) if (absentAt(data.grid, absences, visit.teacherId, p)) return true;
+    return false;
+  });
 }
 
 /** Alle bezoeken op datum en uur. */
