@@ -144,6 +144,10 @@ export default function PrivacyPage() {
               gegevens en roosters.
             </li>
             <li>
+              Van de schoolgegevens houdt Roostr de laatste 50 vorige versies bij, zodat een vergissing terug te draaien is.
+              Ze verdwijnen samen met de school.
+            </li>
+            <li>
               Je eigen account verwijder je bij{" "}
               <Link href="/account" className="underline underline-offset-2">
                 Mijn account

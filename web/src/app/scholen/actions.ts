@@ -14,6 +14,7 @@ import { dutchError } from "@/lib/errors";
 import { invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions";
 import { parseSchoolData, type SchoolData } from "@/lib/school-schema";
 import { authorize } from "@/lib/server/authorize";
+import { archiveVersion, getDataVersion } from "@/lib/server/data-history";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { demoSchoolData, emptySchoolData, getSchoolData, previousPublished } from "@/lib/server/schools";
 import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
@@ -84,24 +85,55 @@ export async function saveSchoolData(
   const parsed = parseSchoolData(input);
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
-  const updated = await db
-    .update(schoolData)
-    .set({
-      data: parsed.data,
-      version: sql`${schoolData.version} + 1`,
-      updatedAt: new Date(),
-      updatedBy: ok.session.user.id,
-    })
-    .where(and(eq(schoolData.organizationId, organizationId), eq(schoolData.version, expectedVersion)))
-    .returning({ version: schoolData.version });
-  if (updated.length === 0) {
+  const version = await writeSchoolData(organizationId, parsed.data, expectedVersion, ok.session.user.id);
+  if (version === null) {
     return {
       ok: false,
       error: "Een collega heeft de gegevens intussen gewijzigd. Herlaad de pagina om verder te werken; je wijzigingen hier gaan dan verloren.",
     };
   }
   revalidatePath(`/scholen/${organizationId}`);
-  return { ok: true, version: updated[0].version };
+  return { ok: true, version };
+}
+
+class StaleVersion extends Error {}
+
+/**
+ * Schrijft nieuwe gegevens als de versie nog `expectedVersion` is, en bewaart de vorige versie bij
+ * de geschiedenis (in dezelfde transactie). Null: een collega was sneller.
+ */
+async function writeSchoolData(organizationId: string, data: SchoolData, expectedVersion: number, userId: string): Promise<number | null> {
+  try {
+    return await db.transaction(async (tx) => {
+      if (!(await archiveVersion(tx, organizationId, expectedVersion))) throw new StaleVersion();
+      const updated = await tx
+        .update(schoolData)
+        .set({ data, version: sql`${schoolData.version} + 1`, updatedAt: new Date(), updatedBy: userId })
+        .where(and(eq(schoolData.organizationId, organizationId), eq(schoolData.version, expectedVersion)))
+        .returning({ version: schoolData.version });
+      // Tegelijk bewaard door een collega: alles terugdraaien, ook de geschiedenis.
+      if (updated.length === 0) throw new StaleVersion();
+      return updated[0].version;
+    });
+  } catch (e) {
+    if (e instanceof StaleVersion) return null;
+    throw e;
+  }
+}
+
+/** Zet een vorige versie van de gegevens terug. Dat is zelf een nieuwe versie: ook terugzetten kan ongedaan. */
+export async function restoreSchoolData(organizationId: string, version: number, expectedVersion: number): Promise<ActionResult & { version?: number }> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
+  if (!Number.isInteger(version) || !Number.isInteger(expectedVersion)) return { ok: false, error: "Deze versie bestaat niet." };
+  const old = await getDataVersion(organizationId, version);
+  if (!old) return { ok: false, error: "Deze versie bestaat niet (meer)." };
+  const parsed = parseSchoolData(old);
+  if (!parsed.ok) return { ok: false, error: `Deze versie past niet meer bij Roostr: ${parsed.error}` };
+  const next = await writeSchoolData(organizationId, parsed.data, expectedVersion, ok.session.user.id);
+  if (next === null) return { ok: false, error: "De gegevens zijn intussen gewijzigd. Herlaad de pagina en probeer het opnieuw." };
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true, version: next };
 }
 
 export async function saveSchedule(input: {
@@ -473,6 +505,7 @@ export async function handleWishRequest(
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
   const version = await db.transaction(async (tx) => {
+    await archiveVersion(tx, organizationId, expectedVersion);
     const updated = await tx
       .update(schoolData)
       .set({ data: parsed.data, version: sql`${schoolData.version} + 1`, updatedAt: new Date(), updatedBy: ok.session.user.id })

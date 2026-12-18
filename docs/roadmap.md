@@ -151,6 +151,9 @@ pull request.
    vandaag) hoeveel lesuren een afwezige leerkracht hadden en wat ermee gebeurde (vervanger of collega, studie of opvang,
    valt weg, niet geregeld), tegenover de geplande lesuren. Per maand, per klas en per vak, af te drukken en naar Excel.
    Bewust zonder wie afwezig was.
+23. **Vorige versies van de gegevens (klaar, na de MVP).** Bij elke keer bewaren houdt Roostr de versie ervoor bij (de
+   laatste 50), met wie ze bewaarde en wanneer, en in gewone taal wat er veranderde ("2 lesopdrachten erbij, de
+   dagindeling gewijzigd"). Een vorige versie terugzetten is zelf een nieuwe versie, dus ook dat kan weer ongedaan.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -113,6 +113,13 @@
       "when": 1797565850503,
       "tag": "0015_dagplanning",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797567085969,
+      "tag": "0016_gegevens_geschiedenis",
+      "breakpoints": true
     }
   ]
 }

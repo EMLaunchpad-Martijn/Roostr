@@ -265,3 +265,21 @@ export const classDisplay = pgTable(
   },
   (t) => [uniqueIndex("class_display_screen_token_idx").on(t.screenToken)],
 );
+
+// Vorige versies van de schoolgegevens: bij elke keer bewaren komt de versie die er stond hierin,
+// zodat de school een vergissing kan terugdraaien. Roostr houdt de laatste versies (zie data-history).
+export const schoolDataHistory = pgTable(
+  "school_data_history",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    data: jsonb("data").$type<Omit<School, "name">>().notNull(),
+    // Wanneer en door wie deze versie gemaakt werd.
+    updatedAt: timestamp("updated_at").notNull(),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    archivedAt: timestamp("archived_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.version] })],
+);

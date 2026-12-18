@@ -156,5 +156,23 @@ await page.locator("tbody tr").first().getByLabel("Uren per week").fill("6");
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await page.getByText("Een collega heeft de gegevens intussen gewijzigd").waitFor();
 
+// Vorige versies: zien wat er veranderde en de versie van voor "3 uren per week" terugzetten.
+await other.getByRole("link", { name: "Vorige versies van de gegevens" }).click();
+const history = other.locator("[data-data-history]");
+await history.waitFor();
+const latest = history.locator("[data-data-version]").first();
+const now = Number(await latest.getAttribute("data-data-version"));
+await latest.getByText("Nu in gebruik").waitFor();
+assert.equal(await latest.locator("[data-changes]").innerText(), `Tegenover versie ${now - 1}: 1 lesopdracht gewijzigd.`);
+assert.ok((await history.locator("[data-data-version]").count()) >= 3, "de vorige versies staan erbij");
+if (shots) await other.screenshot({ path: `${shots}/7-vorige-versies.png`, fullPage: true });
+other.once("dialog", (d) => void d.accept());
+await history.locator(`[data-data-version="${now - 1}"]`).getByRole("button", { name: "Deze versie terugzetten" }).click();
+await other.waitForURL(/teruggezet=/);
+await openData(other);
+assert.notEqual(await other.locator("tbody tr").first().getByLabel("Uren per week").inputValue(), "3", "de uren van voor de wijziging");
+await other.goto(`${schoolUrl}/gegevens/geschiedenis`);
+await history.locator(`[data-data-version="${now + 1}"]`).getByText("Nu in gebruik").waitFor();
+
 await browser.close();
 console.log("Alle controles geslaagd.");

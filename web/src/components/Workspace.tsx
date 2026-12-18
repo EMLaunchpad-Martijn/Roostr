@@ -1460,6 +1460,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
               {error}
             </p>
           )}
+          {saved && (
+            <p className="mx-6 mt-5 text-sm print:hidden">
+              <Link href={`/scholen/${saved.organizationId}/gegevens/geschiedenis`} className="font-medium underline underline-offset-2">
+                Vorige versies van de gegevens
+              </Link>{" "}
+              <span className="text-ink-soft">bekijken of terugzetten.</span>
+            </p>
+          )}
           <DataEditor data={school} update={update} issues={dirty ? null : checkIssues} focus={dataFocus} />
         </>
       ) : (
