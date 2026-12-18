@@ -145,6 +145,14 @@ export default function PrivacyPage() {
               Excel, CSV, agenda of pdf.
             </li>
             <li>
+              Een beheerder downloadt bij Team een back-up: alles van de school in één bestand, ook de vervangingen
+              (met de notities bij afwezigheden), de begeleiding (met initialen of codes van leerlingen) en wie in het
+              team zit met naam en e-mailadres. Geen wachtwoorden, geen meldingen en geen geheime links. Wie het bestand
+              heeft, kan het lezen: bewaar het dus even zorgvuldig als de school zelf. Terugzetten maakt een nieuwe
+              school; collega&apos;s met een account op die plaats worden meteen weer lid, de anderen krijgen een
+              uitnodiging.
+            </li>
+            <li>
               Bij Mijn dag kan een leerkracht een geheime link maken voor de eigen agenda (Outlook, Google Agenda,
               iPhone). Daarin staan alleen de eigen lessen en afspraken, zonder notities bij afwezigheden. Wie de link
               heeft, kan die agenda lezen; met &quot;Abonnement uitzetten&quot; of &quot;Nieuwe link maken&quot; werkt

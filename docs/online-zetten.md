@@ -64,4 +64,4 @@ rekendienst wakker wordt.
 
 - Geen mailserver (`SMTP_*`): aanmelden werkt zonder e-mail te bevestigen, en uitnodigingen kopieer je als link.
 - Geen aanmelden met Microsoft of Google (`MICROSOFT_*`, `GOOGLE_*`).
-- De gratis database heeft geen reservekopieën. Geen echte leerlingen- of personeelsgegevens zolang dat zo is.
+- De gratis database heeft geen reservekopieën en verloopt na 30 dagen. Geen echte leerlingen- of personeelsgegevens zolang dat zo is. Download als beheerder geregeld een back-up (Team, Back-up downloaden); bij Mijn scholen zet je die terug, ook in een nieuwe database.

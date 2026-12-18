@@ -364,6 +364,11 @@ pull request.
 77. **Personeelslijst uit het schoolplatform (klaar, na de MVP).** Bij Leerkrachten mag je een lijst gebruikers plakken
    of inlezen waarin voornaam en naam in aparte kolommen staan: Roostr maakt er "An Peeters" van. Rijen met de rol
    leerling of ouder slaat het over, met één melding. Nog niet getest met een echte export uit Smartschool.
+78. **Back-up van een school (klaar, na de MVP).** Een beheerder downloadt bij Team alles van de school in één
+   JSON-bestand: gegevens, roosterversies met opmerkingen, vervangingen, toezichten, begeleiding, overleg,
+   klassenraden, oudercontact, examens, activiteiten, toetsen, reservaties, logo en team. Bij Mijn scholen zet je het
+   terug als een nieuwe school, ook op een andere installatie (bv. als de gratis database verloopt). Elk onderdeel
+   wordt nagekeken zoals bij het bewaren; wat niet klopt, valt weg en Roostr zegt wat.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

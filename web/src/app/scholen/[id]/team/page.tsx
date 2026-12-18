@@ -18,6 +18,7 @@ import { getMembership, requireSession } from "@/lib/server/session";
 import { ApprovalSetting } from "./ApprovalSetting";
 import { LogoSetting } from "./LogoSetting";
 import { NextYearCopy } from "./NextYearCopy";
+import { BackupDownload } from "./BackupDownload";
 import { PublicTimetableLink } from "./PublicTimetableLink";
 import { SchoolSettings } from "./SchoolSettings";
 import { TeamManager } from "./TeamManager";
@@ -118,6 +119,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             members={org.members.length - 1}
           />
         )}
+        {isAdmin(membership.role) && stored && <BackupDownload organizationId={id} />}
         <SchoolSettings
           organizationId={id}
           schoolName={membership.schoolName}

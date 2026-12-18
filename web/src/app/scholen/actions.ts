@@ -30,6 +30,7 @@ import { longDate, parseIsoDate } from "@/lib/holidays";
 import { blankTeacher } from "@/lib/school-edit";
 import { nextSchoolYear, nextYearData } from "@/lib/next-year";
 import type { Pin, Placement, Score } from "@/lib/types";
+import { cleanScheduleInput } from "@/lib/schedule-clean";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -245,16 +246,18 @@ export async function saveSchedule(input: {
 }): Promise<ActionResult & { id?: string }> {
   const ok = await authorize(input.organizationId, "rooster", "berekenen");
   if (!ok) return { ok: false, error: "Je mag in deze school geen roosters bewaren." };
-  const name = input.name.trim().slice(0, 80) || "Naamloze versie";
+  // Wat de browser stuurt, eerst nakijken: een kapot rooster zou anders bij elke collega mislopen.
+  const clean = cleanScheduleInput(input);
+  if (!clean.ok) return { ok: false, error: clean.error };
+  const name = (typeof input.name === "string" ? input.name : "").trim().slice(0, 80) || "Naamloze versie";
+  const dataVersion = Number.isInteger(input.dataVersion) && input.dataVersion >= 0 ? input.dataVersion : 0;
   const id = randomUUID();
   await db.insert(schedule).values({
     id,
     organizationId: input.organizationId,
     name,
-    placements: input.placements,
-    pins: input.pins,
-    score: input.score,
-    dataVersion: input.dataVersion,
+    ...clean.value,
+    dataVersion,
     createdBy: ok.session.user.id,
   });
   revalidatePath(`/scholen/${input.organizationId}`);

@@ -372,6 +372,19 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "back-up",
+    group: "Je account en de school",
+    title: "Back-up van de school",
+    path: "team",
+    page: "Team",
+    steps: [
+      "Bij Team kiest een beheerder Back-up downloaden: alles van de school in één bestand (gegevens, roosterversies, vervangingen, toezichten, plannen en het team).",
+      "Bewaar het bestand op een veilige plaats, bv. elke week of na een grote wijziging. Er staan namen, e-mailadressen en notities in.",
+      "Terugzetten: bij Mijn scholen, Een school terugzetten uit een back-up. Het wordt een nieuwe school waarvan jij beheerder bent; collega's met een account zijn meteen weer lid, de anderen krijgen een uitnodiging.",
+      "Geheime links (scherm, digibord, agenda, rooster voor ouders) gaan niet mee: maak ze na het terugzetten opnieuw.",
+    ],
+  },
+  {
     id: "samen-bewerken",
     group: "Je account en de school",
     title: "Met meer collega's aan de gegevens werken",

@@ -7,6 +7,7 @@ import { roleLabels, type RoleName } from "@/lib/permissions";
 import { listSchools } from "@/lib/server/schools";
 import { requireSession } from "@/lib/server/session";
 import { CreateSchoolForm } from "./CreateSchoolForm";
+import { RestoreSchoolForm } from "./RestoreSchoolForm";
 
 export const metadata: Metadata = { title: "Mijn scholen · Roostr" };
 
@@ -56,6 +57,7 @@ async function Schools() {
           <h2 className="text-lg font-semibold">School aanmaken</h2>
           <p className="mt-1 text-sm text-ink-soft">Jij wordt beheerder en kan daarna collega&apos;s uitnodigen.</p>
           <CreateSchoolForm />
+          <RestoreSchoolForm />
         </aside>
       </main>
       <PoweredBy />

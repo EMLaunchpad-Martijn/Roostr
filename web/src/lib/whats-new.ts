@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Back-up van de school",
+    text: "Bij Team downloadt een beheerder alles van de school in één bestand. Bij Mijn scholen zet je het terug als een nieuwe school.",
+    path: "team",
+  },
+  {
+    date: "2026-12-18",
     title: "Personeelslijst inlezen",
     text: "Bij Gegevens, Leerkrachten: staan voornaam en naam in aparte kolommen, dan voegt Roostr ze samen. Leerlingen en ouders in de lijst slaat het over.",
     path: "",
