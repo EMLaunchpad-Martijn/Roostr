@@ -14,7 +14,7 @@ export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
     title: "Een vast lokaal voor de begeleiding",
-    text: "Bij Begeleiding kies je per leerling het lokaal, bv. het kinelokaal. Plan alles in zet nooit twee begeleidingen tegelijk in hetzelfde lokaal, en niet als er les is. Bij Lokalen en op het deurbordje is het lokaal dan bezet.",
+    text: "Kies per leerling het lokaal, bv. het kinelokaal. Nooit twee begeleidingen tegelijk in een lokaal; bij Lokalen en op het deurbordje is het dan bezet.",
     path: "begeleiding",
   },
   {
