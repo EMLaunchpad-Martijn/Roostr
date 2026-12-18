@@ -4,6 +4,7 @@ import { memo, useId, useMemo, useState } from "react";
 import {
   classHours,
   commonSubjects,
+  subjectPresets,
   copyClassTable,
   assignOpenLessons,
   copyToClasses,
@@ -127,7 +128,16 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
       {data.classes.length === 0 || subjects.length === 0 ? (
         <ol className="flex list-decimal flex-col gap-1.5 rounded-lg bg-mist py-5 pr-5 pl-9 text-sm leading-relaxed text-ink-soft" data-table-start>
           <li className={data.classes.length > 0 ? "line-through" : ""}>Typ hierboven je klassen, bijvoorbeeld 1A, 1B, 2A.</li>
-          <li className={subjects.length > 0 ? "line-through" : ""}>Typ de vakken die de klassen krijgen.</li>
+          <li className={subjects.length > 0 ? "line-through" : ""}>
+            Typ de vakken die de klassen krijgen, of begin met een lijst die je daarna aanpast:{" "}
+            <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+              {subjectPresets.map((p) => (
+                <button key={p.key} type="button" onClick={() => setStatus(addSubjects(p.subjects))} className="font-medium text-ink underline underline-offset-2" data-preset={p.key}>
+                  {p.label}
+                </button>
+              ))}
+            </span>
+          </li>
           <li>Vul daarna per klas de lesuren per week in en kies wie het vak geeft. Een leerkracht kiezen mag ook later.</li>
         </ol>
       ) : (

@@ -64,6 +64,8 @@ assert.equal(await page.getByRole("button", { name: "Alle gegevens wissen" }).co
 await page.getByRole("button", { name: "Naar Gegevens" }).click();
 await table.waitFor();
 assert.match(await page.locator("[data-table-start]").innerText(), /Typ hierboven je klassen/);
+// Een lijst vakken om mee te beginnen, ook voor het buitengewoon secundair.
+assert.deepEqual(await page.locator("[data-preset]").allInnerTexts(), ["Secundair, 1ste graad", "Buitengewoon secundair, OV3", "Buitengewoon secundair, OV1 en OV2"]);
 await shot("vanafnul-1-leeg");
 
 // 2. Klassen, vakken en leerkrachten: meerdere namen tegelijk, en wat er al staat komt er niet nog eens bij.

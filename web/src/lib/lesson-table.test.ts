@@ -289,3 +289,12 @@ test("een klastitularis krijgt in één keer alle vakken zonder leerkracht van h
   assert.equal(assignOpenLessons(next, "1a", "peeters").assigned, 0);
   assert.equal(assignOpenLessons(data, "1a", "onbekend").assigned, 0);
 });
+
+test("vakken om mee te beginnen: geen dubbels, korte namen", async () => {
+  const { subjectPresets } = await import("./lesson-table");
+  for (const p of subjectPresets) {
+    assert.equal(new Set(p.subjects.map((s) => s.toLowerCase())).size, p.subjects.length, p.key);
+    assert.ok(p.subjects.every((s) => s.length > 0 && s.length <= 80));
+  }
+  assert.deepEqual(subjectPresets.map((p) => p.key), ["secundair", "ov3", "ov12"]);
+});

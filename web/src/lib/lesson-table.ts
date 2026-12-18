@@ -274,6 +274,28 @@ export function splitNames(text: string): string[] {
 }
 
 /** Vakken die in het Vlaams secundair onderwijs vaak voorkomen, als suggestie bij het typen. */
+/**
+ * Vakken om mee te beginnen, per soort school: alleen namen, zonder lesuren. Een vertrekpunt dat de school
+ * aanpast (vakken weghalen, hernoemen, toevoegen); geen officiële lessentabel.
+ */
+export const subjectPresets: { key: string; label: string; subjects: string[] }[] = [
+  {
+    key: "secundair",
+    label: "Secundair, 1ste graad",
+    subjects: ["Nederlands", "Frans", "Engels", "Wiskunde", "Natuurwetenschappen", "Aardrijkskunde", "Geschiedenis", "Techniek", "Godsdienst", "Lichamelijke opvoeding", "Muziek", "Beeld", "ICT", "Klassenuur"],
+  },
+  {
+    key: "ov3",
+    label: "Buitengewoon secundair, OV3",
+    subjects: ["Project algemene vakken", "Sociale vaardigheden", "Lichamelijke opvoeding", "Godsdienst", "Praktijk", "Atelier", "Stage", "ICT"],
+  },
+  {
+    key: "ov12",
+    label: "Buitengewoon secundair, OV1 en OV2",
+    subjects: ["Zelfredzaamheid", "Communicatie", "Sociale vaardigheden", "Rekenen", "Lezen en schrijven", "Lichamelijke opvoeding", "Zwemmen", "Muzische vorming", "Keuken", "Atelier"],
+  },
+];
+
 export const commonSubjects = [
   "Nederlands",
   "Frans",
