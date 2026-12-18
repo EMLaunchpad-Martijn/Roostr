@@ -1639,7 +1639,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 onShowRule={
                   canEdit
                     ? (target, rule) => {
-                        setDataFocus({ ...target, open: rule.code === "regel_beschikbaarheid" });
+                        setDataFocus({ ...target, open: rule.code === "regel_beschikbaarheid" || rule.code === "regel_lokaal_dicht" });
                         setTab("gegevens");
                       }
                     : undefined

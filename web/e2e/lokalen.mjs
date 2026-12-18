@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
+import { openData } from "./lib.mjs";
+
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -35,16 +37,42 @@ await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await ria.getByRole("button", { name: "School aanmaken" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = ria.url();
+// De gemeente gebruikt de sporthal elke dag het eerste lesuur: daar komt geen les en niemand reserveert ze dan.
+await openData(ria);
+await ria.getByRole("button", { name: /^Lokalen/ }).click();
+await ria.getByRole("button", { name: "wanneer Sporthal niet beschikbaar is" }).click();
+const closedDialog = ria.getByRole("dialog");
+for (const day of ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag"]) {
+  await closedDialog.getByRole("button", { name: `${day}, lesuur 1: vrij` }).click();
+}
+assert.equal(await closedDialog.getByRole("button", { name: /: niet beschikbaar$/ }).count(), 5);
+await shot(ria, "lokalen-0-sporthal");
+await closedDialog.getByRole("button", { name: "Klaar" }).click();
+assert.equal((await ria.getByRole("button", { name: "wanneer Sporthal niet beschikbaar is" }).innerText()).trim(), "5 u niet");
+await ria.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await ria.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
+await ria.getByRole("button", { name: "Rooster", exact: true }).first().click();
 await ria.getByRole("button", { name: "Rooster maken" }).click();
 await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await ria.getByRole("button", { name: "Publiceren" }).click();
 await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
 
+// In het rooster van de sporthal staat niets op het eerste lesuur.
+await ria.getByRole("tab", { name: "Lokalen" }).click();
+await ria.getByRole("button", { name: /^Sporthal/ }).click();
+for (const day of [0, 1, 2, 3, 4]) {
+  assert.equal(await ria.locator(`[role=gridcell][data-slot="${day}-0"] [data-lesson]`).count(), 0, `geen les in de sporthal op dag ${day + 1}, lesuur 1`);
+}
+assert.ok((await ria.locator("[data-lesson]").count()) > 0, "er staan wel lessen LO in de sporthal");
+
 // 2. Ria reserveert de eerste vrije plek met een opmerking.
 await ria.getByRole("link", { name: "Lokalen", exact: true }).click();
 await ria.waitForURL(/\/lokalen$/);
 await ria.getByRole("heading", { name: "Bezetting" }).waitFor();
+// De sporthal is het eerste lesuur niet beschikbaar (op een lesdag).
+const hall = ria.locator('[data-cell="Sporthal@0"]');
+assert.match(await hall.getAttribute("data-use"), /^(niet_beschikbaar|dicht)$/);
 assert.ok((await ria.locator('[data-use="les"]').count()) > 0, "bezette lesuren staan erbij");
 const freeCell = ria.locator('[data-use="vrij"]').first();
 const cellKey = await freeCell.getAttribute("data-cell");

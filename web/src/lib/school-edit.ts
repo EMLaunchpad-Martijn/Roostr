@@ -229,6 +229,17 @@ export function cycleClassSlot(cls: SchoolClass, slot: Slot): SchoolClass {
   return { ...cls, unavailable: [...otherAway, slot], wishes: otherWishes };
 }
 
+/** Is het lokaal elke week op dit lesuur niet beschikbaar (bv. de sporthal van de gemeente)? */
+export function roomClosed(room: Pick<Room, "unavailable"> | undefined, day: number, period: number): boolean {
+  return !!room?.unavailable?.some((s) => s.day === day && s.period === period);
+}
+
+/** Klikken wisselt voor een lokaal: beschikbaar ↔ niet beschikbaar. */
+export function toggleRoomSlot(room: Room, slot: Slot): Room {
+  const closed = room.unavailable ?? [];
+  return closed.some((s) => sameSlot(s, slot)) ? { ...room, unavailable: closed.filter((s) => !sameSlot(s, slot)) } : { ...room, unavailable: [...closed, slot] };
+}
+
 /** Op hoeveel lesuren per week de klas op school is (open lesuren min de uren dat ze weg is). */
 export function classOpenSlots(data: Pick<SchoolData, "grid">, cls: Pick<SchoolClass, "unavailable">): number {
   const closed = (s: Slot) => data.grid.closed.some((c) => sameSlot(c, s));

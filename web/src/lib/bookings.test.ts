@@ -45,3 +45,14 @@ test("reserveren kan alleen als het lokaal vrij is", () => {
   assert.equal(bookingProblem(data, placements, monday, "x", 0, []), "Dat lokaal bestaat niet meer.");
   assert.equal(bookingProblem(data, placements, "2027-03-02", "a1", 1, []), "Op dat lesuur is er geen les.");
 });
+
+test("een lokaal dat elke week op een lesuur niet beschikbaar is, kan je dan niet reserveren", () => {
+  const data = school();
+  data.rooms[1] = { ...data.rooms[1], unavailable: [{ day: 0, period: 1 }] };
+  const use = roomUse(data, placements, monday, []);
+  assert.equal(use.get("pc@1")?.kind, "niet_beschikbaar");
+  assert.equal(use.get("pc@0")?.kind, "vrij");
+  assert.deepEqual(freeCounts(use, data), [1, 1]);
+  assert.match(bookingProblem(data, placements, monday, "pc", 1, []) ?? "", /elke week niet beschikbaar/);
+  assert.equal(roomUse(data, placements, "2027-03-02", []).get("pc@0")?.kind, "vrij", "dinsdag is het wel open");
+});

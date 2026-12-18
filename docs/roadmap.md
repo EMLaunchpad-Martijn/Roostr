@@ -300,6 +300,10 @@ pull request.
 61. **Een klas liever geen les (klaar, na de MVP).** Naast "niet op school" kan een klas lesuren hebben waarop ze liefst
    geen les heeft (bv. de eerste graad niet het 8ste lesuur). Dat telt als een wens, net als bij een leerkracht: in de
    solver, Kwaliteit, zelf plannen, Excel, plakken en als voorstel van de assistent.
+62. **Een lokaal dat niet altijd beschikbaar is (klaar, na de MVP).** Een lokaal kan elke week op vaste lesuren niet te
+   gebruiken zijn, bv. een sporthal die de gemeente of een andere school dan gebruikt. Harde regel in de solver (ook in
+   de berekening in twee stappen en in de uitleg bij botsende regels), bij zelf plannen, lokalen reserveren, een ander
+   lokaal voor een dag en lessen verschuiven; ook in Excel en bij plakken.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

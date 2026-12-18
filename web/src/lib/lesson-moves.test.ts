@@ -166,3 +166,11 @@ test("geen ruil als een leerkracht op het nieuwe uur al les heeft of afwezig is"
   const pair = swapOptions(data, placements, date, plain, "an").find((o) => o.theirs.lessonId === "ne")!.moves;
   assert.deepEqual(cleanMoves(data, busyCas, date, plain, pair), []);
 });
+
+test("een ander lokaal voor de dag: geen lokaal dat elke week op dat lesuur dicht is", () => {
+  const none: SubstitutionDay = { absences: [], substitutions: [] };
+  const closed = { ...data, rooms: data.rooms.map((r) => (r.id === "r2" ? { ...r, unavailable: [{ day: 0, period: 3 }] } : r)) };
+  const changes = roomChanges(closed, placements, date, none, "r1");
+  assert.deepEqual(changes.find((c) => c.lessonId === "ne")!.rooms, [], "A102 is maandag het 4de lesuur niet beschikbaar");
+  assert.deepEqual(changes.find((c) => c.lessonId === "fr")!.rooms, ["r2"]);
+});

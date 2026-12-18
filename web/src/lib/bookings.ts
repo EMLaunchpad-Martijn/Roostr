@@ -1,7 +1,7 @@
 // Lokalen reserveren: een collega boekt een lokaal dat op een dag en lesuur vrij is volgens het
 // gepubliceerde rooster (bv. de computerklas voor een toets). Een klas op uitstap maakt haar lokaal vrij.
 import type { SchoolData } from "./school-schema";
-import { lessonsOn, schoolOpen } from "./substitutions";
+import { dayIndexOf, lessonsOn, schoolOpen } from "./substitutions";
 import type { Placement } from "./types";
 
 export type Booking = {
@@ -18,6 +18,8 @@ export type RoomUse =
   | { kind: "les"; text: string }
   | { kind: "reservatie"; booking: Booking }
   | { kind: "dicht" }
+  // Het lokaal is elke week op dit lesuur niet beschikbaar (bv. de sporthal van de gemeente).
+  | { kind: "niet_beschikbaar" }
   | { kind: "vrij" };
 
 export const MAX_BOOKING_NOTE = 80;
@@ -26,9 +28,11 @@ export const MAX_BOOKING_NOTE = 80;
 export function roomUse(data: SchoolData, placements: Placement[], date: string, bookings: Booking[]): Map<string, RoomUse> {
   const out = new Map<string, RoomUse>();
   const classes = new Map(data.classes.map((c) => [c.id, c.name]));
+  const day = dayIndexOf(data.grid, date);
   for (const room of data.rooms) {
     data.grid.periods.forEach((_, period) => {
-      out.set(`${room.id}@${period}`, schoolOpen(data, date, period) ? { kind: "vrij" } : { kind: "dicht" });
+      const closed = day !== null && (room.unavailable ?? []).some((s) => s.day === day && s.period === period);
+      out.set(`${room.id}@${period}`, !schoolOpen(data, date, period) ? { kind: "dicht" } : closed ? { kind: "niet_beschikbaar" } : { kind: "vrij" });
     });
   }
   for (const { lesson, placement } of lessonsOn(data, placements, date)) {
@@ -52,6 +56,7 @@ export function bookingProblem(data: SchoolData, placements: Placement[], date: 
   if (period < 0 || period >= data.grid.periods.length) return "Dat lesuur bestaat niet.";
   const use = roomUse(data, placements, date, bookings).get(`${roomId}@${period}`);
   if (!use || use.kind === "dicht") return "Op dat lesuur is er geen les.";
+  if (use.kind === "niet_beschikbaar") return `${room.name} is op dat lesuur elke week niet beschikbaar.`;
   if (use.kind === "les") return `${room.name} is dan bezet: ${use.text}.`;
   if (use.kind === "reservatie") return `${room.name} is dan al gereserveerd door ${use.booking.userName}.`;
   return null;

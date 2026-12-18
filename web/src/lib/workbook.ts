@@ -103,6 +103,15 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
       });
     }
   }
+  // Lokalen die elke week op vaste lesuren niet beschikbaar zijn (bv. de sporthal van de gemeente).
+  for (const r of data.rooms) {
+    data.grid.days.forEach((dayName, day) => {
+      const periods = (r.unavailable ?? []).filter((s) => s.day === day).map((s) => s.period);
+      if (periods.length === 0) return;
+      const open = data.grid.periods.filter((_, p) => !data.grid.closed.some((x) => x.day === day && x.period === p)).length;
+      availability.push([r.name, dayName, periods.length >= open ? "hele dag" : periodRanges(periods), "Niet beschikbaar"]);
+    });
+  }
 
   return [
     {
@@ -175,7 +184,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
       name: "Beschikbaarheid",
       frozenRows: 1,
       widths: [26, 14, 12, 18],
-      rows: [kop(["Leerkracht of klas", "Dag", "Lesuur", "Soort"]), ...availability],
+      rows: [kop(["Leerkracht, klas of lokaal", "Dag", "Lesuur", "Soort"]), ...availability],
     },
     {
       name: "Vrije dagen",
@@ -362,9 +371,10 @@ export function exampleSheets(): SheetSpec[] {
         ["Mevr. Claes", "Maandag", "hele dag", "Niet beschikbaar"],
         ["Mevr. Claes", "Vrijdag", "hele dag", "Niet beschikbaar"],
         ["Mevr. Dubois", "Woensdag", "1-2", "Liever niet"],
+        ["Sporthal", "Woensdag", "1-2", "Niet beschikbaar"],
       ],
       "Beschikbaarheid",
-      ["Leerkracht", "Dag", "Lesuur", "Soort"],
+      ["Leerkracht, klas of lokaal", "Dag", "Lesuur", "Soort"],
       [22, 14, 12, 18],
     ),
     klas(

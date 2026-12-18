@@ -65,6 +65,7 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         assert slot not in closed
         room = rooms[p.room_id]
         assert room.type == lesson.room_type
+        assert slot not in {s.key() for s in room.unavailable}, f"{room.id} is niet beschikbaar op {slot}"
         for tid in lesson.teacher_ids:
             assert slot not in {s.key() for s in teachers[tid].unavailable}
         for cid in lesson.class_ids:
@@ -1592,3 +1593,80 @@ def test_class_wish_is_respected_when_possible():
     at = lambda lesson, day, period, room: Placement(lesson_id=lesson, day=day, period=period, room_id=room)
     score = score_of(problem, [at("wis", 0, 2, "k1"), at("wis", 1, 0, "k1"), at("nw", 0, 0, "lab"), at("nw", 1, 1, "lab")])
     assert score.wishes_broken == 1
+
+
+def test_room_that_is_closed_on_some_periods_is_not_used_then():
+    # Het labo is maandag niet beschikbaar (bv. gedeeld met een andere school): NW komt op dinsdag.
+    closed = [{"day": 0, "period": p} for p in range(3)]
+    problem = tiny(rooms=[
+        {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+        {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25, "unavailable": closed},
+    ])
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    assert {p.day for p in solution.placements if p.lesson_id == "nw"} == {1}
+
+
+def test_closed_room_also_in_the_staged_solve(monkeypatch):
+    solver_module = sys.modules["roostr_solver.solve"]
+    monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
+    problem = demo()
+    sport = next(r for r in problem.rooms if r.type == "sport")
+    # Woensdag en vrijdag het eerste lesuur gebruikt de gemeente de sporthal.
+    sport.unavailable = [Slot(day=2, period=0), Slot(day=4, period=0)]
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    from roostr_solver.solve import _assign_rooms
+
+    # De demoschool heeft één sporthal: een les LO op woensdag het eerste lesuur krijgt geen lokaal.
+    lesson = next(lesson for lesson in problem.lessons if lesson.room_type == "sport")
+    assert _assign_rooms(problem, [(lesson.id, (2, 0))], set(), 5) is None
+    assert _assign_rooms(problem, [(lesson.id, (2, 1))], set(), 5) == {(lesson.id, (2, 1)): sport.id}
+
+
+def test_feasibility_counts_closed_room_hours():
+    from roostr_solver.feasibility import check_feasibility
+
+    closed = [{"day": d, "period": p} for d in range(2) for p in range(2)]
+    problem = tiny(rooms=[
+        {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+        {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25, "unavailable": closed},
+    ], pins=[{"lesson_id": "nw", "slot": {"day": 0, "period": 0}, "room_id": "lab"}])
+    issues = check_feasibility(problem)
+    codes = {i.code for i in issues}
+    # Twee lesuren NW, maar het labo is maar op twee lesuren beschikbaar: dat past nog net.
+    assert "lokaal_te_weinig_beschikbaar" not in codes
+    assert "vast_lokaal_dicht" in codes
+    problem.lessons[1].hours = 3
+    issues = check_feasibility(problem)
+    assert {"lokaal_te_weinig_beschikbaar", "lokaaltype_overvraagd"} <= {i.code for i in issues}
+    assert any("min de lesuren dat een lokaal niet beschikbaar is" in i.message for i in issues)
+
+
+def test_closed_room_is_named_when_rules_clash():
+    # Het labo is alleen maandag het eerste lesuur open, maar NW heeft er twee lesuren nodig.
+    closed = [{"day": d, "period": p} for d in range(2) for p in range(3) if (d, p) != (0, 0)]
+    problem = tiny(rooms=[
+        {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+        {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25, "unavailable": closed},
+    ])
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    codes = {i.code for i in solution.issues} | {r.code for i in solution.issues for r in i.rules}
+    assert "lokaal_te_weinig_beschikbaar" in codes or "regel_lokaal_dicht" in codes, solution.issues
+
+
+def test_closed_room_is_a_rule_in_the_clash():
+    # Het labo is alleen maandag het 1ste en 2de lesuur open, en Bert kan maandag het 1ste lesuur niet.
+    closed = [{"day": d, "period": p} for d in range(2) for p in range(3) if (d, p) not in ((0, 0), (0, 1))]
+    problem = tiny(
+        rooms=[
+            {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+            {"id": "lab", "name": "Labo", "type": "labo", "capacity": 25, "unavailable": closed},
+        ],
+        teachers=[{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": 0}]}],
+    )
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    rules = [r for i in solution.issues for r in i.rules]
+    assert any(r.code == "regel_lokaal_dicht" and r.refs == ["lab"] for r in rules), solution.issues

@@ -25,6 +25,7 @@ import {
   staffRoleLabels,
   setPeriods,
   cycleClassSlot,
+  toggleRoomSlot,
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
@@ -34,7 +35,7 @@ import { classesOf, describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, 
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
-import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, StaffRole, Teacher } from "@/lib/types";
+import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, Slot, StaffRole, Teacher } from "@/lib/types";
 import { sameSubject } from "@/lib/lesson-table";
 import { momentOptions } from "@/lib/moments";
 import { teacherCodes } from "@/lib/untis-export";
@@ -73,7 +74,7 @@ const toOptional = (raw: string) => {
 };
 
 /** Een rij om meteen te tonen, bv. de leerkracht uit een botsende regel. `open`: toon ook de beschikbaarheid. */
-export type DataFocus = { section: "lesopdrachten" | "leerkrachten" | "klassen"; id: string; open?: boolean };
+export type DataFocus = { section: "lesopdrachten" | "leerkrachten" | "klassen" | "lokalen"; id: string; open?: boolean };
 
 export function DataEditor({ data, update, issues, focus }: { data: SchoolData; update: Update; issues: Issue[] | null; focus?: DataFocus | null }) {
   const [section, setSection] = useState<Section>(focus?.section ?? "lesopdrachten");
@@ -194,7 +195,9 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
           />
         )}
         {section === "klassen" && <Classes data={data} update={update} onImport={() => setImporting("klassen")} />}
-        {section === "lokalen" && <Rooms data={data} update={update} onImport={() => setImporting("lokalen")} />}
+        {section === "lokalen" && (
+          <Rooms data={data} update={update} onImport={() => setImporting("lokalen")} openFirst={focus?.section === "lokalen" && focus.open ? focus.id : null} />
+        )}
         {section === "dagindeling" && <GridSettings data={data} update={update} onImportHolidays={() => setImporting("vrijedagen")} />}
         {section === "voorkeuren" && <WeightSettings data={data} update={update} />}
       </section>
@@ -1175,7 +1178,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
 
 /* ---------- Lokalen ---------- */
 
-function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; onImport: () => void }) {
+function Rooms({ data, update, onImport, openFirst }: { data: SchoolData; update: Update; onImport: () => void; openFirst?: string | null }) {
   const types = useMemo(() => roomTypes(data), [data]);
   const patch = (id: string, p: Partial<Room>) =>
     update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
@@ -1184,6 +1187,14 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
   const [quickType, setQuickType] = useState("klas");
   const [status, setStatus] = useState("");
   const homeless = data.classes.filter((c) => !c.home_room_id && c.name.trim()).length;
+  // Het lokaal waarvan je aanklikt wanneer het elke week niet beschikbaar is.
+  const [closedId, setClosedId] = useState<string | null>(openFirst ?? null);
+  const closedRoom = data.rooms.find((r) => r.id === closedId) ?? null;
+  const isClosed = (slot: Slot) => data.grid.closed.some((s) => sameSlot(s, slot));
+  const closedText = (r: Room) => {
+    const n = (r.unavailable ?? []).filter((s) => !isClosed(s)).length;
+    return n === 0 ? "Altijd" : `${n} u niet`;
+  };
   const addRooms = (names: string[]) => {
     const fresh = names.filter((n) => !data.rooms.some((r) => sameSubject(r.name, n))).map((n) => n.slice(0, 80));
     if (fresh.length > 0) update((d) => ({ ...d, rooms: [...d.rooms, ...fresh.map((n) => blankRoom(n, quickType))] }));
@@ -1232,19 +1243,20 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
       {data.rooms.length === 0 ? (
         <Empty>Nog geen lokalen. Typ hierboven de namen, of geef elke klas in één keer een eigen klaslokaal.</Empty>
       ) : (
-        <table className="w-full max-w-3xl text-sm" data-rooms>
+        <table className="w-full max-w-4xl text-sm" data-rooms>
           <thead>
             <tr>
               <Th>Naam</Th>
               <Th>Soort</Th>
               <Th className="w-32 text-right">Plaatsen</Th>
               <Th className="w-44">Campus</Th>
+              <Th className="w-28">Beschikbaar</Th>
               <Th className="w-8" />
             </tr>
           </thead>
           <tbody>
             {data.rooms.map((r) => (
-              <tr key={r.id} className="border-t border-rule">
+              <tr key={r.id} className="border-t border-rule" data-row={r.id}>
                 <td>
                   <input aria-label="Naam" value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} placeholder="Naam" className={cell} />
                 </td>
@@ -1273,12 +1285,50 @@ function Rooms({ data, update, onImport }: { data: SchoolData; update: Update; o
                   />
                 </td>
                 <td>
+                  <button
+                    type="button"
+                    onClick={() => setClosedId(r.id)}
+                    aria-label={`${closedText(r)}: wanneer ${r.name || "dit lokaal"} niet beschikbaar is`}
+                    className={`${cell} text-left underline decoration-rule underline-offset-4`}
+                    data-room-closed={(r.unavailable ?? []).length}
+                  >
+                    {closedText(r)}
+                  </button>
+                </td>
+                <td>
                   <RemoveButton label={`${r.name || "Lokaal"} verwijderen`} onClick={() => update((d) => removeRoom(d, r.id))} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      {closedRoom && (
+        <dialog
+          open
+          className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
+          aria-labelledby="lokaal-dicht-title"
+        >
+          <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
+            <h3 id="lokaal-dicht-title" className="text-xl font-semibold">
+              Wanneer is {closedRoom.name || "dit lokaal"} niet beschikbaar?
+            </h3>
+            <p className="text-sm text-ink-soft">
+              Klik de lesuren aan waarop het lokaal elke week niet te gebruiken is, bv. een sporthal die de gemeente of een andere school dan gebruikt. Roostr zet er dan geen les, en niemand kan het dan reserveren.
+            </p>
+            <SlotGrid
+              days={data.grid.days}
+              periods={data.grid.periods}
+              stateOf={(slot) => (isClosed(slot) ? "gesloten" : closedRoom.unavailable?.some((s) => sameSlot(s, slot)) ? "niet" : "vrij")}
+              locked={isClosed}
+              onToggle={(slot) => update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === closedRoom.id ? toggleRoomSlot(r, slot) : r)) }))}
+            />
+            <SlotLegend states={["vrij", "niet", "gesloten"]} />
+            <button type="button" onClick={() => setClosedId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
+              Klaar
+            </button>
+          </div>
+        </dialog>
       )}
       <datalist id="campussen">
         {campuses.map((name) => (

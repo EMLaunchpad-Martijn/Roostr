@@ -43,3 +43,10 @@ test("het advies zegt of één regel loslaten volstaat", () => {
   assert.equal(clashAdvice([r(true)]), "Versoepel deze regel en bereken opnieuw.");
   assert.match(clashAdvice([r(false)]), /^Ook zonder deze regel lukt het nog niet/);
 });
+
+test("een lokaal dat niet beschikbaar is: naar Lokalen, met het venster open", () => {
+  const data = { teachers: [], classes: [], lessons: [], rooms: [{ id: "zaal", name: "Sporthal", type: "sport", capacity: 60 }] };
+  const r = { code: "regel_lokaal_dicht", message: "Sporthal is niet beschikbaar op 2 lesuren", refs: ["zaal"], enough: true };
+  assert.deepEqual(ruleTarget(r, data), { section: "lokalen", id: "zaal" });
+  assert.match(ruleAdvice(r), /lokaal op meer lesuren beschikbaar/);
+});

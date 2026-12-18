@@ -80,6 +80,7 @@ export const helpTopics: HelpTopic[] = [
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Geeft iemand liever niet te veel lesuren na elkaar? Vul bij Gegevens, Leerkrachten \"Max. na elkaar\" in; de middagpauze onderbreekt, een korte pauze niet.",
       "Vraagt een leerkracht een vrije namiddag of voormiddag? Vul bij Gegevens, Leerkrachten \"Vrije halve dagen\" in (bv. 1). Roostr probeert er zoveel halve dagen zonder les vrij te houden; halve dagen waarop de school dicht is, tellen niet mee.",
+      "Is een lokaal elke week op vaste uren niet te gebruiken, zoals een sporthal die de gemeente dan gebruikt? Klik bij Gegevens, Lokalen op Beschikbaar en duid die lesuren aan. Roostr zet er dan geen les, en niemand kan het dan reserveren.",
       "Varianten vergelijken legt drie roosters met een andere nadruk naast elkaar.",
       "Het tabblad Kwaliteit toont per leerkracht, klas en lokaal de springuren en andere aandachtspunten.",
     ],
@@ -219,7 +220,10 @@ export const helpTopics: HelpTopic[] = [
     title: "Lokalen reserveren",
     path: "lokalen",
     page: "Lokalen",
-    steps: ["Per dag zie je welk lokaal wanneer vrij is. Klik op een vrij uur en kies Reserveren, met een korte reden."],
+    steps: [
+      "Per dag zie je welk lokaal wanneer vrij is. Klik op een vrij uur en kies Reserveren, met een korte reden.",
+      "Een lokaal dat elke week op een lesuur niet beschikbaar is (bij Gegevens, Lokalen), staat er als niet beschikbaar en kan je dan niet reserveren.",
+    ],
   },
   {
     id: "begeleiding",

@@ -57,7 +57,7 @@ function shape(data: SchoolData) {
       away: slots(c.unavailable ?? []),
       wishes: slots((c.wishes ?? []).map((w) => w.slot)),
     })),
-    rooms: data.rooms.map((r) => ({ name: r.name, type: r.type, capacity: r.capacity })),
+    rooms: data.rooms.map((r) => ({ name: r.name, type: r.type, capacity: r.capacity, closed: slots(r.unavailable ?? []) })),
     lessons: data.lessons.map((l) => ({
       subject: l.subject,
       teachers: l.teacher_ids.map((id) => teacher.get(id)),
@@ -213,6 +213,7 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   data.teachers[0] = { ...data.teachers[0], role: "begeleider", max_days_per_week: 4, target_hours: 20, home_room_id: data.rooms[0].id, unavailable: [{ day: 0, period: 0 }, { day: 0, period: 1 }, { day: 3, period: 4 }] };
   data.teachers[1] = { ...data.teachers[1], max_consecutive: 3, free_half_days: 2, wishes: [{ slot: { day: 4, period: 6 }, weight: 3 }] };
   data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }], wishes: [{ slot: { day: 0, period: 7 }, weight: 3 }, { slot: { day: 1, period: 7 }, weight: 3 }] };
+  data.rooms[2] = { ...data.rooms[2], unavailable: [{ day: 4, period: 0 }, { day: 4, period: 1 }] };
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
   data.lessons[1] = { ...data.lessons[1], moment: "voormiddag" };
   data.lessons[2] = { ...data.lessons[2], moment: "enkel_namiddag" };
@@ -265,10 +266,10 @@ test("een werkmap van een school (bewaard met LibreOffice) wordt herkend en inge
   assert.deepEqual(by.lesopdrachten.created, { leerkrachten: 0, klassen: 0 }, "iedereen stond al in Personeel, en de rij van Dubois is overgeslagen");
   assert.deepEqual(by.lesopdrachten.skipped.map((s) => s.reason), ["aantal uren is geen getal tussen 1 en 40"]);
   assert.equal(by.beschikbaarheid.added, 3);
-  assert.deepEqual(by.beschikbaarheid.skipped.map((s) => s.reason), ["leerkracht of klas Onbekend bestaat niet"]);
+  assert.deepEqual(by.beschikbaarheid.skipped.map((s) => s.reason), ["leerkracht, klas of lokaal Onbekend bestaat niet"]);
 
   const school = shape(result.data);
-  assert.deepEqual(school.rooms.find((r) => r.name === "T1"), { name: "T1", type: "techniek", capacity: 24 });
+  assert.deepEqual(school.rooms.find((r) => r.name === "T1"), { name: "T1", type: "techniek", capacity: 24, closed: [] });
   const claes = school.teachers.find((t) => t.name === "Claes")!;
   assert.deepEqual([claes.days, claes.room, claes.unavailable.length], [3, "Labo 1", 6]);
   const peeters = school.teachers.find((t) => t.name === "Peeters")!;
@@ -311,6 +312,7 @@ test("het voorbeeldbestand is zelf in te lezen", async () => {
   assert.deepEqual(result.data.lessons.map((l) => l.week ?? null).slice(-3), [null, "A", "B"]);
   assert.deepEqual(result.data.lessons.map((l) => l.moment ?? null).slice(2, 5), ["voormiddag", null, "namiddag"]);
   assert.equal(result.data.teachers.length, 5);
+  assert.deepEqual(result.data.rooms.find((r) => r.name === "Sporthal")?.unavailable, [{ day: 2, period: 0 }, { day: 2, period: 1 }]);
   assert.ok(parseSchoolData(result.data).ok);
 });
 

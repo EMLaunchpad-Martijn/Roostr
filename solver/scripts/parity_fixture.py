@@ -58,7 +58,9 @@ def scenarios() -> list[tuple[str, Problem]]:
             "rooms": [
                 {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
                 {"id": "k2", "name": "K2", "type": "klas", "capacity": 25},
-                {"id": "zaal", "name": "Sportzaal", "type": "sport", "capacity": 60},
+                # De gemeente gebruikt de sportzaal op dinsdag de laatste twee lesuren.
+                {"id": "zaal", "name": "Sportzaal", "type": "sport", "capacity": 60,
+                 "unavailable": [{"day": 1, "period": 4}, {"day": 1, "period": 5}]},
             ],
             "lessons": [
                 {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},

@@ -403,3 +403,21 @@ test("een klas die liever geen les heeft op een lesuur: telt als wens, net als b
   assert.equal(good.score.wishes_broken, 0);
   assert.equal(bad.score.penalty - good.score.penalty >= 4 * weightsOf(only).wish, true);
 });
+
+test("een lokaal dat elke week op een lesuur dicht is: een les die er staat botst, een verplaatste les krijgt een ander lokaal", () => {
+  const source = demoRoster.find((p) => demoSchool.lessons.find((l) => l.id === p.lesson_id)?.room_type === "klas")!;
+  const school = structuredClone(demoSchool);
+  const room = school.rooms.find((r) => r.id === source.room_id)!;
+  room.unavailable = [{ day: source.day, period: source.period }];
+  assert.ok(findConflicts(school, demoRoster).some((c) => c.code === "lokaal_dicht" && c.message.includes(room.name)));
+
+  // Een les die naar dat lesuur gaat, komt niet in het dichte lokaal.
+  const other = demoRoster.find((p) => p.room_id === source.room_id && (p.day !== source.day || p.period !== source.period))!;
+  const elsewhere = structuredClone(demoSchool);
+  elsewhere.rooms.find((r) => r.id === source.room_id)!.unavailable = [{ day: other.day, period: other.period }];
+  const move = moveLesson(elsewhere, demoRoster, source, { day: other.day, period: other.period });
+  assert.ok(move.moved.length > 0);
+  for (const p of move.moved) {
+    assert.notEqual(p.room_id, source.room_id, "de verplaatste les komt niet in het dichte lokaal");
+  }
+});

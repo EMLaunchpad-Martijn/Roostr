@@ -134,6 +134,10 @@ class Room(BaseModel):
         default=None,
         description="De campus (vestiging) waar het lokaal ligt. Leeg als de school maar één campus heeft.",
     )
+    unavailable: list[Slot] = Field(
+        default_factory=list,
+        description="Harde regel: elke week op deze lesuren niet beschikbaar (bv. een sporthal die de gemeente dan gebruikt).",
+    )
 
 
 Moment = Literal["voormiddag", "namiddag", "enkel_voormiddag", "enkel_namiddag"]

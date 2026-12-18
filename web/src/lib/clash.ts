@@ -2,10 +2,10 @@
 // niet samen kunnen. Hier staat hoe het scherm die regels toont en waar je ze aanpast.
 import type { RuleCheck, School } from "./types";
 
-type Data = Pick<School, "teachers" | "classes" | "lessons">;
+type Data = Pick<School, "teachers" | "classes" | "lessons"> & Partial<Pick<School, "rooms">>;
 
 /** Waar in de gegevens je deze regel aanpast, of null als dat niet in een tabel is. */
-export type RuleTarget = { section: "leerkrachten" | "klassen" | "lesopdrachten"; id: string };
+export type RuleTarget = { section: "leerkrachten" | "klassen" | "lesopdrachten" | "lokalen"; id: string };
 
 export function ruleTarget(rule: RuleCheck, school: Data): RuleTarget | null {
   const id = rule.refs[0];
@@ -24,6 +24,8 @@ export function ruleTarget(rule: RuleCheck, school: Data): RuleTarget | null {
     case "regel_max_per_dag":
     case "regel_blokuur":
       return lesson ? { section: "lesopdrachten", id } : null;
+    case "regel_lokaal_dicht":
+      return school.rooms?.some((r) => r.id === id) ? { section: "lokalen", id } : null;
     case "regel_campus":
       // De regel hoort bij een leerkracht of bij een klas.
       return teacher ? { section: "leerkrachten", id } : cls ? { section: "klassen", id } : null;
@@ -53,6 +55,8 @@ export function ruleAdvice(rule: RuleCheck): string {
       return "Zet deze lessen op één campus, of laat bij Dagindeling toe dat wisselen in een korte pauze kan.";
     case "regel_vastgezet":
       return "Maak deze les los, dan mag ze op een ander lesuur staan.";
+    case "regel_lokaal_dicht":
+      return "Maak dit lokaal op meer lesuren beschikbaar, of laat de les ook in een ander lokaal toe.";
     default:
       return "Versoepel deze regel.";
   }

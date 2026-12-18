@@ -484,6 +484,9 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       if (wrongCampus) add("lokaal_campus", `${label(lesson)} hoort op campus ${expected}; ${room.name} ligt op campus ${room.campus}.`);
       else add("lokaal_past_niet", `${room.name} past niet voor ${label(lesson)} (te klein of niet toegelaten).`);
     }
+    if (room?.unavailable?.some((s) => s.day === p.day && s.period === p.period)) {
+      add("lokaal_dicht", `${label(lesson)} kan niet op ${where}: ${room.name} is dan niet beschikbaar.`);
+    }
     push(roomAt, `${p.room_id}@${k}`, lesson.id);
     for (const tid of lesson.teacher_ids) {
       const t = teachers.get(tid);
@@ -738,6 +741,8 @@ export function moveLesson(school: SchoolData, placements: Placement[], source: 
   const roomKeys = (roomId: string, k: string, lesson: Lesson | undefined) =>
     weeks.filter((week) => !lesson || inWeek(lesson, week)).map((week) => `${roomId}@${k}@${week ?? ""}`);
   const taken = new Set(rest.flatMap((p) => roomKeys(p.room_id, slotKey(p.day, p.period), lessons.get(p.lesson_id))));
+  // Een lokaal dat elke week op een lesuur dicht is, is dan voor niemand vrij.
+  for (const r of school.rooms) for (const s of r.unavailable ?? []) for (const key of roomKeys(r.id, slotKey(s.day, s.period), undefined)) taken.add(key);
   const place = (p: Placement, slot: Slot): Placement => {
     const lesson = lessons.get(p.lesson_id);
     const k = slotKey(slot.day, slot.period);
@@ -794,7 +799,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["single_days", "dag met één lesuur voor een leerkracht", "dagen met één lesuur voor leerkrachten"],
   ["free_half_days_missing", "vrije halve dag die een leerkracht niet krijgt", "vrije halve dagen die leerkrachten niet krijgen"],
   ["next_days", "vak op twee dagen na elkaar", "keer een vak op twee dagen na elkaar"],
-  ["wishes_broken", "wens van een leerkracht niet gehaald", "wensen van leerkrachten niet gehaald"],
+  ["wishes_broken", "wens van een leerkracht of klas niet gehaald", "wensen van leerkrachten of klassen niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
   ["spread_heavy", "derde lesuur van een vak op dezelfde dag", "keer een derde lesuur van een vak op dezelfde dag"],
   ["room_misses", "lesuur niet in het eigen lokaal", "lesuren niet in het eigen lokaal"],

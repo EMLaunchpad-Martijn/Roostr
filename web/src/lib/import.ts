@@ -52,7 +52,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
   ],
   beschikbaarheid: [
-    { key: "leerkracht", label: "Leerkracht of klas", required: true, synonyms: ["leerkracht", "naam", "lkr", "docent", "leraar", "leerkracht of klas", "wie", "klas"] },
+    { key: "leerkracht", label: "Leerkracht, klas of lokaal", required: true, synonyms: ["leerkracht", "naam", "lkr", "docent", "leraar", "leerkracht of klas", "leerkracht klas of lokaal", "wie", "klas", "lokaal"] },
     { key: "dag", label: "Dag", required: true, synonyms: ["dag", "dagen", "weekdag"] },
     { key: "lesuur", label: "Lesuur", synonyms: ["lesuur", "lesuren", "uur", "uren"] },
     { key: "soort", label: "Niet of liever niet", synonyms: ["soort", "beschikbaarheid", "wat", "type", "niet of liever niet"] },
@@ -418,7 +418,9 @@ export function applyImport(
       const teacher = teacherByName.get(normalize(teacherName));
       // Een klas in deze lijst: lesuren waarop ze niet op school is (stage, zwemmen elders).
       const absentClass = teacher ? undefined : classByName.get(normalize(teacherName));
-      if (!teacher && !absentClass) return skip(`leerkracht of klas ${teacherName} bestaat niet`);
+      // Een lokaal in deze lijst: lesuren waarop het elke week niet beschikbaar is (sporthal van de gemeente).
+      const closedRoom = teacher || absentClass ? undefined : next.rooms.find((r) => normalize(r.name) === normalize(teacherName));
+      if (!teacher && !absentClass && !closedRoom) return skip(`leerkracht, klas of lokaal ${teacherName} bestaat niet`);
       const day = parseDay(get(row, "dag"), next.grid.days);
       if (day === null) return skip(`dag "${get(row, "dag")}" staat niet in de dagindeling`);
       const periods = parsePeriods(get(row, "lesuur"), next.grid.periods);
@@ -427,6 +429,12 @@ export function applyImport(
       const slots: Slot[] = periods
         .map((period) => ({ day, period }))
         .filter((slot) => !next.grid.closed.some((c) => sameSlot(c, slot)));
+      if (closedRoom) {
+        const others = (closedRoom.unavailable ?? []).filter((s) => !slots.some((slot) => sameSlot(s, slot)));
+        next.rooms[next.rooms.findIndex((r) => r.id === closedRoom.id)] = { ...closedRoom, unavailable: [...others, ...slots] };
+        result.added++;
+        return;
+      }
       if (absentClass) {
         const away = (absentClass.unavailable ?? []).filter((s) => !slots.some((slot) => sameSlot(s, slot)));
         const wishes = (absentClass.wishes ?? []).filter((w) => !slots.some((slot) => sameSlot(w.slot, slot)));

@@ -13,6 +13,7 @@ import {
   type SubstitutionDay,
 } from "./substitutions";
 import type { SchoolData } from "./school-schema";
+import { roomClosed } from "./school-edit";
 import type { Lesson, Placement } from "./types";
 
 export const MAX_MOVES = 40;
@@ -79,10 +80,11 @@ function teacherFree(data: SchoolData, s: DayState, day: SubstitutionDay, teache
 /** Een lokaal voor de les op het nieuwe uur: het eigen lokaal als dat vrij is, anders een passend vrij lokaal. */
 function roomFor(data: SchoolData, s: DayState, lesson: Lesson, roomId: string, period: number): string | null {
   const used = new Set(s.today.filter(({ placement, lesson: l }) => placement.period === period && !s.dropped.has(`${l.id}@${period}`)).map(({ placement }) => placement.room_id));
-  if (!used.has(roomId)) return roomId;
+  const closed = (id: string) => roomClosed(data.rooms.find((r) => r.id === id), s.index, period);
+  if (!used.has(roomId) && !closed(roomId)) return roomId;
   const size = lesson.size ?? lesson.class_ids.reduce((n, c) => n + (data.classes.find((k) => k.id === c)?.size ?? 0), 0);
   const allowed = lesson.room_ids && lesson.room_ids.length > 0 ? new Set(lesson.room_ids) : null;
-  const free = data.rooms.find((r) => !used.has(r.id) && (allowed ? allowed.has(r.id) : r.type === lesson.room_type) && r.capacity >= size);
+  const free = data.rooms.find((r) => !used.has(r.id) && !closed(r.id) && (allowed ? allowed.has(r.id) : r.type === lesson.room_type) && r.capacity >= size);
   return free?.id ?? null;
 }
 
@@ -233,10 +235,11 @@ function swapRoom(data: SchoolData, s: DayState, lesson: Lesson, ownRoom: string
   const used = new Set(
     s.today.filter(({ placement, lesson: l }) => placement.period === period && l.id !== leaving && !s.dropped.has(`${l.id}@${period}`)).map(({ placement }) => placement.room_id),
   );
-  if (!used.has(ownRoom)) return ownRoom;
+  const closed = (id: string) => roomClosed(data.rooms.find((r) => r.id === id), s.index, period);
+  if (!used.has(ownRoom) && !closed(ownRoom)) return ownRoom;
   const size = lesson.size ?? lesson.class_ids.reduce((n, c) => n + (data.classes.find((k) => k.id === c)?.size ?? 0), 0);
   const allowed = lesson.room_ids && lesson.room_ids.length > 0 ? new Set(lesson.room_ids) : null;
-  const fits = (r: SchoolData["rooms"][number]) => !used.has(r.id) && (allowed ? allowed.has(r.id) : r.type === lesson.room_type) && r.capacity >= size;
+  const fits = (r: SchoolData["rooms"][number]) => !used.has(r.id) && !closed(r.id) && (allowed ? allowed.has(r.id) : r.type === lesson.room_type) && r.capacity >= size;
   const left = data.rooms.find((r) => r.id === leftRoom);
   if (left && fits(left)) return left.id;
   return data.rooms.find(fits)?.id ?? null;
@@ -352,7 +355,7 @@ export function roomChanges(data: SchoolData, placements: Placement[], date: str
     );
     for (const m of others) if (m.to === p && m.roomId) used.add(m.roomId);
     const size = lesson.size ?? lesson.class_ids.reduce((n, c) => n + (data.classes.find((k) => k.id === c)?.size ?? 0), 0);
-    const free = data.rooms.filter((r) => r.id !== roomId && !used.has(r.id) && r.capacity >= size);
+    const free = data.rooms.filter((r) => r.id !== roomId && !used.has(r.id) && !roomClosed(r, s.index, p) && r.capacity >= size);
     free.sort((a, b) => Number(b.type === lesson.room_type) - Number(a.type === lesson.room_type) || a.capacity - b.capacity || a.name.localeCompare(b.name, "nl", { numeric: true }));
     const chosen = moves.find((m) => roomOnly(m) && m.lessonId === lesson.id && m.from === p)?.roomId ?? null;
     out.push({ lessonId: lesson.id, period: p, subject: lesson.subject, classIds: lesson.class_ids, rooms: free.map((r) => r.id), chosen });

@@ -45,6 +45,7 @@ from .feasibility import (
     next_day_applies,
     open_slots,
     preferred_room,
+    room_closed,
     suitable_rooms,
     uses_campuses,
     validate_references,
@@ -246,6 +247,19 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         if lit is not None:
             c.OnlyEnforceIf(lit)
 
+    room_by_id = {r.id: r for r in problem.rooms}
+    room_lits: dict[str, object] = {}
+
+    def room_switch(room):
+        """Eén schakelaar per lokaal voor "elke week op deze lesuren niet beschikbaar"."""
+        if room.id not in room_lits:
+            room_lits[room.id] = switch(Issue(
+                code="regel_lokaal_dicht",
+                message=f"{room.name} is niet beschikbaar op {len(room.unavailable)} lesuren",
+                refs=[room.id],
+            ))
+        return room_lits[room.id]
+
     # Variabelen: x = les staat in dit slot, y = les staat in dit slot in dit lokaal.
     for lesson in problem.lessons:
         rooms = suitable_rooms(problem, lesson)
@@ -264,6 +278,8 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 rv = model.NewBoolVar(f"y_{lesson.id}_{s[0]}_{s[1]}_{r}")
                 y[(lesson.id, s, r)] = rv
                 room_vars.append(rv)
+                if room_closed(room_by_id[r], s):
+                    add(rv == 0, room_switch(room_by_id[r]))  # het lokaal is dan elke week niet beschikbaar
             # Precies één lokaal als de les er staat, geen als ze er niet staat.
             model.Add(sum(room_vars) == v)
 
@@ -495,9 +511,11 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         users = [lesson for other, lessons in room_sets.items() if other <= group for lesson in lessons]
         for week in own_weeks(users)[0]:
             active = [lesson for lesson in users if in_week(lesson, week)]
-            if len(active) > len(group):
-                for s in slots:
-                    model.Add(sum(x[(lesson.id, s)] for lesson in active) <= len(group))
+            for s in slots:
+                # Lokalen die elke week op dit lesuur dicht zijn, tellen niet mee.
+                free = sum(1 for r in group if not room_closed(room_by_id[r], s))
+                if len(active) > free:
+                    model.Add(sum(x[(lesson.id, s)] for lesson in active) <= free)
 
     # Vastgezette lessen.
     for pin in problem.pins:
@@ -835,6 +853,7 @@ def _assign_rooms(
     misses = []
     suitable = {lid: suitable_rooms(problem, lessons[lid]) for lid in {lid for lid, _ in placed}}
     homes = {lid: preferred_room(problem, lessons[lid]) for lid in suitable}
+    room_by_id = {r.id: r for r in problem.rooms}
     for lid, s in placed:
         options = []
         for r in suitable[lid]:
@@ -842,6 +861,8 @@ def _assign_rooms(
             y[(lid, s, r)] = v
             by_room_slot[(r, s)].append((lessons[lid].week, v))
             options.append(v)
+            if room_closed(room_by_id[r], s):
+                model.Add(v == 0)
         model.AddExactlyOne(options)
         if homes[lid] is not None:
             misses.append(week_count(problem, lessons[lid]) * (1 - y[(lid, s, homes[lid])]))

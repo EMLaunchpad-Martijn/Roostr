@@ -85,7 +85,7 @@ assert.equal(await page.locator("[data-weight]").count(), 11, "zonder campussen 
 assert.equal(await page.getByLabel("Springuur voor een klas").inputValue(), "10");
 assert.equal(await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).count(), 0);
 await page.getByLabel("Klas begint later").fill("0");
-await page.getByLabel("Wens van een leerkracht niet gehaald").fill("5");
+await page.getByLabel("Wens van een leerkracht of klas niet gehaald").fill("5");
 assert.match(await rule("class_late_start").innerText(), /telt niet mee \(standaard 8\)/);
 assert.match(await rule("wish").innerText(), /zwaarder dan standaard \(standaard 1\)/);
 assert.match(await rule("class_gap").innerText(), /standaard$/);
@@ -97,7 +97,7 @@ await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
 assert.equal(await figure("Strafpunten"), 5 * 15 + 5 * 4, "de wensen wegen vijf keer zo zwaar, de dagen met één lesuur niet");
 const note = await page.locator("[data-own-weights]").innerText();
 assert.match(note, /klas begint later telt niet mee \(standaard 8\)/);
-assert.match(note, /wens van een leerkracht niet gehaald 5 \(standaard 1\)/);
+assert.match(note, /wens van een leerkracht of klas niet gehaald 5 \(standaard 1\)/);
 await shot("2-kwaliteit");
 
 // 5. Opnieuw berekenen: de rekendienst krijgt de gewichten mee en de wens gaat nu voor.
@@ -133,10 +133,10 @@ await page.reload();
 await openData(page);
 await page.getByRole("button", { name: "Voorkeuren" }).click();
 assert.equal(await page.getByLabel("Klas begint later").inputValue(), "0");
-assert.equal(await page.getByLabel("Wens van een leerkracht niet gehaald").inputValue(), "5");
+assert.equal(await page.getByLabel("Wens van een leerkracht of klas niet gehaald").inputValue(), "5");
 await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).click();
 assert.equal(await page.getByLabel("Klas begint later").inputValue(), "8");
-assert.equal(await page.getByLabel("Wens van een leerkracht niet gehaald").inputValue(), "1");
+assert.equal(await page.getByLabel("Wens van een leerkracht of klas niet gehaald").inputValue(), "1");
 assert.equal(await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).count(), 0);
 await save();
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .models import Issue, Lesson, Problem, Teacher
+from .models import Issue, Lesson, Problem, Room, Teacher
 
 WEEKS: tuple[str, str] = ("A", "B")
 
@@ -178,6 +178,16 @@ def class_campus(problem: Problem, lesson: Lesson) -> str | None:
     return next(iter(campuses))
 
 
+def room_closed(room: Room, slot: tuple[int, int]) -> bool:
+    """Is het lokaal elke week op dit lesuur niet beschikbaar?"""
+    return any(s.day == slot[0] and s.period == slot[1] for s in room.unavailable)
+
+
+def room_open_slots(problem: Problem, room: Room) -> int:
+    """Op hoeveel open lesuren per week het lokaal te gebruiken is."""
+    return sum(1 for s in open_slots(problem) if not room_closed(room, s))
+
+
 def suitable_rooms(problem: Problem, lesson: Lesson) -> list[str]:
     """Lokalen waar de les kan staan: juiste soort, groot genoeg, en bij vaste lokalen
     alleen die. Heeft de klas een campus, dan alleen lokalen op die campus, tenzij daar
@@ -271,6 +281,7 @@ def validate_references(problem: Problem) -> list[Issue]:
 
     all_slots = [s for t in problem.teachers for s in t.unavailable] + [w.slot for t in problem.teachers for w in t.wishes]
     all_slots += [s for c in problem.classes for s in c.unavailable] + [w.slot for c in problem.classes for w in c.wishes]
+    all_slots += [s for r in problem.rooms for s in r.unavailable]
     all_slots += problem.grid.closed + [p.slot for p in problem.pins]
     for s in all_slots:
         if s.day >= n_days or s.period >= n_periods:
@@ -516,13 +527,17 @@ def check_feasibility(problem: Problem) -> list[Issue]:
             if in_week(lesson, week):
                 demand[lesson.room_type] += lesson.hours
         for room_type, hours in demand.items():
-            n_rooms = sum(1 for r in problem.rooms if r.type == room_type)
-            supply = n_rooms * n_open
+            typed = [r for r in problem.rooms if r.type == room_type]
+            n_rooms = len(typed)
+            supply = sum(room_open_slots(problem, r) for r in typed)
             if n_rooms and hours > supply and room_type not in overasked:
                 overasked.add(room_type)
+                how = f"{n_rooms} lokalen × {n_open} slots"
+                if supply < n_rooms * n_open:
+                    how += ", min de lesuren dat een lokaal niet beschikbaar is"
                 issues.append(Issue(
                     code="lokaaltype_overvraagd",
-                    message=f"Er zijn{week_label(week)} {hours} lesuren in een lokaal van type '{room_type}' nodig, maar er zijn maar {supply} beschikbaar ({n_rooms} lokalen × {n_open} slots).",
+                    message=f"Er zijn{week_label(week)} {hours} lesuren in een lokaal van type '{room_type}' nodig, maar er zijn maar {supply} beschikbaar ({how}).",
                     refs=[room_type],
                 ))
 
@@ -539,5 +554,23 @@ def check_feasibility(problem: Problem) -> list[Issue]:
             t = teachers.get(tid)
             if t and pin.slot.key() in {s.key() for s in t.unavailable}:
                 issues.append(Issue(code="vast_leerkracht_afwezig", message=f"{lesson.subject} staat vast op {where}, maar {t.name} is dan niet beschikbaar.", refs=[lesson.id, tid]))
+        room = next((r for r in problem.rooms if r.id == pin.room_id), None)
+        if room is not None and room_closed(room, pin.slot.key()):
+            issues.append(Issue(code="vast_lokaal_dicht", message=f"{lesson.subject} staat vast op {where} in {room.name}, maar dat lokaal is dan niet beschikbaar.", refs=[lesson.id, room.id]))
+
+    # Een les waarvan elk passend lokaal op een open lesuur dicht is, kan op dat lesuur niet:
+    # zijn er te weinig lesuren over, dan past ze nergens.
+    for lesson in problem.lessons:
+        rooms = [r for r in problem.rooms if r.id in set(suitable_rooms(problem, lesson))]
+        if not rooms:
+            continue
+        usable = [s for s in slots if any(not room_closed(r, s) for r in rooms)]
+        if len(usable) < lesson.hours:
+            names = ", ".join(r.name for r in rooms[:3])
+            issues.append(Issue(
+                code="lokaal_te_weinig_beschikbaar",
+                message=f"{lesson.subject} heeft {lesson.hours} lesuren nodig, maar de passende lokalen ({names}) zijn maar {len(usable)} lesuren per week beschikbaar.",
+                refs=[lesson.id, *(r.id for r in rooms)],
+            ))
 
     return issues

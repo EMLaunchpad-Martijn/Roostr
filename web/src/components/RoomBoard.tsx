@@ -203,6 +203,8 @@ export function RoomBoard(props: Props) {
                             </span>
                           ) : u.kind === "dicht" ? (
                             <span className="block text-center text-ink-soft">-</span>
+                          ) : u.kind === "niet_beschikbaar" ? (
+                            <span className="block text-center text-xs text-ink-soft">niet beschikbaar</span>
                           ) : u.kind === "vrij" ? (
                             past ? (
                               <span className="block text-center text-xs text-good">vrij</span>

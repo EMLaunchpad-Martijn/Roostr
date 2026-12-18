@@ -80,7 +80,15 @@ export type SchoolClass = {
 };
 
 // campus: de vestiging waar het lokaal ligt; leeg als de school maar één campus heeft.
-export type Room = { id: string; name: string; type: string; capacity: number; campus?: string | null };
+export type Room = {
+  id: string;
+  name: string;
+  type: string;
+  capacity: number;
+  campus?: string | null;
+  // Lesuren waarop het lokaal elke week niet beschikbaar is (bv. een sporthal die de gemeente dan gebruikt). Harde regel.
+  unavailable?: Slot[];
+};
 
 export type Lesson = {
   id: string;
