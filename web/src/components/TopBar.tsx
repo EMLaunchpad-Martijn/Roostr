@@ -5,7 +5,7 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
+  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
   children?: React.ReactNode;
 };
 
@@ -24,6 +24,9 @@ export function TopBar({ userName, school, active, children }: Props) {
             </NavLink>
             <NavLink href={`/scholen/${school.id}/mijn-dag`} current={active === "mijn-dag"}>
               Mijn dag
+            </NavLink>
+            <NavLink href={`/scholen/${school.id}/waar`} current={active === "waar"}>
+              Waar is wie?
             </NavLink>
             <NavLink href={`/scholen/${school.id}/dagplanning`} current={active === "dagplanning"}>
               Dagplanning
@@ -55,9 +58,6 @@ export function TopBar({ userName, school, active, children }: Props) {
             <NavLink href={`/scholen/${school.id}/lessen`} current={active === "lessen"}>
               Lessen tellen
             </NavLink>
-            <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>
-              Team
-            </NavLink>
           </nav>
         </>
       )}
@@ -70,6 +70,11 @@ export function TopBar({ userName, school, active, children }: Props) {
       )}
       <div className="ml-auto flex items-center gap-4">
         {children}
+        {school && (
+          <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>
+            Team
+          </NavLink>
+        )}
         {userName && (
           <form action={signOut} className="flex items-center gap-3 text-sm">
             <Link
@@ -95,7 +100,7 @@ function NavLink({ href, current, children }: { href: string; current: boolean; 
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className={`rounded-md px-2 py-1.5 font-medium whitespace-nowrap 2xl:px-3 ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
+      className={`rounded-md px-1.5 py-1.5 text-sm font-medium whitespace-nowrap 2xl:px-3 ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
     >
       {children}
     </Link>

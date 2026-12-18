@@ -94,6 +94,32 @@ if (isToday) {
 }
 await shot(ria, "dagplanning-1-dag");
 
+// 3b. Waar is wie? Op het eerste lesuur van de klas: Mevr. Peeters is afwezig (zonder de opmerking), de klas staat erbij.
+const firstStart = await lessons.first().getAttribute("data-start");
+const dayUrl = ria.url();
+await ria.getByRole("link", { name: "Waar is wie?", exact: true }).click();
+await ria.waitForURL(/\/waar/);
+await ria.goto(`${schoolUrl}/waar?datum=${date}`);
+const periodLinks = ria.locator('[aria-label="Lesuur"] a');
+await periodLinks.first().waitFor();
+let firstPeriod = 1;
+for (let i = 0; i < (await periodLinks.count()); i++) {
+  if ((await periodLinks.nth(i).getAttribute("title"))?.startsWith(`${firstStart} `)) firstPeriod = i + 1;
+}
+await periodLinks.nth(firstPeriod - 1).click();
+await ria.locator(`[data-where="${date}@${firstPeriod}"]`).waitFor();
+await ria.locator('[data-where-row="Mevr. Peeters"][data-kind="afwezig"]').waitFor();
+assert.equal(await ria.getByText("Nascholing").count(), 0);
+const classRow = ria.locator(`[data-where-table="klas"] [data-where-row="${klass}"]`);
+await classRow.waitFor();
+assert.notEqual(await classRow.getAttribute("data-kind"), "geen-les", `${klass} heeft les op het ${firstPeriod}ste/de lesuur`);
+await ria.getByLabel("Zoeken").fill(klass);
+await ria.locator('[data-where-table="klas"] [data-where-row]:visible').first().waitFor();
+assert.equal(await ria.locator('[data-where-table="klas"] [data-where-row]:visible').count(), 1, "alleen die klas blijft over");
+await shot(ria, "dagplanning-1b-waar-is-wie");
+await ria.goto(dayUrl);
+await list.waitFor();
+
 // 4. Zelf een ander pictogram kiezen voor het vak van het eerste lesuur.
 const subject = (await lessons.first().locator("span.text-lg").first().innerText()).split(" of ")[0].trim();
 await ria.locator("[data-picto-editor] summary").click();

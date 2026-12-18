@@ -142,6 +142,10 @@ export default function PrivacyPage() {
               collega en wat die erbij schreef.
             </li>
             <li>
+              "Waar is wie?" toont elk lid van de school per lesuur waar elke klas en leerkracht is. Een afwezige leerkracht
+              staat er als "afwezig", zonder opmerking of reden.
+            </li>
+            <li>
               Een beheerder verwijdert op de teampagina een collega uit de school, of de hele school met al haar
               gegevens en roosters.
             </li>

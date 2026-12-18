@@ -166,6 +166,9 @@ pull request.
    programma dat Untis kent (bv. het lesrooster van Smartschool of Informat). Elke leerkracht heeft een code (afkorting
    of roostercode) bij Gegevens; leeg maakt Roostr er een uit de naam. Getest door de bestanden terug in Roostr in te
    lezen, niet in Smartschool of Informat zelf. Een echte koppeling met die platformen blijft buiten de MVP.
+27. **Waar is wie? (klaar, na de MVP).** Per lesuur van een dag (standaard het lesuur van nu) voor elke klas en elke
+   leerkracht waar ze zijn: welk lokaal, welk vak, bij wie, met de vervangingen, examens, uitstappen en afwezigheden van
+   die dag. Met een zoekveld, voor het secretariaat of wie een collega zoekt. De link "Team" staat nu rechts bovenaan.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
