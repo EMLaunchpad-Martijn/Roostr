@@ -49,12 +49,13 @@ export function ClassWeekGrid({
                 return (
                   <td
                     key={d}
-                    className={`h-20 rounded-xl align-top ${cell.length ? "bg-paper p-2" : shut ? "" : "bg-paper/40"} ${cell.some((c) => c.care) ? "shadow-[inset_0_0_0_3px_var(--color-marker)]" : ""}`} data-week-cell={`${day}-${p}`}>
+                    className={`h-20 rounded-xl align-top ${cell.length ? "bg-paper p-2" : shut ? "" : "bg-paper/40"} ${cell.some((c) => c.care || c.stage) ? "shadow-[inset_0_0_0_3px_var(--color-marker)]" : ""}`} data-week-cell={`${day}-${p}`}>
                     {cell.map((c) => (
                       <div
-                        key={`${c.care ? "zorg" : "les"}-${c.subject}`}
+                        key={`${c.stage ? "stage" : c.care ? "zorg" : "les"}-${c.subject}`}
                         className={`flex items-center gap-2 ${c.missed ? "mt-1" : ""}`}
                         data-care-cell={c.care ? "" : undefined}
+                        data-stage-cell={c.stage ? "" : undefined}
                         data-missed={c.missed ? "" : undefined}
                       >
                         <PictoIcon picto={c.picto} text={c.text} size={c.missed ? 1.5 : cell.length > 1 ? 2 : 2.75} muted={c.missed} />

@@ -263,6 +263,7 @@ export const helpTopics: HelpTopic[] = [
       "Kies hoeveel bezoeken er nodig zijn en hoeveel lesuren één bezoek duurt (met de verplaatsing). Stel bezoeken voor zoekt momenten waarop de begeleider geen les heeft, verspreid over de stage, met bezoeken in dezelfde gemeente na elkaar.",
       "Een ander moment? Haal het bezoek weg en kies er een bij Bezoek toevoegen. Vergeet niet op Stages bewaren te klikken.",
       "De begeleider ziet de bezoeken bij Mijn dag en in het agenda-abonnement, en krijgt op dat moment geen vervanging voorgesteld. Bij Waar is wie? staat de begeleider dan op stagebezoek. Naar Excel geeft de stages en alle bezoeken. Wordt de begeleider afwezig gemeld, dan zeggen Vervangingen en Stages welk bezoek verzet moet worden.",
+      "Weekrooster bij een stage toont het rooster van de klas met op de stagedagen de stage in de plaats van de lessen, ook met de begeleiding van die leerling erin. Om af te drukken voor de leerling of de ouders.",
     ],
   },
   {

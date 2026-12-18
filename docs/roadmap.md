@@ -385,6 +385,10 @@ pull request.
    Stages en bezoeken naar Excel. Wordt de begeleider afwezig gemeld, dan tonen Vervangingen en Stages welk bezoek
    verzet moet worden (en op die dag stelt Roostr geen bezoek voor). Een stagelijst plak je in één keer uit Excel.
    Zit in de back-up.
+81. **Weekrooster van een leerling op stage (klaar, na de MVP).** Bij Stages opent "Weekrooster" het rooster van de
+   klas met op de stagedagen de stage (stageplaats en gemeente) in de plaats van de lessen, die doorstreept staan.
+   De begeleiding van dezelfde leerling staat er ook in, behalve op een stagedag. Een stage die nog moet beginnen
+   telt mee, een voorbije niet. De stagebegeleider mag het weekrooster zien, net als wie de begeleiding regelt.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

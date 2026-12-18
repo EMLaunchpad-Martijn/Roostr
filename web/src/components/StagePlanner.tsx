@@ -73,6 +73,8 @@ export function StagePlanner(props: Props) {
   const teachers = useMemo(() => [...school.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")), [school.teachers]);
   const issues = useMemo(() => stageIssues(school, input, plan), [school, input, plan]);
   const dirty = JSON.stringify(plan) !== saved;
+  // Het weekrooster van een leerling gaat over wat bewaard is.
+  const savedIds = useMemo(() => new Set((JSON.parse(saved) as StagePlan).placements.map((p) => p.id)), [saved]);
   const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
 
   const update = (next: StagePlan) => {
@@ -358,16 +360,27 @@ export function StagePlanner(props: Props) {
                               bij {p.place}
                               {p.town ? `, ${p.town}` : ""}
                             </p>
-                            {canEdit && (
-                              <div className="flex gap-3 text-sm">
+                            <div className="flex gap-3 text-sm">
+                              {published && savedIds.has(p.id) && (
+                                <Link
+                                  href={`/scholen/${organizationId}/begeleiding/weekrooster?stage=${encodeURIComponent(p.id)}`}
+                                  className="font-medium underline underline-offset-2"
+                                  aria-label={`Weekrooster van ${p.label}`}
+                                >
+                                  Weekrooster
+                                </Link>
+                              )}
+                              {canEdit && (
+                                <>
                                 <button type="button" onClick={() => setDraft({ ...p })} className="font-medium underline underline-offset-2" aria-label={`Stage van ${p.label} wijzigen`}>
                                   Wijzigen
                                 </button>
                                 <button type="button" onClick={() => remove(p.id)} className="font-medium underline underline-offset-2" aria-label={`Stage van ${p.label} verwijderen`}>
                                   Verwijderen
                                 </button>
-                              </div>
-                            )}
+                                </>
+                              )}
+                            </div>
                           </div>
                           <p className="mt-1 text-sm text-ink-soft">
                             {stageWhen(p)}. Begeleider: {teacherName(p.mentorId)}. {visits.length} van {p.visits} {p.visits === 1 ? "bezoek" : "bezoeken"} gepland.

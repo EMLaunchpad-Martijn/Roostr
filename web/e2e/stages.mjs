@@ -1,6 +1,7 @@
 // End-to-end controle van de stages: twee leerlingen van 3VZ (BuSO-demo) op stage in dezelfde gemeente, bezoeken
 // laten voorstellen (aansluitend op dezelfde dag), bewaren, een bezoek zelf verzetten, en het bezoek bij Mijn dag
-// van de stagebegeleider, Waar is wie?, Excel, een afwezige begeleider en stages plakken uit Excel.
+// van de stagebegeleider, het weekrooster van de leerling, Waar is wie?, Excel, een afwezige begeleider en stages
+// plakken uit Excel.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/stages.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -112,6 +113,19 @@ assert.match(book.name, /-stages\.xlsx$/);
 assert.deepEqual(book.sheets, ["Stages", "Bezoeken"]);
 assert.match(book.text, /Bakkerij Smet/);
 assert.match(book.text, /Garage Peeters/);
+
+// Het weekrooster van L.V.: het rooster van 3VZ met op donderdag de stage in de plaats van de lessen.
+await page.getByRole("link", { name: "Weekrooster van L.V." }).click();
+await page.getByRole("heading", { name: /^Weekrooster L\.V\. \(3VZ\)/ }).waitFor();
+assert.match(await page.locator("[data-student-stages]").innerText(), /Op stage bij Bakkerij Smet in Brugge, van .* elke donderdag\./);
+const thursdayCol = (await page.locator("thead th").allInnerTexts()).findIndex((t) => /^do/i.test(t.trim())) - 1;
+assert.ok(thursdayCol >= 0, "het weekrooster heeft een donderdag");
+assert.ok((await page.locator(`[data-week-cell^="${thursdayCol}-"] [data-stage-cell]`).count()) > 0, "op donderdag staat de stage");
+assert.match(await page.locator(`[data-week-cell^="${thursdayCol}-"] [data-stage-cell]`).first().innerText(), /Bakkerij Smet/);
+assert.equal(await page.locator(`[data-week-cell^="0-"] [data-stage-cell]`).count(), 0, "op maandag geen stage");
+await shot(page, "stages-1b-weekrooster");
+await page.getByRole("link", { name: "Terug naar de stages" }).click();
+await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
 
 // 5. Bij Mijn dag van Mevr. Wouters staat het stagebezoek.
 await page.goto(`${schoolUrl}/mijn-dag?datum=${visitDate}`);

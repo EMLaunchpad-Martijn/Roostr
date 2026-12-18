@@ -226,6 +226,8 @@ export type ClassWeekCell = {
   // Alleen in het weekrooster van één leerling: begeleiding op dat uur, en de les die de leerling dan mist.
   care?: boolean;
   missed?: boolean;
+  // Alleen in het weekrooster van één leerling: die dag is de leerling op stage (teacher = stageplaats, room = gemeente).
+  stage?: boolean;
 };
 
 /** Het vaste weekrooster van een klas (zonder vervangingen of vrije dagen), om af te drukken en op te hangen. */

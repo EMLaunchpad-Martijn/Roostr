@@ -36,7 +36,7 @@ export type CareOption = { day: number; period: number; subjects: string[]; scor
 const norm = (s: string) => s.trim().toLowerCase();
 const sameSlot = (a: { day: number; period: number }, b: { day: number; period: number }) => a.day === b.day && a.period === b.period;
 // Dezelfde leerling: dezelfde initialen in dezelfde klas (bv. kine en logo voor dezelfde leerling).
-export const sameStudent = (a: CareItem, b: CareItem) => norm(a.label) === norm(b.label) && a.classIds.some((c) => b.classIds.includes(c));
+export const sameStudent = (a: Pick<CareItem, "label" | "classIds">, b: Pick<CareItem, "label" | "classIds">) => norm(a.label) === norm(b.label) && a.classIds.some((c) => b.classIds.includes(c));
 
 /** Alles wat in het rooster op een lesuur gebeurt, per les, met de vakken van een klas en de bezetting van leerkrachten. */
 function weekIndex(data: Pick<SchoolData, "lessons">, placements: Placement[]) {

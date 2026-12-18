@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SchoolData } from "./school-schema";
+import type { StagePlan } from "./stages";
 import { studentWeek } from "./student-week";
 import type { Placement } from "./types";
 
@@ -40,7 +41,7 @@ const plan = {
 };
 
 test("het weekrooster van een leerling: de klas, met alle begeleiding van dezelfde leerling", () => {
-  const week = studentWeek(data, placements, plan, "k", null, null)!;
+  const week = studentWeek(data, placements, plan, { item: "k" }, null, null)!;
   assert.equal(week.className, "1A");
   assert.deepEqual(week.staffIds, ["kine", "logo"]);
   // Maandag 1ste: kine in de plaats van Wiskunde (doorstreept).
@@ -52,5 +53,47 @@ test("het weekrooster van een leerling: de klas, met alle begeleiding van dezelf
   assert.deepEqual(week.cells[1][0].map((c) => c.subject), ["Begeleiding"]);
   assert.deepEqual(week.cells[0][1], []);
   assert.deepEqual(week.cells[1][1].map((c) => [c.subject, !!c.missed]), [["Wiskunde", false]]);
-  assert.equal(studentWeek(data, placements, plan, "bestaat-niet", null, null), null);
+  assert.equal(studentWeek(data, placements, plan, { item: "bestaat-niet" }, null, null), null);
+});
+
+const stagePlan: StagePlan = {
+  placements: [
+    // Elke dinsdag op stage, voor J.D. uit 1A (ook met andere hoofdletters).
+    { id: "st", label: "j.d.", classId: "1a", place: "Bakkerij Peeters", town: "Gent", start: "2027-01-11", end: "2027-03-26", weekdays: [1], mentorId: "an", visits: 2, length: 2 },
+    // Een stage die al voorbij is telt niet; een leerling met dezelfde initialen in 1B ook niet.
+    { id: "oud", label: "J.D.", classId: "1a", place: "Garage Oud", town: "Aalst", start: "2026-09-01", end: "2026-10-30", weekdays: [0], mentorId: "an", visits: 1, length: 2 },
+    { id: "ander", label: "J.D.", classId: "1b", place: "Tuincentrum", town: "Gent", start: "2027-01-11", end: "2027-03-26", weekdays: [0], mentorId: null, visits: 1, length: 2 },
+  ],
+  visits: [],
+};
+
+test("het weekrooster van een leerling op stage: de stagedag in de plaats van de lessen en de begeleiding", () => {
+  const week = studentWeek(data, placements, plan, { item: "k" }, null, null, { plan: stagePlan, today: "2026-12-18" })!;
+  assert.deepEqual(week.stages.map((s) => [s.place, s.town]), [["Bakkerij Peeters", "Gent"]]);
+  assert.match(week.stages[0].when, /elke dinsdag/);
+  assert.deepEqual(week.staffIds, ["kine", "logo", "an"]);
+  // Maandag blijft zoals het was.
+  assert.deepEqual(week.cells[0][0].map((c) => c.subject), ["Begeleiding", "Wiskunde"]);
+  // Dinsdag: elk lesuur stage, Wiskunde doorstreept, en de logo van dinsdag gaat niet door.
+  assert.deepEqual(week.cells[1][0].map((c) => [c.subject, c.teacher, c.room, !!c.stage]), [["Stage", "Bakkerij Peeters", "Gent", true]]);
+  assert.deepEqual(week.cells[1][1].map((c) => [c.subject, !!c.missed]), [
+    ["Stage", false],
+    ["Wiskunde", true],
+  ]);
+});
+
+test("het weekrooster van een leerling via de stage, ook zonder begeleiding", () => {
+  const week = studentWeek(data, placements, { items: [], slots: [] }, { stage: "st" }, null, null, { plan: stagePlan, today: "2026-12-18" })!;
+  assert.equal(week.label, "j.d.");
+  assert.equal(week.className, "1A");
+  assert.deepEqual(week.staffIds, ["an"]);
+  assert.deepEqual(week.cells[1][0].map((c) => c.subject), ["Stage"]);
+  // Een gesloten lesuur krijgt geen stage.
+  const shut = { ...data, grid: { ...data.grid, closed: [{ day: 1, period: 0 }] } } as SchoolData;
+  assert.deepEqual(studentWeek(shut, placements, { items: [], slots: [] }, { stage: "st" }, null, null, { plan: stagePlan, today: "2026-12-18" })!.cells[1][0], []);
+  // Na de stage: niets meer op dinsdag. Een stage die niet bestaat: geen weekrooster.
+  const later = studentWeek(data, placements, { items: [], slots: [] }, { stage: "st" }, null, null, { plan: stagePlan, today: "2027-04-01" })!;
+  assert.deepEqual(later.stages, []);
+  assert.deepEqual(later.cells[1][1].map((c) => c.subject), ["Wiskunde"]);
+  assert.equal(studentWeek(data, placements, plan, { stage: "weg" }, null, null, { plan: stagePlan, today: "2026-12-18" }), null);
 });
