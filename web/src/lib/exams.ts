@@ -16,6 +16,9 @@ export type Exam = { id: string; subject: string; classIds: string[]; hours: num
 
 export type ExamSlot = { examId: string; momentId: string };
 
+/** Wie toezicht houdt bij een klas op een moment. */
+export type ExamDuty = { momentId: string; classId: string; teacherId: string };
+
 export type ExamPlan = {
   name: string;
   moments: ExamMoment[];
@@ -23,6 +26,8 @@ export type ExamPlan = {
   perDay: number;
   exams: Exam[];
   slots: ExamSlot[];
+  // Toezichten tijdens de examens: per klas met een examen één toezichter.
+  duties?: ExamDuty[];
 };
 
 export const MAX_MOMENTS = 60;
@@ -328,6 +333,7 @@ const schema = z.object({
     .array(z.object({ id: z.string().min(1).max(40), subject: z.string().trim().min(1, "Elk examen heeft een vak nodig.").max(60), classIds: z.array(z.string()).min(1).max(40), hours: z.number().min(0).max(40) }))
     .max(MAX_EXAMS),
   slots: z.array(z.object({ examId: z.string(), momentId: z.string() })).max(MAX_EXAMS),
+  duties: z.array(z.object({ momentId: z.string(), classId: z.string(), teacherId: z.string() })).max(5000).optional(),
 });
 
 /** Kijkt een examenrooster na voor het bewaard wordt; wat niet meer bestaat valt weg. */
@@ -347,7 +353,118 @@ export function cleanExamPlan(data: Data, input: unknown): { ok: true; value: Ex
     seen.add(s.examId);
     return true;
   });
-  return { ok: true, value: { ...plan, name: plan.name || "Examens", exams, slots } };
+  const teachers = new Set(data.teachers.map((t) => t.id));
+  const needed = new Set(examSeats({ ...plan, exams, slots }).map((x) => `${x.momentId}#${x.classId}`));
+  const taken = new Set<string>();
+  const duties = (plan.duties ?? []).filter((d) => {
+    const k = `${d.momentId}#${d.classId}`;
+    if (!needed.has(k) || !teachers.has(d.teacherId) || taken.has(k)) return false;
+    taken.add(k);
+    return true;
+  });
+  return { ok: true, value: { ...plan, name: plan.name || "Examens", exams, slots, duties } };
+}
+
+// ── Toezichten tijdens de examens ───────────────────────────────────────────
+
+/** Elke klas die op een moment examen heeft: daar is een toezichter nodig. */
+export function examSeats(plan: Pick<ExamPlan, "exams" | "slots">): { momentId: string; classId: string; examId: string }[] {
+  const exams = new Map(plan.exams.map((e) => [e.id, e]));
+  return plan.slots.flatMap((s) => (exams.get(s.examId)?.classIds ?? []).map((classId) => ({ momentId: s.momentId, classId, examId: s.examId })));
+}
+
+/** De lesuren van een dagdeel: de voormiddag loopt tot de middagpauze. */
+function periodsOf(grid: Data["grid"], part: ExamPart): number[] {
+  const lastMorning = grid.lunch_after ?? Math.ceil(grid.periods.length / 2) - 1;
+  return grid.periods.map((_, p) => p).filter((p) => (part === "voormiddag" ? p <= lastMorning : p > lastMorning));
+}
+
+/** Kan deze leerkracht op dit moment? Niet als die het hele dagdeel als "niet beschikbaar" heeft (deeltijds). */
+export function canSupervise(data: Data, teacherId: string, moment: ExamMoment): boolean {
+  const teacher = data.teachers.find((t) => t.id === teacherId);
+  const d = parseIsoDate(moment.date);
+  if (!teacher || !d) return false;
+  const day = (d.getUTCDay() + 6) % 7;
+  const periods = periodsOf(data.grid, moment.part);
+  return periods.length === 0 || !periods.every((p) => teacher.unavailable.some((u) => u.day === day && u.period === p));
+}
+
+/**
+ * Verdeelt de toezichten eerlijk: per klas met een examen één leerkracht, nooit twee klassen tegelijk,
+ * telkens wie tot nu toe het minst toezicht had en liefst niet twee dagdelen na elkaar. Begeleiders en
+ * therapeuten doen niet mee. Vastgezette toezichten (`keep`) blijven.
+ */
+export function planExamDuties(data: Data, plan: ExamPlan, keep: ExamDuty[] = []): { duties: ExamDuty[]; open: { momentId: string; classId: string }[] } {
+  const moments = sortedMoments(plan);
+  const momentOf = new Map(moments.map((m) => [m.id, m]));
+  const seats = examSeats(plan)
+    .filter((x) => momentOf.has(x.momentId))
+    .sort((a, b) => moments.indexOf(momentOf.get(a.momentId)!) - moments.indexOf(momentOf.get(b.momentId)!) || a.classId.localeCompare(b.classId));
+  const pool = data.teachers.filter((t) => !t.role || t.role === "leerkracht").sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  const count = new Map<string, number>();
+  const busy = new Set<string>(); // leerkracht#moment
+  const duties: ExamDuty[] = [];
+  const keptAt = new Map<string, ExamDuty>();
+  for (const k of keep) {
+    if (!seats.some((x) => x.momentId === k.momentId && x.classId === k.classId) || busy.has(`${k.teacherId}#${k.momentId}`)) continue;
+    keptAt.set(`${k.momentId}#${k.classId}`, k);
+    busy.add(`${k.teacherId}#${k.momentId}`);
+    count.set(k.teacherId, (count.get(k.teacherId) ?? 0) + 1);
+  }
+  const previous = (m: ExamMoment) => moments[moments.indexOf(m) - 1];
+  const open: { momentId: string; classId: string }[] = [];
+  for (const seat of seats) {
+    const kept = keptAt.get(`${seat.momentId}#${seat.classId}`);
+    if (kept) {
+      duties.push(kept);
+      continue;
+    }
+    const moment = momentOf.get(seat.momentId)!;
+    const before = previous(moment);
+    let best: { id: string; score: number } | null = null;
+    for (const t of pool) {
+      if (busy.has(`${t.id}#${moment.id}`) || !canSupervise(data, t.id, moment)) continue;
+      const inARow = before && before.date === moment.date && busy.has(`${t.id}#${before.id}`) ? 0.5 : 0;
+      const score = (count.get(t.id) ?? 0) + inARow;
+      if (!best || score < best.score) best = { id: t.id, score };
+    }
+    if (!best) {
+      open.push({ momentId: seat.momentId, classId: seat.classId });
+      continue;
+    }
+    duties.push({ momentId: seat.momentId, classId: seat.classId, teacherId: best.id });
+    busy.add(`${best.id}#${moment.id}`);
+    count.set(best.id, (count.get(best.id) ?? 0) + 1);
+  }
+  return { duties, open };
+}
+
+/** Wat er niet klopt aan de toezichten: iemand bij twee klassen tegelijk, of iemand die er dan niet is. */
+export function examDutyIssues(data: Data, plan: ExamPlan): string[] {
+  const moments = new Map(plan.moments.map((m) => [m.id, m]));
+  const teacherName = new Map(data.teachers.map((t) => [t.id, t.name]));
+  const className = new Map(data.classes.map((c) => [c.id, c.name]));
+  const out: string[] = [];
+  const seen = new Map<string, string>();
+  for (const d of plan.duties ?? []) {
+    const m = moments.get(d.momentId);
+    if (!m) continue;
+    const k = `${d.teacherId}#${d.momentId}`;
+    const other = seen.get(k);
+    if (other) out.push(`${teacherName.get(d.teacherId)} houdt ${momentLabel(m)} toezicht bij ${className.get(other)} en bij ${className.get(d.classId)}.`);
+    else seen.set(k, d.classId);
+    if (!canSupervise(data, d.teacherId, m)) out.push(`${teacherName.get(d.teacherId)} is ${momentLabel(m)} niet op school.`);
+  }
+  return out;
+}
+
+/** De toezichten van een leerkracht, in volgorde. */
+export function teacherExamDuties(plan: ExamPlan, teacherId: string): { moment: ExamMoment; classId: string }[] {
+  const moments = new Map(plan.moments.map((m) => [m.id, m]));
+  return (plan.duties ?? [])
+    .filter((d) => d.teacherId === teacherId && moments.has(d.momentId))
+    .map((d) => ({ moment: moments.get(d.momentId)!, classId: d.classId }))
+    .sort((a, b) => a.moment.date.localeCompare(b.moment.date) || partOrder(a.moment.part) - partOrder(b.moment.part));
 }
 
 export function pruneExamPlan(data: Data, plan: ExamPlan): ExamPlan {

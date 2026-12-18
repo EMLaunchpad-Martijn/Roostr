@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { examSheets } from "./daily-sheets";
 import {
+  canSupervise,
   classExams,
   cleanExamPlan,
+  examDutyIssues,
+  examSeats,
   emptyExamPlan,
   examIssues,
   examStreaks,
   examsFromLessons,
   momentLabel,
   momentsBetween,
+  planExamDuties,
   planExams,
   pruneExamPlan,
   sortedMoments,
+  teacherExamDuties,
   teacherExams,
   type ExamPlan,
 } from "./exams";
@@ -170,4 +176,46 @@ test("de demoschool: zes examens op negen dagen geeft maar één keer twee dagen
   const result = planExams(demo, p);
   assert.deepEqual(result.unplaced, []);
   assert.equal(examStreaks(demo, { ...p, slots: result.slots }), 1, "alleen de klas met zes examens kan het niet vermijden");
+});
+
+test("toezichten tijdens de examens: eerlijk verdeeld, nooit twee klassen tegelijk", () => {
+  const s = school();
+  // Carla werkt deeltijds en is op maandag niet op school; Dirk is begeleider en doet niet mee.
+  s.teachers.push(
+    { ...teacher("carla", "Carla"), unavailable: [{ day: 0, period: 0 }] },
+    { ...teacher("dirk", "Dirk"), role: "begeleider" },
+  );
+  const p = plan();
+  const done = { ...p, slots: planExams(s, p).slots };
+  const seats = examSeats(done);
+  assert.equal(seats.length, 6, "1A en 1B samen twee keer, 2A twee keer");
+  const { duties, open } = planExamDuties(s, done);
+  assert.deepEqual(open, []);
+  assert.equal(duties.length, 6);
+  const withDuties = { ...done, duties };
+  assert.deepEqual(examDutyIssues(s, withDuties), []);
+  const counts = ["an", "bert", "carla"].map((t) => teacherExamDuties(withDuties, t).length);
+  assert.deepEqual(counts, [2, 2, 2], "elk evenveel");
+  assert.equal(teacherExamDuties(withDuties, "dirk").length, 0, "begeleiders niet");
+  const monday = done.moments.find((m) => m.date === "2027-06-14")!;
+  assert.equal(canSupervise(s, "carla", monday), false);
+  assert.equal(canSupervise(s, "carla", { ...monday, date: "2027-06-15" }), true);
+  assert.ok(!duties.some((d) => d.teacherId === "carla" && d.momentId === monday.id));
+  // Een toezicht met de hand vastzetten blijft staan.
+  const first = seats[0];
+  const kept = planExamDuties(s, done, [{ momentId: first.momentId, classId: first.classId, teacherId: "bert" }]);
+  assert.equal(kept.duties.find((d) => d.momentId === first.momentId && d.classId === first.classId)?.teacherId, "bert");
+  // Problemen: twee klassen tegelijk, of op een dag dat iemand er niet is.
+  const both = seats.filter((x) => x.momentId === first.momentId);
+  const texts = examDutyIssues(s, { ...done, duties: both.map((x) => ({ momentId: x.momentId, classId: x.classId, teacherId: "carla" })) });
+  assert.ok(texts.some((t) => t.startsWith("Carla houdt ") && t.includes(" toezicht bij ")) || both.length === 1, texts.join("\n"));
+  // Bewaren: een toezicht bij een klas zonder examen op dat moment valt weg.
+  const clean = cleanExamPlan(s, { ...withDuties, duties: [...duties, { momentId: first.momentId, classId: "zz", teacherId: "an" }] });
+  assert.ok(clean.ok);
+  assert.equal(clean.value.duties?.length, 6);
+  // In Excel: een blad met elk toezicht.
+  const sheets = examSheets(s, withDuties);
+  assert.deepEqual(sheets.map((x) => x.name), ["Examenrooster", "Lijst", "Toezichten"]);
+  assert.equal(sheets[2].rows.length, 7);
+  assert.equal(examSheets(s, done).length, 2, "zonder toezichten geen blad");
 });

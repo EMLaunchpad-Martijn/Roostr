@@ -5,15 +5,20 @@ import { useMemo, useState, useTransition } from "react";
 import { saveExamPlan } from "@/app/scholen/exam-actions";
 import { examSheets } from "@/lib/daily-sheets";
 import {
+  examDutyIssues,
   examIssues,
+  examSeats,
   examsFromLessons,
   examStreaks,
   MAX_EXAMS,
   momentLabel,
   momentsBetween,
+  planExamDuties,
   planExams,
   sortedMoments,
+  teacherExamDuties,
   teacherExams,
+  type ExamDuty,
   type ExamPlan,
 } from "@/lib/exams";
 import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
@@ -58,7 +63,10 @@ export function ExamPlanner(props: Props) {
   const classNames = (ids: string[]) => ids.map((c) => className.get(c) ?? "?").join(", ");
 
   const update = (next: ExamPlan) => {
-    setPlan(next);
+    // Een toezicht hoort bij een klas die op dat moment examen heeft: verschuift het examen, dan valt het weg.
+    const seats = new Set(examSeats(next).map((x) => `${x.momentId}#${x.classId}`));
+    const duties = next.duties?.filter((d) => seats.has(`${d.momentId}#${d.classId}`));
+    setPlan(next.duties ? { ...next, duties } : next);
     setMessage(null);
   };
   const makeMoments = () => {
@@ -99,6 +107,19 @@ export function ExamPlanner(props: Props) {
         : { ok: false, text: `${result.unplaced.length === 1 ? "1 examen past" : `${result.unplaced.length} examens passen`} niet. Voeg dagen toe, neem de namiddagen erbij of laat twee examens per dag toe.` },
     );
   };
+  const distributeDuties = (fresh: boolean) => {
+    const result = planExamDuties(school, plan, fresh ? [] : (plan.duties ?? []));
+    update({ ...plan, duties: result.duties });
+    setMessage(
+      result.open.length === 0
+        ? { ok: true, text: `Elk examen heeft een toezichter (${result.duties.length} toezichten). Kijk ze na en bewaar.` }
+        : { ok: false, text: `Voor ${result.open.length === 1 ? "1 klas" : `${result.open.length} klassen`} is er niemand vrij om toezicht te houden.` },
+    );
+  };
+  const setDuty = (momentId: string, classId: string, teacherId: string) => {
+    const rest = (plan.duties ?? []).filter((d) => !(d.momentId === momentId && d.classId === classId));
+    update({ ...plan, duties: teacherId ? [...rest, { momentId, classId, teacherId }] : rest });
+  };
   const save = () =>
     startTransition(async () => {
       const result = await saveExamPlan(organizationId, plan);
@@ -119,6 +140,17 @@ export function ExamPlanner(props: Props) {
   const slotOf = new Map(plan.slots.map((s) => [s.examId, s.momentId]));
   const cell = (momentId: string, classId: string) => plan.exams.filter((e) => slotOf.get(e.id) === momentId && e.classIds.includes(classId));
   const mine = props.myTeacherId ? teacherExams(school, plan, props.myTeacherId) : [];
+  const myDuties = props.myTeacherId ? teacherExamDuties(plan, props.myTeacherId) : [];
+  const seats = examSeats(plan);
+  const dutyAt = new Map((plan.duties ?? []).map((d): [string, ExamDuty] => [`${d.momentId}#${d.classId}`, d]));
+  const dutyIssues = examDutyIssues(school, plan);
+  const supervisors = school.teachers.filter((t) => !t.role || t.role === "leerkracht").sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  const teacherName = new Map(school.teachers.map((t) => [t.id, t.name]));
+  const dutyMoments = moments.filter((m) => seats.some((x) => x.momentId === m.id));
+  const dutyCount = new Map<string, number>();
+  for (const d of plan.duties ?? []) dutyCount.set(d.teacherId, (dutyCount.get(d.teacherId) ?? 0) + 1);
+  const tally = [...dutyCount].sort((a, b) => b[1] - a[1] || (teacherName.get(a[0]) ?? "").localeCompare(teacherName.get(b[0]) ?? "", "nl"));
+  const openSeats = seats.filter((x) => !dutyAt.has(`${x.momentId}#${x.classId}`)).length;
   const examsSorted = [...plan.exams].sort((a, b) => classNames(a.classIds).localeCompare(classNames(b.classIds), "nl") || a.subject.localeCompare(b.subject, "nl"));
 
   return (
@@ -145,6 +177,18 @@ export function ExamPlanner(props: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {myDuties.length > 0 && (
+            <>
+              <h3 className="mt-4 font-semibold">Jouw toezichten</h3>
+              <ul className="mt-1 flex flex-col gap-1 text-sm" data-my-exam-duties={myDuties.length}>
+                {myDuties.map(({ moment, classId }) => (
+                  <li key={moment.id + classId}>
+                    <span className="font-medium">{momentLabel(moment)}</span>: toezicht bij {className.get(classId) ?? "?"}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
       )}
@@ -334,6 +378,101 @@ export function ExamPlanner(props: Props) {
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {plan.slots.length > 0 && (canEdit || (plan.duties?.length ?? 0) > 0) && (
+        <section className="mt-6" aria-labelledby="exam-duties" data-exam-duties={plan.duties?.length ?? 0}>
+          <h2 id="exam-duties" className="text-lg font-semibold">
+            Toezichten
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-ink-soft print:hidden">
+            {canEdit
+              ? "Elke klas die examen heeft, krijgt een toezichter. Roostr verdeelt de toezichten eerlijk over de leerkrachten, nooit twee klassen tegelijk, liefst niet twee dagdelen na elkaar en niet wanneer iemand niet op school is. Begeleiders en therapeuten doen niet mee."
+              : "Wie bij welke klas toezicht houdt tijdens de examens."}
+          </p>
+          {canEdit && (
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm print:hidden">
+              <button type="button" onClick={() => distributeDuties(false)} className="rounded-md border border-ink px-4 py-2 font-semibold">
+                Toezichten verdelen
+              </button>
+              {(plan.duties?.length ?? 0) > 0 && (
+                <button type="button" onClick={() => distributeDuties(true)} className="font-medium underline underline-offset-2">
+                  Alles opnieuw verdelen
+                </button>
+              )}
+              <span className="text-ink-soft" data-open-duties={openSeats}>
+                {openSeats === 0 ? "Elk examen heeft een toezichter." : `Nog ${openSeats === 1 ? "1 klas" : `${openSeats} klassen`} zonder toezichter.`}
+              </span>
+            </div>
+          )}
+          {dutyIssues.length > 0 && (
+            <ul className="mt-3 flex flex-col gap-1 rounded-xl border border-alarm/40 p-4 text-sm text-alarm print:hidden" data-duty-issues>
+              {dutyIssues.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-rule text-left">
+                  <th className="py-1 pr-3 font-medium">Moment</th>
+                  {classesInPlan.map((c) => (
+                    <th key={c.id} className="py-1 pr-3 font-medium">
+                      {c.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {dutyMoments.map((m) => (
+                  <tr key={m.id} className="border-b border-rule/60 align-top">
+                    <td className="whitespace-nowrap py-1 pr-3">
+                      {shortDate(m.date)} {m.part === "voormiddag" ? "vm" : "nm"}
+                    </td>
+                    {classesInPlan.map((c) => {
+                      const hasExam = seats.some((x) => x.momentId === m.id && x.classId === c.id);
+                      const duty = dutyAt.get(`${m.id}#${c.id}`);
+                      return (
+                        <td key={c.id} className="py-1 pr-3" data-duty-cell={`${c.name} ${m.date} ${m.part}`}>
+                          {!hasExam ? null : canEdit ? (
+                            <select
+                              aria-label={`Toezicht ${c.name} ${momentLabel(m)}`}
+                              value={duty?.teacherId ?? ""}
+                              onChange={(e) => setDuty(m.id, c.id, e.target.value)}
+                              className={`${field} max-w-40 print:border-0 print:p-0`}
+                            >
+                              <option value="">nog niemand</option>
+                              {supervisors.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span>{duty ? teacherName.get(duty.teacherId) : "nog niemand"}</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {canEdit && tally.length > 0 && (
+            <details className="mt-3 text-sm print:hidden">
+              <summary className="cursor-pointer font-medium">Toezichten per leerkracht</summary>
+              <ul className="mt-2 grid gap-x-6 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3" data-duty-tally>
+                {tally.map(([id, n]) => (
+                  <li key={id}>
+                    {teacherName.get(id)}: {n}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
 

@@ -5,7 +5,7 @@ import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
-import { teacherExams, type ExamPlan } from "./exams";
+import { teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
 import {
@@ -267,6 +267,26 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         place: "",
         status: "gewoon",
         note: "",
+      });
+    }
+    // Toezicht houden bij een klas die examen heeft.
+    const subjectsAt = (momentId: string, classId: string) =>
+      input.exams!.exams
+        .filter((e) => e.classIds.includes(classId) && input.exams!.slots.some((s) => s.examId === e.id && s.momentId === momentId))
+        .map((e) => e.subject)
+        .join(", ");
+    for (const { moment, classId } of teacherExamDuties(input.exams, teacherId)) {
+      if (moment.date !== date) continue;
+      const afterLunch = (data.grid.lunch_after ?? Math.ceil(data.grid.periods.length / 2) - 1) + 1;
+      entries.push({
+        key: `examentoezicht:${moment.id}:${classId}`,
+        at: moment.part === "voormiddag" ? -2 : afterLunch * 2 - 1,
+        when: moment.part,
+        kind: "examen",
+        title: `Toezicht examen ${classNames([classId])}`,
+        place: "",
+        status: "erbij",
+        note: subjectsAt(moment.id, classId),
       });
     }
   }

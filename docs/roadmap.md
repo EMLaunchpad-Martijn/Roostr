@@ -105,7 +105,10 @@ pull request.
    de lessentabel (vakken met genoeg lesuren), parallelle klassen van hetzelfde leerjaar samen; met de hand toevoegen
    of weglaten kan. Roostr geeft geen klas twee examens tegelijk en spreidt ze zodat een klas zo weinig mogelijk dagen
    na elkaar examen heeft. Met de hand verplaatsen met waarschuwing, afdrukken en Excel; een leerkracht ziet de
-   examens van de eigen vakken, ook bij "Mijn dag". Nog niet: toezichten tijdens de examens en lokalen.
+   examens van de eigen vakken, ook bij "Mijn dag". Toezichten: elke klas met een examen krijgt een
+   toezichter, eerlijk verdeeld (wie het minst had, liefst niet twee dagdelen na elkaar, nooit twee klassen
+   tegelijk, niet wie dan niet op school is); met de hand te wijzigen, in Excel en bij "Mijn dag" van de
+   toezichter. Nog niet: lokalen tijdens de examens.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

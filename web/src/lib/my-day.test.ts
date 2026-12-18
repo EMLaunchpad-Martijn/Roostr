@@ -203,3 +203,15 @@ test("een examen van het eigen vak staat in de voormiddag, voor de lessen", () =
   assert.deepEqual([entries[0].kind, entries[0].title, entries[0].when], ["examen", "Examen Wiskunde 1A", "voormiddag"]);
   assert.equal(myDay(data, placements, "bert", monday, plain({ exams })).entries.some((e) => e.kind === "examen"), false, "Bert geeft geen wiskunde in 1A");
 });
+
+test("toezicht bij een examen staat erbij, met het vak", () => {
+  const exams = {
+    ...emptyExamPlan(),
+    moments: [{ id: "m", date: monday, part: "voormiddag" as const }],
+    exams: [{ id: "e", subject: "Wiskunde", classIds: ["1a"], hours: 4 }],
+    slots: [{ examId: "e", momentId: "m" }],
+    duties: [{ momentId: "m", classId: "1a", teacherId: "bert" }],
+  };
+  const entry = myDay(data, placements, "bert", monday, plain({ exams })).entries[0];
+  assert.deepEqual([entry.kind, entry.title, entry.status, entry.note], ["examen", "Toezicht examen 1A", "erbij", "Wiskunde"]);
+});

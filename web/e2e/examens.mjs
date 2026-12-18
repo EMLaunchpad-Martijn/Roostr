@@ -1,6 +1,6 @@
 // End-to-end controle van het examenrooster: periode kiezen, examens uit de lessentabel halen,
-// verdelen zonder dat een klas twee examens tegelijk heeft, met de hand verplaatsen, bewaren, Excel,
-// en een leerkracht ziet de examens van de eigen vakken, ook bij "Mijn dag".
+// verdelen zonder dat een klas twee examens tegelijk heeft, met de hand verplaatsen, toezichten verdelen,
+// bewaren, Excel, en een leerkracht ziet de examens van de eigen vakken en haar toezichten, ook bij "Mijn dag".
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/examens.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -88,6 +88,28 @@ await ria.locator("[data-exam-issues]").getByText(/^1A heeft .* twee examens: /)
 // Opnieuw verdelen lost het op; dan bewaren.
 await ria.getByRole("button", { name: "Examens verdelen" }).click();
 await ria.locator("[data-exam-issues]").waitFor({ state: "detached" });
+
+// 5b. Toezichten: elke klas met een examen krijgt een toezichter, niemand bij twee klassen tegelijk.
+await ria.getByRole("button", { name: "Toezichten verdelen" }).click();
+await ria.getByText("Elk examen heeft een toezichter (", { exact: false }).waitFor();
+await ria.locator('[data-open-duties="0"]').waitFor();
+assert.equal(await ria.locator("[data-duty-issues]").count(), 0);
+// Een moment met minstens twee klassen: Mevr. Peeters bij allebei geeft een waarschuwing.
+const busyRow = ria.locator("[data-exam-duties] tbody tr").filter({ has: ria.locator("select").nth(1) }).first();
+const [firstSeat, secondSeat] = [busyRow.locator("select").nth(0), busyRow.locator("select").nth(1)];
+await firstSeat.selectOption({ label: "Mevr. Peeters" });
+await secondSeat.selectOption({ label: "Mevr. Peeters" });
+await ria.locator("[data-duty-issues]").getByText(/^Mevr\. Peeters houdt .* toezicht bij /).waitFor();
+// De tweede weer leeg; "Toezichten verdelen" vult alleen die plaats aan en laat Mevr. Peeters staan.
+await secondSeat.selectOption("");
+await ria.locator('[data-open-duties="1"]').waitFor();
+await ria.getByRole("button", { name: "Toezichten verdelen" }).click();
+await ria.locator('[data-open-duties="0"]').waitFor();
+assert.equal(await ria.locator("[data-duty-issues]").count(), 0);
+assert.equal(await firstSeat.locator("option:checked").innerText(), "Mevr. Peeters");
+assert.notEqual(await secondSeat.locator("option:checked").innerText(), "Mevr. Peeters");
+const peetersDuty = (await firstSeat.getAttribute("aria-label")).match(/(\d+) juni 2027/)[1];
+await shot(ria, "examens-2-toezichten");
 await ria.getByRole("button", { name: "Examenrooster bewaren" }).click();
 await ria.getByText("Het examenrooster is bewaard.").waitFor();
 
@@ -97,7 +119,9 @@ await ria.getByRole("heading", { name: "Examens juni", level: 1 }).waitFor();
 assert.equal(await ria.locator("[data-exam-moment]").count(), 9);
 const book = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
 assert.equal(book.name, "sint-jozefscollege-examens.xlsx");
-assert.deepEqual(book.sheets, ["Examenrooster", "Lijst"]);
+assert.deepEqual(book.sheets, ["Examenrooster", "Lijst", "Toezichten"]);
+assert.ok(book.text.includes("Mevr. Peeters") && !book.text.includes("nog niemand"), "toezichten in Excel");
+assert.ok(Number(await ria.locator("[data-exam-duties]").getAttribute("data-exam-duties")) > 0, "toezichten bewaard");
 assert.ok(book.logo && book.text.includes("Examens juni Sint-Jozefscollege") && book.text.includes("Projectwerk"), book.text.slice(0, 300));
 
 // 7. Katrien (Mevr. Peeters) ziet de examens van haar vakken, en kan niets wijzigen.
@@ -115,10 +139,18 @@ assert.ok(mine > 0, "Mevr. Peeters heeft examens");
 assert.equal(await kp.locator("[data-exam-setup]").count(), 0);
 const first = (await kp.locator("[data-my-exams] li").first().innerText()).match(/(\d+) juni 2027/)[1];
 
-// 8. Bij Mijn dag staat het examen in de voormiddag.
+// Ze ziet ook haar toezichten, en de tabel met toezichten zonder keuzelijsten.
+const duties = Number(await kp.locator("[data-my-exam-duties]").getAttribute("data-my-exam-duties"));
+assert.ok(duties >= 1, "Mevr. Peeters houdt toezicht");
+assert.equal(await kp.locator("[data-exam-duties] select").count(), 0);
+await kp.locator("[data-exam-duties] td", { hasText: "Mevr. Peeters" }).first().waitFor();
+
+// 8. Bij Mijn dag staat het examen in de voormiddag, en het toezicht op de dag ervan.
 await kp.goto(`${schoolUrl}/mijn-dag?datum=2027-06-${first.padStart(2, "0")}`);
 await kp.locator("[data-entry]", { hasText: "Examen " }).first().waitFor();
+await kp.goto(`${schoolUrl}/mijn-dag?datum=2027-06-${peetersDuty.padStart(2, "0")}`);
+await kp.locator("[data-entry]", { hasText: "Toezicht examen " }).first().waitFor();
 
 await browser.close();
-console.log(`Examens: ${made + 1} examens verdeeld; Mevr. Peeters heeft er ${mine}.`);
+console.log(`Examens: ${made + 1} examens verdeeld; Mevr. Peeters heeft er ${mine} en houdt ${duties} keer toezicht.`);
 console.log("Alle controles geslaagd.");
