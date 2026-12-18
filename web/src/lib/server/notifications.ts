@@ -19,7 +19,7 @@ export async function notify(organizationId: string, userIds: string[], input: {
     const href = safeHref(organizationId, input.href);
     await db.insert(notification).values(unique.map((userId) => ({ id: randomUUID(), organizationId, userId, kind: input.kind, text, href })));
     // Op de toestellen die pushberichten aanzetten, na het antwoord aan de gebruiker.
-    after(() => sendPush(organizationId, unique, { text, href }).catch((e) => console.error("Pushberichten versturen lukte niet:", e)));
+    after(() => sendPush(organizationId, unique, { text, href, kind: input.kind }).catch((e) => console.error("Pushberichten versturen lukte niet:", e)));
     // Oude meldingen opruimen, zodat de tabel niet blijft groeien.
     await db.delete(notification).where(and(eq(notification.organizationId, organizationId), lt(notification.createdAt, new Date(Date.now() - NOTIFICATION_DAYS * 86_400_000))));
   } catch (e) {

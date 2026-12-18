@@ -283,6 +283,16 @@ assert.match(push.headers.authorization, /^vapid t=.+, k=.+/);
 assert.equal(push.headers["content-encoding"], "aes128gcm");
 assert.equal(pushes.received.filter((m) => m.path === "/push/aanval").length, 0);
 
+// Tom wil geen pushbericht als een rooster op zijn goedkeuring wacht: de melding zelf blijft wel komen.
+await tp.goto(`${schoolUrl}/meldingen`);
+const approvalKind = tp.locator("[data-push-kinds]").getByRole("checkbox", { name: /^Goedkeuring/ });
+assert.ok(await approvalKind.isChecked(), "standaard staat elke soort aan");
+await approvalKind.uncheck();
+await tp.locator("[data-push-kinds]").getByRole("status").getByText("Bewaard.").waitFor();
+await tp.reload();
+assert.equal(await tp.locator("[data-push-kinds]").getByRole("checkbox", { name: /^Goedkeuring/ }).isChecked(), false, "de keuze blijft bewaard");
+assert.ok(await tp.locator("[data-push-kinds]").getByRole("checkbox", { name: /^Vervanging/ }).isChecked());
+
 // Tom meldt zich zelf afwezig op "Mijn dag": Ria (roostermaker) krijgt een mail met wie, wanneer en de opmerking.
 await tp.goto(`${schoolUrl}/mijn-dag`);
 const ownDate = await tp.locator("[data-my-day]").getAttribute("data-date");
@@ -316,6 +326,9 @@ const asked = await mailbox.waitFor(tom.email);
 assert.equal(asked.subject, "Rooster ter goedkeuring: Versie 4");
 assert.match(asked.text, /Ria Roostermaker vraagt je goedkeuring/);
 assert.match(asked.text, /Bericht erbij: Graag nakijken voor vrijdag\./);
+// Geen pushbericht voor de goedkeuring: Tom zette die soort uit.
+await new Promise((r) => setTimeout(r, 1500));
+assert.equal(pushes.received.filter((m) => m.path === "/push/tom" && /goedkeuring/.test(m.payload?.body ?? "")).length, 0, "goedkeuring staat uit voor pushberichten");
 await tp.goto(mailbox.linkIn(asked, `${base}/scholen/`));
 await tp.locator("[data-approval-requests]").waitFor();
 await tp.getByRole("button", { name: /^Versie 4/ }).click();

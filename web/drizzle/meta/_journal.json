@@ -169,6 +169,13 @@
       "when": 1797585845048,
       "tag": "0023_pushberichten",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797590870194,
+      "tag": "0024_voorkeur_meldingen",
+      "breakpoints": true
     }
   ]
 }

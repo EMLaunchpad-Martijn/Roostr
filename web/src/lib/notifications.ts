@@ -13,6 +13,52 @@ export const notificationLabels: Record<NotificationKind, string> = {
   goedkeuring: "Goedkeuring",
 };
 
+export const notificationKinds = Object.keys(notificationLabels) as NotificationKind[];
+
+/** Waarover een soort melding gaat, voor wie kiest welke pushberichten hij wil. */
+export const notificationHints: Record<NotificationKind, string> = {
+  vervanging: "Je vervangt een collega, een vervanging valt weg of je les verschuift.",
+  wensen: "De roostermaker neemt je wensen over, of niet.",
+  rooster: "Er is een nieuw rooster gepubliceerd.",
+  afwezig: "Een collega meldt zich afwezig (alleen voor wie vervangingen regelt).",
+  goedkeuring: "Een rooster wacht op je goedkeuring of werd beoordeeld.",
+};
+
+/** Stille uren: van dit uur 's avonds tot dat uur 's morgens geen pushberichten (tijd in België). */
+export const QUIET_FROM = 21;
+export const QUIET_UNTIL = 7;
+
+export type NotificationPreference = { pushOff: NotificationKind[]; quiet: boolean };
+
+export const defaultPreference: NotificationPreference = { pushOff: [], quiet: false };
+
+/** Wat de browser stuurt, nagekeken: alleen bekende soorten, elk één keer. */
+export function cleanPreference(input: unknown): NotificationPreference | null {
+  if (!input || typeof input !== "object") return null;
+  const { pushOff, quiet } = input as { pushOff?: unknown; quiet?: unknown };
+  if (!Array.isArray(pushOff) || typeof quiet !== "boolean") return null;
+  const off = notificationKinds.filter((k) => pushOff.includes(k));
+  return { pushOff: off, quiet };
+}
+
+/** Het uur in België op dit moment (0-23). */
+export function brusselsHour(now: Date): number {
+  const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Brussels" }).format(now);
+  return Number(hour);
+}
+
+export function inQuietHours(now: Date): boolean {
+  const h = brusselsHour(now);
+  return h >= QUIET_FROM || h < QUIET_UNTIL;
+}
+
+/** Krijgt deze melding een pushbericht? Een testbericht (zonder soort) altijd. */
+export function pushWanted(pref: NotificationPreference | undefined, kind: NotificationKind | undefined, now: Date): boolean {
+  if (!kind || !pref) return true;
+  if (pref.pushOff.includes(kind)) return false;
+  return !(pref.quiet && inQuietHours(now));
+}
+
 /** Hoogstens zoveel tekens per melding; de rest staat op de pagina waar de melding naartoe leidt. */
 export const MAX_NOTIFICATION_TEXT = 300;
 

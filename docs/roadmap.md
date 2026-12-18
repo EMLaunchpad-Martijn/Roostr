@@ -261,6 +261,9 @@ pull request.
    op de telefoon of computer, ook als Roostr niet open staat. Een tik opent de juiste pagina. Werkt zonder extra
    instellingen (Roostr maakt zelf de sleutels). Met "Testbericht sturen" zie je meteen of het op je toestel werkt.
    Getest met een nagebootste pushdienst, nog niet op echte toestellen.
+50. **Zelf kiezen welke pushberichten (klaar, na de MVP).** Bij Meldingen vinkt elke collega per soort aan of uit
+   wat als pushbericht komt (vervanging, wensen, nieuw rooster, afwezigheid, goedkeuring), en kan 's avonds en
+   's nachts (21 tot 7 uur) stil houden. De meldingen zelf blijven altijd in Roostr staan.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

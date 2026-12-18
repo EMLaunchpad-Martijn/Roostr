@@ -124,7 +124,7 @@ export default function PrivacyPage() {
               <span className="font-medium">Pushberichten</span>: wie meldingen op een toestel aanzet, krijgt ze via de
               pushdienst van de eigen browser (Google, Mozilla, Apple of Microsoft). Roostr bewaart daarvoor het adres
               bij die dienst en een sleutel, per toestel. Het bericht is versleuteld: de dienst kan het niet lezen.
-              Uitzetten op dat toestel haalt het weg.
+              Uitzetten op dat toestel haalt het weg. Welke soorten je als pushbericht wil, bewaart Roostr per school.
             </li>
             <li>
               <span className="font-medium">Aanmelden via Microsoft of Google</span>: die dienst weet dan dat je je

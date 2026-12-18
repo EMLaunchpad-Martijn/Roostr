@@ -385,3 +385,23 @@ export const appSetting = pgTable("app_setting", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/**
+ * Welke meldingen iemand als pushbericht wil, per school. Zonder rij: alles. `pushOff` zijn de soorten
+ * zonder pushbericht (de melding zelf blijft in Roostr staan); `quiet` = geen pushberichten 's avonds en 's nachts.
+ */
+export const notificationPreference = pgTable(
+  "notification_preference",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    pushOff: jsonb("push_off").$type<string[]>().notNull().default([]),
+    quiet: boolean("quiet").notNull().default(false),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
+);

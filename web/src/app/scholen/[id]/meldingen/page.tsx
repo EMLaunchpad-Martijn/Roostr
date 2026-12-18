@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { MarkNotificationsRead } from "@/components/MarkNotificationsRead";
+import { PushPreferences } from "@/components/PushPreferences";
 import { PushSetting } from "@/components/PushSetting";
 import { TopBar } from "@/components/TopBar";
 import { ago, notificationLabels, type NotificationKind } from "@/lib/notifications";
 import { listNotifications } from "@/lib/server/notifications";
+import { getNotificationPreference } from "@/lib/server/push";
 import { getMembership, requireSession } from "@/lib/server/session";
 
 export const metadata: Metadata = { title: "Meldingen · Roostr" };
@@ -25,7 +27,7 @@ async function Notifications({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession(`/scholen/${id}/meldingen`);
   const membership = await getMembership(id, session.user.id);
   if (!membership) notFound();
-  const list = await listNotifications(id, session.user.id);
+  const [list, preference] = await Promise.all([listNotifications(id, session.user.id), getNotificationPreference(id, session.user.id)]);
   const now = new Date();
   const unread = list.filter((n) => !n.readAt).length;
 
@@ -39,6 +41,7 @@ async function Notifications({ params }: { params: Promise<{ id: string }> }) {
           Ook als de school geen mail verstuurt. Roostr bewaart meldingen 60 dagen.
         </p>
         <PushSetting organizationId={id} />
+        <PushPreferences organizationId={id} initial={preference} />
         {unread > 0 && <MarkNotificationsRead organizationId={id} />}
         {list.length === 0 ? (
           <p className="mt-6 rounded-xl bg-paper p-5 text-ink-soft" data-notifications-empty>

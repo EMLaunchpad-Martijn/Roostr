@@ -1,10 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
 import { db } from "@/db";
 import { organization } from "@/db/auth-schema";
-import { appSetting, pushSubscription } from "@/db/schema";
+import { appSetting, notificationPreference, pushSubscription } from "@/db/schema";
+import { cleanPreference, pushWanted, type NotificationKind, type NotificationPreference } from "@/lib/notifications";
 import { pushGone, pushPayload, type PushSubscriptionInput } from "@/lib/push";
 
 const VAPID_KEY = "vapid";
@@ -51,9 +52,14 @@ export async function hasPushSubscription(userId: string, endpoint: string): Pro
  * Stuurt een melding als pushbericht naar elk toestel van deze gebruikers. Een toestel dat de dienst niet
  * meer kent, verdwijnt. Mislukt het, dan blijft de melding gewoon in Roostr staan.
  */
-export async function sendPush(organizationId: string, userIds: string[], input: { text: string; href: string }) {
+export async function sendPush(organizationId: string, userIds: string[], input: { text: string; href: string; kind?: NotificationKind }) {
   if (userIds.length === 0) return;
-  const subs = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, userIds));
+  // Wie deze soort uitzette of stille uren heeft, krijgt geen pushbericht; de melding staat wel in Roostr.
+  const prefs = input.kind ? await preferencesOf(organizationId, userIds) : new Map<string, NotificationPreference>();
+  const now = new Date();
+  const wanted = userIds.filter((u) => pushWanted(prefs.get(u), input.kind, now));
+  if (wanted.length === 0) return;
+  const subs = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, wanted));
   if (subs.length === 0) return;
   const org = await db.select({ name: organization.name }).from(organization).where(eq(organization.id, organizationId)).limit(1);
   const keys = await vapidKeys();
@@ -82,4 +88,31 @@ export async function sendPush(organizationId: string, userIds: string[], input:
       }
     }),
   );
+}
+
+async function preferencesOf(organizationId: string, userIds: string[]): Promise<Map<string, NotificationPreference>> {
+  const rows = await db
+    .select({ userId: notificationPreference.userId, pushOff: notificationPreference.pushOff, quiet: notificationPreference.quiet })
+    .from(notificationPreference)
+    .where(and(eq(notificationPreference.organizationId, organizationId), inArray(notificationPreference.userId, userIds)));
+  const out = new Map<string, NotificationPreference>();
+  for (const r of rows) {
+    const clean = cleanPreference({ pushOff: r.pushOff, quiet: r.quiet });
+    if (clean) out.set(r.userId, clean);
+  }
+  return out;
+}
+
+export async function getNotificationPreference(organizationId: string, userId: string): Promise<NotificationPreference> {
+  return (await preferencesOf(organizationId, [userId])).get(userId) ?? { pushOff: [], quiet: false };
+}
+
+export async function saveNotificationPreference(organizationId: string, userId: string, pref: NotificationPreference) {
+  await db
+    .insert(notificationPreference)
+    .values({ organizationId, userId, pushOff: pref.pushOff, quiet: pref.quiet })
+    .onConflictDoUpdate({
+      target: [notificationPreference.organizationId, notificationPreference.userId],
+      set: { pushOff: pref.pushOff, quiet: pref.quiet, updatedAt: new Date() },
+    });
 }
