@@ -1,4 +1,5 @@
 // Gedeelde hulpjes voor de browsertests.
+import { crc32, deflateSync } from "node:zlib";
 
 /**
  * Opent het tabblad Gegevens. Vlak na het laden van een pagina kan een klik te vroeg komen
@@ -31,4 +32,48 @@ export async function downloadWorkbook(page, button) {
     .map(([, bytes]) => [...strFromU8(bytes).matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => m[1]).join("\n"))
     .join("\n");
   return { name: file.suggestedFilename(), sheets, text, logo: Boolean(parts["xl/media/image1.png"]) };
+}
+
+/** Een PNG van 960 bij 320 pixels: donkerblauw met een gele band, groter dan Roostr bewaart. */
+export function logoPng(width = 960, height = 320) {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = y * (width * 3 + 1) + 1 + x * 3;
+      const band = y > height * 0.4 && y < height * 0.6;
+      raw.set(band ? [0xf6, 0xc9, 0x45] : [0x00, 0x19, 0x5e], o);
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * Kiest een logo op de teampagina. Vlak na het laden kan de pagina nog niet reageren op het gekozen bestand:
+ * kies het daarom opnieuw tot het voorbeeld van het nieuwe logo er staat.
+ */
+export async function chooseLogo(page) {
+  const preview = page.locator('[data-logo-preview="nieuw"] img');
+  for (let i = 0; i < 10 && !(await preview.isVisible()); i++) {
+    await page.getByLabel(/^(Ander )?[Ll]ogo kiezen$/).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logoPng() });
+    await preview.waitFor({ timeout: 1500 }).catch(() => {});
+  }
+  await preview.waitFor();
 }

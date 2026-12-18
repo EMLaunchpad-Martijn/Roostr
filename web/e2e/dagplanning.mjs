@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
+import { chooseLogo } from "./lib.mjs";
+
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -136,7 +138,13 @@ await ria.getByRole("link", { name: "Week", exact: true }).click();
 await ria.locator("[data-class-week]").waitFor();
 assert.ok((await ria.locator("[data-class-week] [data-picto]").count()) >= lessonCount, "het weekrooster heeft minstens de lessen van die dag");
 await shot(ria, "dagplanning-2-week");
-// 6. Het digibord in de klas: een geheime link, zonder aanmelden.
+// 6. Het digibord in de klas: een geheime link, zonder aanmelden. Eerst krijgt de school een logo, dat er bovenaan op staat.
+const planUrl = ria.url();
+await ria.goto(planUrl.replace(/(\/scholen\/[^/]+).*$/, "$1/team"));
+await chooseLogo(ria);
+await ria.getByRole("button", { name: "Logo bewaren" }).click();
+await ria.getByRole("status").getByText("Het logo is bewaard.").waitFor();
+await ria.goto(planUrl);
 await ria.getByRole("link", { name: "Dag", exact: true }).click();
 await list.waitFor();
 await ria.locator("[data-class-screen-link] summary").click();
@@ -151,6 +159,8 @@ await board.getByRole("heading", { name: klass, exact: true }).waitFor();
 assert.equal(await board.locator('[data-class-day] [data-item="les"]').count(), lessonCount);
 assert.equal(await board.getByText("Nascholing").count(), 0);
 await board.locator('[data-status="vervalt"]').waitFor();
+const boardLogo = board.locator("[data-class-screen] header [data-school-logo]");
+assert.ok(await boardLogo.evaluate((img) => img.complete && img.naturalWidth === 480), "het logo van de school staat op het digibord");
 await shot(board, "dagplanning-3-digibord");
 // Zonder klas: kiezen.
 await board.goto(screenUrl.replace(/\?.*$/, ""));
@@ -166,6 +176,7 @@ await board.waitForURL((url) => url.searchParams.has("lokaal"));
 await board.goto(`${board.url()}&datum=${date}`);
 await board.locator(`[data-room-screen="${roomName}"]`).waitFor();
 await board.getByRole("heading", { name: roomName, exact: true }).waitFor();
+assert.equal(await board.locator("header [data-school-logo]").count(), 1, "het logo van de school staat op het deurbordje");
 const door = board.locator("[data-room-day]");
 assert.ok((await door.locator('[data-item="les"]').filter({ hasText: klass }).count()) > 0, `${klass} heeft les in ${roomName}`);
 assert.equal(await board.getByText("Nascholing").count(), 0);

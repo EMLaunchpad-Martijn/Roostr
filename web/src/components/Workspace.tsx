@@ -84,6 +84,8 @@ export type SavedContext = {
   outside?: { duties: DutyPlan; care: CarePlan } | null;
   // Overleg (MDO, klasteam): die uren blijven vrij in een nieuw rooster en staan bij het rooster van een leerkracht.
   meetings?: MeetingPlan | null;
+  /** Het logo van de school als data-URL, voor de afgedrukte roosters. */
+  logo?: string | null;
   // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
   next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
   // Voor een leerkracht: wat er in het gepubliceerde rooster verandert tegenover het vorige gepubliceerde rooster.
@@ -1526,7 +1528,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         onClose={() => setCompareWith(null)}
       />
     )}
-    {printScope && placements && <PrintSheets school={school} placements={placements} scope={printScope} />}
+    {printScope && placements && <PrintSheets school={school} placements={placements} scope={printScope} logo={saved?.logo} />}
     </>
   );
 }

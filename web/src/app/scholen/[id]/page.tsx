@@ -17,6 +17,7 @@ import { pruneMeetingPlan } from "@/lib/meetings";
 import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getCarePlan } from "@/lib/server/care";
+import { getSchoolLogo } from "@/lib/server/logo";
 import { getMeetingPlan } from "@/lib/server/meetings";
 import { upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests, listTeacherLinks } from "@/lib/server/teachers";
@@ -119,6 +120,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         next,
         outside,
         meetings: pruneMeetingPlan(stored.data, await getMeetingPlan(id)),
+        logo: await getSchoolLogo(id),
         myRequest: myRequest && {
           status: myRequest.status,
           createdAt: myRequest.createdAt.toISOString(),

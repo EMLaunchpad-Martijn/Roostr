@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
+import { chooseLogo } from "./lib.mjs";
+
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
@@ -40,6 +42,7 @@ const createSchool = async (page, name) => {
 };
 const section = (page, title) => page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) });
 
+
 // 1. Bea maakt een school en geeft ze op de teampagina een andere naam.
 const bea = await signUp(owner);
 const schoolUrl = await createSchool(bea, "Proefschool Beheer");
@@ -53,6 +56,22 @@ await bea.getByRole("banner").getByText("Atheneum Beheer", { exact: true }).wait
 assert.equal(await school.getByRole("button", { name: "Deze school verlaten" }).count(), 0);
 await shot(bea, "beheer-1-school");
 
+// 1b. Bea geeft de school een logo. De browser verkleint het tot 480 bij 160 pixels.
+const logo = section(bea, "Logo van de school");
+await logo.getByText("Nog geen logo").waitFor();
+await chooseLogo(bea);
+await logo.getByRole("button", { name: "Logo bewaren" }).click();
+await logo.getByRole("status").getByText("Het logo is bewaard.").waitFor();
+await bea.reload();
+const savedLogo = section(bea, "Logo van de school").locator('[data-logo-preview="bewaard"] img');
+await savedLogo.waitFor();
+assert.deepEqual(await savedLogo.evaluate((img) => [img.naturalWidth, img.naturalHeight]), [480, 160]);
+await shot(bea, "beheer-1b-logo");
+// Het logo staat bij Mijn scholen (op het digibord en het deurbordje: zie dagplanning.mjs).
+await bea.goto(`${base}/scholen`);
+await bea.getByRole("link", { name: /Atheneum Beheer/ }).locator("[data-school-logo]").waitFor();
+await bea.goto(`${schoolUrl}/team`);
+
 // 2. Leo komt erbij als leerkracht. Hij kan de school verlaten, niet hernoemen of verwijderen.
 await bea.getByLabel("E-mailadres").fill(teacher.email);
 await bea.getByRole("button", { name: "Uitnodiging maken" }).click();
@@ -65,6 +84,18 @@ const leoSchool = section(leo, "Deze school");
 await leoSchool.getByRole("button", { name: "Deze school verlaten" }).waitFor();
 assert.equal(await leoSchool.getByRole("button", { name: "School verwijderen" }).count(), 0);
 assert.equal(await leoSchool.getByLabel("Naam van de school").count(), 0);
+// Alleen een beheerder kiest het logo.
+assert.equal(await section(leo, "Logo van de school").count(), 0);
+
+// 2b. Bea haalt het logo weer weg.
+await bea.goto(`${schoolUrl}/team`);
+const beaLogo = section(bea, "Logo van de school");
+await beaLogo.getByRole("button", { name: "Logo weghalen" }).click();
+await beaLogo.getByRole("status").getByText("Het logo is weggehaald.").waitFor();
+await beaLogo.getByText("Nog geen logo").waitFor();
+await bea.goto(`${base}/scholen`);
+await bea.getByRole("link", { name: /Atheneum Beheer/ }).waitFor();
+assert.equal(await bea.locator("[data-school-logo]").count(), 0);
 
 // 3. Mijn account: naam wijzigen, en het wachtwoord (met het juiste huidige wachtwoord).
 await bea.getByRole("banner").getByRole("link", { name: owner.name }).click();

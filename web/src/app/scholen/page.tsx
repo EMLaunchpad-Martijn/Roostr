@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PoweredBy } from "@/components/Brand";
+import { PoweredBy, SchoolLogo } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
 import { roleLabels, type RoleName } from "@/lib/permissions";
 import { listSchools } from "@/lib/server/schools";
@@ -39,9 +39,12 @@ async function Schools() {
                 <li key={s.id}>
                   <Link
                     href={`/scholen/${s.id}`}
-                    className="flex items-baseline justify-between rounded-xl bg-paper px-5 py-4 hover:shadow-[0_0_0_2px_var(--color-rule)]"
+                    className="flex items-center justify-between gap-4 rounded-xl bg-paper px-5 py-4 hover:shadow-[0_0_0_2px_var(--color-rule)]"
                   >
-                    <span className="text-lg font-medium">{s.name}</span>
+                    <span className="flex items-center gap-4">
+                      <SchoolLogo src={s.logo} schoolName={s.name} decorative className="h-10 max-w-32" />
+                      <span className="text-lg font-medium">{s.name}</span>
+                    </span>
                     <span className="text-sm text-ink-soft">{roleLabels[s.role as RoleName] ?? s.role}</span>
                   </Link>
                 </li>

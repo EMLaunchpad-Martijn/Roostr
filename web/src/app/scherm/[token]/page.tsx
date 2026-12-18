@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { HeaderLogo } from "@/components/Brand";
+import { HeaderLogo, SchoolLogo } from "@/components/Brand";
 import { ScreenRefresh } from "@/components/ScreenRefresh";
 import { longDate, parseIsoDate } from "@/lib/holidays";
 import { isScreenToken, screenActivities, screenBoard, screenStatusLabels, type ScreenActivity, type ScreenBoard } from "@/lib/screen";
 import { getDutyPlan } from "@/lib/server/duties";
+import { getSchoolLogo } from "@/lib/server/logo";
 import { findScreenSchool } from "@/lib/server/screen";
 import { getActivityPlan } from "@/lib/server/activities";
 import { pruneActivityPlan, withActivities } from "@/lib/activities";
@@ -57,6 +58,7 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
           activities: screenActivities(data, activityPlan, date),
         })))
     : [];
+  const logo = await getSchoolLogo(school.organizationId);
   const time = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" }).format(new Date());
 
   return (
@@ -64,6 +66,7 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
       <ScreenRefresh seconds={60} />
       <header className="flex flex-wrap items-center justify-between gap-6">
         <div className="flex items-center gap-3">
+          <SchoolLogo src={logo} schoolName={school.schoolName} className="mr-3 h-[2.6em] max-w-[14em]" />
           <HeaderLogo />
         </div>
         <p className="text-ink-soft">

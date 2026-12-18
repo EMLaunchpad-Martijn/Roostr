@@ -2,21 +2,24 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { member, organization, schedule, scheduleComment, schoolData } from "@/db/schema";
+import { member, organization, schedule, scheduleComment, schoolData, schoolLogo } from "@/db/schema";
+import { logoUrl } from "@/lib/logo";
 import { demoSchool } from "@/lib/demo";
 import type { ScheduleStatus } from "@/lib/approval";
 import type { School } from "@/lib/types";
 import { dayOf } from "@/lib/wish-period";
 
-export type SchoolSummary = { id: string; name: string; role: string };
+export type SchoolSummary = { id: string; name: string; role: string; logo: string | null };
 
 export async function listSchools(userId: string): Promise<SchoolSummary[]> {
-  return db
-    .select({ id: organization.id, name: organization.name, role: member.role })
+  const rows = await db
+    .select({ id: organization.id, name: organization.name, role: member.role, mime: schoolLogo.mime, base64: schoolLogo.base64 })
     .from(member)
     .innerJoin(organization, eq(organization.id, member.organizationId))
+    .leftJoin(schoolLogo, eq(schoolLogo.organizationId, organization.id))
     .where(eq(member.userId, userId))
     .orderBy(organization.name);
+  return rows.map(({ mime, base64, ...rest }) => ({ ...rest, logo: mime && base64 ? logoUrl({ mime, base64 }) : null }));
 }
 
 /** Een lege school met de standaard Vlaamse dagindeling (zie docs/aannames.md). */

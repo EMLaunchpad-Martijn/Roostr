@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { HeaderLogo } from "@/components/Brand";
+import { HeaderLogo, SchoolLogo } from "@/components/Brand";
 import { ClassDayList } from "@/components/ClassDayList";
 import { NowMarker } from "@/components/NowMarker";
 import { RoomDayList, roomLine } from "@/components/RoomDayList";
@@ -16,6 +16,7 @@ import { occupied, roomDay, roomNow, type RoomDayItem } from "@/lib/room-day";
 import { isScreenToken } from "@/lib/screen";
 import { listBookings } from "@/lib/server/bookings";
 import { getActivityPlan } from "@/lib/server/activities";
+import { getSchoolLogo } from "@/lib/server/logo";
 import { findClassScreen } from "@/lib/server/class-display";
 import { getExamPlan } from "@/lib/server/exams";
 import { listSchedules } from "@/lib/server/schools";
@@ -89,6 +90,7 @@ async function ClassScreen({ params, searchParams }: { params: Promise<{ token: 
     );
   }
 
+  const logo = await getSchoolLogo(school.organizationId);
   const schedules = await listSchedules(school.organizationId);
   const schedule = scheduleOn(schedules, date);
   const day = schedule
@@ -118,7 +120,10 @@ async function ClassScreen({ params, searchParams }: { params: Promise<{ token: 
           <p className="text-[2.4em] leading-none font-semibold tabular-nums" aria-label={`Het is ${time}`}>
             {time}
           </p>
-          <HeaderLogo />
+          <div className="flex items-center gap-3">
+            <SchoolLogo src={logo} schoolName={school.schoolName} className="mr-3 h-[2em] max-w-[12em]" />
+            <HeaderLogo />
+          </div>
         </div>
       </header>
       {!day ? (
@@ -185,6 +190,7 @@ async function RoomScreen({
   hour: string | string[] | undefined;
 }) {
   const data = school.data;
+  const logo = await getSchoolLogo(school.organizationId);
   const schedule = scheduleOn(await listSchedules(school.organizationId), date);
   const day = schedule
     ? roomDay(
@@ -218,7 +224,10 @@ async function RoomScreen({
           <p className="text-[2.4em] leading-none font-semibold tabular-nums" aria-label={`Het is ${time}`}>
             {time}
           </p>
-          <HeaderLogo />
+          <div className="flex items-center gap-3">
+            <SchoolLogo src={logo} schoolName={school.schoolName} className="mr-3 h-[2em] max-w-[12em]" />
+            <HeaderLogo />
+          </div>
         </div>
       </header>
       {!day ? (

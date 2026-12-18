@@ -202,6 +202,17 @@ export const meetingPlan = pgTable("meeting_plan", {
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });
 
+// Het logo van een school (PNG of JPEG, al verkleind in de browser), voor afdrukken en schermen. Eén rij per school.
+export const schoolLogo = pgTable("school_logo", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  base64: text("base64").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
 // Een lokaal gereserveerd voor één lesuur op één dag. Een lokaal kan per lesuur maar één keer gereserveerd zijn.
 export const roomBooking = pgTable(
   "room_booking",

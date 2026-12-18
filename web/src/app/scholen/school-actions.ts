@@ -9,8 +9,10 @@ import { teacherLink } from "@/db/schema";
 import { canLeave } from "@/lib/account";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
+import { parseLogo } from "@/lib/logo";
 import { isAdmin } from "@/lib/permissions";
 import { listExitMemberships } from "@/lib/server/account";
+import { storeSchoolLogo } from "@/lib/server/logo";
 import { getMembership, requireSession } from "@/lib/server/session";
 
 export type SchoolResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -37,6 +39,23 @@ export async function renameSchool(organizationId: string, _prev: SchoolResult |
   }
   revalidatePath("/scholen", "layout");
   return { ok: true, message: "De naam is aangepast." };
+}
+
+/** Bewaart het logo van de school (een data-URL in PNG of JPEG), of haalt het weg met null. Alleen een beheerder. */
+export async function saveSchoolLogo(organizationId: string, input: string | null): Promise<SchoolResult> {
+  const session = await requireSession(`/scholen/${organizationId}/team`);
+  const membership = await getMembership(organizationId, session.user.id);
+  if (!isAdmin(membership?.role)) return { ok: false, error: "Alleen een beheerder mag het logo van de school wijzigen." };
+  if (input === null) {
+    await storeSchoolLogo(organizationId, null, session.user.id);
+    revalidatePath("/scholen", "layout");
+    return { ok: true, message: "Het logo is weggehaald." };
+  }
+  const logo = parseLogo(input);
+  if (!logo.ok) return logo;
+  await storeSchoolLogo(organizationId, logo.value, session.user.id);
+  revalidatePath("/scholen", "layout");
+  return { ok: true, message: "Het logo is bewaard." };
 }
 
 /** Verwijdert de school met alles erin. Wie dat vraagt, typt eerst de naam van de school over. */

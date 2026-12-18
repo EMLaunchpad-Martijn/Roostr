@@ -57,3 +57,13 @@ export function PoweredBy() {
     </footer>
   );
 }
+
+/**
+ * Het logo van een school (een data-URL), of niets als de school er geen heeft. `decorative` als de naam van de
+ * school er al naast staat, zodat een schermlezer ze niet twee keer voorleest.
+ */
+export function SchoolLogo({ src, schoolName, className = "", decorative = false }: { src: string | null | undefined; schoolName: string; className?: string; decorative?: boolean }) {
+  if (!src) return null;
+  // eslint-disable-next-line @next/next/no-img-element -- een data-URL, geen bestand om te optimaliseren
+  return <img src={src} alt={decorative ? "" : `Logo van ${schoolName}`} className={`w-auto object-contain ${className}`} data-school-logo />;
+}

@@ -193,6 +193,10 @@ pull request.
    vakken. Roostr verdeelt de keuzevakken over zo weinig mogelijk blokken zodat geen leerling twee keuzes in hetzelfde
    blok heeft, splitst te grote groepen, en zet elk blok als cluster in de lesopdrachten (nog zonder leerkracht). De
    keuzes van de leerlingen worden niet bewaard.
+34. **Logo van de school (klaar, na de MVP).** Bij Team kiest een beheerder het logo van de school (PNG, JPEG, SVG of
+   WebP). De browser verkleint het tot hoogstens 480 bij 160 pixels; de server bewaart alleen PNG of JPEG. Het logo
+   staat bovenaan de afgedrukte roosters, op het scherm in de leraarskamer, het digibord, het deurbordje en bij Mijn
+   scholen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
