@@ -5,7 +5,7 @@ import type { CarePlan } from "./care";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
 import { longDate } from "./holidays";
-import { examSeats, sortedMoments, type ExamPlan } from "./exams";
+import { examRoomOf, examSeats, sortedMoments, type ExamPlan } from "./exams";
 import { familySchedule, meetingTime, type ParentEvening } from "./parent-evening";
 import type { SchoolData } from "./school-schema";
 import {
@@ -329,21 +329,29 @@ export function examSheets(data: SchoolData, plan: ExamPlan, brand?: SheetBrand)
           ...missing.map((e): SheetCell[] => ["nog geen moment", "", e.subject, name.classes(e.classIds)]),
         ],
       },
-      ...(plan.duties?.length
+      ...(plan.duties?.length || plan.rooms?.length
         ? [
             {
-              name: "Toezichten",
+              name: "Toezichten en lokalen",
               frozenRows: 1,
-              widths: [28, 12, 12, 22, 24],
+              widths: [28, 12, 12, 22, 18, 24],
               rows: [
-                kop(["Datum", "Dagdeel", "Klas", "Vak", "Toezicht"]),
+                kop(["Datum", "Dagdeel", "Klas", "Vak", "Lokaal", "Toezicht"]),
                 ...examSeats(plan)
                   .filter((x) => momentOf.has(x.momentId))
                   .sort((a, b) => order.get(a.momentId)! - order.get(b.momentId)! || name.classes([a.classId]).localeCompare(name.classes([b.classId]), "nl"))
                   .map((x): SheetCell[] => {
                     const m = momentOf.get(x.momentId)!;
                     const duty = plan.duties!.find((d) => d.momentId === x.momentId && d.classId === x.classId);
-                    return [longDate(m.date), m.part, name.classes([x.classId]), plan.exams.find((e) => e.id === x.examId)?.subject ?? "", duty ? name.teacher(duty.teacherId) : "nog niemand"];
+                    const room = examRoomOf(plan, x.momentId, x.classId);
+                    return [
+                      longDate(m.date),
+                      m.part,
+                      name.classes([x.classId]),
+                      plan.exams.find((e) => e.id === x.examId)?.subject ?? "",
+                      room ? name.room(room) : "",
+                      duty ? name.teacher(duty.teacherId) : "nog niemand",
+                    ];
                   }),
               ],
             } satisfies SheetSpec,

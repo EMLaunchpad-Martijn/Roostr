@@ -1,5 +1,5 @@
 // End-to-end controle van het examenrooster: periode kiezen, examens uit de lessentabel halen,
-// verdelen zonder dat een klas twee examens tegelijk heeft, met de hand verplaatsen, toezichten verdelen,
+// verdelen zonder dat een klas twee examens tegelijk heeft, met de hand verplaatsen, toezichten en lokalen verdelen,
 // bewaren, Excel, en een leerkracht ziet de examens van de eigen vakken en haar toezichten, ook bij "Mijn dag".
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/examens.mjs [map voor screenshots]
@@ -95,8 +95,9 @@ await ria.getByText("Elk examen heeft een toezichter (", { exact: false }).waitF
 await ria.locator('[data-open-duties="0"]').waitFor();
 assert.equal(await ria.locator("[data-duty-issues]").count(), 0);
 // Een moment met minstens twee klassen: Mevr. Peeters bij allebei geeft een waarschuwing.
-const busyRow = ria.locator("[data-exam-duties] tbody tr").filter({ has: ria.locator("select").nth(1) }).first();
-const [firstSeat, secondSeat] = [busyRow.locator("select").nth(0), busyRow.locator("select").nth(1)];
+const dutySelect = 'select[aria-label^="Toezicht "]';
+const busyRow = ria.locator("[data-exam-duties] tbody tr").filter({ has: ria.locator(dutySelect).nth(1) }).first();
+const [firstSeat, secondSeat] = [busyRow.locator(dutySelect).nth(0), busyRow.locator(dutySelect).nth(1)];
 await firstSeat.selectOption({ label: "Mevr. Peeters" });
 await secondSeat.selectOption({ label: "Mevr. Peeters" });
 await ria.locator("[data-duty-issues]").getByText(/^Mevr\. Peeters houdt .* toezicht bij /).waitFor();
@@ -109,6 +110,27 @@ assert.equal(await ria.locator("[data-duty-issues]").count(), 0);
 assert.equal(await firstSeat.locator("option:checked").innerText(), "Mevr. Peeters");
 assert.notEqual(await secondSeat.locator("option:checked").innerText(), "Mevr. Peeters");
 const peetersDuty = (await firstSeat.getAttribute("aria-label")).match(/(\d+) juni 2027/)[1];
+
+// 5c. Lokalen: elke klas een gewoon klaslokaal, nooit twee klassen samen.
+await ria.getByRole("button", { name: "Lokalen verdelen" }).click();
+await ria.locator('[data-open-rooms="0"]').waitFor();
+const roomSelect = 'select[aria-label^="Lokaal "]';
+const chosen = await ria.locator(roomSelect).evaluateAll((all) => all.map((s) => [s.getAttribute("aria-label").split(" ").slice(2).join(" "), s.selectedOptions[0].text]));
+assert.ok(chosen.every(([, room]) => /^A10\d$/.test(room)), JSON.stringify(chosen));
+const perMoment = new Map();
+for (const [moment, room] of chosen) perMoment.set(moment + room, (perMoment.get(moment + room) ?? 0) + 1);
+assert.ok([...perMoment.values()].every((n) => n === 1), "geen twee klassen in één lokaal");
+// Twee klassen samen in de sporthal (60 plaatsen) mag; samen in een klaslokaal van 28 niet.
+const [roomA, roomB] = [busyRow.locator(roomSelect).nth(0), busyRow.locator(roomSelect).nth(1)];
+await roomA.selectOption({ label: "Sporthal" });
+await roomB.selectOption({ label: "Sporthal" });
+assert.equal(await ria.locator("[data-room-issues]").count(), 0);
+await roomA.selectOption({ label: "A106" });
+await roomB.selectOption({ label: "A106" });
+await ria.locator("[data-room-issues]").getByText(/^A106 is .* te klein voor .* \(48 leerlingen, plaats voor 28\)\.$/).waitFor();
+await roomB.selectOption({ label: "Sporthal" });
+await ria.locator("[data-room-issues]").waitFor({ state: "detached" });
+const peetersRoom = await roomA.locator("option:checked").innerText();
 await shot(ria, "examens-2-toezichten");
 await ria.getByRole("button", { name: "Examenrooster bewaren" }).click();
 await ria.getByText("Het examenrooster is bewaard.").waitFor();
@@ -119,8 +141,8 @@ await ria.getByRole("heading", { name: "Examens juni", level: 1 }).waitFor();
 assert.equal(await ria.locator("[data-exam-moment]").count(), 9);
 const book = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
 assert.equal(book.name, "sint-jozefscollege-examens.xlsx");
-assert.deepEqual(book.sheets, ["Examenrooster", "Lijst", "Toezichten"]);
-assert.ok(book.text.includes("Mevr. Peeters") && !book.text.includes("nog niemand"), "toezichten in Excel");
+assert.deepEqual(book.sheets, ["Examenrooster", "Lijst", "Toezichten en lokalen"]);
+assert.ok(book.text.includes("Mevr. Peeters") && !book.text.includes("nog niemand") && book.text.includes("Sporthal"), "toezichten en lokalen in Excel");
 assert.ok(Number(await ria.locator("[data-exam-duties]").getAttribute("data-exam-duties")) > 0, "toezichten bewaard");
 assert.ok(book.logo && book.text.includes("Examens juni Sint-Jozefscollege") && book.text.includes("Projectwerk"), book.text.slice(0, 300));
 
@@ -149,7 +171,9 @@ await kp.locator("[data-exam-duties] td", { hasText: "Mevr. Peeters" }).first().
 await kp.goto(`${schoolUrl}/mijn-dag?datum=2027-06-${first.padStart(2, "0")}`);
 await kp.locator("[data-entry]", { hasText: "Examen " }).first().waitFor();
 await kp.goto(`${schoolUrl}/mijn-dag?datum=2027-06-${peetersDuty.padStart(2, "0")}`);
-await kp.locator("[data-entry]", { hasText: "Toezicht examen " }).first().waitFor();
+const dutyEntry = kp.locator("[data-entry]", { hasText: "Toezicht examen " }).first();
+await dutyEntry.waitFor();
+assert.ok((await dutyEntry.innerText()).includes(peetersRoom), `lokaal ${peetersRoom} bij Mijn dag`);
 
 await browser.close();
 console.log(`Examens: ${made + 1} examens verdeeld; Mevr. Peeters heeft er ${mine} en houdt ${duties} keer toezicht.`);

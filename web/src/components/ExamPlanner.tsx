@@ -7,6 +7,8 @@ import { examSheets } from "@/lib/daily-sheets";
 import {
   examDutyIssues,
   examIssues,
+  examRoomIssues,
+  examRoomOf,
   examSeats,
   examsFromLessons,
   examStreaks,
@@ -14,6 +16,7 @@ import {
   momentLabel,
   momentsBetween,
   planExamDuties,
+  planExamRooms,
   planExams,
   sortedMoments,
   teacherExamDuties,
@@ -65,8 +68,8 @@ export function ExamPlanner(props: Props) {
   const update = (next: ExamPlan) => {
     // Een toezicht hoort bij een klas die op dat moment examen heeft: verschuift het examen, dan valt het weg.
     const seats = new Set(examSeats(next).map((x) => `${x.momentId}#${x.classId}`));
-    const duties = next.duties?.filter((d) => seats.has(`${d.momentId}#${d.classId}`));
-    setPlan(next.duties ? { ...next, duties } : next);
+    const fits = (x: { momentId: string; classId: string }) => seats.has(`${x.momentId}#${x.classId}`);
+    setPlan({ ...next, ...(next.duties && { duties: next.duties.filter(fits) }), ...(next.rooms && { rooms: next.rooms.filter(fits) }) });
     setMessage(null);
   };
   const makeMoments = () => {
@@ -116,6 +119,19 @@ export function ExamPlanner(props: Props) {
         : { ok: false, text: `Voor ${result.open.length === 1 ? "1 klas" : `${result.open.length} klassen`} is er niemand vrij om toezicht te houden.` },
     );
   };
+  const distributeRooms = (fresh: boolean) => {
+    const result = planExamRooms(school, plan, fresh ? [] : (plan.rooms ?? []));
+    update({ ...plan, rooms: result.rooms });
+    setMessage(
+      result.open.length === 0
+        ? { ok: true, text: `Elke klas heeft een lokaal voor haar examens. Kijk ze na en bewaar.` }
+        : { ok: false, text: `Voor ${result.open.length === 1 ? "1 klas" : `${result.open.length} klassen`} is er geen lokaal meer vrij.` },
+    );
+  };
+  const setRoom = (momentId: string, classId: string, roomId: string) => {
+    const rest = (plan.rooms ?? []).filter((r) => !(r.momentId === momentId && r.classId === classId));
+    update({ ...plan, rooms: roomId ? [...rest, { momentId, classId, roomId }] : rest });
+  };
   const setDuty = (momentId: string, classId: string, teacherId: string) => {
     const rest = (plan.duties ?? []).filter((d) => !(d.momentId === momentId && d.classId === classId));
     update({ ...plan, duties: teacherId ? [...rest, { momentId, classId, teacherId }] : rest });
@@ -150,7 +166,15 @@ export function ExamPlanner(props: Props) {
   const dutyCount = new Map<string, number>();
   for (const d of plan.duties ?? []) dutyCount.set(d.teacherId, (dutyCount.get(d.teacherId) ?? 0) + 1);
   const tally = [...dutyCount].sort((a, b) => b[1] - a[1] || (teacherName.get(a[0]) ?? "").localeCompare(teacherName.get(b[0]) ?? "", "nl"));
-  const openSeats = seats.filter((x) => !dutyAt.has(`${x.momentId}#${x.classId}`)).length;
+  const openSeats = new Set(seats.filter((x) => !dutyAt.has(`${x.momentId}#${x.classId}`)).map((x) => `${x.momentId}#${x.classId}`)).size;
+  const roomIssues = examRoomIssues(school, plan);
+  const roomName = new Map(school.rooms.map((r) => [r.id, r.name]));
+  const roomAt = (momentId: string, classId: string) => {
+    const id = examRoomOf(plan, momentId, classId);
+    return id ? (roomName.get(id) ?? null) : null;
+  };
+  const openRooms = new Set(seats.filter((x) => !examRoomOf(plan, x.momentId, x.classId)).map((x) => `${x.momentId}#${x.classId}`)).size;
+  const hasRooms = (plan.rooms?.length ?? 0) > 0;
   const examsSorted = [...plan.exams].sort((a, b) => classNames(a.classIds).localeCompare(classNames(b.classIds), "nl") || a.subject.localeCompare(b.subject, "nl"));
 
   return (
@@ -185,6 +209,7 @@ export function ExamPlanner(props: Props) {
                 {myDuties.map(({ moment, classId }) => (
                   <li key={moment.id + classId}>
                     <span className="font-medium">{momentLabel(moment)}</span>: toezicht bij {className.get(classId) ?? "?"}
+                    {roomAt(moment.id, classId) && <> in {roomAt(moment.id, classId)}</>}
                   </li>
                 ))}
               </ul>
@@ -371,6 +396,7 @@ export function ExamPlanner(props: Props) {
                             {e.subject}
                           </span>
                         ))}
+                        {roomAt(m.id, c.id) && <span className="block text-xs text-ink-soft">{roomAt(m.id, c.id)}</span>}
                       </td>
                     ))}
                   </tr>
@@ -381,15 +407,15 @@ export function ExamPlanner(props: Props) {
         </section>
       )}
 
-      {plan.slots.length > 0 && (canEdit || (plan.duties?.length ?? 0) > 0) && (
+      {plan.slots.length > 0 && (canEdit || (plan.duties?.length ?? 0) > 0 || hasRooms) && (
         <section className="mt-6" aria-labelledby="exam-duties" data-exam-duties={plan.duties?.length ?? 0}>
           <h2 id="exam-duties" className="text-lg font-semibold">
-            Toezichten
+            Toezichten en lokalen
           </h2>
           <p className="mt-1 max-w-prose text-sm text-ink-soft print:hidden">
             {canEdit
-              ? "Elke klas die examen heeft, krijgt een toezichter. Roostr verdeelt de toezichten eerlijk over de leerkrachten, nooit twee klassen tegelijk, liefst niet twee dagdelen na elkaar en niet wanneer iemand niet op school is. Begeleiders en therapeuten doen niet mee."
-              : "Wie bij welke klas toezicht houdt tijdens de examens."}
+              ? "Elke klas die examen heeft, krijgt een toezichter en een lokaal. Roostr verdeelt de toezichten eerlijk over de leerkrachten, nooit twee klassen tegelijk, liefst niet twee dagdelen na elkaar en niet wanneer iemand niet op school is. Begeleiders en therapeuten doen niet mee. Een klas houdt liefst haar eigen lokaal; twee klassen samen in een groot lokaal kan met de hand."
+              : "Wie bij welke klas toezicht houdt tijdens de examens, en in welk lokaal."}
           </p>
           {canEdit && (
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm print:hidden">
@@ -405,6 +431,28 @@ export function ExamPlanner(props: Props) {
                 {openSeats === 0 ? "Elk examen heeft een toezichter." : `Nog ${openSeats === 1 ? "1 klas" : `${openSeats} klassen`} zonder toezichter.`}
               </span>
             </div>
+          )}
+          {canEdit && school.rooms.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-4 text-sm print:hidden">
+              <button type="button" onClick={() => distributeRooms(false)} className="rounded-md border border-ink px-4 py-2 font-semibold">
+                Lokalen verdelen
+              </button>
+              {hasRooms && (
+                <button type="button" onClick={() => distributeRooms(true)} className="font-medium underline underline-offset-2">
+                  Lokalen opnieuw verdelen
+                </button>
+              )}
+              <span className="text-ink-soft" data-open-rooms={openRooms}>
+                {openRooms === 0 ? "Elke klas heeft een lokaal." : `Nog ${openRooms === 1 ? "1 klas" : `${openRooms} klassen`} zonder lokaal.`}
+              </span>
+            </div>
+          )}
+          {roomIssues.length > 0 && (
+            <ul className="mt-3 flex flex-col gap-1 rounded-xl border border-alarm/40 p-4 text-sm text-alarm print:hidden" data-room-issues>
+              {roomIssues.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
           )}
           {dutyIssues.length > 0 && (
             <ul className="mt-3 flex flex-col gap-1 rounded-xl border border-alarm/40 p-4 text-sm text-alarm print:hidden" data-duty-issues>
@@ -437,21 +485,41 @@ export function ExamPlanner(props: Props) {
                       return (
                         <td key={c.id} className="py-1 pr-3" data-duty-cell={`${c.name} ${m.date} ${m.part}`}>
                           {!hasExam ? null : canEdit ? (
-                            <select
-                              aria-label={`Toezicht ${c.name} ${momentLabel(m)}`}
-                              value={duty?.teacherId ?? ""}
-                              onChange={(e) => setDuty(m.id, c.id, e.target.value)}
-                              className={`${field} max-w-40 print:border-0 print:p-0`}
-                            >
-                              <option value="">nog niemand</option>
-                              {supervisors.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.name}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="flex flex-col gap-1">
+                              <select
+                                aria-label={`Toezicht ${c.name} ${momentLabel(m)}`}
+                                value={duty?.teacherId ?? ""}
+                                onChange={(e) => setDuty(m.id, c.id, e.target.value)}
+                                className={`${field} max-w-40 print:border-0 print:p-0`}
+                              >
+                                <option value="">nog niemand</option>
+                                {supervisors.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.name}
+                                  </option>
+                                ))}
+                              </select>
+                              {school.rooms.length > 0 && (
+                                <select
+                                  aria-label={`Lokaal ${c.name} ${momentLabel(m)}`}
+                                  value={examRoomOf(plan, m.id, c.id) ?? ""}
+                                  onChange={(e) => setRoom(m.id, c.id, e.target.value)}
+                                  className={`${field} max-w-40 text-xs print:border-0 print:p-0`}
+                                >
+                                  <option value="">geen lokaal</option>
+                                  {school.rooms.map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                      {r.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
                           ) : (
-                            <span>{duty ? teacherName.get(duty.teacherId) : "nog niemand"}</span>
+                            <span>
+                              {duty ? teacherName.get(duty.teacherId) : "nog niemand"}
+                              {roomAt(m.id, c.id) && <span className="block text-xs text-ink-soft">{roomAt(m.id, c.id)}</span>}
+                            </span>
                           )}
                         </td>
                       );

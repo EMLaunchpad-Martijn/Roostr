@@ -108,7 +108,8 @@ pull request.
    examens van de eigen vakken, ook bij "Mijn dag". Toezichten: elke klas met een examen krijgt een
    toezichter, eerlijk verdeeld (wie het minst had, liefst niet twee dagdelen na elkaar, nooit twee klassen
    tegelijk, niet wie dan niet op school is); met de hand te wijzigen, in Excel en bij "Mijn dag" van de
-   toezichter. Nog niet: lokalen tijdens de examens.
+   toezichter. Lokalen: elke klas haar eigen lokaal, anders een gewoon klaslokaal waar ze in past, liefst
+   telkens hetzelfde; twee klassen samen in een groot lokaal kan met de hand, Roostr kijkt na of ze erin passen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

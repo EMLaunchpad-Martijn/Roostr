@@ -5,7 +5,7 @@ import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
-import { teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
+import { examRoomOf, teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
 import {
@@ -254,6 +254,10 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
   }
 
   // Examens van de eigen vakken: in de voormiddag voor het eerste lesuur, in de namiddag na de middag.
+  const examPlaces = (momentId: string, classIds: string[]) =>
+    [...new Set(classIds.map((c) => examRoomOf(input.exams!, momentId, c)).filter((r): r is string => !!r))]
+      .map((r) => data.rooms.find((x) => x.id === r)?.name ?? "")
+      .join(", ");
   if (input.exams) {
     for (const { moment, exam } of teacherExams(data, input.exams, teacherId)) {
       if (moment.date !== date) continue;
@@ -264,7 +268,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         when: moment.part,
         kind: "examen",
         title: `Examen ${exam.subject} ${classNames(exam.classIds)}`,
-        place: "",
+        place: examPlaces(moment.id, exam.classIds),
         status: "gewoon",
         note: "",
       });
@@ -284,7 +288,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         when: moment.part,
         kind: "examen",
         title: `Toezicht examen ${classNames([classId])}`,
-        place: "",
+        place: examPlaces(moment.id, [classId]),
         status: "erbij",
         note: subjectsAt(moment.id, classId),
       });

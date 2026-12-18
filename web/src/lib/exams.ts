@@ -19,6 +19,9 @@ export type ExamSlot = { examId: string; momentId: string };
 /** Wie toezicht houdt bij een klas op een moment. */
 export type ExamDuty = { momentId: string; classId: string; teacherId: string };
 
+/** In welk lokaal een klas op een moment examen aflegt. Twee klassen in één groot lokaal mag, als ze erin passen. */
+export type ExamRoom = { momentId: string; classId: string; roomId: string };
+
 export type ExamPlan = {
   name: string;
   moments: ExamMoment[];
@@ -28,6 +31,8 @@ export type ExamPlan = {
   slots: ExamSlot[];
   // Toezichten tijdens de examens: per klas met een examen één toezichter.
   duties?: ExamDuty[];
+  // Lokalen tijdens de examens: per klas met een examen een lokaal.
+  rooms?: ExamRoom[];
 };
 
 export const MAX_MOMENTS = 60;
@@ -35,7 +40,7 @@ export const MAX_EXAMS = 400;
 
 export const emptyExamPlan = (): ExamPlan => ({ name: "Examens", moments: [], perDay: 1, exams: [], slots: [] });
 
-type Data = Pick<SchoolData, "classes" | "lessons" | "teachers" | "grid">;
+type Data = Pick<SchoolData, "classes" | "lessons" | "teachers" | "grid" | "rooms">;
 
 const partOrder = (p: ExamPart) => (p === "voormiddag" ? 0 : 1);
 
@@ -334,6 +339,7 @@ const schema = z.object({
     .max(MAX_EXAMS),
   slots: z.array(z.object({ examId: z.string(), momentId: z.string() })).max(MAX_EXAMS),
   duties: z.array(z.object({ momentId: z.string(), classId: z.string(), teacherId: z.string() })).max(5000).optional(),
+  rooms: z.array(z.object({ momentId: z.string(), classId: z.string(), roomId: z.string() })).max(5000).optional(),
 });
 
 /** Kijkt een examenrooster na voor het bewaard wordt; wat niet meer bestaat valt weg. */
@@ -362,7 +368,15 @@ export function cleanExamPlan(data: Data, input: unknown): { ok: true; value: Ex
     taken.add(k);
     return true;
   });
-  return { ok: true, value: { ...plan, name: plan.name || "Examens", exams, slots, duties } };
+  const roomIds = new Set(data.rooms.map((r) => r.id));
+  const placed = new Set<string>();
+  const rooms = (plan.rooms ?? []).filter((r) => {
+    const k = `${r.momentId}#${r.classId}`;
+    if (!needed.has(k) || !roomIds.has(r.roomId) || placed.has(k)) return false;
+    placed.add(k);
+    return true;
+  });
+  return { ok: true, value: { ...plan, name: plan.name || "Examens", exams, slots, duties, rooms } };
 }
 
 // ── Toezichten tijdens de examens ───────────────────────────────────────────
@@ -465,6 +479,110 @@ export function teacherExamDuties(plan: ExamPlan, teacherId: string): { moment: 
     .filter((d) => d.teacherId === teacherId && moments.has(d.momentId))
     .map((d) => ({ moment: moments.get(d.momentId)!, classId: d.classId }))
     .sort((a, b) => a.moment.date.localeCompare(b.moment.date) || partOrder(a.moment.part) - partOrder(b.moment.part));
+}
+
+// ── Lokalen tijdens de examens ──────────────────────────────────────────────
+
+/** Het soort lokaal waar de meeste lesuren in staan: een gewoon klaslokaal, geen labo of sporthal. */
+function commonRoomType(data: Data): string | null {
+  const hours = new Map<string, number>();
+  for (const l of data.lessons) if (l.room_type) hours.set(l.room_type, (hours.get(l.room_type) ?? 0) + l.hours);
+  return [...hours].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/**
+ * Geeft elke klas met een examen een lokaal: haar eigen klaslokaal als ze er een heeft, anders liefst
+ * hetzelfde lokaal als bij haar vorige examen, een gewoon klaslokaal op haar campus waar ze in past. Nooit
+ * twee klassen in één lokaal (dat kan wel met de hand, voor een groot lokaal). Vastgezette lokalen (`keep`) blijven.
+ */
+export function planExamRooms(data: Data, plan: ExamPlan, keep: ExamRoom[] = []): { rooms: ExamRoom[]; open: { momentId: string; classId: string }[] } {
+  const moments = sortedMoments(plan);
+  const order = new Map(moments.map((m, i) => [m.id, i]));
+  const seats = examSeats(plan)
+    .filter((x) => order.has(x.momentId))
+    .sort((a, b) => order.get(a.momentId)! - order.get(b.momentId)! || a.classId.localeCompare(b.classId));
+  const common = commonRoomType(data);
+  const classOf = new Map(data.classes.map((c) => [c.id, c]));
+  const homeOf = new Map(data.classes.filter((c) => c.home_room_id).map((c) => [c.home_room_id!, c.id]));
+  const used = new Set<string>(); // lokaal#moment
+  const last = new Map<string, string>(); // klas -> lokaal van haar vorige examen
+  const kept = new Map<string, ExamRoom>();
+  for (const k of keep) {
+    if (!seats.some((x) => x.momentId === k.momentId && x.classId === k.classId) || !data.rooms.some((r) => r.id === k.roomId)) continue;
+    kept.set(`${k.momentId}#${k.classId}`, k);
+    used.add(`${k.roomId}#${k.momentId}`);
+  }
+  const rooms: ExamRoom[] = [];
+  const open: { momentId: string; classId: string }[] = [];
+  const seen = new Set<string>();
+  for (const seat of seats) {
+    const key = `${seat.momentId}#${seat.classId}`;
+    if (seen.has(key)) continue; // twee examens tegelijk voor één klas: één lokaal
+    seen.add(key);
+    const k = kept.get(key);
+    if (k) {
+      rooms.push(k);
+      last.set(seat.classId, k.roomId);
+      continue;
+    }
+    const cls = classOf.get(seat.classId);
+    const size = cls?.size ?? 0;
+    // Klassen die op dit moment examen hebben: hun eigen lokaal blijft voor hen.
+    const busyHere = new Set(seats.filter((x) => x.momentId === seat.momentId).map((x) => x.classId));
+    let best: { id: string; score: number } | null = null;
+    for (const r of data.rooms) {
+      if (used.has(`${r.id}#${seat.momentId}`)) continue;
+      const owner = homeOf.get(r.id);
+      if (owner && owner !== seat.classId && busyHere.has(owner)) continue;
+      let score = 0;
+      if (cls?.home_room_id === r.id) score -= 100;
+      if (last.get(seat.classId) === r.id) score -= 20;
+      if (r.capacity < size) score += 50;
+      if (common && r.type !== common) score += 30;
+      if (cls?.campus && r.campus && r.campus !== cls.campus) score += 40;
+      if (owner && owner !== seat.classId) score += 5;
+      score += Math.max(0, r.capacity - size) / 100; // liefst niet groter dan nodig
+      if (!best || score < best.score) best = { id: r.id, score };
+    }
+    if (!best) {
+      open.push({ momentId: seat.momentId, classId: seat.classId });
+      continue;
+    }
+    rooms.push({ momentId: seat.momentId, classId: seat.classId, roomId: best.id });
+    used.add(`${best.id}#${seat.momentId}`);
+    last.set(seat.classId, best.id);
+  }
+  return { rooms, open };
+}
+
+/** Wat er niet klopt aan de lokalen: een lokaal waar de klassen samen niet in passen. */
+export function examRoomIssues(data: Data, plan: ExamPlan): string[] {
+  const moments = new Map(plan.moments.map((m) => [m.id, m]));
+  const room = new Map(data.rooms.map((r) => [r.id, r]));
+  const cls = new Map(data.classes.map((c) => [c.id, c]));
+  const together = new Map<string, string[]>(); // lokaal#moment -> klassen
+  for (const r of plan.rooms ?? []) {
+    const k = `${r.roomId}#${r.momentId}`;
+    together.set(k, [...(together.get(k) ?? []), r.classId]);
+  }
+  const out: string[] = [];
+  for (const [k, classIds] of together) {
+    const [roomId, momentId] = k.split("#");
+    const r = room.get(roomId);
+    const m = moments.get(momentId);
+    if (!r || !m) continue;
+    const size = classIds.reduce((n, c) => n + (cls.get(c)?.size ?? 0), 0);
+    if (size > r.capacity) {
+      const names = classIds.map((c) => cls.get(c)?.name ?? "?").join(" en ");
+      out.push(`${r.name} is ${momentLabel(m)} te klein voor ${names} (${size} leerlingen, plaats voor ${r.capacity}).`);
+    }
+  }
+  return out;
+}
+
+/** In welk lokaal een klas op een moment examen heeft. */
+export function examRoomOf(plan: Pick<ExamPlan, "rooms">, momentId: string, classId: string): string | null {
+  return plan.rooms?.find((r) => r.momentId === momentId && r.classId === classId)?.roomId ?? null;
 }
 
 export function pruneExamPlan(data: Data, plan: ExamPlan): ExamPlan {

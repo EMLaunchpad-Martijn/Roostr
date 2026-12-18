@@ -211,7 +211,9 @@ test("toezicht bij een examen staat erbij, met het vak", () => {
     exams: [{ id: "e", subject: "Wiskunde", classIds: ["1a"], hours: 4 }],
     slots: [{ examId: "e", momentId: "m" }],
     duties: [{ momentId: "m", classId: "1a", teacherId: "bert" }],
+    rooms: [{ momentId: "m", classId: "1a", roomId: "lab" }],
   };
   const entry = myDay(data, placements, "bert", monday, plain({ exams })).entries[0];
-  assert.deepEqual([entry.kind, entry.title, entry.status, entry.note], ["examen", "Toezicht examen 1A", "erbij", "Wiskunde"]);
+  assert.deepEqual([entry.kind, entry.title, entry.status, entry.note, entry.place], ["examen", "Toezicht examen 1A", "erbij", "Wiskunde", "Labo"]);
+  assert.equal(myDay(data, placements, "an", monday, plain({ exams })).entries[0].place, "Labo", "het examen zelf ook in het labo");
 });

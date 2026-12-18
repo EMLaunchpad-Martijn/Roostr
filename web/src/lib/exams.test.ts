@@ -6,6 +6,8 @@ import {
   classExams,
   cleanExamPlan,
   examDutyIssues,
+  examRoomIssues,
+  examRoomOf,
   examSeats,
   emptyExamPlan,
   examIssues,
@@ -14,6 +16,7 @@ import {
   momentLabel,
   momentsBetween,
   planExamDuties,
+  planExamRooms,
   planExams,
   pruneExamPlan,
   sortedMoments,
@@ -215,7 +218,44 @@ test("toezichten tijdens de examens: eerlijk verdeeld, nooit twee klassen tegeli
   assert.equal(clean.value.duties?.length, 6);
   // In Excel: een blad met elk toezicht.
   const sheets = examSheets(s, withDuties);
-  assert.deepEqual(sheets.map((x) => x.name), ["Examenrooster", "Lijst", "Toezichten"]);
+  assert.deepEqual(sheets.map((x) => x.name), ["Examenrooster", "Lijst", "Toezichten en lokalen"]);
   assert.equal(sheets[2].rows.length, 7);
   assert.equal(examSheets(s, done).length, 2, "zonder toezichten geen blad");
+});
+
+test("lokalen tijdens de examens: eigen lokaal, anders een gewoon klaslokaal waar de klas in past", () => {
+  const s = school();
+  s.rooms = [
+    { id: "r1", name: "R1", type: "klas", capacity: 28 },
+    { id: "r2", name: "R2", type: "klas", capacity: 28 },
+    { id: "lab", name: "Labo", type: "labo", capacity: 28 },
+    { id: "hal", name: "Sporthal", type: "sport", capacity: 60 },
+  ];
+  s.lessons = s.lessons.map((l) => ({ ...l, room_type: "klas" }));
+  s.classes = s.classes.map((c) => (c.id === "2a" ? { ...c, home_room_id: "r2" } : c));
+  const p = plan();
+  const done = { ...p, slots: planExams(s, p).slots };
+  const { rooms, open } = planExamRooms(s, done);
+  assert.deepEqual(open, []);
+  assert.equal(rooms.length, examSeats(done).length);
+  // 2A zit altijd in haar eigen lokaal R2; niemand anders zit daar als 2A examen heeft.
+  for (const r of rooms.filter((r) => r.classId === "2a")) assert.equal(r.roomId, "r2");
+  // Nooit twee klassen tegelijk in één lokaal, en eerst de gewone klaslokalen.
+  const keys = rooms.map((r) => `${r.roomId}#${r.momentId}`);
+  assert.equal(new Set(keys).size, keys.length);
+  const withRooms = { ...done, rooms };
+  assert.deepEqual(examRoomIssues(s, withRooms), []);
+  // 1A en 1B (elk 10) samen in R1 kan; met 20 leerlingen elk niet meer.
+  const both = examSeats(done).filter((x) => x.classId !== "2a" && x.momentId === examSeats(done).find((y) => y.classId === "1a")!.momentId);
+  assert.equal(both.length, 2);
+  const shared = { ...done, rooms: both.map((x) => ({ momentId: x.momentId, classId: x.classId, roomId: "r1" })) };
+  assert.deepEqual(examRoomIssues(s, shared), []);
+  s.classes = s.classes.map((c) => ({ ...c, size: 20 }));
+  assert.match(examRoomIssues(s, shared)[0], /^R1 is .* te klein voor 1A en 1B \(40 leerlingen, plaats voor 28\)\.$/);
+  // Een lokaal met de hand gekozen blijft staan; een lokaal dat niet bestaat valt weg bij bewaren.
+  const kept = planExamRooms(s, done, [{ momentId: both[0].momentId, classId: both[0].classId, roomId: "hal" }]);
+  assert.equal(examRoomOf({ rooms: kept.rooms }, both[0].momentId, both[0].classId), "hal");
+  const clean = cleanExamPlan(s, { ...withRooms, rooms: [...rooms, { momentId: both[0].momentId, classId: "2a", roomId: "weg" }] });
+  assert.ok(clean.ok);
+  assert.equal(clean.value.rooms?.length, rooms.length);
 });
