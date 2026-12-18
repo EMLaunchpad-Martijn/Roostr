@@ -154,7 +154,15 @@ await other.getByRole("button", { name: "Wijzigingen bewaren" }).click();
 await other.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
 await page.locator("tbody tr").first().getByLabel("Uren per week").fill("6");
 await page.getByRole("button", { name: "Wijzigingen bewaren" }).click();
-await page.getByText("Een collega heeft de gegevens intussen gewijzigd").waitFor();
+// Allebei een ander aantal uren voor dezelfde les: Roostr vraagt welke versie blijft. Later beslissen
+// bewaart niets en laat je eigen wijziging op het scherm staan.
+const merge = page.locator("[data-merge-dialog]");
+await merge.getByText("Je wijzigde hetzelfde in een ander tabblad").waitFor();
+assert.ok(await merge.getByLabel(/^Jouw versie: 6$/).isChecked());
+await merge.getByLabel(/^Versie uit je andere tabblad: 3$/).waitFor();
+await merge.getByRole("button", { name: "Later beslissen" }).click();
+await merge.waitFor({ state: "detached" });
+assert.equal(await page.locator("tbody tr").first().getByLabel("Uren per week").inputValue(), "6");
 
 // Vorige versies: zien wat er veranderde en de versie van voor "3 uren per week" terugzetten.
 await other.getByRole("link", { name: "Vorige versies van de gegevens" }).click();

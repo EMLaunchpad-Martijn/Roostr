@@ -4,11 +4,13 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { deleteSchedule, handleWishRequest, planSchedule, publishSchedule, saveSchedule, saveSchoolData, submitWishes, unplanSchedule } from "@/app/scholen/actions";
+import { deleteSchedule, handleWishRequest, loadSchoolData, planSchedule, publishSchedule, saveSchedule, saveSchoolData, submitWishes, unplanSchedule } from "@/app/scholen/actions";
 import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
 import { notedLessons, type CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
+import { dataChanges, sameValue } from "@/lib/data-history";
+import { mergeSchoolData, type MergeConflict } from "@/lib/merge";
 import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
 import { currentStep, guideSteps, nextSteps } from "@/lib/guide";
@@ -37,6 +39,7 @@ import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
+import { MergeDialog, SyncBanner, timeOf, useDataStatus } from "./DataSync";
 import { GuidePanel, MyChangesPanel, NextStepsPanel, useGuideHidden } from "./GuidePanel";
 import { RosterImportDialog } from "./RosterImportDialog";
 import { VariantsDialog } from "./VariantsDialog";
@@ -632,14 +635,145 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       const { name: _name, ...data } = school;
       void _name;
       const result = await saveSchoolData(saved.organizationId, data satisfies SchoolData, dataVersion);
-      if (!result.ok) setError(result.error);
-      else {
-        setSavedSchool(school);
+      if (result.ok) {
+        const stored = storedVersion(school, result.data);
+        setSavedSchool(stored);
+        setSchool((current) => (current === school ? stored : current));
         setDataVersion(result.version ?? dataVersion + 1);
         router.refresh();
-      }
+      } else if (result.stale) await mergeRemote(true);
+      else setError(result.error);
     });
   }
+
+  // Samen aan de gegevens werken: haalt de versie op die een collega bewaarde en voegt ze samen met
+  // wat hier op het scherm staat. Botsingen (allebei hetzelfde gewijzigd) gaan naar een venster.
+  const schoolRef = useRef(school);
+  const savedRef = useRef(savedSchool);
+  useEffect(() => {
+    schoolRef.current = school;
+    savedRef.current = savedSchool;
+  }, [school, savedSchool]);
+  const remote = useDataStatus(saved && canEdit ? saved.organizationId : null, dirty);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [mergeState, setMergeState] = useState<{
+    base: SchoolData;
+    mine: SchoolData;
+    theirs: SchoolData;
+    version: number;
+    by: string | null;
+    // Zelf bewaard in een ander tabblad.
+    self: boolean;
+    conflicts: MergeConflict[];
+    preview: SchoolData;
+    save: boolean;
+  } | null>(null);
+
+  // De versie zoals de server ze bewaarde; dezelfde als op het scherm als er niets aan veranderde.
+  const storedVersion = (shown: School, stored: SchoolData | undefined): School =>
+    !stored || sameValue(split(shown), stored) ? shown : { name: shown.name, ...stored };
+
+  const split = (s: School): SchoolData => {
+    const { name: _n, ...data } = s;
+    void _n;
+    return data;
+  };
+
+  async function mergeRemote(save: boolean, attempt = 0): Promise<void> {
+    if (!saved) return;
+    const r = await loadSchoolData(saved.organizationId);
+    if (!r.ok || !r.data || r.version === undefined) {
+      setError(!r.ok ? r.error : "De gegevens konden niet opgehaald worden.");
+      return;
+    }
+    const base = split(savedRef.current);
+    const mine = split(schoolRef.current);
+    const result = mergeSchoolData(base, mine, r.data);
+    if (result.conflicts.length > 0) {
+      setMergeState({ base, mine, theirs: r.data, version: r.version, by: r.by ?? null, self: !!r.byMe, conflicts: result.conflicts, preview: result.data, save });
+      return;
+    }
+    await applyMerge(result.data, result.repairs, r.data, r.version, source(r.by ?? null, !!r.byMe), save, attempt);
+  }
+
+  // Van wie de andere wijzigingen komen, voor de meldingen.
+  const source = (by: string | null, self: boolean) => (self ? "je andere tabblad" : `de wijzigingen van ${by ?? "een collega"}`);
+
+  async function applyMerge(merged: SchoolData, repairs: string[], theirs: SchoolData, version: number, from: string, save: boolean, attempt = 0) {
+    if (!saved) return;
+    const name = schoolRef.current.name;
+    const nextSaved: School = { name, ...theirs };
+    const nothingOfMine = sameValue(merged, theirs);
+    const nextSchool: School = nothingOfMine ? nextSaved : { name, ...merged };
+    setSavedSchool(nextSaved);
+    setSchool(nextSchool);
+    savedRef.current = nextSaved;
+    schoolRef.current = nextSchool;
+    setDataVersion(version);
+    const extra = repairs.length > 0 ? ` Rechtgezet: ${repairs.join(", ")}.` : "";
+    setSyncNotice(`Samengevoegd met ${from}.${extra}`);
+    if (!save || nothingOfMine) {
+      router.refresh();
+      return;
+    }
+    const result = await saveSchoolData(saved.organizationId, merged, version);
+    if (result.ok) {
+      const stored = storedVersion(nextSchool, result.data);
+      setSavedSchool(stored);
+      setSchool((current) => (current === nextSchool ? stored : current));
+      savedRef.current = stored;
+      setDataVersion(result.version ?? version + 1);
+      setSyncNotice(`Bewaard en samengevoegd met ${from}.${extra}`);
+      router.refresh();
+    } else if (result.stale && attempt < 2) await mergeRemote(true, attempt + 1);
+    else setError(result.error);
+  }
+
+  function resolveMerge(theirsFor: Set<string>) {
+    const m = mergeState;
+    if (!m) return;
+    setMergeState(null);
+    startSaving(async () => {
+      const result = mergeSchoolData(m.base, m.mine, m.theirs, theirsFor);
+      await applyMerge(result.data, result.repairs, m.theirs, m.version, source(m.by, m.self), m.save);
+    });
+  }
+
+  // Niets gewijzigd en een collega bewaarde: meteen bijwerken. Met eigen wijzigingen voegt Roostr
+  // samen bij het bewaren (of met "Nu samenvoegen").
+  const versionRef = useRef(dataVersion);
+  useEffect(() => {
+    versionRef.current = dataVersion;
+  }, [dataVersion]);
+  const pulling = useRef(false);
+  const syncOrg = saved?.organizationId ?? null;
+  useEffect(() => {
+    if (!syncOrg || !remote || dirty || saving || mergeState || pulling.current || remote.version <= dataVersion) return;
+    pulling.current = true;
+    void (async () => {
+      try {
+        const r = await loadSchoolData(syncOrg);
+        if (!r.ok || !r.data || r.version === undefined || r.version <= versionRef.current) return;
+        // Intussen zelf iets gewijzigd: dan niet overschrijven.
+        if (schoolRef.current !== savedRef.current) return;
+        const before = split(savedRef.current);
+        const next: School = { name: schoolRef.current.name, ...r.data };
+        setSchool(next);
+        setSavedSchool(next);
+        schoolRef.current = next;
+        savedRef.current = next;
+        versionRef.current = r.version;
+        setDataVersion(r.version);
+        const changes = dataChanges(before, r.data);
+        if (!remote.byMe && changes.length > 0) {
+          setSyncNotice(`Bijgewerkt met de wijzigingen van ${r.by ?? "een collega"} (${r.at ? timeOf(r.at) : ""}): ${changes.join(", ")}.`);
+        }
+        router.refresh();
+      } finally {
+        pulling.current = false;
+      }
+    })();
+  }, [remote, dirty, saving, mergeState, dataVersion, syncOrg, router]);
 
   function sendWishes(value: { unavailable: Slot[]; wishes: School["teachers"][number]["wishes"]; note: string }) {
     if (!saved) return;
@@ -981,6 +1115,30 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             </button>
           )}
         </div>
+      )}
+
+      {saved && canEdit && (
+        <SyncBanner
+          status={remote}
+          dataVersion={dataVersion}
+          dirty={dirty}
+          busy={saving}
+          notice={syncNotice}
+          onMerge={() => startSaving(() => mergeRemote(false))}
+          onDismiss={() => setSyncNotice(null)}
+        />
+      )}
+      {mergeState && (
+        <MergeDialog
+          conflicts={mergeState.conflicts}
+          data={mergeState.preview}
+          by={mergeState.by}
+          self={mergeState.self}
+          busy={saving}
+          save={mergeState.save}
+          onResolve={resolveMerge}
+          onCancel={() => setMergeState(null)}
+        />
       )}
 
       {guide && guideOpen && !guideHidden && (

@@ -58,6 +58,7 @@ export default function PrivacyPage() {
             <li>het logo van de school, als de beheerder er een kiest;</li>
             <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>
             <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid;</li>
+            <li>wie op dit moment niet-bewaarde wijzigingen aan de gegevens heeft (om collega&apos;s te tonen dat iemand anders ook bezig is), tot een minuut na het laatste teken van leven;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
             <li>
               het oudercontact: per leerling een korte naam of code (bv. de voornaam en de eerste letter van de

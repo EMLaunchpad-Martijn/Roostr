@@ -302,6 +302,19 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "samen-bewerken",
+    group: "Je account en de school",
+    title: "Met meer collega's aan de gegevens werken",
+    path: "",
+    page: "Gegevens",
+    steps: [
+      "Werkt een collega tegelijk aan de gegevens, dan staat bovenaan \"Ook bezig met de gegevens\" met de naam.",
+      "Bewaar gerust: bewaarde een collega intussen, dan voegt Roostr jullie wijzigingen samen. Niets gaat verloren.",
+      "Wijzigden jullie allebei hetzelfde (bv. de lesuren van dezelfde les), dan kies je welke versie blijft. Standaard is dat de jouwe.",
+      "Heb je zelf niets gewijzigd, dan werkt je scherm vanzelf bij met wat een collega bewaarde.",
+    ],
+  },
+  {
     id: "vergissing",
     group: "Je account en de school",
     title: "Een vergissing terugdraaien",

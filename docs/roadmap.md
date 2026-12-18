@@ -217,6 +217,11 @@ pull request.
    zet Roostr een melding klaar bij Meldingen in de bovenbalk, met het aantal ongelezen: een nieuwe vervanging (met
    wat en wanneer), een beslissing over je wensen, een nieuw rooster of een roosterwissel, een collega die zich zelf
    afwezig meldt (zonder de opmerking) en een vraag of beslissing over goedkeuring. Meldingen blijven 60 dagen.
+40. **Samen aan de gegevens werken (klaar, na de MVP).** Werken twee collega's tegelijk aan de gegevens, dan ziet
+   elk bovenaan dat de ander ook bezig is. Wie als tweede bewaart, verliest niets meer: Roostr voegt beide versies samen
+   per leerkracht, klas, lokaal en lesopdracht (en daarbinnen per veld). Alleen wat jullie allebei anders wijzigden,
+   vraagt een keuze, standaard de eigen versie. Wie zelf niets gewijzigd heeft, ziet de wijzigingen van een collega
+   binnen de 20 seconden verschijnen, met wat er veranderde. Ook een tweede tabblad van jezelf wordt zo samengevoegd.
 
-Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
+Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

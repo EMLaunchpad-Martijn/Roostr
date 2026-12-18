@@ -16,6 +16,7 @@ import { parseSchoolData, type SchoolData } from "@/lib/school-schema";
 import { authorize } from "@/lib/server/authorize";
 import { archiveVersion, getDataVersion } from "@/lib/server/data-history";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { dataStatus, setEditing } from "@/lib/server/presence";
 import { demoSchoolData, emptySchoolData, getSchoolData, previousPublished } from "@/lib/server/schools";
 import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
 import { teacherChanges } from "@/lib/compare";
@@ -135,7 +136,7 @@ export async function saveSchoolData(
   organizationId: string,
   input: unknown,
   expectedVersion: number,
-): Promise<ActionResult & { version?: number }> {
+): Promise<ActionResult & { version?: number; stale?: boolean; data?: SchoolData }> {
   const ok = await authorize(organizationId, "gegevens", "bewerken");
   if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
   const parsed = parseSchoolData(input);
@@ -143,13 +144,28 @@ export async function saveSchoolData(
 
   const version = await writeSchoolData(organizationId, parsed.data, expectedVersion, ok.session.user.id);
   if (version === null) {
-    return {
-      ok: false,
-      error: "Een collega heeft de gegevens intussen gewijzigd. Herlaad de pagina om verder te werken; je wijzigingen hier gaan dan verloren.",
-    };
+    // De werkruimte haalt dan de nieuwe versie op en voegt beide samen (zie merge.ts).
+    return { ok: false, stale: true, error: "Een collega heeft de gegevens intussen gewijzigd." };
   }
+  await setEditing(organizationId, ok.session.user.id, false);
   revalidatePath(`/scholen/${organizationId}`);
-  return { ok: true, version };
+  // De gegevens zoals ze bewaard zijn (na het nakijken), zodat het scherm met precies die versie verdergaat.
+  return { ok: true, version, data: parsed.data };
+}
+
+/**
+ * De gegevens zoals ze nu bewaard zijn, met de versie en wie ze bewaarde: om de wijzigingen van een
+ * collega samen te voegen met wat je zelf aan het doen bent (zie merge.ts).
+ */
+export async function loadSchoolData(
+  organizationId: string,
+): Promise<ActionResult & { data?: SchoolData; version?: number; by?: string | null; byMe?: boolean; at?: string }> {
+  const ok = await authorize(organizationId, "gegevens", "lezen");
+  if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bekijken." };
+  const row = await getSchoolData(organizationId);
+  if (!row) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+  const status = await dataStatus(organizationId);
+  return { ok: true, data: row.data, version: row.version, by: status?.by ?? null, byMe: status?.byId === ok.session.user.id, at: status?.at };
 }
 
 class StaleVersion extends Error {}

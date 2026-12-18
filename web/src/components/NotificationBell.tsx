@@ -10,14 +10,21 @@ export function NotificationBell({ schoolId, current }: { schoolId: string; curr
   const pathname = usePathname();
   useEffect(() => {
     let stop = false;
-    const load = () =>
+    // Een antwoord dat vertrok voor alles op gelezen ging, telt niet meer (anders komt het oude getal terug).
+    let generation = 0;
+    const load = () => {
+      const asked = generation;
       fetch(`/api/meldingen?school=${encodeURIComponent(schoolId)}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { unread: 0 }))
-        .then((d: { unread?: number }) => !stop && setUnread(typeof d.unread === "number" ? d.unread : 0))
+        .then((d: { unread?: number }) => !stop && asked === generation && setUnread(typeof d.unread === "number" ? d.unread : 0))
         .catch(() => {});
+    };
     load();
     const timer = window.setInterval(load, 120_000);
-    const read = () => setUnread(0);
+    const read = () => {
+      generation++;
+      setUnread(0);
+    };
     window.addEventListener("roostr:meldingen-gelezen", read);
     return () => {
       stop = true;

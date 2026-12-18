@@ -341,3 +341,19 @@ export const schoolDataHistory = pgTable(
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.version] })],
 );
+
+// Wie nu aan de gegevens van een school werkt (niet-bewaarde wijzigingen): de werkruimte meldt dat
+// elke 20 seconden, zodat collega's zien dat iemand anders ook bezig is. Oud = niet meer bezig.
+export const dataPresence = pgTable(
+  "data_presence",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
+);

@@ -14,7 +14,18 @@ const sections: { key: "teachers" | "classes" | "rooms" | "lessons"; one: string
   { key: "rooms", one: "lokaal", many: "lokalen" },
 ];
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** JSON met de sleutels op volgorde: PostgreSQL (jsonb) bewaart de sleutels in een andere volgorde dan het scherm. */
+export function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
+/** Dezelfde waarde, ongeacht de volgorde van de sleutels. */
+export const sameValue = (a: unknown, b: unknown) => stableJson(a ?? null) === stableJson(b ?? null);
+const same = sameValue;
 
 function compareList(before: Named[], after: Named[]): { added: number; removed: number; changed: number } {
   const old = new Map(before.map((x) => [x.id, x]));

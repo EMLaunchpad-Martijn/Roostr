@@ -80,6 +80,7 @@ const tests = [
   { name: "examens", base: MAIN },
   { name: "kalender", base: MAIN },
   { name: "goedkeuring", base: MAIN },
+  { name: "samen", base: MAIN },
   { name: "toegankelijkheid", base: MAIN },
   { name: "assistent", base: MAIN },
   { name: "email", base: MAIL },
