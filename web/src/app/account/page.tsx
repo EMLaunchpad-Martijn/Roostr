@@ -26,7 +26,7 @@ async function Account() {
   return (
     <>
       <TopBar userName={session.user.name} active="account" />
-      <main className="mx-auto w-full max-w-3xl p-6">
+      <main id="inhoud" className="mx-auto w-full max-w-3xl p-6">
         <h1 className="text-3xl font-semibold tracking-tight">Mijn account</h1>
         <p className="mt-2 max-w-prose text-ink-soft">
           Je naam staat bij de roosters die je bewaart en bij je opmerkingen. Wat Roostr over je bewaart, lees je bij{" "}

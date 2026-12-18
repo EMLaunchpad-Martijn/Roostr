@@ -5,6 +5,7 @@ import { applyImport, guessMapping, importFields, parseTable, type ImportKind, t
 import type { SchoolData } from "@/lib/school-schema";
 import { countLabel, createdLabel, kindLabels } from "@/lib/workbook";
 import { fileKind, readWorkbook, WorkbookError, type WorkbookSheet } from "@/lib/xlsx-read";
+import { Modal } from "./Modal";
 
 type Props = {
   kind: ImportKind;
@@ -95,11 +96,7 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
   }
 
   return (
-    <dialog
-      open
-      className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-      aria-labelledby="import-title"
-    >
+    <Modal labelledBy="import-title" onClose={onClose}>
       <div className="flex max-h-full w-full max-w-3xl flex-col gap-4 overflow-y-auto rounded-xl bg-paper p-6 text-ink">
         <h2 id="import-title" className="text-xl font-semibold">
           {kindLabels[kind]} importeren
@@ -298,6 +295,6 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
           </>
         )}
       </div>
-    </dialog>
+    </Modal>
   );
 }

@@ -77,7 +77,7 @@ async function Where({ params, searchParams }: { params: Promise<{ id: string }>
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="waar" />
-      <main className="mx-auto w-full max-w-7xl p-6" data-where={`${date}@${period + 1}`}>
+      <main id="inhoud" className="mx-auto w-full max-w-7xl p-6" data-where={`${date}@${period + 1}`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold">Waar is wie?</h1>

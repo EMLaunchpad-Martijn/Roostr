@@ -87,6 +87,7 @@ const tests = [
   { name: "goedkeuring", base: MAIN },
   { name: "samen", base: MAIN },
   { name: "toegankelijkheid", base: MAIN },
+  { name: "toetsenbord", base: MAIN },
   { name: "assistent", base: MAIN },
   { name: "email", base: MAIL },
 ];

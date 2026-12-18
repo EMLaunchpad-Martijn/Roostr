@@ -6,6 +6,7 @@ import { SolveError, type JobHandle } from "@/lib/solve-job";
 import type { JobStatus, School, Score, Solution } from "@/lib/types";
 import { bestVariant, differenceWith, variantRows, variantWeights, variants } from "@/lib/variants";
 import type { Weights } from "@/lib/weights";
+import { Modal } from "./Modal";
 
 type Props = {
   school: School;
@@ -99,12 +100,7 @@ export function VariantsDialog({ school, seconds, run, onUse, onClose }: Props) 
   const failed = results.find((r): r is Extract<Result, { state: "mislukt" }> => r.state === "mislukt" && !!r.solution && r.solution.status === "onmogelijk");
 
   return (
-    <dialog
-      open
-      className="fixed inset-0 z-30 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center overflow-y-auto bg-ink-deep/40 p-4"
-      aria-labelledby="varianten-title"
-      data-variants={running ? "bezig" : started ? "klaar" : "start"}
-    >
+    <Modal labelledBy="varianten-title" onClose={onClose} className="overflow-y-auto" data-variants={running ? "bezig" : started ? "klaar" : "start"}>
       <div className="my-auto flex w-full max-w-4xl flex-col gap-5 rounded-xl bg-paper p-6 text-ink">
         <div>
           <h3 id="varianten-title" className="text-xl font-semibold">
@@ -248,7 +244,7 @@ export function VariantsDialog({ school, seconds, run, onUse, onClose }: Props) 
           )}
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 

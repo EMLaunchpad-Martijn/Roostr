@@ -63,7 +63,7 @@ async function PublicTimetable({ params, searchParams }: { params: Promise<{ tok
 
   if (!klass) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 p-6" data-public-picker>
+      <main id="inhoud" className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 p-6" data-public-picker>
         {header}
         <h1 className="text-3xl font-semibold tracking-tight">Weekrooster</h1>
         <p className="text-ink-soft">Kies een klas.</p>
@@ -91,7 +91,7 @@ async function PublicTimetable({ params, searchParams }: { params: Promise<{ tok
   const nav = "rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]";
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-5 p-4 sm:p-6" data-public-week={klass.name}>
+    <main id="inhoud" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-5 p-4 sm:p-6" data-public-week={klass.name}>
       {header}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

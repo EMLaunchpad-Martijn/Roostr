@@ -98,7 +98,7 @@ async function LessonLossContent({ params, searchParams }: { params: Promise<{ i
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="vervangingen" />
-      <main className="mx-auto w-full max-w-5xl p-6 print:max-w-none print:p-0" data-lesson-loss>
+      <main id="inhoud" className="mx-auto w-full max-w-5xl p-6 print:max-w-none print:p-0" data-lesson-loss>
         <p className="text-sm print:hidden">
           <Link href={`/scholen/${id}/vervangingen`} className="underline underline-offset-2">
             Terug naar Vervangingen

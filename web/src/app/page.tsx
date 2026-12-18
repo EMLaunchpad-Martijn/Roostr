@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
+    <main id="inhoud" className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
       <div className="w-full max-w-xl">
         <FullLogo className="mb-12 w-60" />
         <h1 className="text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">

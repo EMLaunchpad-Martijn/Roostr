@@ -43,7 +43,7 @@ async function DataHistoryContent({ params }: { params: Promise<{ id: string }> 
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="rooster" />
-      <main className="mx-auto w-full max-w-4xl p-6" data-data-history>
+      <main id="inhoud" className="mx-auto w-full max-w-4xl p-6" data-data-history>
         <p className="text-sm">
           <Link href={`/scholen/${id}`} className="underline underline-offset-2">
             Terug naar het rooster en de gegevens

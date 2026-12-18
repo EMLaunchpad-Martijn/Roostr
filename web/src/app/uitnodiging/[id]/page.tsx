@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Uitnodiging · Roostr" };
 
 export default function InvitationPage({ params }: PageProps<"/uitnodiging/[id]">) {
   return (
-    <main className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
+    <main id="inhoud" className="flex flex-1 items-center justify-center bg-paper px-6 py-16">
       <div className="w-full max-w-md">
         <FullLogo className="mb-10 w-48" />
         <Suspense fallback={null}>

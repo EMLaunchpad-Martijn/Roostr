@@ -33,7 +33,7 @@ async function Help({ searchParams }: { searchParams: Promise<Record<string, str
   return (
     <>
       <TopBar userName={session?.user.name} school={membership && school ? { id: school, name: membership.schoolName } : undefined} active="hulp" />
-      <main className="mx-auto w-full max-w-4xl p-6">
+      <main id="inhoud" className="mx-auto w-full max-w-4xl p-6">
         <h1 className="text-3xl font-semibold tracking-tight">Hulp</h1>
         <p className="mt-2 max-w-prose text-ink-soft">
           Korte uitleg bij elk onderdeel, met de woorden die op de knoppen staan. Zoek een onderwerp of blader per thema.

@@ -85,7 +85,7 @@ async function ClassDayContent({ params, searchParams }: { params: Promise<{ id:
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="dagplanning" />
-      <main className={`mx-auto w-full ${week ? "max-w-6xl" : "max-w-4xl"} p-6 print:max-w-none print:p-0`} data-dagplanning>
+      <main id="inhoud" className={`mx-auto w-full ${week ? "max-w-6xl" : "max-w-4xl"} p-6 print:max-w-none print:p-0`} data-dagplanning>
         <h1 className="text-3xl font-semibold tracking-tight print:hidden">Dagplanning</h1>
         <p className="mt-2 max-w-prose text-ink-soft print:hidden">
           De dag van een klas zoals de leerlingen hem zien: elk vak met een pictogram, de speeltijden en wanneer de dag gedaan is. Met

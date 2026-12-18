@@ -6,6 +6,7 @@ import { findConflicts } from "@/lib/schedule-check";
 import { readSchoolFiles, SchoolFilesError } from "@/lib/school-files";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
+import { Modal } from "./Modal";
 
 type Props = {
   school: SchoolData;
@@ -67,11 +68,7 @@ export function RosterImportDialog({ school, replaces, onAdopt, onClose }: Props
     : [];
 
   return (
-    <dialog
-      open
-      className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-      aria-labelledby="roster-import-title"
-    >
+    <Modal labelledBy="roster-import-title" onClose={onClose}>
       <div className="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-xl bg-paper p-6 text-ink">
         <h2 id="roster-import-title" className="text-xl font-semibold">
           Rooster overnemen uit Untis of aSc Timetables
@@ -161,6 +158,6 @@ export function RosterImportDialog({ school, replaces, onAdopt, onClose }: Props
           </button>
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 }

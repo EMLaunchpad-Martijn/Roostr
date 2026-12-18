@@ -15,6 +15,13 @@ type Props = {
 export function TopBar({ userName, school, active, children }: Props) {
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3 print:hidden">
+      {/* Voor wie met het toetsenbord werkt: meteen voorbij de navigatie naar de inhoud van de pagina. */}
+      <a
+        href="#inhoud"
+        className="sr-only rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50"
+      >
+        Naar de inhoud
+      </a>
       <Link href={userName ? "/scholen" : "/"} className="flex items-center gap-2.5" aria-label="Roostr, naar je scholen">
         <HeaderLogo />
       </Link>

@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { conflictTitle, conflictValue, type MergeConflict } from "@/lib/merge";
 import type { SchoolData } from "@/lib/school-schema";
+import { Modal } from "./Modal";
 
 export type RemoteStatus = { version: number; at: string; by: string | null; byMe: boolean; editors: string[] };
 
@@ -133,12 +134,7 @@ export function MergeDialog({
       return next;
     });
   return (
-    <dialog
-      open
-      data-merge-dialog
-      className="fixed inset-0 z-30 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-      aria-labelledby="merge-title"
-    >
+    <Modal labelledBy="merge-title" onClose={onCancel} data-merge-dialog>
       <div className="flex max-h-full w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl bg-paper p-6 text-sm text-ink">
         <div>
           <h3 id="merge-title" className="text-xl font-semibold">
@@ -185,6 +181,6 @@ export function MergeDialog({
           </button>
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 }

@@ -37,7 +37,7 @@ async function Exams({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="examens" />
-      <main className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
+      <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
         <p className="mb-4 text-sm print:hidden">
           Toetsen en taken tijdens het schooljaar staan in de{" "}
           <Link href={`/scholen/${id}/toetsen`} className="font-medium underline underline-offset-2">

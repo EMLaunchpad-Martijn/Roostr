@@ -62,7 +62,7 @@ async function CalendarContent({ params, searchParams }: { params: Promise<{ id:
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="kalender" />
-      <main className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
+      <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
         <YearCalendar
           organizationId={id}
           schoolName={membership.schoolName}

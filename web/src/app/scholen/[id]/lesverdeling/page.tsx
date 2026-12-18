@@ -41,7 +41,7 @@ async function AssignmentsView({ params }: { params: Promise<{ id: string }> }) 
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} />
-      <main className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0" data-assignments>
+      <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0" data-assignments>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm print:hidden">

@@ -102,6 +102,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Rooster",
     steps: [
       "Sleep een les naar een ander lesuur, of klik op de les en daarna op het nieuwe uur.",
+      "Met het toetsenbord: ga met Tab naar de les en druk Enter, kies Verplaatsen, ga met Tab naar het nieuwe lesuur en druk Enter. Escape laat de les weer los.",
       "Roostr kijkt meteen na of dat kan en legt uit waarom niet. Een les die vastligt, blijft staan bij een nieuwe berekening.",
       "Met Alle lessen van … vastzetten (rechts, bij Zelf plannen) zet je een hele klas, leerkracht of lokaal in één keer vast, bijvoorbeeld om een klas te houden zoals ze is en de rest opnieuw te berekenen.",
       "Met Ongedaan maken zet je een verplaatsing terug. Opnieuw berekenen houdt zoveel mogelijk van wat je al had.",

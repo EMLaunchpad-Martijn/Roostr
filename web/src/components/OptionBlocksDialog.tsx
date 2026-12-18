@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { parseTable } from "@/lib/import";
 import { applyBlocks, buildBlocks, groupLabel, MAX_GROUP, parseChoices } from "@/lib/option-blocks";
 import type { SchoolData } from "@/lib/school-schema";
+import { Modal } from "./Modal";
 
 type Props = {
   data: SchoolData;
@@ -33,7 +34,7 @@ export function OptionBlocksDialog({ data, onApply, onClose }: Props) {
   };
 
   return (
-    <dialog open className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4" aria-labelledby="options-title">
+    <Modal labelledBy="options-title" onClose={onClose}>
       <div className="flex max-h-full w-full max-w-3xl flex-col gap-4 overflow-y-auto rounded-xl bg-paper p-6 text-ink" data-option-blocks>
         <h2 id="options-title" className="text-xl font-semibold">
           Keuzevakken indelen
@@ -138,6 +139,6 @@ export function OptionBlocksDialog({ data, onApply, onClose }: Props) {
           </>
         )}
       </div>
-    </dialog>
+    </Modal>
   );
 }

@@ -52,7 +52,7 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="begeleiding" />
-      <main className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0" data-student-week={week.label}>
+      <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0" data-student-week={week.label}>
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link href={`/scholen/${id}/begeleiding`} className="text-sm font-medium underline underline-offset-2">
             Terug naar de begeleiding

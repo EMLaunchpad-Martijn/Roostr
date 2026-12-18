@@ -25,7 +25,7 @@ async function Schools() {
   return (
     <>
       <TopBar userName={session.user.name} />
-      <main className="mx-auto grid w-full max-w-5xl gap-8 p-6 md:grid-cols-[1fr_22rem]">
+      <main id="inhoud" className="mx-auto grid w-full max-w-5xl gap-8 p-6 md:grid-cols-[1fr_22rem]">
         <section>
           <h1 className="text-3xl font-semibold tracking-tight">Mijn scholen</h1>
           {schools.length === 0 ? (

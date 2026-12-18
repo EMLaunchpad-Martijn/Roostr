@@ -75,8 +75,13 @@ await ria.locator('[data-duty-open="0"]').getByText("Elke plaats is bezet.").wai
 assert.equal(await ria.locator('[data-duties] [role="alert"]').count(), 0);
 const filled = await ria.locator("[data-duty] select").evaluateAll((els) => els.filter((e) => e.value).length);
 assert.equal(filled, 18 + 17 * 2 + 5);
-const busOptions = await ria.getByLabel("Bus, Maandag, na de laatste les").locator("option").allInnerTexts();
+// De gekozen naam staat zonder uitleg in de lijst: even leegmaken om bij iedereen de reden te zien, dan terugzetten.
+const busSelect = ria.getByLabel("Bus, Maandag, na de laatste les");
+const busChoice = await busSelect.inputValue();
+await busSelect.selectOption("");
+const busOptions = await busSelect.locator("option").allInnerTexts();
 assert.ok(busOptions.some((o) => /geeft het laatste lesuur/.test(o)), busOptions.join(" | "));
+await busSelect.selectOption(busChoice);
 // Bij een keuzelijst staat waarom iemand past.
 const options = await ria.getByLabel("Speelplaats, Maandag, voor de eerste les").locator("option").allInnerTexts();
 assert.ok(options.some((o) => /les na de pauze|voor en na de pauze/.test(o)), options.join(" | "));

@@ -23,7 +23,7 @@ export default function PrivacyPage() {
   return (
     <>
       <TopBar />
-      <main className="mx-auto w-full max-w-[68ch] px-6 py-10">
+      <main id="inhoud" className="mx-auto w-full max-w-[68ch] px-6 py-10">
         <h1 className="text-4xl font-semibold tracking-tight">Privacy en gegevens</h1>
         <p className="mt-4 text-lg leading-relaxed text-ink-soft">
           Roostr bewaart wat nodig is om samen een lessenrooster te maken, en niet meer. Hier lees je wat dat is, wie

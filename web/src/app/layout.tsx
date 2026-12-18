@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/lexend";
 import "./globals.css";
+import { Suspense } from "react";
+import { RouteFocus, RouteFocusTarget } from "@/components/RouteFocus";
 
 export const metadata: Metadata = {
   // Nodig voor het logo in het voorbeeld als iemand een link deelt.
@@ -17,7 +19,14 @@ export const viewport: Viewport = { themeColor: "#00195e" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="nl-BE" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <RouteFocusTarget />
+        {/* usePathname wacht op de echte URL; zonder Suspense kan Next de pagina's niet vooraf opbouwen. */}
+        <Suspense fallback={null}>
+          <RouteFocus />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

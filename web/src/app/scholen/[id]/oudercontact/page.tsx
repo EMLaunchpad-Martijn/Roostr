@@ -39,7 +39,7 @@ async function ParentEveningView({ params }: { params: Promise<{ id: string }> }
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="oudercontact" />
-      <main className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
+      <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
         <ParentEveningPlanner organizationId={id} school={school} initial={plan} canEdit={canEdit} myTeacherId={myTeacherId} />
       </main>
       <div className="print:hidden">

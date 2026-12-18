@@ -62,7 +62,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="team" />
-      <main className="mx-auto w-full max-w-4xl p-6">
+      <main id="inhoud" className="mx-auto w-full max-w-4xl p-6">
         <h1 className="text-3xl font-semibold tracking-tight">Team</h1>
         <p className="mt-2 max-w-prose text-ink-soft">
           Iedereen die aan het rooster van {membership.schoolName} meewerkt of het mag bekijken.

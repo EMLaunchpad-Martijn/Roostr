@@ -8,6 +8,7 @@ import { templateData, templateFiles, templateSheets, type TemplateKind } from "
 import { applyWorkbook, createdLabel, kindLabels, sheetLogo, planWorkbook, rowLabel, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
 import { readWorkbook, WorkbookError } from "@/lib/xlsx-read";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
+import { Modal } from "./Modal";
 
 type Props = {
   /** "programma": de exportbestanden van Untis of aSc Timetables in plaats van een Excel-werkmap. */
@@ -78,11 +79,7 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
   ]);
 
   return (
-    <dialog
-      open
-      className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-      aria-labelledby="workbook-title"
-    >
+    <Modal labelledBy="workbook-title" onClose={onClose}>
       <div className="flex max-h-full w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-xl bg-paper p-6 text-ink">
         <h2 id="workbook-title" className="text-xl font-semibold">
           {other ? "Overstappen van Untis of aSc Timetables" : "Hele school inlezen uit Excel"}
@@ -273,6 +270,6 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
           </>
         )}
       </div>
-    </dialog>
+    </Modal>
   );
 }

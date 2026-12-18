@@ -34,7 +34,7 @@ async function Notifications({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="meldingen" />
-      <main className="mx-auto w-full max-w-3xl p-6">
+      <main id="inhoud" className="mx-auto w-full max-w-3xl p-6">
         <h1 className="text-3xl font-semibold tracking-tight">Meldingen</h1>
         <p className="mt-2 max-w-prose text-ink-soft">
           Wat er voor jou veranderde in {membership.schoolName}: een vervanging, een beslissing over je wensen, een nieuw rooster.

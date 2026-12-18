@@ -2,6 +2,7 @@
 
 import type { Comparison } from "@/lib/compare";
 import type { Score } from "@/lib/types";
+import { Modal } from "./Modal";
 
 const metrics: [keyof Score, string][] = [
   ["penalty", "Strafpunten"],
@@ -39,11 +40,7 @@ export function CompareDialog({ otherName, comparison, onClose }: Props) {
         : `${otherName} is beter dan dit rooster.`;
 
   return (
-    <dialog
-      open
-      className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-      aria-labelledby="vergelijking-title"
-    >
+    <Modal labelledBy="vergelijking-title" onClose={onClose}>
       <div className="flex max-h-full w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-xl bg-paper p-6 text-sm text-ink">
         <div>
           <h3 id="vergelijking-title" className="text-xl font-semibold">
@@ -109,6 +106,6 @@ export function CompareDialog({ otherName, comparison, onClose }: Props) {
           Sluiten
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }

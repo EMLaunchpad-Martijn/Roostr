@@ -259,7 +259,7 @@ async function MyDayContent({
         school={{ id, name: membership.schoolName }}
         active="mijn-dag"
       />
-      <main className="mx-auto w-full max-w-3xl p-6">
+      <main id="inhoud" className="mx-auto w-full max-w-3xl p-6">
         <MyDayView
           key={`${date}-${teacherId ?? ""}`}
           organizationId={id}

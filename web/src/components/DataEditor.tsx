@@ -46,6 +46,7 @@ import { WeightSettings } from "./WeightSettings";
 import { OptionBlocksDialog } from "./OptionBlocksDialog";
 import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
+import { Modal } from "./Modal";
 
 /** Past de gegevens aan via een functie, zodat rijen stabiel blijven en niet onnodig hertekenen. */
 export type Update = (fn: (data: SchoolData) => SchoolData) => void;
@@ -969,11 +970,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
       )}
 
       {open && (
-        <dialog
-          open
-          className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-          aria-labelledby="beschikbaarheid-title"
-        >
+        <Modal labelledBy="beschikbaarheid-title" onClose={() => setOpenId(null)}>
           <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
             <h3 id="beschikbaarheid-title" className="text-xl font-semibold">
               Beschikbaarheid van {open.name || "deze leerkracht"}
@@ -993,7 +990,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
               Klaar
             </button>
           </div>
-        </dialog>
+        </Modal>
       )}
     </>
   );
@@ -1015,12 +1012,7 @@ function TransferDialog({ data, from, onClose, onTransfer }: {
   const fromName = from.name || "deze leerkracht";
   const ready = target !== "nieuw" || name.trim().length > 0;
   return (
-    <dialog
-      open
-      className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-      aria-labelledby="overdragen-title"
-      data-transfer
-    >
+    <Modal labelledBy="overdragen-title" onClose={onClose} data-transfer>
       <form
         className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink"
         onSubmit={(e) => {
@@ -1066,7 +1058,7 @@ function TransferDialog({ data, from, onClose, onTransfer }: {
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }
 
@@ -1248,11 +1240,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
       )}
 
       {away && (
-        <dialog
-          open
-          className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-          aria-labelledby="klas-weg-title"
-        >
+        <Modal labelledBy="klas-weg-title" onClose={() => setAwayId(null)}>
           <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
             <h3 id="klas-weg-title" className="text-xl font-semibold">
               Wanneer is {away.name || "deze klas"} niet op school?
@@ -1280,7 +1268,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               Klaar
             </button>
           </div>
-        </dialog>
+        </Modal>
       )}
     </>
   );
@@ -1414,11 +1402,7 @@ function Rooms({ data, update, onImport, openFirst }: { data: SchoolData; update
         </table>
       )}
       {closedRoom && (
-        <dialog
-          open
-          className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
-          aria-labelledby="lokaal-dicht-title"
-        >
+        <Modal labelledBy="lokaal-dicht-title" onClose={() => setClosedId(null)}>
           <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
             <h3 id="lokaal-dicht-title" className="text-xl font-semibold">
               Wanneer is {closedRoom.name || "dit lokaal"} niet beschikbaar?
@@ -1438,7 +1422,7 @@ function Rooms({ data, update, onImport, openFirst }: { data: SchoolData; update
               Klaar
             </button>
           </div>
-        </dialog>
+        </Modal>
       )}
       <datalist id="campussen">
         {campuses.map((name) => (

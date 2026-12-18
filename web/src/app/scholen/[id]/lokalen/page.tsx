@@ -43,7 +43,7 @@ async function Rooms({ params, searchParams }: { params: Promise<{ id: string }>
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="lokalen" />
-      <main className="mx-auto w-full max-w-7xl p-6">
+      <main id="inhoud" className="mx-auto w-full max-w-7xl p-6">
         <RoomBoard
           key={date}
           organizationId={id}

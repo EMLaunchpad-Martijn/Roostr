@@ -983,6 +983,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     <>
     <div className={`flex min-h-screen flex-col print:hidden ${assistantOpen ? "lg:pr-[25rem]" : ""}`}>
       {topBar ?? <DemoBar schoolName={school.name} />}
+      <main id="inhoud" className="flex flex-1 flex-col">
 
       <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
         <nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-paper p-1" aria-label="Onderdelen">
@@ -1694,6 +1695,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       ) : (
         <DataView school={school} issues={checkIssues} />
       )}
+      </main>
       <PoweredBy />
       {saved && canGenerate && (
         <AssistantPanel

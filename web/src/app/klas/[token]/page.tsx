@@ -60,7 +60,7 @@ async function ClassScreen({ params, searchParams }: { params: Promise<{ token: 
 
   if (!klass) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-8" data-class-screen-picker>
+      <main id="inhoud" className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-8" data-class-screen-picker>
         <HeaderLogo />
         <h1 className="text-3xl font-semibold">Welke klas?</h1>
         <p className="text-ink-soft">Kies de klas voor dit scherm. Bewaar daarna het adres als favoriet of startpagina.</p>

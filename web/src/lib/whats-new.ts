@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Alles met het toetsenbord",
+    text: "Lessen verplaatsen kan nu ook met Tab en Enter, vensters sluiten met Escape en houden de focus vast, en \"Naar de inhoud\" springt voorbij de navigatie.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Raad bij weinig rekenkracht",
     text: "Kreeg een berekening weinig rekenkracht, bv. op een gratis server, dan zegt Roostr dat onder het rooster, met een knop om grondiger opnieuw te rekenen.",
     path: "",

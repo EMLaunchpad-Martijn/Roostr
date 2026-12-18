@@ -1,7 +1,7 @@
 "use client";
 
 import { usesCampuses } from "@/lib/campuses";
-import type { MoveCheck } from "@/lib/schedule-check";
+import { ordinal, type MoveCheck } from "@/lib/schedule-check";
 import type { Lesson, Placement, Room, School, SchoolClass, Slot, Teacher } from "@/lib/types";
 import { shortName, subjectTone } from "@/lib/subjects";
 import { inWeek, type Week } from "@/lib/weeks";
@@ -42,6 +42,13 @@ type Props = {
 };
 
 export const pinKey = (p: { lesson_id: string; day: number; period: number }) => `${p.lesson_id}@${p.day}-${p.period}`;
+
+// Wat een schermlezer zegt bij een leeg lesuur tijdens het verplaatsen.
+const targetText: Record<MoveCheck["kind"], string> = {
+  goed: "kan hier",
+  minder: "kan hier, maar het rooster wordt minder goed",
+  kan_niet: "kan hier niet",
+};
 
 const targetStyle: Record<MoveCheck["kind"], string> = {
   goed: "target-goed",
@@ -157,6 +164,20 @@ export function TimetableGrid({
                   style={rowStyle}
                   onClick={check && onTarget ? () => onTarget(slot) : undefined}
                   onMouseEnter={check && onHoverTarget ? () => onHoverTarget(slot) : undefined}
+                  // Een leeg lesuur is tijdens het verplaatsen ook met het toetsenbord te kiezen (Tab, dan Enter).
+                  // Staat er al een les, dan is die les zelf de knop.
+                  {...(check && onTarget && here.length === 0
+                    ? {
+                        tabIndex: 0,
+                        "aria-label": `${grid.days[day]}, ${ordinal(period + 1)} lesuur: ${targetText[check.kind]}`,
+                        onFocus: () => onHoverTarget?.(slot),
+                        onKeyDown: (e: React.KeyboardEvent) => {
+                          if (e.key !== "Enter" && e.key !== " ") return;
+                          e.preventDefault();
+                          onTarget(slot);
+                        },
+                      }
+                    : {})}
                   onDragOver={
                     check
                       ? (e) => {

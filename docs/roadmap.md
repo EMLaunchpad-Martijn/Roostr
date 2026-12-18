@@ -173,7 +173,7 @@ pull request.
    A en AA (ook de onderdelen van Gegevens, het digibord, het deurbordje en drie pagina's op een telefoon). Verbeterd:
    het contrast van de vakkleuren in het rooster (minstens 5:1), het rooster als echte tabel voor een schermlezer (rijen
    met een kop), en knoppen waarvan de naam de zichtbare tekst bevat. Een automatische controle vindt niet alles: een
-   test met een echte schermlezer en alleen het toetsenbord is nog niet gebeurd.
+   test met een echte schermlezer is nog niet gebeurd (met alleen het toetsenbord wel, zie 75).
 29. **Lesverdeling (klaar, na de MVP).** Voor wie het rooster publiceert: per leerkracht de lessen (vak, klas, lesuren,
    samen met wie), het totaal tegenover de opdracht, de toezichten en de begeleiding van leerlingen; per klas de lesuren
    tegenover de lesuren op school en de vakken zonder leerkracht. Af te drukken (elke leerkracht een eigen stuk, om de
@@ -351,6 +351,12 @@ pull request.
 74. **Raad bij weinig rekenkracht (klaar, na de MVP).** De rekendienst meet hoeveel rekenkracht een berekening kreeg.
    Was dat weinig (bv. een gratis server met een tiende van een processor) en is het rooster niet bewezen het beste,
    dan zegt Roostr dat onder het resultaat, met een knop om grondiger opnieuw te rekenen.
+75. **Alles met het toetsenbord (klaar, na de MVP).** Een browsertest doet zonder muis wat een roostermaker doet:
+   aanmelden, een school maken, een rooster berekenen, een les verplaatsen en vensters openen en sluiten, en kijkt bij
+   elke stap of je ziet waar de focus staat. Verbeterd: alle vensters (importeren, wensen, vergelijken, varianten,
+   overdragen …) houden de focus vast, sluiten met Escape en geven de focus terug aan de knop; een leeg lesuur is bij
+   het verplaatsen met Tab en Enter te kiezen; een link "Naar de inhoud" springt voorbij de navigatie; en na het
+   wisselen van pagina begint de focus weer bovenaan.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

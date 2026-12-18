@@ -6,6 +6,7 @@ import { availabilityOf, cycleAvailability, sameSlot } from "@/lib/school-edit";
 import { sameAvailability, summarizeAvailability } from "@/lib/wishes";
 import type { Slot, Teacher, TimeGrid, Wish } from "@/lib/types";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
+import { Modal } from "./Modal";
 
 type Availability = { unavailable: Slot[]; wishes: Wish[] };
 
@@ -27,7 +28,6 @@ export type OpenWishRequest = Availability & {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("nl-BE", { day: "numeric", month: "long" });
 
-const overlay = "fixed inset-0 z-30 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center overflow-y-auto bg-ink-deep/40 p-4";
 
 function stateIn(grid: TimeGrid, value: Availability) {
   const asTeacher = { ...value } as Teacher;
@@ -62,7 +62,7 @@ export function MyWishesDialog({ grid, teacher, request, period, closed, busy, e
   const unchanged = sameAvailability(value, teacher) && !(request?.status === "nieuw");
 
   return (
-    <dialog open className={overlay} aria-labelledby="mijn-wensen-title">
+    <Modal labelledBy="mijn-wensen-title" onClose={onClose} className="overflow-y-auto">
       <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
         <h3 id="mijn-wensen-title" className="text-xl font-semibold">
           Mijn wensen doorgeven
@@ -131,7 +131,7 @@ export function MyWishesDialog({ grid, teacher, request, period, closed, busy, e
           )}
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 
@@ -153,7 +153,7 @@ type RequestsProps = {
 /** De roostermaker bekijkt wat leerkrachten doorgaven en neemt het over of niet. */
 export function WishRequestsDialog({ grid, teachers, requests, period, settingsHref, busy, error, dirty, onHandle, onClose }: RequestsProps) {
   return (
-    <dialog open className={overlay} aria-labelledby="wensen-title">
+    <Modal labelledBy="wensen-title" onClose={onClose} className="overflow-y-auto">
       <div className="my-auto flex w-full max-w-2xl flex-col gap-5 rounded-xl bg-paper p-6 text-ink">
         <div>
           <h3 id="wensen-title" className="text-xl font-semibold">
@@ -229,6 +229,6 @@ export function WishRequestsDialog({ grid, teachers, requests, period, settingsH
           Sluiten
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }

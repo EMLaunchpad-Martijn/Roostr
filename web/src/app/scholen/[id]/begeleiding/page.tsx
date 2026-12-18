@@ -40,7 +40,7 @@ async function Care({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="begeleiding" />
-      <main className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
+      <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0">
         <CarePlanner
           organizationId={id}
           school={school}
