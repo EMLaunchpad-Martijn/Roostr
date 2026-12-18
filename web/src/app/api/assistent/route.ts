@@ -77,7 +77,7 @@ async function dailyWork(organizationId: string, input: string | undefined): Pro
   const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
   if (!stored || !published) return "Er is nog geen gepubliceerd rooster, dus ook geen vervangingen.";
   const [day, duties, care] = await Promise.all([getSubstitutionDay(organizationId, date), getDutyPlan(organizationId), getCarePlan(organizationId)]);
-  return dailySummary(stored.data, published.placements, date, day, duties, care);
+  return dailySummary(stored.data, published.placements, date, day, duties, care, stored.activities);
 }
 
 const refuse = (error: string, status: number) => Response.json({ error }, { status });

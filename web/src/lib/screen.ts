@@ -1,6 +1,7 @@
 // Het scherm in de leraarskamer: de vervangingen van een dag, groot en zonder knoppen, te openen
 // met een geheime link zonder aan te melden. Er staan alleen namen, klassen, vakken en lokalen op:
 // geen opmerkingen en geen reden van een afwezigheid.
+import { activitiesOn, type ActivityPlan } from "./activities";
 import { breakName, type DutyPlan } from "./duties";
 import type { SchoolData } from "./school-schema";
 import {
@@ -79,6 +80,28 @@ export function screenBoard(data: SchoolData, placements: Placement[], date: str
   rows.sort((a, b) => a.at - b.at || a.what.localeCompare(b.what, "nl", { numeric: true }));
   const absent = day.absences.map((a) => teacher(a.teacherId)).filter(Boolean).sort((a, b) => a.localeCompare(b, "nl"));
   return { absent, rows };
+}
+
+export type ScreenActivity = { key: string; name: string; part: string; classes: string; companions: string };
+
+/**
+ * De uitstappen en activiteiten van een dag, voor bovenaan het scherm: wie die dag weg is, weet zo meteen
+ * waarom een klas of een collega er niet is. Alleen naam, dagdeel, klassen en begeleiders.
+ */
+export function screenActivities(data: Pick<SchoolData, "classes" | "teachers">, plan: ActivityPlan | null, date: string): ScreenActivity[] {
+  const names = (list: { id: string; name: string }[], ids: string[]) =>
+    ids
+      .map((id) => list.find((x) => x.id === id)?.name)
+      .filter((n): n is string => !!n)
+      .sort((a, b) => a.localeCompare(b, "nl", { numeric: true }))
+      .join(", ");
+  return activitiesOn(plan, date).map((a) => ({
+    key: a.id,
+    name: a.name,
+    part: a.part ?? "hele dag",
+    classes: names(data.classes, a.classIds),
+    companions: names(data.teachers, a.teacherIds),
+  }));
 }
 
 /** Een nieuwe geheime sleutel voor de link van het scherm (32 tekens, niet te raden). */

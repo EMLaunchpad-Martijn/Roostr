@@ -43,5 +43,8 @@ test("een dag voor de assistent: afwezigen, wat er gebeurt, begeleiding die verv
   assert.match(text, /Begeleiding die vervalt: 1\./);
   assert.ok(!text.includes("Ziek") && !text.includes("Taak"), "geen opmerkingen");
   assert.match(dailySummary(data, placements, "2027-03-01", { absences: [], substitutions: [] }, null, null), /niemand is afwezig/);
+  const sport = { activities: [{ id: "s", name: "Sportdag", date: "2027-03-01", until: null, part: "voormiddag" as const, classIds: [], teacherIds: ["bert"] }] };
+  assert.match(dailySummary(data, placements, "2027-03-01", { absences: [], substitutions: [] }, null, null, sport), /\nActiviteiten: Sportdag \(voormiddag; begeleiding: Bert\)\./);
+  assert.match(dailySummary(data, placements, "2027-03-01", day, null, care, sport), /^Maandag 1 maart 2027\nActiviteiten: Sportdag/);
   assert.match(dailySummary(data, placements, "2027-03-06", { absences: [], substitutions: [] }, null, null), /geen les\. De eerstvolgende lesdag is maandag 8 maart 2027/);
 });

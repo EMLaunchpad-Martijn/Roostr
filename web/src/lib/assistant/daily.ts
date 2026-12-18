@@ -1,9 +1,10 @@
 // De dagelijkse werking voor de assistent: wie op een dag afwezig is, wat er met de lessen en
 // toezichten gebeurt, en welke begeleiding vervalt. Gebaseerd op het gepubliceerde rooster.
+import type { ActivityPlan } from "../activities";
 import type { CarePlan } from "../care";
 import type { DutyPlan } from "../duties";
 import { addDays, isoDate, longDate, parseIsoDate } from "../holidays";
-import { screenBoard, screenStatusLabels } from "../screen";
+import { screenActivities, screenBoard, screenStatusLabels } from "../screen";
 import type { SchoolData } from "../school-schema";
 import { absencePartLabels, careOn, dayIndexOf, nextSchoolDay, schoolOpen, type SubstitutionDay } from "../substitutions";
 import type { Placement } from "../types";
@@ -34,13 +35,20 @@ export function dailySummary(
   day: SubstitutionDay,
   duties: DutyPlan | null,
   care: CarePlan | null,
+  activities: ActivityPlan | null = null,
 ): string {
   const open = dayIndexOf(data.grid, date) !== null && data.grid.periods.some((_, p) => schoolOpen(data, date, p));
   if (!open) return `Op ${longDate(date)} is er geen les. De eerstvolgende lesdag is ${longDate(nextSchoolDay(data, date))}.`;
   const name = (id: string) => data.teachers.find((t) => t.id === id)?.name ?? "?";
-  if (day.absences.length === 0) return `${longDate(date)}: niemand is afwezig gemeld.`.replace(/^./, (c) => c.toUpperCase());
+  // Een uitstap of sportdag op die dag: in één zin, zodat de assistent weet waarom een klas weg is.
+  const outings = screenActivities(data, activities, date).map(
+    (a) => `${a.name} (${a.part}${a.classes ? `; mee: ${a.classes}` : ""}${a.companions ? `; begeleiding: ${a.companions}` : ""})`,
+  );
+  const outingLine = outings.length > 0 ? `Activiteiten: ${outings.join(", ")}.` : null;
+  if (day.absences.length === 0) return [`${longDate(date)}: niemand is afwezig gemeld.`.replace(/^./, (c) => c.toUpperCase()), outingLine].filter(Boolean).join("\n");
   const lines = [
     `${longDate(date)}`.replace(/^./, (c) => c.toUpperCase()),
+    ...(outingLine ? [outingLine] : []),
     `Afwezig: ${day.absences.map((a) => `${name(a.teacherId)} (${absencePartLabels[a.part ?? "dag"]}${a.self ? ", zelf gemeld" : ""})`).join(", ")}.`,
   ];
   const board = screenBoard(data, placements, date, day, duties);

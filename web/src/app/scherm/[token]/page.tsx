@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { HeaderLogo } from "@/components/Brand";
 import { ScreenRefresh } from "@/components/ScreenRefresh";
 import { longDate, parseIsoDate } from "@/lib/holidays";
-import { isScreenToken, screenBoard, screenStatusLabels, type ScreenBoard } from "@/lib/screen";
+import { isScreenToken, screenActivities, screenBoard, screenStatusLabels, type ScreenActivity, type ScreenBoard } from "@/lib/screen";
 import { getDutyPlan } from "@/lib/server/duties";
 import { findScreenSchool } from "@/lib/server/screen";
 import { getActivityPlan } from "@/lib/server/activities";
@@ -36,7 +36,8 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
   const school = await findScreenSchool(token);
   if (!school) notFound();
   // Een uitstap of sportdag: de lessen van de klassen die meegaan, vallen weg.
-  const data = withActivities(school.data, pruneActivityPlan(school.data, await getActivityPlan(school.organizationId)));
+  const activityPlan = pruneActivityPlan(school.data, await getActivityPlan(school.organizationId));
+  const data = withActivities(school.data, activityPlan);
   const isSchoolDay = (d: string) => dayIndexOf(data.grid, d) !== null && data.grid.periods.some((_, p) => schoolOpen(data, d, p));
   const today = dayOf(new Date());
   // Met ?datum= toont het scherm die dag (om vooraf te bekijken); anders vandaag of de eerstvolgende lesdag.
@@ -47,7 +48,11 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
   const published = (await listSchedules(school.organizationId)).find((s) => s.status === "gepubliceerd") ?? null;
   const plan = await getDutyPlan(school.organizationId);
   const boards = published
-    ? await Promise.all([first, second].map(async (date) => ({ date, board: screenBoard(data, published.placements, date, await getSubstitutionDay(school.organizationId, date), plan) })))
+    ? await Promise.all([first, second].map(async (date) => ({
+          date,
+          board: screenBoard(data, published.placements, date, await getSubstitutionDay(school.organizationId, date), plan),
+          activities: screenActivities(data, activityPlan, date),
+        })))
     : [];
   const time = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" }).format(new Date());
 
@@ -65,19 +70,30 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
       {!published ? (
         <p className="text-[1.4em]">Er is nog geen gepubliceerd rooster.</p>
       ) : (
-        boards.map(({ date, board }, i) => <Day key={date} date={date} board={board} today={date === today} big={i === 0} />)
+        boards.map(({ date, board, activities }, i) => <Day key={date} date={date} board={board} activities={activities} today={date === today} big={i === 0} />)
       )}
     </div>
   );
 }
 
-function Day({ date, board, today, big }: { date: string; board: ScreenBoard; today: boolean; big: boolean }) {
+function Day({ date, board, activities, today, big }: { date: string; board: ScreenBoard; activities: ScreenActivity[]; today: boolean; big: boolean }) {
   return (
     <section className={big ? "" : "opacity-80"} aria-labelledby={`dag-${date}`} data-screen-day={date}>
       <h1 id={`dag-${date}`} className={`font-semibold tracking-tight first-letter:uppercase ${big ? "text-[2.4em]" : "text-[1.5em]"}`}>
         {today ? "Vandaag, " : ""}
         {longDate(date)}
       </h1>
+      {activities.length > 0 && (
+        <ul className="mt-3 flex flex-col gap-1 text-[1.1em]" data-screen-activities>
+          {activities.map((a) => (
+            <li key={a.key} className="border-l-4 border-[#1d7f95] pl-[0.75em]">
+              <span className="font-semibold">{a.name}</span>, {a.part}
+              {a.classes && <>: {a.classes} {a.classes.includes(",") ? "gaan" : "gaat"} mee</>}
+              {a.companions && <span className="text-ink-soft">, begeleiding door {a.companions}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       {board.absent.length === 0 ? (
         <p className="mt-2 text-[1.2em] text-ink-soft">Geen vervangingen.</p>
       ) : (

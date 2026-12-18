@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DutyPlan } from "./duties";
-import { isScreenToken, newScreenToken, screenBoard } from "./screen";
+import { isScreenToken, newScreenToken, screenActivities, screenBoard } from "./screen";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 
@@ -46,6 +46,22 @@ test("een toezicht waarvoor niemand nodig is, staat er niet op", () => {
   const plan: DutyPlan = { posts: [{ id: "sp", name: "speelplaats", needed: 1, breaks: [] }], assignments: [{ day: 0, after: 1, postId: "sp", teacherIds: ["an"] }] };
   const day = { absences: [{ teacherId: "an", part: null, note: "" }], substitutions: [], duties: [{ postId: "sp", after: 1, substituteId: null }] };
   assert.equal(screenBoard(data, placements, "2027-03-01", day, plan).rows.filter((r) => r.what.startsWith("Toezicht")).length, 0);
+});
+
+test("de activiteiten van een dag: naam, dagdeel, klassen en begeleiders", () => {
+  const plan = {
+    activities: [
+      { id: "s", name: "Sportdag", date: "2027-03-01", until: null, part: null, classIds: ["1a"], teacherIds: ["bert", "an"] },
+      { id: "m", name: "Museum", date: "2027-02-26", until: "2027-03-02", part: null, classIds: [], teacherIds: [] },
+      { id: "x", name: "Later", date: "2027-03-08", until: null, part: "namiddag" as const, classIds: ["1a"], teacherIds: [] },
+    ],
+  };
+  assert.deepEqual(screenActivities(data, plan, "2027-03-01"), [
+    { key: "m", name: "Museum", part: "hele dag", classes: "", companions: "" },
+    { key: "s", name: "Sportdag", part: "hele dag", classes: "1A", companions: "An, Bert" },
+  ]);
+  assert.deepEqual(screenActivities(data, plan, "2027-03-08").map((a) => a.part), ["namiddag"]);
+  assert.deepEqual(screenActivities(data, null, "2027-03-01"), []);
 });
 
 test("de sleutel voor de link is lang, willekeurig en herkenbaar", () => {

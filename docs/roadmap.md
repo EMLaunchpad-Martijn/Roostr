@@ -122,7 +122,9 @@ pull request.
    schoolreis (één dag, een halve dag of tot twee weken), met de klassen die meegaan en wie begeleidt. De lessen van
    die klassen vallen weg bij Vervangingen, Mijn dag, het scherm in de leraarskamer en de lokalen; bij Vervangingen
    staat de activiteit bovenaan en meld je de begeleiders in één klik afwezig voor hun andere lessen. De begeleiders
-   zien de activiteit bovenaan bij Mijn dag; de activiteit staat in de jaarkalender en in de agenda.
+   zien de activiteit bovenaan bij Mijn dag; de activiteit staat in de jaarkalender en in de agenda. Het scherm in de
+   leraarskamer toont de activiteiten van de dag bovenaan (naam, dagdeel, klassen, begeleiders), en de assistent
+   noemt ze als je vraagt naar de vervangingen van een dag.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

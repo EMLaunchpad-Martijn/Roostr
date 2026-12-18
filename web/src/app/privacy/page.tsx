@@ -89,7 +89,7 @@ export default function PrivacyPage() {
             <li>een leerkracht ziet het gepubliceerde rooster en geeft eigen wensen door;</li>
             <li>
               wie de geheime link van het scherm in de leraarskamer heeft (als de school die aanzet), ziet zonder aan te melden de
-              vervangingen van vandaag en de volgende lesdag: namen, klassen, vakken en lokalen, zonder opmerkingen.
+              vervangingen en de uitstappen of activiteiten van vandaag en de volgende lesdag: namen, klassen, vakken en lokalen, zonder opmerkingen.
             </li>
           </ul>
           <p>

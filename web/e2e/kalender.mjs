@@ -125,6 +125,21 @@ const affectedNow = await ria.locator("[data-affected]").evaluateAll((rows) => r
 assert.ok(affectedNow.every((a) => !/ 1A$/.test(a) && !a.includes(" 1A,")), `geen lessen van 1A: ${affectedNow.join(" | ")}`);
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
 await ria.getByText("De vervangingen zijn bewaard.").waitFor();
+// Het scherm in de leraarskamer toont de sportdag bovenaan die dag.
+await ria.locator("[data-screen-link]").getByText("Scherm in de leraarskamer").click();
+await ria.getByRole("button", { name: "Link maken" }).click();
+await ria.getByRole("status").getByText("De link is klaar.").waitFor();
+const screen = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+await screen.goto(`${await ria.getByLabel("Link voor het scherm").inputValue()}?datum=${sportDay}`);
+const screenDay = screen.locator(`[data-screen-day="${sportDay}"]`);
+assert.equal(
+  (await screenDay.locator("[data-screen-activities]").innerText()).trim(),
+  "Sportdag, hele dag: 1A gaat mee, begeleiding door Mevr. Peeters",
+);
+await screenDay.locator("[data-screen-absent]").getByText("Afwezig: Mevr. Peeters").waitFor();
+assert.ok(!(await screen.locator("[data-screen]").innerText()).includes("Begeleidt Sportdag"), "geen opmerkingen op het scherm");
+await shot(screen, "kalender-scherm");
+await screen.context().close();
 await ria.goto(`${schoolUrl}/kalender`);
 
 // 5. Het volgende schooljaar is nog leeg.

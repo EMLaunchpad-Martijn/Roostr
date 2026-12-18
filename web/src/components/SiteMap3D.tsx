@@ -530,6 +530,8 @@ function createEngine(el: HTMLDivElement, onPick: (pick: MapPick) => void): Engi
       controls.dispose();
       disposeGroup(world);
       renderer.dispose();
+      // Geef de WebGL-context meteen vrij: wie vaak van tabblad wisselt, zou anders tegen de grens van de browser lopen.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
       labels.domElement.remove();
     },
