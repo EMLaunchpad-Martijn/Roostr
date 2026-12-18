@@ -127,8 +127,8 @@ export function untisSchool(files: { name: string; text: string }[]): ForeignSch
     sheets.push({
       name: `Leerkrachten (${fileOf(4)})`,
       rows: [
-        ["Naam", "Max lesuren per dag", "Eigen lokaal"],
-        ...teachers.map((t) => [teacherLabel(t.short), t.max > 0 ? String(Math.round(t.max)) : "", t.room ? (roomName.get(key(t.room)) ?? safe(t.room)) : ""]),
+        ["Naam", "Max lesuren per dag", "Eigen lokaal", "Code"],
+        ...teachers.map((t) => [teacherLabel(t.short), t.max > 0 ? String(Math.round(t.max)) : "", t.room ? (roomName.get(key(t.room)) ?? safe(t.room)) : "", t.short.slice(0, 20)]),
       ],
       rowNames: ["", ...teachers.map((t) => `regel ${t.line}`)],
     });

@@ -62,6 +62,8 @@ export const schoolDataSchema = z.object({
         home_room_id: id.nullish(),
         target_hours: z.number().int().min(1).max(60).nullish(),
         role: z.enum(["leerkracht", "begeleider", "therapeut"]).nullish(),
+        // De afkorting of roostercode (bv. PEE), voor de export naar Untis en schoolplatformen.
+        code: z.string().trim().max(20).nullish(),
       }),
     )
     .max(400),

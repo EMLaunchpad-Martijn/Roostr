@@ -35,6 +35,7 @@ import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, StaffRole, Teacher } from "@/lib/types";
 import { sameSubject } from "@/lib/lesson-table";
+import { teacherCodes } from "@/lib/untis-export";
 import { ImportDialog } from "./ImportDialog";
 import { LessonTable, QuickAdd } from "./LessonTable";
 import { WeightSettings } from "./WeightSettings";
@@ -620,6 +621,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
   }, [data.lessons]);
   const patch = (id: string, fn: (t: Teacher) => Teacher) =>
     update((d) => ({ ...d, teachers: d.teachers.map((t) => (t.id === id ? fn(t) : t)) }));
+  const codes = useMemo(() => teacherCodes(data.teachers), [data.teachers]);
 
   return (
     <>
@@ -648,10 +650,13 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
         <Empty>Nog geen leerkrachten. Typ hierboven hun namen, met een komma ertussen, of plak een kolom uit Excel.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[70rem] text-sm">
+          <table className="w-full min-w-[76rem] text-sm">
             <thead>
               <tr>
                 <Th>Naam</Th>
+                <Th className="w-24">
+                  <span title="De afkorting of roostercode, zoals in Smartschool of Untis. Leeg: Roostr maakt er een uit de naam (voor de export naar Untis).">Code</span>
+                </Th>
                 <Th className="w-32">Functie</Th>
                 <Th className="w-24 text-right">Lesuren</Th>
                 <Th className="w-24 text-right">
@@ -669,6 +674,16 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                 <tr key={t.id} className="border-t border-rule" data-row={t.id}>
                   <td>
                     <input aria-label="Naam" value={t.name} onChange={(e) => patch(t.id, (x) => ({ ...x, name: e.target.value }))} placeholder="Naam" className={cell} />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Code van ${t.name || "deze leerkracht"}`}
+                      value={t.code ?? ""}
+                      maxLength={20}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, code: e.target.value.trim() ? e.target.value : null }))}
+                      placeholder={codes.get(t.id)}
+                      className={cell}
+                    />
                   </td>
                   <td>
                     <select

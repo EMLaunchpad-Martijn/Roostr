@@ -56,6 +56,8 @@ export type Teacher = {
   target_hours?: number | null;
   // Wat dit personeelslid doet. Leeg = leerkracht. Een begeleider of therapeut staat vaak samen met een leerkracht in de klas.
   role?: StaffRole | null;
+  // De afkorting of roostercode (bv. PEE), voor de export naar Untis en schoolplatformen. Leeg = afgeleid uit de naam.
+  code?: string | null;
 };
 
 export type SchoolClass = {

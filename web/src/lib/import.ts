@@ -32,6 +32,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "lokaal", label: "Eigen lokaal", synonyms: ["eigen lokaal", "lokaal", "vaklokaal", "vast lokaal"] },
     { key: "opdracht", label: "Opdracht (lesuren per week)", synonyms: ["opdracht", "opdracht lesuren", "opdracht lesuren per week", "lesopdracht", "lesuren", "uren", "aantal uren", "uren per week", "aanstelling"] },
     { key: "functie", label: "Functie", synonyms: ["functie", "rol", "ambt", "taak"] },
+    { key: "code", label: "Code", synonyms: ["code", "afkorting", "roostercode", "kort", "korte naam", "initialen"] },
   ],
   klassen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "klas", "klasnaam", "groep", "name"] },
@@ -484,6 +485,7 @@ export function applyImport(
         ...(room ? { home_room_id: room } : {}),
         ...(upTo(get(row, "opdracht"), 60) !== null ? { target_hours: upTo(get(row, "opdracht"), 60) } : {}),
         ...(parseStaffRole(get(row, "functie")) ? { role: parseStaffRole(get(row, "functie")) } : {}),
+        ...(get(row, "code") ? { code: get(row, "code").slice(0, 20) } : {}),
       };
       next.teachers.push(t);
       teacherByName.set(normalize(name), t);

@@ -161,6 +161,11 @@ pull request.
    vandaag gebeurt: welke klas er les heeft en bij wie (met de vervanger), een examen met de toezichter, een reservatie,
    en wanneer het lokaal vrij is. Bovenaan groot of het nu bezet of vrij is en wat daarna komt. Voor een scherm of
    tablet aan de deur.
+26. **Export in het formaat van Untis (klaar, na de MVP).** Bij Rooster, Exporteren: een zip met de DIF-bestanden van
+   Untis (GPU001 het rooster, GPU002 tot GPU006 de gegevens), om het rooster in te lezen in een schoolplatform of
+   programma dat Untis kent (bv. het lesrooster van Smartschool of Informat). Elke leerkracht heeft een code (afkorting
+   of roostercode) bij Gegevens; leeg maakt Roostr er een uit de naam. Getest door de bestanden terug in Roostr in te
+   lezen, niet in Smartschool of Informat zelf. Een echte koppeling met die platformen blijft buiten de MVP.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

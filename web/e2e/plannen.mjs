@@ -96,7 +96,7 @@ await page.getByRole("heading", { name: "Mevr. Peeters" }).waitFor();
 
 // Exporteren naar Excel: als CSV en als echte werkmap.
 const download = page.waitForEvent("download");
-await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByText("Exporteren", { exact: true }).click();
 await page.getByRole("button", { name: "CSV-bestand" }).click();
 const file = await download;
 assert.match(file.suggestedFilename(), /^demoschool-.*-rooster\.csv$/);
@@ -104,7 +104,7 @@ const csv = await readFile(await file.path(), "utf8");
 assert.ok(csv.startsWith("\uFEFFDag;Lesuur;Tijd;Vak;Klas;Leerkracht;Lokaal"));
 assert.ok(csv.split("\r\n").length > 100);
 const xlsxDownload = page.waitForEvent("download");
-await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByText("Exporteren", { exact: true }).click();
 await page.getByRole("button", { name: "Excel-werkmap (.xlsx)" }).click();
 const xlsx = await xlsxDownload;
 assert.match(xlsx.suggestedFilename(), /^demoschool-.*-rooster\.xlsx$/);

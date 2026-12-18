@@ -177,7 +177,7 @@ await page.getByRole("button", { name: "Rooster", exact: true }).first().click()
 await page.getByRole("button", { name: "Rooster maken" }).click();
 await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 90_000 });
 const rosterDownload = page.waitForEvent("download");
-await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByText("Exporteren", { exact: true }).click();
 await page.getByRole("button", { name: "Excel-werkmap (.xlsx)" }).click();
 const roster = await rosterDownload;
 assert.equal(roster.suggestedFilename(), "middenschool-de-kopie-rooster.xlsx");
@@ -193,5 +193,18 @@ for (const n of [1, 2, 3, 4]) {
 if (shots) await roster.saveAs(`${shots}/rooster.xlsx`);
 await shot("excel-5-rooster");
 
+// 7. Het rooster in het formaat van Untis, om in Smartschool of Informat in te lezen: elke les van het rooster staat erin.
+const untisDownload = page.waitForEvent("download");
+await page.getByText("Exporteren", { exact: true }).click();
+await page.getByRole("button", { name: "Untis-bestanden (.zip)" }).click();
+const untis = await untisDownload;
+assert.equal(untis.suggestedFilename(), "middenschool-de-kopie-rooster-untis.zip");
+const untisParts = unzipSync(new Uint8Array(await readFile(await untis.path())));
+assert.deepEqual(Object.keys(untisParts).sort(), ["GPU001.TXT", "GPU002.TXT", "GPU003.TXT", "GPU004.TXT", "GPU005.TXT", "GPU006.TXT", "LEESMIJ.txt"]);
+const gpu001 = strFromU8(untisParts["GPU001.TXT"]).trim().split("\r\n");
+assert.ok(gpu001.length > 10, `het rooster heeft regels (${gpu001.length})`);
+assert.match(gpu001[0], /^\d+,"[^"]+",("[^"]*")?,"[^"]+",("[^"]*")?,[1-7],\d+$/);
+assert.ok(strFromU8(untisParts["GPU004.TXT"]).includes('"CLA'), "Claes krijgt de afkorting CLA");
+
 await browser.close();
-console.log("Alle controles geslaagd.");
+console.log("Alle controles geslaagd (ook de Untis-bestanden).");

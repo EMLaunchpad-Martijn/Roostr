@@ -132,14 +132,14 @@ await page.getByRole("button", { name: "Rooster", exact: true }).first().click()
 
 // Exporteren: de week staat in de CSV, in de werkmap en in de agenda.
 const csvDownload = page.waitForEvent("download");
-await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByText("Exporteren", { exact: true }).click();
 await page.getByRole("button", { name: "CSV-bestand" }).click();
 const csv = await readFile(await (await csvDownload).path(), "utf8");
 assert.ok(csv.startsWith("\uFEFFDag;Lesuur;Tijd;Vak;Klas;Leerkracht;Lokaal;Week"));
 assert.match(csv, /;Aardrijkskunde;1A;Willems;A101;A\r\n/);
 assert.match(csv, /;Geschiedenis;1A;Mertens;A101;B\r\n/);
 const xlsxDownload = page.waitForEvent("download");
-await page.getByText("Naar Excel", { exact: true }).click();
+await page.getByText("Exporteren", { exact: true }).click();
 await page.getByRole("button", { name: "Excel-werkmap (.xlsx)" }).click();
 const xlsx = await xlsxDownload;
 const perClass = strFromU8(unzipSync(new Uint8Array(await readFile(await xlsx.path())))["xl/worksheets/sheet2.xml"]);

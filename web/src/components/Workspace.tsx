@@ -13,6 +13,7 @@ import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
 import { currentStep, guideSteps, nextSteps } from "@/lib/guide";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
+import { untisZip } from "@/lib/untis-export";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, partOf, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
@@ -555,6 +556,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     const logo = await fetchLogo();
     const bytes = writeWorkbook(rosterSheets(school, placements, { title: `Rooster ${school.name}`, logo: logo && sheetLogo(logo) }));
     downloadBlob(`${fileSlug(school.name)}-rooster.xlsx`, new Blob([bytes], { type: xlsxMime }));
+  }
+
+  function exportUntis() {
+    excelMenu.current?.removeAttribute("open");
+    if (placements) downloadBlob(`${fileSlug(school.name)}-rooster-untis.zip`, new Blob([untisZip(school, placements)], { type: "application/zip" }));
   }
 
   function exportCsv() {
@@ -1219,13 +1225,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                   </details>
                   <details ref={excelMenu} className="relative">
                     <summary className="cursor-pointer list-none rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
-                      Naar Excel
+                      Exporteren
                     </summary>
                     <div className="absolute right-0 z-10 mt-1 flex w-64 flex-col rounded-lg bg-paper p-1.5 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
                       <PrintOption onClick={exportExcel}>Excel-werkmap (.xlsx)</PrintOption>
                       <PrintOption onClick={exportCsv}>CSV-bestand</PrintOption>
                       <p className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-soft">
                         De werkmap heeft een lijst van alle lessen en een weekrooster per klas, leerkracht en lokaal.
+                      </p>
+                      <PrintOption onClick={exportUntis}>Untis-bestanden (.zip)</PrintOption>
+                      <p className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-soft">
+                        Om het rooster in te lezen in Smartschool, Informat of een ander programma dat het formaat van Untis kent.
+                        De roostercodes van leerkrachten staan bij Gegevens.
                       </p>
                     </div>
                   </details>
