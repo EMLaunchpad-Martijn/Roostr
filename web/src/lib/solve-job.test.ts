@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SolveError, startSolveJob } from "./solve-job";
+import { cpuText, SolveError, slowSolve, startSolveJob } from "./solve-job";
 import { signedJobId, verifyJobId, withinAnonymousLimits } from "./solver-client";
 import type { JobStatus, Problem, Solution } from "./types";
 
@@ -106,4 +106,18 @@ test("zonder account alleen kleine scholen", () => {
   assert.equal(withinAnonymousLimits({ lessons: list(500), teachers: list(12), classes: list(6), rooms: list(10) }), false);
   assert.equal(withinAnonymousLimits({ lessons: list(5) }), false);
   assert.equal(withinAnonymousLimits(null), false);
+});
+
+test("weinig rekenkracht: alleen bij een goed (niet het beste) rooster raadt Roostr grondiger rekenen aan", () => {
+  assert.equal(slowSolve({ status: "goed", cpu_used: 0.1 }), true);
+  assert.equal(slowSolve({ status: "goed", cpu_used: 1.9 }), false);
+  // Het beste rooster wordt niet beter met meer tijd.
+  assert.equal(slowSolve({ status: "optimaal", cpu_used: 0.1 }), false);
+  // Niet gemeten (een oudere rekendienst, of te kort): geen raad.
+  assert.equal(slowSolve({ status: "goed", cpu_used: null }), false);
+  assert.equal(slowSolve({ status: "goed" }), false);
+  assert.equal(slowSolve(null), false);
+  assert.equal(cpuText(0.1), "0,1 processor");
+  assert.equal(cpuText(0.04), "0,04 processor");
+  assert.equal(cpuText(0), "0,01 processor");
 });

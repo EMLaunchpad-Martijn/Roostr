@@ -78,6 +78,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Klik op Rooster maken. Roostr zoekt een rooster dat alle harde regels volgt (niemand op twee plaatsen tegelijk, beschikbaarheid, lokalen).",
       "Lukt het niet, dan toont Roostr welke regels niet samen kunnen en wat je kan loslaten.",
+      "Kies bij Rekentijd hoe lang Roostr mag zoeken. Kreeg de berekening weinig rekenkracht (bv. op een gratis server), dan zegt Roostr dat onder het resultaat, met een knop om grondiger opnieuw te rekenen.",
       "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, een vak van twee of drie uur op twee dagen na elkaar, of een leerkracht die voor één lesuur naar school komt.",
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Mag een vak nooit op een bepaald lesuur, zoals LO meteen na de middag? Vink bij Gegevens, Lesopdrachten in de kolom Niet op die lesuren aan. Dat geldt voor elke dag.",

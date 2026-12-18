@@ -10,6 +10,23 @@ export const thoroughness = {
 
 export type Thoroughness = keyof typeof thoroughness;
 
+/** Minder dan een halve processor: de rekendienst draait op een kleine (bv. gratis) server. */
+export const LOW_CPU = 0.5;
+
+/**
+ * Kreeg de berekening zo weinig rekenkracht dat langer rekenen wellicht een beter rooster geeft?
+ * Alleen bij een goed (niet bewezen beste) rooster: bij het beste rooster helpt langer rekenen niet.
+ */
+export function slowSolve(solution: Pick<Solution, "status" | "cpu_used"> | null): boolean {
+  return solution?.status === "goed" && typeof solution.cpu_used === "number" && solution.cpu_used < LOW_CPU;
+}
+
+/** 0.1 -> "0,1 processor", 0.04 -> "0,04 processor" */
+export function cpuText(cpu: number): string {
+  const shown = Math.max(cpu, 0.01);
+  return `${shown.toLocaleString("nl-BE", { maximumFractionDigits: shown < 0.1 ? 2 : 1 })} processor`;
+}
+
 export class SolveError extends Error {}
 
 export type JobHandle = {

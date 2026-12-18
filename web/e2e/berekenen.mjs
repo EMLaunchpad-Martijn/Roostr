@@ -145,6 +145,25 @@ assert.match(await page.getByLabel("Rekentijd").inputValue(), /grondig/);
 await shot("6-opnieuw-grondiger");
 await page.unroute("**/api/solve/jobs");
 
+// Kreeg de rekendienst weinig rekenkracht (een gratis server), dan raadt Roostr aan om grondiger te rekenen.
+// De echte berekening loopt; alleen het antwoord zegt dat er maar 0,1 processor was.
+const polled = (url) => /\/api\/solve\/jobs\/[^/]+$/.test(url.pathname);
+await page.route(polled, async (route) => {
+  const response = await route.fetch();
+  const json = await response.json();
+  if (json.solution) json.solution = { ...json.solution, status: "goed", cpu_used: 0.1 };
+  await route.fulfill({ response, json });
+});
+await page.getByLabel("Rekentijd").selectOption("snel");
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+const slow = page.locator("[data-slow-solve]");
+await slow.getByText("gemiddeld 0,1 processor").waitFor({ timeout: 60_000 });
+await shot("7-weinig-rekenkracht");
+await slow.getByRole("button", { name: "Opnieuw, grondig (tot 2 minuten)" }).click();
+await progress.getByRole("button", { name: "Stop en gebruik dit rooster" }).click({ timeout: 60_000 });
+await page.getByText("Rooster gevonden").waitFor({ timeout: 60_000 });
+await page.unroute(polled);
+
 // Een berekening hoort bij één school: een verzonnen of vreemd nummer werkt niet.
 const api = (path, init) =>
   page.evaluate(

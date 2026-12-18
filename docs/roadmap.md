@@ -348,6 +348,9 @@ pull request.
    invult en wat elke kolom betekent; klik je in Excel in een cel, dan staat de uitleg erbij, en bij kolommen zoals
    Leerkracht, Klas, Moment, Busvervoer of Dag kies je uit een lijst (iets anders typen mag ook). Ook "Alle gegevens
    downloaden" krijgt die uitleg. Voor wie vanaf nul in Excel begint.
+74. **Raad bij weinig rekenkracht (klaar, na de MVP).** De rekendienst meet hoeveel rekenkracht een berekening kreeg.
+   Was dat weinig (bv. een gratis server met een tiende van een processor) en is het rooster niet bewezen het beste,
+   dan zegt Roostr dat onder het resultaat, met een knop om grondiger opnieuw te rekenen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

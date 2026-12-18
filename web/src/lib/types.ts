@@ -188,6 +188,8 @@ export type Solution = {
   score: Score | null;
   issues: Issue[];
   wall_time_s: number;
+  /** Hoeveel processors de berekening gemiddeld kreeg (zie cpu_used in solver/models.py); leeg als niet gemeten. */
+  cpu_used?: number | null;
 };
 
 /** De stand van een berekening op de achtergrond. */

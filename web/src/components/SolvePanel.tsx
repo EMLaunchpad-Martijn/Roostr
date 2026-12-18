@@ -3,11 +3,12 @@
 import { clashAdvice, ruleAdvice, ruleTarget, type RuleTarget } from "@/lib/clash";
 import type { Conflict } from "@/lib/schedule-check";
 import { withoutTeacher } from "@/lib/school-edit";
+import { cpuText, slowSolve } from "@/lib/solve-job";
 import type { Issue, RuleCheck, School, Score, Slot, Solution } from "@/lib/types";
 
 type Props = {
   solution: Solution | null;
-  // Was de rekentijd op zonder rooster: een knop om grondiger opnieuw te rekenen.
+  // Was de rekentijd op zonder rooster, of kreeg de rekendienst weinig rekenkracht: een knop om grondiger opnieuw te rekenen.
   retryLonger?: { label: string; run: () => void };
   // De score van wat nu getoond wordt (ook een geopende, bewaarde versie).
   score: Score | null;
@@ -59,6 +60,17 @@ export function SolvePanel(props: Props) {
             <p className={`text-base font-semibold ${ok ? "text-good" : "text-alarm"}`}>{statusText[solution.status]}</p>
           ) : (
             <p className="text-base font-semibold">Kwaliteit van dit rooster</p>
+          )}
+          {slowSolve(solution) && props.retryLonger && (
+            <div className="mt-3 rounded-md bg-mist px-3 py-2 text-sm leading-relaxed" data-slow-solve>
+              <p>
+                De rekendienst kreeg weinig rekenkracht (gemiddeld {cpuText(solution!.cpu_used!)}), dus Roostr kon niet
+                lang zoeken. Grondiger rekenen geeft dan meestal een beter rooster.
+              </p>
+              <button type="button" onClick={props.retryLonger.run} className="mt-2 font-medium underline underline-offset-2">
+                {props.retryLonger.label}
+              </button>
+            </div>
           )}
           {score && (
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">

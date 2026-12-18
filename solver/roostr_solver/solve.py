@@ -1075,15 +1075,24 @@ def _is_large(problem: Problem) -> bool:
     return sum(len(suitable_rooms(problem, lesson)) for lesson in problem.lessons) * slots > STAGED_FROM
 
 
+def cpu_used(cpu_seconds: float, wall_seconds: float) -> float | None:
+    """Hoeveel processors een berekening gemiddeld kreeg; None als ze te kort duurde om te meten."""
+    if wall_seconds < 1.0:
+        return None
+    return round(max(cpu_seconds, 0.0) / wall_seconds, 2)
+
+
 def solve(problem: Problem, progress: Progress | None = None) -> Solution:
     start = time.monotonic()
+    cpu_start = time.process_time()
     limit = problem.time_limit_s
 
     def left() -> float:
         return limit - (time.monotonic() - start)
 
     def done(status: Status, **fields) -> Solution:
-        return Solution(status=status, wall_time_s=time.monotonic() - start, **fields)
+        wall = time.monotonic() - start
+        return Solution(status=status, wall_time_s=wall, cpu_used=cpu_used(time.process_time() - cpu_start, wall), **fields)
 
     invalid = validate_references(problem)
     if invalid:

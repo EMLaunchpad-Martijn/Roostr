@@ -1919,3 +1919,22 @@ def test_bus_transport_is_checked_and_explained():
     assert solution.status == Status.INFEASIBLE
     rules = [r for i in solution.issues for r in i.rules]
     assert any(r.code == "regel_hele_dag" for r in rules), solution.issues
+
+
+def test_cpu_used_measures_processors_per_second():
+    from roostr_solver.solve import cpu_used
+
+    # Een tiende van een processor (gratis server), twee volle zoekdraden, en te kort om te meten.
+    assert cpu_used(2.0, 20.0) == 0.1
+    assert cpu_used(8.0, 4.0) == 2.0
+    assert cpu_used(0.5, 0.4) is None
+
+
+def test_solution_reports_cpu_used_after_a_longer_search():
+    # Het demorooster met een rekentijd van een paar seconden: de rekendienst meet hoeveel rekenkracht hij kreeg.
+    solution = solve(demo().model_copy(update={"time_limit_s": 3}))
+    assert solution.status in (Status.OPTIMAL, Status.FEASIBLE)
+    if solution.wall_time_s >= 1.0:
+        assert solution.cpu_used is not None and solution.cpu_used > 0
+    else:
+        assert solution.cpu_used is None

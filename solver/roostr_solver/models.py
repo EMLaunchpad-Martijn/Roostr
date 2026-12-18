@@ -394,3 +394,7 @@ class Solution(BaseModel):
     score: Score | None = None
     issues: list[Issue] = Field(default_factory=list)
     wall_time_s: float = 0.0
+    # Hoeveel processors de berekening gemiddeld kreeg (processortijd per seconde, alle zoekdraden samen).
+    # Op een gratis server met een tiende van een processor is dat ongeveer 0.1: dan helpt langer rekenen.
+    # Leeg bij een berekening van minder dan een seconde (te kort om te meten).
+    cpu_used: float | None = None

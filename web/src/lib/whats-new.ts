@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Raad bij weinig rekenkracht",
+    text: "Kreeg een berekening weinig rekenkracht, bv. op een gratis server, dan zegt Roostr dat onder het rooster, met een knop om grondiger opnieuw te rekenen.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Excel-sjabloon met uitleg",
     text: "Bij Gegevens, Hele school inlezen uit Excel: een leeg sjabloon of een voorbeeld (ook buitengewoon secundair). Elke kolom zegt wat je invult, met keuzelijsten.",
     path: "",
