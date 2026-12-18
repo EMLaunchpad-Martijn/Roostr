@@ -1,6 +1,6 @@
 // End-to-end controle van blokken van drie en vier lesuren: inlezen ("2x4"), met de hand
 // instellen, een rooster waarin de blokken na elkaar in één lokaal staan en niet over de
-// middag lopen, de uitleg bij zelf plannen, en de werkmap die de bloklengte bewaart.
+// middag lopen, de uitleg bij zelf plannen, de werkmap die de bloklengte bewaart, en lessen die alleen of liefst in de voormiddag of namiddag staan.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/blokken.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -47,13 +47,13 @@ await paste("Lokaal\tSoort\tPlaatsen\nK1\tKlas\t28\nWerkplaats\tTechniek\t20\nSp
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
 await paste(
   [
-    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren",
+    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren\tMoment",
     "Praktijk\tAerts\t3A\t8\tTechniek\t2x4",
     "Technologie\tBogaert\t3A\t3\t\t",
     "LO\tWillems\t3A\t2\tSport\t1",
     "Nederlands\tJanssens\t3A\t4\t\t",
     "Wiskunde\tPeeters\t3A\t4\t\t",
-    "Engels\tMaes\t3A\t2\t\t",
+    "Engels\tMaes\t3A\t2\t\t\tliefst nm",
   ].join("\n"),
   "6 rijen importeren",
   "6 lesopdrachten toegevoegd",
@@ -63,6 +63,9 @@ assert.equal(await lessonRow("Praktijk").getByLabel("Aantal blokken").inputValue
 assert.equal(await lessonRow("Praktijk").getByLabel("Lesuren per blok").inputValue(), "4");
 assert.equal(await lessonRow("LO").getByLabel("Lesuren per blok").inputValue(), "2");
 assert.equal(await lessonRow("Nederlands").getByLabel("Lesuren per blok").count(), 0, "zonder blokken geen keuze voor de lengte");
+// Moment van de dag: "liefst nm" uit het plakken, en Nederlands met de hand alleen in de voormiddag.
+assert.equal(await lessonRow("Engels").getByLabel("Moment van Engels").inputValue(), "namiddag");
+await lessonRow("Nederlands").getByLabel("Moment van Nederlands").selectOption({ label: "Alleen voormiddag" });
 
 // 2. Technologie met de hand: één blok van drie lesuren. Vier lesuren passen niet in drie uur.
 await lessonRow("Technologie").getByLabel("Aantal blokken").fill("1");
@@ -74,6 +77,7 @@ await save();
 await page.reload();
 await openData(page);
 assert.equal(await lessonRow("Technologie").getByLabel("Lesuren per blok").inputValue(), "3");
+assert.equal(await lessonRow("Nederlands").getByLabel("Moment van Nederlands").inputValue(), "enkel_voormiddag");
 assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
 
 // 3. Rooster maken: praktijk twee halve dagen, technologie drie uur na elkaar, nooit over de middag.
@@ -104,6 +108,9 @@ for (const day of praktijk) {
 const [technologie, ...rest] = await where("Technologie");
 assert.equal(rest.length, 0, "technologie staat op één dag");
 assert.ok(["0,1,2", "1,2,3", "4,5,6", "5,6,7"].includes(technologie.map((x) => x.period).join(",")), "technologie staat drie lesuren na elkaar, niet over de middag");
+const nederlands = (await where("Nederlands")).flat();
+assert.equal(nederlands.length, 4);
+assert.ok(nederlands.every((x) => x.period <= 3), "Nederlands staat alleen in de voormiddag");
 const [lo] = await where("LO");
 assert.equal(lo.length, 2);
 assert.equal(lo[1].period - lo[0].period, 1);
@@ -157,6 +164,16 @@ for (const slot of refused) {
 assert.ok(explained, `geen enkele geweigerde plek (${refused.length}) noemt het blok`);
 await page.keyboard.press("Escape");
 
+// Nederlands naar de namiddag kan niet: die les mag alleen in de voormiddag.
+await page.locator("button[data-lesson]", { hasText: /^\s*Nederlands/ }).first().click();
+await page.getByRole("button", { name: "Verplaatsen" }).click();
+const afternoon = await page.locator("[data-target=kan_niet]").evaluateAll((cells) => cells.map((c) => c.dataset.slot).filter((s) => Number(s.split("-")[1]) >= 4));
+assert.ok(afternoon.length > 0);
+await page.locator(`[data-target=kan_niet][data-slot="${afternoon[0]}"]`).click();
+assert.match(await page.locator("[data-explain=kan_niet]").innerText(), /mag alleen in de voormiddag staan/);
+await shot("6-alleen-voormiddag");
+await page.keyboard.press("Escape");
+
 // 5. De werkmap met de gegevens bewaart de lengte van de blokken.
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
 const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Gegevens downloaden als Excel" }).click()]);
@@ -164,15 +181,16 @@ const file = await download.path();
 const { default: readExcelFile } = createRequire(import.meta.url)("read-excel-file/node");
 const rows = (await readExcelFile(file)).find((s) => s.sheet === "Lesopdrachten").data;
 const column = rows[0].indexOf("Blokuren");
+const moment = rows[0].indexOf("Moment");
 assert.deepEqual(
-  rows.slice(1).map((row) => [row[0], row[column]]),
+  rows.slice(1).map((row) => [row[0], row[column], row[moment]]),
   [
-    ["Praktijk", "2x4"],
-    ["Technologie", "1x3"],
-    ["LO", 1],
-    ["Nederlands", null],
-    ["Wiskunde", null],
-    ["Engels", null],
+    ["Praktijk", "2x4", null],
+    ["Technologie", "1x3", null],
+    ["LO", 1, null],
+    ["Nederlands", null, "Alleen voormiddag"],
+    ["Wiskunde", null, null],
+    ["Engels", null, "Liefst namiddag"],
   ],
 );
 

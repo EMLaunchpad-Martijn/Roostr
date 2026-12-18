@@ -35,6 +35,7 @@ import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, StaffRole, Teacher } from "@/lib/types";
 import { sameSubject } from "@/lib/lesson-table";
+import { momentOptions } from "@/lib/moments";
 import { teacherCodes } from "@/lib/untis-export";
 import { ImportDialog } from "./ImportDialog";
 import { LessonTable, QuickAdd } from "./LessonTable";
@@ -423,7 +424,7 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
         </Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[58rem] text-sm">
+          <table className="w-full min-w-[66rem] text-sm">
             <thead>
               <tr>
                 <Th>Vak</Th>
@@ -436,6 +437,9 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
                   <span title="Lesuren na elkaar op dezelfde dag en in hetzelfde lokaal. Een blokuur is een blok van 2 lesuren.">Blokken</span>
                 </Th>
                 <Th className="w-24 text-right">Max. per dag</Th>
+                <Th className="w-40">
+                  <span title="Liefst of alleen in de voormiddag of de namiddag, bv. praktijk alleen in de namiddag. De voormiddag loopt tot de middagpauze.">Moment</span>
+                </Th>
                 <Th className="w-32">Cluster</Th>
                 <Th className="w-8" />
               </tr>
@@ -606,6 +610,20 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
           placeholder="geen"
           className={num}
         />
+      </td>
+      <td>
+        <select
+          aria-label={`Moment van ${lesson.subject || "deze les"}`}
+          value={lesson.moment ?? ""}
+          onChange={(e) => patch({ moment: (e.target.value || null) as Lesson["moment"] })}
+          className={cell}
+        >
+          {momentOptions.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
       </td>
       <td>
         <input aria-label="Cluster" value={lesson.cluster ?? ""} onChange={(e) => patch({ cluster: e.target.value || null })} className={cell} />

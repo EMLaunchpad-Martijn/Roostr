@@ -1,4 +1,5 @@
 // Importeren uit Excel (plakken) of CSV: tekst → rijen → kolommen herkennen → gegevens toevoegen.
+import { parseMoment } from "./moments";
 import { maxBlocks, parseBlocks } from "./blocks";
 import { holidayKey, holidaysOf, parseDate, parseDayPart } from "./holidays";
 import { blankClass, blankRoom, blankTeacher, newId, parseStaffRole, sameSlot } from "./school-edit";
@@ -24,6 +25,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "vastlokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "vaste lokalen", "lokalen", "in lokaal", "lokaalnaam"] },
     { key: "leerlingen", label: "Aantal leerlingen", synonyms: ["leerlingen", "aantal leerlingen", "lln"] },
     { key: "week", label: "Week (A of B)", synonyms: ["week", "weken", "a b", "ab", "a of b", "a b week", "week a b", "week a of b", "a week of b week"] },
+    { key: "moment", label: "Moment (voormiddag of namiddag)", synonyms: ["moment", "deel van de dag", "dagdeel", "voormiddag of namiddag", "vm nm", "tijdstip"] },
   ],
   leerkrachten: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name"] },
@@ -352,6 +354,9 @@ export function applyImport(
       const weekCell = get(row, "week");
       const week = parseWeek(weekCell) ?? null;
       if (parseWeek(weekCell) === undefined) warn(`week "${weekCell}" is geen A of B, dus de les staat elke week`);
+      const momentCell = get(row, "moment");
+      const moment = parseMoment(momentCell);
+      if (momentCell && !moment && !/even|geen|^-$/i.test(momentCell)) warn(`moment "${momentCell}" niet begrepen (bv. voormiddag, liefst namiddag of alleen namiddag), dus zonder moment ingelezen`);
       const knownTeachers = teacherNames.map((n) => teacherByName.get(normalize(n))?.id);
       const knownClasses = classNames.map((n) => classByName.get(normalize(n))?.id);
       if (
@@ -399,6 +404,7 @@ export function applyImport(
         ...(blockCount > 0 && blockLength !== 2 ? { block_size: blockLength } : {}),
         cluster: get(row, "cluster").slice(0, 40) || null,
         ...(week ? { week } : {}),
+        ...(moment ? { moment } : {}),
       });
       result.added++;
       return;

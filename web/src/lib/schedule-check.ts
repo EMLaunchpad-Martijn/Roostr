@@ -3,6 +3,7 @@
 // (solver/roostr_solver/solve.py); de test schedule-check.test.ts bewaakt dat.
 import { blockLabel, blockSize, blockWord, looseUnits, sizeWord } from "./blocks";
 import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
+import { inMoment, momentOf } from "./moments";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
 import { weightsOf } from "./weights";
@@ -182,6 +183,8 @@ export type ClassReport = {
   triples: number;
   // Lesuren die niet in het vaste lokaal van deze klas staan.
   roomMisses: number;
+  // Lesuren van een les met een voorkeur voor de voormiddag of namiddag die in het andere deel staan.
+  momentMisses: number;
 };
 export type RoomReport = { id: string; name: string; type: string; used: number; open: number };
 export type QualityReport = {
@@ -196,6 +199,8 @@ export type QualityReport = {
   homeRooms: boolean;
   // Heeft de school meer dan één campus? Dan tellen verplaatsingen mee.
   campuses: boolean;
+  // Heeft minstens één les een voorkeur voor de voormiddag of de namiddag?
+  moments: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -217,6 +222,15 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     const missed = weekCount(school, lesson) * (index.byLesson.get(lesson.id) ?? []).filter((p) => p.room_id !== home.roomId).length;
     const k = `${home.owner}:${home.ownerId}`;
     roomMisses.set(k, (roomMisses.get(k) ?? 0) + missed);
+  }
+
+  // Lesuren buiten het deel van de dag dat een les liefst heeft ("alleen" is een harde regel).
+  const momentMisses = new Map<string, number>();
+  for (const lesson of school.lessons) {
+    const { part, strict } = momentOf(lesson);
+    if (!part || strict) continue;
+    const placed = (index.byLesson.get(lesson.id) ?? []).filter((p) => !index.closed.has(slotKey(p.day, p.period)));
+    momentMisses.set(lesson.id, weekCount(school, lesson) * placed.filter((p) => !inMoment(school.grid, lesson, p.period)).length);
   }
 
   // Verplaatsingen: per leerkracht, week en dag de campussen waar er les is (volgens het lokaal).
@@ -291,6 +305,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       repeats: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (spread.get(l.id) ?? 0), 0),
       triples: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (spreadHeavy.get(l.id) ?? 0), 0),
       roomMisses: roomMisses.get(`class:${c.id}`) ?? 0,
+      momentMisses: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (momentMisses.get(l.id) ?? 0), 0),
     };
   });
 
@@ -321,6 +336,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     wishes_broken: sum(teachers, (t) => t.wishesBroken),
     room_misses: [...roomMisses.values()].reduce((a, b) => a + b, 0),
     campus_trips: sum(teachers, (t) => t.campusTrips),
+    moment_misses: [...momentMisses.values()].reduce((a, b) => a + b, 0),
     penalty: 0,
   };
   // De gewichten die de school koos, anders de standaard van de solver.
@@ -333,8 +349,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.spread_heavy * (score.spread_heavy ?? 0) +
     weights.wish * sum(teachers, (t) => t.wishPenalty) +
     weights.home_room * score.room_misses +
-    weights.campus_trip * (score.campus_trips ?? 0);
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses };
+    weights.campus_trip * (score.campus_trips ?? 0) +
+    weights.lesson_moment * (score.moment_misses ?? 0);
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0 };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -380,6 +397,10 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
     const k = slotKey(p.day, p.period);
     if (p.day >= grid.days.length || p.period >= grid.periods.length || index.closed.has(k)) {
       add("gesloten", `${label(lesson)} staat op ${where}, maar dan is er geen les.`);
+    }
+    const moment = momentOf(lesson);
+    if (moment.strict && !inMoment(grid, lesson, p.period)) {
+      add("moment", `${label(lesson)} staat op ${where}, maar mag alleen in de ${moment.part} staan.`);
     }
     const room = rooms.get(p.room_id);
     if (!room) add("lokaal_bestaat_niet", `${label(lesson)} staat in een lokaal dat niet meer bestaat.`);
@@ -546,7 +567,7 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
   return [...out.values()].sort((a, b) => rank(a.code) - rank(b.code));
 }
 
-const order = ["gesloten", "niet_beschikbaar", "klas_afwezig", "leerkracht_dubbel", "klas_dubbel", "lokaal_dubbel", "lokaal_soort", "lokaal_campus", "lokaal_past_niet", "campus_wissel"];
+const order = ["gesloten", "moment", "niet_beschikbaar", "klas_afwezig", "leerkracht_dubbel", "klas_dubbel", "lokaal_dubbel", "lokaal_soort", "lokaal_campus", "lokaal_past_niet", "campus_wissel"];
 const rank = (code: string) => (order.includes(code) ? order.indexOf(code) : order.length);
 
 // ── Een les verplaatsen ─────────────────────────────────────────────────────
@@ -693,6 +714,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["spread_heavy", "derde lesuur van een vak op dezelfde dag", "keer een derde lesuur van een vak op dezelfde dag"],
   ["room_misses", "lesuur niet in het eigen lokaal", "lesuren niet in het eigen lokaal"],
   ["campus_trips", "verplaatsing tussen campussen voor een leerkracht", "verplaatsingen tussen campussen voor leerkrachten"],
+  ["moment_misses", "lesuur niet in het gekozen deel van de dag", "lesuren niet in het gekozen deel van de dag"],
 ];
 
 /** Wat verandert er aan de kwaliteit? Bv. "1 springuur voor een klas erbij". */

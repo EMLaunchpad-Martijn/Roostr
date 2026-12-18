@@ -66,6 +66,7 @@ function shape(data: SchoolData) {
       max: l.max_per_day ?? null,
       blocks: l.double_periods ?? 0,
       cluster: l.cluster ?? null,
+      moment: l.moment ?? null,
     })),
   };
 }
@@ -195,6 +196,8 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   data.teachers[1] = { ...data.teachers[1], wishes: [{ slot: { day: 4, period: 6 }, weight: 3 }] };
   data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }] };
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
+  data.lessons[1] = { ...data.lessons[1], moment: "voormiddag" };
+  data.lessons[2] = { ...data.lessons[2], moment: "enkel_namiddag" };
 
   const sheets = await readWorkbook(toBuffer(writeWorkbook(schoolSheets(data))));
   assert.deepEqual(sheets.map((s) => s.name), ["Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid", "Vrije dagen"]);
@@ -288,6 +291,7 @@ test("het voorbeeldbestand is zelf in te lezen", async () => {
   }
   assert.equal(result.data.lessons.length, 8);
   assert.deepEqual(result.data.lessons.map((l) => l.week ?? null).slice(-3), [null, "A", "B"]);
+  assert.deepEqual(result.data.lessons.map((l) => l.moment ?? null).slice(2, 5), ["voormiddag", null, "namiddag"]);
   assert.equal(result.data.teachers.length, 5);
   assert.ok(parseSchoolData(result.data).ok);
 });

@@ -68,6 +68,7 @@ export function SolvePanel(props: Props) {
               {(score.spread_heavy ?? 0) > 0 && <Metric label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />}
               {(score.room_misses ?? 0) > 0 && <Metric label="Niet in eigen lokaal" value={score.room_misses} />}
               {(score.campus_trips ?? 0) > 0 && <Metric label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
+              {(score.moment_misses ?? 0) > 0 && <Metric label="Niet in het gekozen dagdeel" value={score.moment_misses ?? 0} />}
             </dl>
           )}
           {solution && solution.issues.length > 0 && <IssueList issues={solution.issues} clash={props} />}

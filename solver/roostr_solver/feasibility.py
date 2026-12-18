@@ -58,6 +58,36 @@ def block_starts(problem: Problem, size: int = 2) -> set[tuple[int, int]]:
     }
 
 
+def morning_periods(problem: Problem) -> set[int]:
+    """De lesuren van de voormiddag: tot en met het lesuur vóór de middagpauze.
+    Zonder middagpauze de eerste helft van de dag."""
+    n = len(problem.grid.periods)
+    last = problem.grid.lunch_after if problem.grid.lunch_after is not None else (n + 1) // 2 - 1
+    return set(range(min(last + 1, n)))
+
+
+def moment_of(lesson: Lesson) -> tuple[str | None, bool]:
+    """('voormiddag' of 'namiddag', hard of niet) van een les."""
+    if lesson.moment is None:
+        return None, False
+    strict = lesson.moment.startswith("enkel_")
+    return lesson.moment.removeprefix("enkel_"), strict
+
+
+def in_moment(problem: Problem, lesson: Lesson, period: int, morning: set[int] | None = None) -> bool:
+    """Staat dit lesuur in het deel van de dag dat de les vraagt? Zonder moment altijd."""
+    part, _ = moment_of(lesson)
+    if part is None:
+        return True
+    morning = morning_periods(problem) if morning is None else morning
+    return (period in morning) == (part == "voormiddag")
+
+
+def moment_label(lesson: Lesson) -> str:
+    part, strict = moment_of(lesson)
+    return f"{'alleen in de' if strict else 'liefst in de'} {part}"
+
+
 def loose_units(lesson: Lesson) -> int:
     """Hoe vaak de les in een week staat als elk blok als één keer telt."""
     return lesson.hours - lesson.double_periods * (lesson.block_size - 1)
@@ -339,7 +369,18 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 message=f"Er is geen lokaal van type '{lesson.room_type}' met plaats voor {size} leerlingen voor {label}.",
                 refs=[lesson.id],
             ))
+        part, strict = moment_of(lesson)
         free = set(slots)
+        if strict:
+            allowed = {s for s in slots if in_moment(problem, lesson, s[1])}
+            if lesson.hours > len(allowed):
+                issues.append(Issue(
+                    code="moment_te_streng",
+                    message=f"{label} mag alleen in de {part} staan, maar de week telt maar {len(allowed)} lesuren in de {part} en de les heeft {lesson.hours} uur.",
+                    refs=[lesson.id],
+                ))
+                continue
+            free = allowed
         for tid in lesson.teacher_ids:
             if tid in teachers:
                 free -= {s.key() for s in teachers[tid].unavailable}
@@ -349,6 +390,8 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 free -= {s.key() for s in classes[cid].unavailable}
         if lesson.hours > len(free):
             who = "alle leerkrachten kunnen" if len(free) == teachers_free else "de leerkrachten kunnen en de klassen op school zijn"
+            if strict:
+                who += f", in de {part}"
             issues.append(Issue(
                 code="te_weinig_gemeenschappelijke_slots",
                 message=f"{label} heeft {lesson.hours} uur nodig, maar er zijn maar {len(free)} slots waarin {who}.",

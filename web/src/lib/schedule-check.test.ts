@@ -22,7 +22,7 @@ for (const c of fixtures) {
 }
 
 test("de fixtures raken elke soort strafpunt", () => {
-  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy"] as const) {
+  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses"] as const) {
     assert.ok(fixtures.some((c) => (c.score[metric] ?? 0) > 0), metric);
   }
 });

@@ -65,6 +65,7 @@ export const helpTopics: HelpTopic[] = [
       "Klik op Rooster maken. Roostr zoekt een rooster dat alle harde regels volgt (niemand op twee plaatsen tegelijk, beschikbaarheid, lokalen).",
       "Lukt het niet, dan toont Roostr welke regels niet samen kunnen en wat je kan loslaten.",
       "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag.",
+      "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Varianten vergelijken legt drie roosters met een andere nadruk naast elkaar.",
       "Het tabblad Kwaliteit toont per leerkracht, klas en lokaal de springuren en andere aandachtspunten.",
     ],

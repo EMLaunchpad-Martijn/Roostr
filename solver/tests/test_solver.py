@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from roostr_solver.api import app
+from roostr_solver.feasibility import in_moment, morning_periods
 from roostr_solver.models import Placement, Problem, Slot, Solution, Status, Wish
 from roostr_solver.solve import solve
 
@@ -77,6 +78,8 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
                 class_slots[(cid, slot, week)].add(lesson.cluster or lesson.id)
         per_day[(lesson.id, p.day)] += 1
         by_lesson_slot[lesson.id].add(slot)
+        if lesson.moment and lesson.moment.startswith("enkel_"):
+            assert in_moment(problem, lesson, p.period), f"{lesson.id} staat buiten de {lesson.moment} op {slot}"
 
     # Campussen: geen twee lesuren na elkaar op een andere campus, tenzij er tijd is om te wisselen.
     campus = {r.id: r.campus for r in problem.rooms if r.campus}
@@ -1296,3 +1299,82 @@ def test_class_away_on_internship_gets_no_lessons_and_no_gaps():
     p.classes[0].unavailable.append(Slot(day=1, period=3))
     issues = check_feasibility(p)
     assert any(i.code == "klas_te_veel_uren" and "op school" in i.message for i in issues)
+
+
+def moment_school() -> Problem:
+    """Twee dagen van vier lesuren, middagpauze na het tweede lesuur."""
+    return tiny(
+        grid={"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "lo", "subject": "LO", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2},
+        ],
+    )
+
+
+def test_morning_is_up_to_the_lunch_break():
+    p = moment_school()
+    assert morning_periods(p) == {0, 1}
+    p.grid.lunch_after = None
+    assert morning_periods(p) == {0, 1}
+    p.grid.periods = ["1", "2", "3", "4", "5"]
+    assert morning_periods(p) == {0, 1, 2}
+
+
+def test_lesson_only_in_the_afternoon_is_hard():
+    p = moment_school()
+    p.lessons[1].moment = "enkel_namiddag"
+    # Zonder de regel kost het niets om LO in de voormiddag te zetten: wiskunde liefst in de namiddag.
+    p.lessons[0].moment = "namiddag"
+    s = solve(p)
+    assert_valid(p, s)
+    assert all(pl.period >= 2 for pl in s.placements if pl.lesson_id == "lo")
+    # Wiskunde moet dan wel in de voormiddag: twee keer buiten de voorkeur.
+    assert s.score is not None and s.score.moment_misses == 2
+    assert s.score.penalty >= 2 * p.weights.lesson_moment
+
+
+def test_lesson_moment_preference_is_followed_when_possible():
+    p = moment_school()
+    p.lessons[0].moment = "voormiddag"
+    s = solve(p)
+    assert_valid(p, s)
+    assert all(pl.period < 2 for pl in s.placements if pl.lesson_id == "wis")
+    assert s.score is not None and s.score.moment_misses == 0
+
+
+def test_moment_that_does_not_fit_is_explained():
+    p = moment_school()
+    p.lessons[0].moment = "enkel_voormiddag"
+    p.lessons[0].hours = 5
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "moment_te_streng"
+    assert "mag alleen in de voormiddag" in s.issues[0].message
+    assert "4 lesuren in de voormiddag" in s.issues[0].message
+
+
+def test_moment_and_unavailability_together_are_explained():
+    p = moment_school()
+    p.lessons[1].moment = "enkel_voormiddag"
+    p.teachers[1].unavailable = [Slot(day=0, period=0), Slot(day=0, period=1), Slot(day=1, period=0)]
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "te_weinig_gemeenschappelijke_slots"
+    assert "in de voormiddag" in s.issues[0].message
+
+
+def test_moment_misses_count_in_the_score():
+    from roostr_solver.scoring import score_of
+
+    p = moment_school()
+    p.lessons[0].moment = "voormiddag"
+    placed = [
+        Placement(lesson_id="wis", day=0, period=0, room_id="k1"),
+        Placement(lesson_id="wis", day=0, period=3, room_id="k1"),
+        Placement(lesson_id="lo", day=1, period=0, room_id="k1"),
+        Placement(lesson_id="lo", day=1, period=1, room_id="k1"),
+    ]
+    assert score_of(p, placed).moment_misses == 1
+    p.lessons[0].moment = "enkel_voormiddag"
+    assert score_of(p, placed).moment_misses == 0

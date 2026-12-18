@@ -279,6 +279,23 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Voormiddag en namiddag: LO alleen in de namiddag, wiskunde en Nederlands liefst in de
+    # voormiddag, maar daar is niet genoeg plaats voor allebei.
+    out.append((
+        "voormiddag en namiddag",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
+            "teachers": [{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert"}, {"id": "cas", "name": "Cas", "unavailable": [{"day": 0, "period": 0}]}],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}],
+            "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}, {"id": "zaal", "name": "Sportzaal", "type": "sport", "capacity": 60}],
+            "lessons": [
+                {"id": "lo", "subject": "LO", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "room_type": "sport", "moment": "enkel_namiddag"},
+                {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 3, "moment": "voormiddag"},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2, "moment": "voormiddag"},
+            ],
+        }),
+    ))
+
     # Een school die zelf kiest wat zwaarst weegt: springuren voor leerkrachten en wensen tellen
     # zwaar, een klas die later begint weegt licht, en een vak twee keer op een dag weegt zwaarder.
     own = next(problem for name, problem in out if name == "blokuren").model_copy(deep=True)

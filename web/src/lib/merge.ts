@@ -230,6 +230,7 @@ const fieldNames: Record<string, string> = {
   block_size: "lesuren per blok",
   cluster: "cluster",
   week: "week",
+  moment: "moment van de dag",
   campus: "campus",
 };
 

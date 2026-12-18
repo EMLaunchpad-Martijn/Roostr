@@ -10,6 +10,7 @@ export const defaultWeights = {
   wish: 1,
   home_room: 1,
   campus_trip: 5,
+  lesson_moment: 3,
 } as const;
 
 export type WeightKey = keyof typeof defaultWeights;
@@ -45,6 +46,11 @@ export const weightRules: WeightRule[] = [
     key: "home_room",
     name: "Les niet in het eigen lokaal",
     hint: "Elk lesuur dat niet in het eigen lokaal van de leerkracht of het vaste lokaal van de klas staat.",
+  },
+  {
+    key: "lesson_moment",
+    name: "Les niet in het gekozen deel van de dag",
+    hint: "Elk lesuur van een les die liefst in de voormiddag of de namiddag staat, maar in het andere deel van de dag valt.",
   },
   { key: "campus_trip", name: "Verplaatsing tussen campussen", hint: "Elke dag waarop een leerkracht naar een tweede campus moet.", campusOnly: true },
 ];

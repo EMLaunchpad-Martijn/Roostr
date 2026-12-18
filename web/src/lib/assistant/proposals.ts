@@ -1,9 +1,10 @@
 // Voorstellen van de AI-assistent. De assistent wijzigt zelf niets: elk voorstel
 // staat klaar in het scherm tot de roostermaker het toepast of negeert.
+import { momentLabel } from "../moments";
 import { blockLabel } from "../blocks";
 import { lessonLabel, slotName } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
-import type { Placement, Slot } from "../types";
+import type { LessonMoment, Placement, Slot } from "../types";
 import { defaultWeights, weightRules, weightsOf, withWeight, type WeightKey } from "../weights";
 
 export type Proposal = { id: string; reason: string } & (
@@ -17,6 +18,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "blokuren"; lessonId: string; count: number; size?: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
   | { kind: "les_week"; lessonId: string; week: "A" | "B" | null }
+  | { kind: "les_moment"; lessonId: string; moment: LessonMoment | null }
   | { kind: "gewicht"; rule: WeightKey; value: number }
   | { kind: "verplaats"; source: Placement; to: Slot }
   | { kind: "zet_vast"; placement: Placement }
@@ -76,6 +78,8 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
       return `${lesson(p.lessonId)}: ${p.max === null ? "geen maximum per dag meer" : `maximaal ${p.max} keer per dag`}.`;
     case "les_week":
       return `${lesson(p.lessonId)}: ${p.week ? `alleen in week ${p.week} (om de twee weken)` : "weer elke week"}.`;
+    case "les_moment":
+      return `${lesson(p.lessonId)}: ${p.moment ? momentLabel({ moment: p.moment }) : "weer om het even wanneer op de dag"}.`;
     case "gewicht": {
       const name = weightRules.find((r) => r.key === p.rule)?.name ?? "Deze regel";
       const now = weightsOf(school)[p.rule];
@@ -131,6 +135,8 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return lesson(p.lessonId, { max_per_day: p.max });
     case "les_week":
       return lesson(p.lessonId, { week: p.week });
+    case "les_moment":
+      return lesson(p.lessonId, { moment: p.moment });
     case "gewicht":
       return withWeight(data, p.rule, p.value);
     case "verplaats":

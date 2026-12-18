@@ -203,6 +203,23 @@ test("A- en B-weken: een voorstel zet een les in week A, en de assistent ziet de
   assert.match(propose(ctx, { soort: "les_week", uitleg: "", vak: "Muziek", klas: "1A" }, "w4").text, /ontbreekt: de week/);
 });
 
+test("voormiddag of namiddag: een voorstel zet LO alleen in de namiddag", () => {
+  const first = propose(ctx, { soort: "les_moment", uitleg: "LO liever na de middag.", vak: "LO", klas: "1A", moment: "enkel_namiddag" }, "m1").proposal;
+  assert.ok(first && first.kind === "les_moment" && isDataProposal(first));
+  assert.equal(describeProposal(ctx.school, first), "LO (1A): alleen in de namiddag.");
+  const school = applyDataProposal(ctx.school, first);
+  assert.equal(school.lessons.find((l) => l.id === first.lessonId)!.moment, "enkel_namiddag");
+  assert.ok(parseSchoolData(school).ok);
+  const after: AssistantContext = { ...ctx, school };
+  assert.match(listLessons(after, { klas: "1A" }), /LO \(1A\): .*alleen in de namiddag/);
+  assert.match(propose(after, { soort: "les_moment", uitleg: "", vak: "LO", klas: "1A", moment: "enkel_namiddag" }, "m2").text, /staat al alleen in de namiddag/);
+  const back = propose(after, { soort: "les_moment", uitleg: "", vak: "LO", klas: "1A", moment: null }, "m3").proposal;
+  assert.ok(back);
+  assert.equal(describeProposal(school, back), "LO (1A): weer om het even wanneer op de dag.");
+  assert.match(propose(ctx, { soort: "les_moment", uitleg: "", vak: "LO", klas: "1A" }, "m4").text, /ontbreekt: het moment/);
+  assert.match(overview(ctx), /les_buiten_dagdeel 3/);
+});
+
 test("wat weegt het zwaarst: de assistent ziet de strafpunten en stelt een ander gewicht voor", () => {
   assert.match(overview(ctx), /Strafpunten per zachte regel: springuur_klas 10, klas_begint_later 8, springuur_leerkracht 3, .*Dat zijn de standaardwaarden/);
   assert.ok(!overview(ctx).includes("verplaatsing_campus"), "de demoschool heeft één campus");

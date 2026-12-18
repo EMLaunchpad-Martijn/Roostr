@@ -32,9 +32,13 @@ from .feasibility import (
     can_switch_campus_after,
     check_feasibility,
     heavy_spread_limit,
+    in_moment,
     in_week,
     lesson_campus,
     loose_units,
+    moment_label,
+    moment_of,
+    morning_periods,
     open_slots,
     preferred_room,
     suitable_rooms,
@@ -105,6 +109,8 @@ class _Built:
     campus_trips: list[cp_model.IntVar] = field(default_factory=list)
     # x-variabelen van het vorige rooster: 0 betekent dat dat lesuur verschoven is.
     kept: list[cp_model.IntVar] = field(default_factory=list)
+    # x-variabelen van lesuren buiten het deel van de dag dat de les liefst heeft.
+    moment_misses: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
     switch_vars: dict[int, cp_model.IntVar] = field(default_factory=dict)
@@ -173,6 +179,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
     n_days, n_periods = len(grid.days), len(grid.periods)
     slots = sorted(open_slots(problem))
     teachers = {t.id: t for t in problem.teachers}
+    morning = morning_periods(problem)
     starts_by_size = {size: sorted(block_starts(problem, size)) for size in {lesson.block_size for lesson in problem.lessons}}
     # Eén gewone week, of een A- en een B-week zodra een les maar om de twee weken valt.
     weeks = weeks_of(problem)
@@ -232,6 +239,17 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
 
         # Alle uren van de lesopdracht worden geplaatst.
         model.Add(sum(x[(lesson.id, s)] for s in slots) == lesson.hours)
+
+        # Voormiddag of namiddag: hard ("enkel") of als voorkeur.
+        part, strict = moment_of(lesson)
+        if part is not None:
+            outside = [x[(lesson.id, s)] for s in slots if not in_moment(problem, lesson, s[1], morning)]
+            if strict:
+                lit = switch(Issue(code="regel_moment", message=f"{_label(problem, lesson)}: {moment_label(lesson)}", refs=[lesson.id]))
+                if outside:
+                    add(sum(outside) == 0, lit)
+            else:
+                built.moment_misses += outside * week_count(problem, lesson)
 
         # Max. uren per dag voor deze les (hard).
         if lesson.max_per_day is not None:
@@ -530,6 +548,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.home_room * sum(xv - yv for xv, yv in built.room_terms)
         + w.campus_trip * sum(built.campus_trips)
         + w.stability * sum(1 - v for v in built.kept)
+        + w.lesson_moment * sum(built.moment_misses)
     )
     return built
 

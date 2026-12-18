@@ -13,6 +13,7 @@ const metrics: [keyof Score, string][] = [
   ["spread_heavy", "Vak 3× op een dag"],
   ["room_misses", "Niet in eigen lokaal"],
   ["campus_trips", "Verplaatsingen tussen campussen"],
+  ["moment_misses", "Niet in het gekozen dagdeel"],
 ];
 
 type Props = {

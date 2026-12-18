@@ -12,8 +12,11 @@ from collections import Counter, defaultdict
 
 from .feasibility import (
     heavy_spread_limit,
+    in_moment,
     in_week,
     loose_units,
+    moment_of,
+    morning_periods,
     open_slots,
     preferred_room,
     uses_campuses,
@@ -138,6 +141,16 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
     # Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
     campus_trips = sum(len(campuses) - 1 for campuses in teacher_campuses.values()) if uses_campuses(problem) else 0
 
+    # Lesuren buiten het deel van de dag dat een les liefst heeft (alleen voorkeuren; "enkel" is hard).
+    morning = morning_periods(problem)
+    moment_misses = 0
+    for lesson in problem.lessons:
+        part, strict = moment_of(lesson)
+        if part is not None and not strict:
+            moment_misses += week_count(problem, lesson) * sum(
+                1 for p in by_lesson[lesson.id] if not in_moment(problem, lesson, p.period, morning)
+            )
+
     now = {(p.lesson_id, p.day, p.period) for p in placements}
     before = {(p.lesson_id, p.day, p.period) for p in problem.previous if p.lesson_id in lessons and (p.day, p.period) in slots}
     changes = len(before - now)
@@ -154,6 +167,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.home_room * room_misses
             + w.campus_trip * campus_trips
             + w.stability * changes
+            + w.lesson_moment * moment_misses
         ),
         class_gaps=class_gaps,
         class_late_starts=class_late,
@@ -163,5 +177,6 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         wishes_broken=wishes_broken,
         room_misses=room_misses,
         campus_trips=campus_trips,
+        moment_misses=moment_misses,
         changes=changes,
     )

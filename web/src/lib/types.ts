@@ -93,7 +93,11 @@ export type Lesson = {
   cluster?: string | null;
   // Alleen in de A-week of de B-week; leeg = elke week. `hours` is het aantal uren in zo'n week.
   week?: "A" | "B" | null;
+  // Deel van de dag: een voorkeur (voormiddag, namiddag) of een harde regel (enkel_…). Zie moments.ts.
+  moment?: LessonMoment | null;
 };
+
+export type LessonMoment = "voormiddag" | "namiddag" | "enkel_voormiddag" | "enkel_namiddag";
 
 export type Pin = { lesson_id: string; slot: Slot; room_id?: string | null };
 
@@ -138,6 +142,8 @@ export type Score = {
   room_misses: number;
   // Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
   campus_trips?: number;
+  // Lesuren van een les met een voorkeur voor de voormiddag of namiddag die in het andere deel staan.
+  moment_misses?: number;
   // Lesuren die verschoven zijn tegenover het vorige rooster (alleen na herberekenen).
   changes?: number;
 };

@@ -231,6 +231,11 @@ pull request.
    buiten gebruik is; Roostr toont per les die er staat de vrije lokalen (eerst dezelfde soort, groot genoeg) en vult
    ze in één klik in. Alleen voor die dag, ook zonder afwezige leerkracht; Mijn dag, het digibord, het deurbordje, het
    scherm in de leraarskamer en Waar is wie? tonen het andere lokaal, en de leerkracht krijgt bericht.
+43. **Voormiddag of namiddag per les (klaar, na de MVP).** Bij een lesopdracht kies je "liefst voormiddag",
+   "liefst namiddag", "alleen voormiddag" of "alleen namiddag" (bv. praktijk alleen in de namiddag, wiskunde liefst
+   in de voormiddag). De solver volgt het als voorkeur of als harde regel, Kwaliteit telt de lesuren buiten de
+   voorkeur per klas, zelf plannen legt uit waarom een les niet naar de namiddag mag, en het staat als kolom
+   "Moment" in Excel (ook "vm", "nm" of "alleen nm" wordt herkend). De assistent kan het voorstellen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

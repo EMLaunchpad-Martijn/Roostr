@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { momentLabel } from "../moments";
 import { blockLabel, blockSize, maxBlocks } from "../blocks";
 import { campusesOf, usesCampuses } from "../campuses";
 import { classesOf, describePeriod, holidaysOf, scopeLabel } from "../holidays";
@@ -16,7 +17,7 @@ import {
 } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
 import { clashAdvice } from "../clash";
-import type { Issue, Lesson, Pin, Placement, Slot } from "../types";
+import type { Issue, Lesson, LessonMoment, Pin, Placement, Slot } from "../types";
 import { defaultWeights, maxWeight, ownWeights, weightRules, weightsOf, type WeightKey } from "../weights";
 import { describeProposal, type Proposal } from "./proposals";
 
@@ -189,7 +190,7 @@ export function overview(ctx: AssistantContext): string {
     lines.push(
       `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
         usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
-      }). Vastgezette lessen: ${ctx.pins.length}.`,
+      }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
     );
   }
@@ -271,6 +272,7 @@ export function listLessons(ctx: AssistantContext, input: { klas?: string; leerk
       l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
       l.cluster ? `cluster ${l.cluster}` : null,
       l.week ? `alleen in week ${l.week} (om de twee weken)` : null,
+      momentLabel(l) || null,
     ].filter(Boolean);
     return `${lessonLabel(school, l)}: ${l.hours} u per week, ${teachers}, lokaal van soort ${l.room_type}${rules.length ? `, ${rules.join(", ")}` : ""}`;
   });
@@ -284,7 +286,7 @@ export function quality(ctx: AssistantContext): string {
     (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
-    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}`,
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}`,
   );
   const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
   return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;
@@ -358,6 +360,7 @@ export const ruleKeys = {
   wens_leerkracht: "wish",
   eigen_lokaal: "home_room",
   verplaatsing_campus: "campus_trip",
+  les_buiten_dagdeel: "lesson_moment",
 } as const satisfies Record<string, WeightKey>;
 export type RuleName = keyof typeof ruleKeys;
 
@@ -374,6 +377,7 @@ export type ProposalInput = {
     | "les_blokuren"
     | "les_max_per_dag"
     | "les_week"
+    | "les_moment"
     | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
@@ -390,6 +394,7 @@ export type ProposalInput = {
   aantal?: number | null;
   lesuren_per_blok?: number;
   week?: "A" | "B" | null;
+  moment?: LessonMoment | null;
   naar_dag?: string;
   naar_lesuur?: number;
 };
@@ -497,6 +502,14 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.week === undefined) return need("de week: A, B of null voor elke week");
       if ((l.week ?? null) === input.week) return { text: `${lessonLabel(school, l)} staat al ${input.week ? `in week ${input.week}` : "elke week"}.` };
       return done({ ...base, kind: "les_week", lessonId: l.id, week: input.week });
+    }
+    case "les_moment": {
+      if (!input.vak || !input.klas) return need("het vak en de klas");
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      if (isError(l)) return { text: l.error };
+      if (input.moment === undefined) return need("het moment: voormiddag, namiddag, enkel_voormiddag, enkel_namiddag of null");
+      if ((l.moment ?? null) === input.moment) return { text: `${lessonLabel(school, l)} staat al ${input.moment ? momentLabel(l) : "om het even wanneer op de dag"}.` };
+      return done({ ...base, kind: "les_moment", lessonId: l.id, moment: input.moment });
     }
     case "regel_gewicht": {
       if (!input.regel) return need(`de regel: ${Object.keys(ruleKeys).join(", ")}`);

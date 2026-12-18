@@ -1,5 +1,6 @@
 "use client";
 
+import { momentLabel } from "@/lib/moments";
 import { blockLabel, blockSize } from "@/lib/blocks";
 import { busiestWeekHours } from "@/lib/weeks";
 import type { Issue, School } from "@/lib/types";
@@ -64,6 +65,7 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
                     l.max_per_day ? `max. ${l.max_per_day} per dag` : null,
                     l.cluster ? `tegelijk met cluster ${l.cluster}` : null,
                     l.week ? `alleen in week ${l.week}` : null,
+                    momentLabel(l) || null,
                   ]
                     .filter(Boolean)
                     .join(", ")}

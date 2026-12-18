@@ -3,6 +3,7 @@
 import { blockSize } from "./blocks";
 import { classesOf, holidaysOf, parseDate, partOf, weekdayNames, weekdaysOf } from "./holidays";
 import { usesWeeks } from "./weeks";
+import { momentText } from "./moments";
 import { applyImport, guessMapping, importFields, type ImportKind, type ImportResult, type Mapping } from "./import";
 import { roomTypeLabels, staffRoleLabels } from "./school-edit";
 import type { SchoolData } from "./school-schema";
@@ -101,9 +102,9 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Lesopdrachten",
       frozenRows: 1,
-      widths: [22, 26, 16, 8, 16, 10, 12, 14, 18, 12, 8],
+      widths: [22, 26, 16, 8, 16, 10, 12, 14, 18, 12, 8, 18],
       rows: [
-        kop(["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week"]),
+        kop(["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week", "Moment"]),
         ...data.lessons.map((l): SheetCell[] => [
           l.subject,
           l.teacher_ids.map((id) => teachers.get(id) ?? "").join(" + "),
@@ -117,6 +118,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
           (l.room_ids ?? []).map((id) => rooms.get(id) ?? "").filter(Boolean).join(" + ") || null,
           l.size ?? null,
           l.week ?? null,
+          momentText(l.moment) || null,
         ]),
       ],
     },
@@ -301,19 +303,19 @@ export function exampleSheets(): SheetSpec[] {
   return [
     klas(
       [
-        ["Wiskunde", "Mevr. Peeters", "1A", 4, "Klaslokaal", null, null, null, null, null, null],
-        ["Wiskunde", "Mevr. Peeters", "1B", 4, "Klaslokaal", null, null, null, null, null, null],
-        ["Nederlands", "Dhr. Janssens", "1A", 5, "Klaslokaal", null, 2, null, null, null, null],
-        ["Natuurwetenschappen", "Mevr. Claes", "1A", 2, "Labo", 1, null, null, "Labo 1", null, null],
-        ["Lichamelijke opvoeding", "Dhr. Willems", "1A + 1B", 2, "Sport", 1, null, null, null, null, null],
-        ["Frans", "Mevr. Dubois", "1A", 3, "Klaslokaal", null, null, null, null, null, null],
+        ["Wiskunde", "Mevr. Peeters", "1A", 4, "Klaslokaal", null, null, null, null, null, null, null],
+        ["Wiskunde", "Mevr. Peeters", "1B", 4, "Klaslokaal", null, null, null, null, null, null, null],
+        ["Nederlands", "Dhr. Janssens", "1A", 5, "Klaslokaal", null, 2, null, null, null, null, "Liefst voormiddag"],
+        ["Natuurwetenschappen", "Mevr. Claes", "1A", 2, "Labo", 1, null, null, "Labo 1", null, null, null],
+        ["Lichamelijke opvoeding", "Dhr. Willems", "1A + 1B", 2, "Sport", 1, null, null, null, null, null, "Liefst namiddag"],
+        ["Frans", "Mevr. Dubois", "1A", 3, "Klaslokaal", null, null, null, null, null, null, null],
         // Om de twee weken: aardrijkskunde in de A-week, geschiedenis in de B-week.
-        ["Aardrijkskunde", "Mevr. Dubois", "1B", 1, "Klaslokaal", null, null, null, null, null, "A"],
-        ["Geschiedenis", "Dhr. Janssens", "1B", 1, "Klaslokaal", null, null, null, null, null, "B"],
+        ["Aardrijkskunde", "Mevr. Dubois", "1B", 1, "Klaslokaal", null, null, null, null, null, "A", null],
+        ["Geschiedenis", "Dhr. Janssens", "1B", 1, "Klaslokaal", null, null, null, null, null, "B", null],
       ],
       "Lesopdrachten",
-      ["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week"],
-      [24, 22, 14, 8, 16, 10, 12, 12, 14, 12, 8],
+      ["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week", "Moment"],
+      [24, 22, 14, 8, 16, 10, 12, 12, 14, 12, 8, 18],
     ),
     klas(
       [

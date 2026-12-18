@@ -115,6 +115,9 @@ class Room(BaseModel):
     )
 
 
+Moment = Literal["voormiddag", "namiddag", "enkel_voormiddag", "enkel_namiddag"]
+
+
 class Lesson(BaseModel):
     """Een lesopdracht: wie geeft welk vak aan welke klas(sen), hoeveel uur per week."""
 
@@ -157,6 +160,14 @@ class Lesson(BaseModel):
             "staan altijd tegelijk en tellen samen als één les voor de klassen."
         ),
     )
+    moment: Moment | None = Field(
+        default=None,
+        description=(
+            "Deel van de dag: 'voormiddag' of 'namiddag' is een voorkeur (zachte regel), "
+            "'enkel_voormiddag' of 'enkel_namiddag' een harde regel. De voormiddag loopt tot "
+            "en met het lesuur vóór de middagpauze (grid.lunch_after)."
+        ),
+    )
     week: Literal["A", "B"] | None = Field(
         default=None,
         description=(
@@ -197,6 +208,11 @@ class Weights(BaseModel):
         default=5,
         ge=0,
         description="Per extra campus waar een leerkracht op één dag les geeft (een verplaatsing).",
+    )
+    lesson_moment: int = Field(
+        default=3,
+        ge=0,
+        description="Per lesuur van een les met een voorkeur voor de voormiddag of de namiddag dat in het andere deel staat.",
     )
     stability: int = Field(
         default=4,
@@ -272,6 +288,7 @@ class Score(BaseModel):
     wishes_broken: int = 0
     room_misses: int = 0
     campus_trips: int = 0
+    moment_misses: int = 0
     changes: int = 0
 
 
