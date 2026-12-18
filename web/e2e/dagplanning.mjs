@@ -181,7 +181,9 @@ const door = board.locator("[data-room-day]");
 assert.ok((await door.locator('[data-item="les"]').filter({ hasText: klass }).count()) > 0, `${klass} heeft les in ${roomName}`);
 assert.equal(await board.getByText("Nascholing").count(), 0);
 if (isToday) {
-  const start = await door.locator('[data-item="les"]').first().getAttribute("data-start");
+  // De eerste les die doorgaat: een les van de afwezige zonder vervanger valt weg, dan is het lokaal vrij.
+  const going = door.locator('[data-item="les"]').filter({ hasNot: board.locator('[data-status="vervalt"]') });
+  const start = await going.first().getAttribute("data-start");
   await board.goto(`${board.url()}&uur=${start}`);
   await board.locator('[data-room-now="bezet"]').waitFor();
   await door.locator("li[data-now]").first().waitFor();
