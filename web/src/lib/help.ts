@@ -253,6 +253,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Rooster",
     steps: [
       "Bij Gegevens, Klassen duid je per klas de lesuren aan waarop ze niet op school is (stage, zwemmen). Daar komt geen les.",
+      "Klik nog eens op hetzelfde lesuur: dan heeft de klas er liever geen les (bv. de eerste graad niet het 8ste uur). Roostr houdt het vrij als het kan; in Kwaliteit zie je hoeveel van die wensen gehaald zijn.",
       "Stage in blokken van een paar weken of elke donderdag: voeg bij Dagindeling een vrije periode toe voor alleen die klassen, eventueel op een vaste weekdag.",
     ],
   },

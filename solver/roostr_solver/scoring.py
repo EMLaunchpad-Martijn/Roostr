@@ -132,6 +132,14 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
                 if wish.slot.key() in busy:
                     wishes_broken += 1
                     wish_penalty += wish.weight
+    # Een klas die op een lesuur liever geen les heeft (zelfde gewicht als een wens van een leerkracht).
+    for cls in problem.classes:
+        for week in weeks:
+            busy = class_busy[(cls.id, week)]
+            for wish in cls.wishes:
+                if wish.slot.key() in busy:
+                    wishes_broken += 1
+                    wish_penalty += wish.weight
 
     spread = sum(week_count(problem, lesson) * _spread(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
 

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyImport, guessMapping, normalizeRoomType, parseTable } from "./import";
 import { parseSchoolData, type SchoolData } from "./school-schema";
-import type { Teacher } from "./types";
-import { cycleAvailability, availabilityOf, removeClass, removeTeacher, setDays, setPeriods } from "./school-edit";
+import type { SchoolClass, Teacher } from "./types";
+import { cycleAvailability, cycleClassSlot, availabilityOf, removeClass, removeTeacher, setDays, setPeriods } from "./school-edit";
 
 const empty = (): SchoolData => ({
   grid: { days: ["Maandag", "Dinsdag", "Woensdag"], periods: ["1", "2", "3", "4"], closed: [{ day: 2, period: 3 }] },
@@ -120,6 +120,17 @@ test("beschikbaarheid wisselt vrij, niet, liever niet, vrij", () => {
   assert.equal(availabilityOf(t, slot), "liever_niet");
   t = cycleAvailability(t, slot);
   assert.equal(availabilityOf(t, slot), "vrij");
+});
+
+test("een lesuur van een klas wisselt: op school, niet op school, liever geen les, op school", () => {
+  let c: SchoolClass = { id: "k", name: "1A", size: 20 };
+  const slot = { day: 0, period: 7 };
+  c = cycleClassSlot(c, slot);
+  assert.deepEqual([c.unavailable, c.wishes], [[slot], []]);
+  c = cycleClassSlot(c, slot);
+  assert.deepEqual([c.unavailable, c.wishes], [[], [{ slot, weight: 3 }]]);
+  c = cycleClassSlot(c, slot);
+  assert.deepEqual([c.unavailable, c.wishes], [[], []]);
 });
 
 test("ongeldige gegevens worden geweigerd met een leesbare melding", () => {

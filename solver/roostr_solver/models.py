@@ -23,7 +23,7 @@ class Slot(BaseModel):
 
 
 class Wish(BaseModel):
-    """Een zachte wens van een leerkracht: liever geen les in dit slot."""
+    """Een zachte wens van een leerkracht of klas: liever geen les in dit slot."""
 
     slot: Slot
     weight: int = Field(default=1, ge=1, le=10)
@@ -111,6 +111,10 @@ class SchoolClass(BaseModel):
     unavailable: list[Slot] = Field(
         default_factory=list,
         description="Harde regel: hier is de klas niet op school (stage, zwemmen elders). Telt niet als springuur.",
+    )
+    wishes: list[Wish] = Field(
+        default_factory=list,
+        description="Zachte regel: hier liever geen les voor deze klas (bv. niet het laatste lesuur voor de eerste graad).",
     )
     campus: str | None = Field(
         default=None,

@@ -429,7 +429,10 @@ export function applyImport(
         .filter((slot) => !next.grid.closed.some((c) => sameSlot(c, slot)));
       if (absentClass) {
         const away = (absentClass.unavailable ?? []).filter((s) => !slots.some((slot) => sameSlot(s, slot)));
-        const updatedClass = { ...absentClass, unavailable: [...away, ...slots] };
+        const wishes = (absentClass.wishes ?? []).filter((w) => !slots.some((slot) => sameSlot(w.slot, slot)));
+        const updatedClass = wish
+          ? { ...absentClass, unavailable: away, wishes: [...wishes, ...slots.map((slot) => ({ slot, weight: 3 }))] }
+          : { ...absentClass, unavailable: [...away, ...slots], ...(absentClass.wishes ? { wishes } : {}) };
         next.classes[next.classes.findIndex((c) => c.id === absentClass.id)] = updatedClass;
         classByName.set(normalize(teacherName), updatedClass);
         result.added++;

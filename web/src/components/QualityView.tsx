@@ -135,6 +135,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
               <Th right>Vak op dagen na elkaar</Th>
               {report.homeRooms && <Th right>Niet in vast lokaal</Th>}
               {report.moments && <Th right>Niet in het gekozen dagdeel</Th>}
+              {report.classWishes && <Th right>Wensen niet gehaald</Th>}
             </tr>
           </thead>
           <tbody>
@@ -150,6 +151,17 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
                 <Num value={c.nextDays} />
                 {report.homeRooms && <Num value={c.roomMisses} />}
                 {report.moments && <Num value={c.momentMisses} />}
+                {report.classWishes && (
+                  <td className="px-3 py-2 text-right" data-class-wishes-broken={c.wishesBroken}>
+                    {c.wishes === 0 ? (
+                      <span className="text-ink-soft">geen wensen</span>
+                    ) : (
+                      <span className={c.wishesBroken > 0 ? "font-semibold" : "text-ink-soft"}>
+                        {c.wishesBroken} van {c.wishes}
+                      </span>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

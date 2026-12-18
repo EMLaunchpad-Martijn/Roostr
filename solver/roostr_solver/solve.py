@@ -469,6 +469,9 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 model.Add(sum(x[(lesson.id, s)] for lesson in active) == b)
                 busy[s] = b
             class_busy[cls.id].append((busy, repeat, tag))
+            for w in cls.wishes:
+                if w.slot.key() in busy:
+                    built.wish_terms.append((busy[w.slot.key()], w.weight * repeat))
             if cls.max_periods_per_day is not None:
                 for d in range(n_days):
                     add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)

@@ -55,6 +55,7 @@ function shape(data: SchoolData) {
       max: c.max_periods_per_day ?? null,
       room: c.home_room_id ? room.get(c.home_room_id) : null,
       away: slots(c.unavailable ?? []),
+      wishes: slots((c.wishes ?? []).map((w) => w.slot)),
     })),
     rooms: data.rooms.map((r) => ({ name: r.name, type: r.type, capacity: r.capacity })),
     lessons: data.lessons.map((l) => ({
@@ -166,6 +167,21 @@ test("beschikbaarheid importeren vervangt wat er stond voor die lesuren", () => 
   assert.ok(parseSchoolData(result.data).ok);
 });
 
+test("beschikbaarheid van een klas: niet op school of liever geen les", () => {
+  let data = applyImport(empty(), "klassen", [["1A"]], guessMapping([["1A"]], "klassen").mapping, false).data;
+  const rows = parseTable("Klas\tDag\tLesuur\tSoort\n1A\tMaandag\t6\tLiever niet\n1A\tDinsdag\t1\tNiet\n");
+  const { mapping, hasHeader } = guessMapping(rows, "beschikbaarheid");
+  const result = applyImport(data, "beschikbaarheid", rows, mapping, hasHeader);
+  assert.equal(result.added, 2);
+  data = result.data;
+  assert.deepEqual((data.classes[0].wishes ?? []).map((w) => w.slot), [{ day: 0, period: 5 }]);
+  assert.deepEqual(data.classes[0].unavailable, [{ day: 1, period: 0 }]);
+  // Opnieuw inlezen als "niet": de wens vervalt.
+  const again = applyImport(data, "beschikbaarheid", [["1A", "ma", "6", "niet"]], mapping, false).data;
+  assert.deepEqual(again.classes[0].wishes ?? [], []);
+  assert.ok(parseSchoolData(again).ok);
+});
+
 test("lesopdrachten: meerdere leerkrachten, vast lokaal en grenzen", () => {
   let data = applyImport(empty(), "lokalen", [["A101", "klas", "28"], ["Labo", "labo", "24"], ["Labo 2", "labo", "24"]], { naam: 0, soort: 1, plaatsen: 2 }, false).data;
   const rows = parseTable(
@@ -196,7 +212,7 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   const data = demoData();
   data.teachers[0] = { ...data.teachers[0], role: "begeleider", max_days_per_week: 4, target_hours: 20, home_room_id: data.rooms[0].id, unavailable: [{ day: 0, period: 0 }, { day: 0, period: 1 }, { day: 3, period: 4 }] };
   data.teachers[1] = { ...data.teachers[1], max_consecutive: 3, free_half_days: 2, wishes: [{ slot: { day: 4, period: 6 }, weight: 3 }] };
-  data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }] };
+  data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }], wishes: [{ slot: { day: 0, period: 7 }, weight: 3 }, { slot: { day: 1, period: 7 }, weight: 3 }] };
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
   data.lessons[1] = { ...data.lessons[1], moment: "voormiddag" };
   data.lessons[2] = { ...data.lessons[2], moment: "enkel_namiddag" };

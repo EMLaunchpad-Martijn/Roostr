@@ -75,6 +75,8 @@ export type SchoolClass = {
   campus?: string | null;
   // Lesuren waarop de klas niet op school is (stage, zwemmen elders): dan geen les, en geen springuur.
   unavailable?: Slot[];
+  // Lesuren waarop de klas liever geen les heeft (zachte regel, telt als een wens).
+  wishes?: Wish[];
 };
 
 // campus: de vestiging waar het lokaal ligt; leeg als de school maar één campus heeft.

@@ -24,7 +24,7 @@ import {
   setDays,
   staffRoleLabels,
   setPeriods,
-  toggleClassAway,
+  cycleClassSlot,
   toggleClosed,
 } from "@/lib/school-edit";
 import type { SchoolData } from "@/lib/school-schema";
@@ -1013,6 +1013,10 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
   const [awayId, setAwayId] = useState<string | null>(null);
   const away = data.classes.find((c) => c.id === awayId) ?? null;
   const openSlots = data.grid.days.length * data.grid.periods.length - data.grid.closed.length;
+  const awayText = (present: number, c: SchoolClass) =>
+    [present === openSlots && !c.wishes?.length ? "Altijd" : "", present < openSlots ? `${openSlots - present} u niet` : "", c.wishes?.length ? `${c.wishes.length} u liever niet` : ""]
+      .filter(Boolean)
+      .join(", ");
   // Lessen uit dezelfde cluster tellen één keer; met A- en B-weken telt de drukste week.
   const hoursOf = (id: string) => busiestWeekHours(data.lessons.filter((l) => l.class_ids.includes(id)), true);
   const campuses = useMemo(() => campusesOf(data), [data]);
@@ -1104,11 +1108,12 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                     <button
                       type="button"
                       onClick={() => setAwayId(c.id)}
-                      aria-label={`${present === openSlots ? "Altijd" : `${openSlots - present} u niet`}: wanneer ${c.name || "deze klas"} niet op school is`}
+                      aria-label={`${awayText(present, c)}: wanneer ${c.name || "deze klas"} niet op school is of liever geen les heeft`}
                       className={`${cell} text-left underline decoration-rule underline-offset-4`}
                       data-class-away={c.unavailable?.length ?? 0}
+                      data-class-wishes={c.wishes?.length ?? 0}
                     >
-                      {present === openSlots ? "Altijd" : `${openSlots - present} u niet`}
+                      {awayText(present, c)}
                     </button>
                   </td>
                   <td>
@@ -1140,18 +1145,24 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               Wanneer is {away.name || "deze klas"} niet op school?
             </h3>
             <p className="text-sm text-ink-soft">
-              Klik de lesuren aan waarop de klas op stage is, gaat zwemmen of om een andere reden elders zit. Ze krijgt dan geen les, en die uren tellen niet als springuur.
+              Klik de lesuren aan waarop de klas op stage is, gaat zwemmen of om een andere reden elders zit. Ze krijgt dan geen les, en die uren tellen niet als springuur. Klik nog eens voor &ldquo;liever niet&rdquo;: dan krijgt de klas er liefst geen les (bv. niet het laatste lesuur voor de eerste graad), maar het mag als het niet anders kan.
             </p>
             <SlotGrid
               days={data.grid.days}
               periods={data.grid.periods}
               stateOf={(slot) =>
-                data.grid.closed.some((s) => sameSlot(s, slot)) ? "gesloten" : away.unavailable?.some((s) => sameSlot(s, slot)) ? "weg" : "vrij"
+                data.grid.closed.some((s) => sameSlot(s, slot))
+                  ? "gesloten"
+                  : away.unavailable?.some((s) => sameSlot(s, slot))
+                    ? "weg"
+                    : away.wishes?.some((w) => sameSlot(w.slot, slot))
+                      ? "liever_niet"
+                      : "vrij"
               }
               locked={(slot) => data.grid.closed.some((s) => sameSlot(s, slot))}
-              onToggle={(slot) => update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === away.id ? toggleClassAway(c, slot) : c)) }))}
+              onToggle={(slot) => update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === away.id ? cycleClassSlot(c, slot) : c)) }))}
             />
-            <SlotLegend states={["vrij", "weg", "gesloten"]} />
+            <SlotLegend states={["vrij", "weg", "liever_niet", "gesloten"]} />
             <button type="button" onClick={() => setAwayId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
               Klaar
             </button>

@@ -297,6 +297,9 @@ pull request.
 60. **Een vrije halve dag (klaar, na de MVP).** Bij een leerkracht vul je in hoeveel voormiddagen of namiddagen per
    week die liefst zonder les heeft. Nieuwe zachte regel (5 strafpunten per halve dag die ontbreekt), gelijk geteld in
    de solver, Kwaliteit, zelf plannen, varianten en de assistent; ook in Excel en bij het plakken.
+61. **Een klas liever geen les (klaar, na de MVP).** Naast "niet op school" kan een klas lesuren hebben waarop ze liefst
+   geen les heeft (bv. de eerste graad niet het 8ste lesuur). Dat telt als een wens, net als bij een leerkracht: in de
+   solver, Kwaliteit, zelf plannen, Excel, plakken en als voorstel van de assistent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

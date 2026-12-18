@@ -218,6 +218,17 @@ export function toggleClassAway(cls: SchoolClass, slot: Slot): SchoolClass {
     : { ...cls, unavailable: [...away, slot] };
 }
 
+/** Klikken wisselt voor een klas: op school → niet op school → liever geen les → op school. */
+export function cycleClassSlot(cls: SchoolClass, slot: Slot): SchoolClass {
+  const away = cls.unavailable ?? [];
+  const wishes = cls.wishes ?? [];
+  const otherAway = away.filter((s) => !sameSlot(s, slot));
+  const otherWishes = wishes.filter((w) => !sameSlot(w.slot, slot));
+  if (away.some((s) => sameSlot(s, slot))) return { ...cls, unavailable: otherAway, wishes: [...otherWishes, { slot, weight: 3 }] };
+  if (wishes.some((w) => sameSlot(w.slot, slot))) return { ...cls, unavailable: otherAway, wishes: otherWishes };
+  return { ...cls, unavailable: [...otherAway, slot], wishes: otherWishes };
+}
+
 /** Op hoeveel lesuren per week de klas op school is (open lesuren min de uren dat ze weg is). */
 export function classOpenSlots(data: Pick<SchoolData, "grid">, cls: Pick<SchoolClass, "unavailable">): number {
   const closed = (s: Slot) => data.grid.closed.some((c) => sameSlot(c, s));

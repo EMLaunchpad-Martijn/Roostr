@@ -183,9 +183,16 @@ for (const period of [1, 2, 3]) {
   await page.getByRole("dialog").getByRole("button", { name: new RegExp(`lesuur ${period}: vrij$`) }).first().click();
 }
 assert.equal(await page.getByRole("dialog").getByRole("button", { name: /: niet op school$/ }).count(), 3);
+// Dinsdag het laatste lesuur liever geen les: twee keer klikken (niet op school, dan liever niet).
+const lastTuesday = page.getByRole("dialog").getByRole("button", { name: /^Dinsdag, lesuur \d+: vrij$/ }).last();
+const lastLabel = await lastTuesday.getAttribute("aria-label");
+const lastPeriod = Number(lastLabel.match(/lesuur (\d+)/)[1]);
+await lastTuesday.click();
+await page.getByRole("dialog").getByRole("button", { name: `Dinsdag, lesuur ${lastPeriod}: niet op school` }).click();
+await page.getByRole("dialog").getByRole("button", { name: `Dinsdag, lesuur ${lastPeriod}: liever niet` }).waitFor();
 await shot("vanafnul-3c-stage");
 await page.getByRole("dialog").getByRole("button", { name: "Klaar" }).click();
-assert.equal((await page.getByRole("button", { name: "Wanneer 1A niet op school is" }).innerText()).trim(), "3 u niet");
+assert.equal((await page.getByRole("button", { name: "Wanneer 1A niet op school is" }).innerText()).trim(), "3 u niet, 1 u liever niet");
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
 await table.waitFor();
 
@@ -218,7 +225,14 @@ for (const slot of ["0-0", "0-1", "0-2"]) {
   assert.equal(await cell.locator("[data-lesson]").count(), 0, `geen les op ${slot}`);
   assert.match(await cell.innerText(), /niet op school/);
 }
+// Het laatste lesuur op dinsdag houdt Roostr vrij, en Kwaliteit telt de wens van de klas.
+assert.equal(await page.locator(`[role=gridcell][data-slot="1-${lastPeriod - 1}"] [data-lesson]`).count(), 0, "1A heeft dinsdag het laatste lesuur liever geen les");
 await shot("vanafnul-4-rooster");
+await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
+const klassen = page.getByRole("region", { name: "Klassen" });
+await klassen.getByText("Wensen niet gehaald").waitFor();
+assert.equal(await klassen.locator("tr", { hasText: /^1A/ }).locator("[data-class-wishes-broken]").innerText(), "0 van 1");
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
 
 // 8. De lesverdeling: per leerkracht tegenover de opdracht, per klas wat nog geen leerkracht heeft.
 await page.goto(`${page.url().replace(/[?#].*$/, "")}/lesverdeling`);

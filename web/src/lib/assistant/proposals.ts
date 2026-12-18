@@ -17,6 +17,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "leerkracht_vrije_halve_dagen"; teacherId: string; count: number | null }
   | { kind: "eigen_lokaal"; owner: "teacher" | "class"; ownerId: string; roomId: string | null }
   | { kind: "klas_max_per_dag"; classId: string; max: number | null }
+  | { kind: "klas_wens"; classId: string; slots: Slot[]; weight: number }
   | { kind: "blokuren"; lessonId: string; count: number; size?: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
   | { kind: "les_week"; lessonId: string; week: "A" | "B" | null }
@@ -78,6 +79,8 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
     }
     case "klas_max_per_dag":
       return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${max(p.max)}.`;
+    case "klas_wens":
+      return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"} heeft liever geen les op ${slotsText(school, p.slots)}.`;
     case "blokuren":
       return `${lesson(p.lessonId)}: ${p.count === 0 ? "geen blokken meer" : blockLabel(p.count, p.size ?? 2)}.`;
     case "les_max_per_dag":
@@ -139,6 +142,20 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return { ...data, classes: data.classes.map((c) => (c.id === p.ownerId ? { ...c, home_room_id: p.roomId } : c)) };
     case "klas_max_per_dag":
       return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, max_periods_per_day: p.max } : c)) };
+    case "klas_wens":
+      return {
+        ...data,
+        classes: data.classes.map((c) =>
+          c.id === p.classId
+            ? {
+                ...c,
+                // Een lesuur is niet tegelijk "niet op school" en "liever geen les".
+                unavailable: (c.unavailable ?? []).filter((u) => !p.slots.some((s) => same(u, s))),
+                wishes: [...(c.wishes ?? []).filter((w) => !p.slots.some((s) => same(w.slot, s))), ...p.slots.map((slot) => ({ slot, weight: p.weight }))],
+              }
+            : c,
+        ),
+      };
     case "blokuren":
       return lesson(p.lessonId, { double_periods: p.count, block_size: p.size && p.size !== 2 && p.count > 0 ? p.size : undefined });
     case "les_max_per_dag":

@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Een klas liever geen les",
+    text: "Klik bij Gegevens, Klassen twee keer op een lesuur: de klas heeft dan liever geen les, bv. de eerste graad niet het 8ste uur. Roostr houdt het vrij als het kan.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Toetsvrije periodes",
     text: "Maak bij Toetsen bv. de week voor de examens toetsvrij. Een leerkracht plant er dan geen toetsen, taken kunnen wel.",
     path: "/toetsen",

@@ -105,6 +105,17 @@ test("een voorstel voor beschikbaarheid: klaargezet, beschreven en toepasbaar", 
   assert.equal(parseSchoolData(applyDataProposal(ctx.school, day)).ok, true);
 });
 
+test("voorstel: een klas liever geen les op een lesuur", () => {
+  const p = propose(ctx, { soort: "klas_liever_niet", uitleg: "", klas: "1A", dag: "maandag", lesuren: [8] }, "k1").proposal;
+  assert.ok(p && p.kind === "klas_wens");
+  assert.equal(describeProposal(ctx.school, p), "Klas 1A heeft liever geen les op maandag lesuur 8.");
+  const next = applyDataProposal(ctx.school, p);
+  const klas = next.classes.find((c) => c.name === "1A")!;
+  assert.deepEqual(klas.wishes, [{ slot: { day: 0, period: 7 }, weight: 3 }]);
+  assert.equal(parseSchoolData(next).ok, true);
+  assert.match(propose(ctx, { soort: "klas_liever_niet", uitleg: "", dag: "maandag" }, "k2").text, /ontbreekt: de klas/);
+});
+
 test("voorstellen voor maxima en blokuren", () => {
   const max = propose(ctx, { soort: "leerkracht_max_per_dag", uitleg: "", leerkracht: "Janssens", aantal: 5 }, "v1").proposal;
   assert.ok(max);

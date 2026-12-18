@@ -388,3 +388,18 @@ test("vrije halve dagen: woensdagnamiddag telt niet, wat ontbreekt kost strafpun
   const greedy: SchoolData = { ...only, teachers: [{ ...teacher, free_half_days: 9 }] };
   assert.equal(scoreOf(greedy, [place(0, 0), place(0, 1), place(1, 0)]).free_half_days_missing, 2);
 });
+
+test("een klas die liever geen les heeft op een lesuur: telt als wens, net als bij een leerkracht", () => {
+  const school = structuredClone(demoSchool);
+  const lesson = { ...school.lessons[0], hours: 1, double_periods: 0, block_size: undefined };
+  const klas = { ...school.classes.find((c) => c.id === lesson.class_ids[0])!, wishes: [{ slot: { day: 0, period: 7 }, weight: 4 }] };
+  const only: SchoolData = { ...school, lessons: [lesson], classes: [klas] };
+  const place = (day: number, period: number): Placement => ({ lesson_id: lesson.id, day, period, room_id: school.rooms[0].id });
+  const bad = qualityReport(only, [place(0, 7)]);
+  assert.equal(bad.score.wishes_broken, 1);
+  assert.deepEqual([bad.classes[0].wishes, bad.classes[0].wishesBroken, bad.classes[0].wishPenalty], [1, 1, 4]);
+  assert.equal(bad.classWishes, true);
+  const good = qualityReport(only, [place(0, 2)]);
+  assert.equal(good.score.wishes_broken, 0);
+  assert.equal(bad.score.penalty - good.score.penalty >= 4 * weightsOf(only).wish, true);
+});

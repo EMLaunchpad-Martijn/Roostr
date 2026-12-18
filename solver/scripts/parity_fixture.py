@@ -247,13 +247,14 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
     # Vrije halve dagen die niet allemaal kunnen: An vraagt er drie, maar met zes lesuren op
-    # vier halve dagen van twee lesuren blijft er hoogstens één over.
+    # vier halve dagen van twee lesuren blijft er hoogstens één over. De klas heeft liever geen
+    # les het laatste lesuur, maar met acht lesuren op acht plaatsen gaat dat niet.
     out.append((
         "vrije halve dagen",
         Problem.model_validate({
             "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
             "teachers": [{"id": "an", "name": "An", "free_half_days": 3}, {"id": "bert", "name": "Bert", "free_half_days": 1}],
-            "classes": [{"id": "1a", "name": "1A", "size": 20}],
+            "classes": [{"id": "1a", "name": "1A", "size": 20, "wishes": [{"slot": {"day": d, "period": 3}, "weight": 2} for d in (0, 1)]}],
             "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}],
             "lessons": [
                 {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 6},

@@ -246,7 +246,13 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
           const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
           return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Max. lesuren na elkaar: ${t.max_consecutive ?? "geen"}. Vrije halve dagen gevraagd: ${t.free_half_days ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
         })()
-      : "";
+      : input.soort === "klas"
+        ? (() => {
+            const c = school.classes.find((x) => x.id === entity.id)!;
+            const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
+            return `\nNiet op school: ${slots(c.unavailable ?? []) || "nooit"}. Liever geen les: ${slots((c.wishes ?? []).map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${c.max_periods_per_day ?? "geen"}.`;
+          })()
+        : "";
   return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
 }
 
@@ -286,7 +292,7 @@ export function quality(ctx: AssistantContext): string {
     (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, ${t.singleDays} dagen met één lesuur${t.halfDaysWanted ? `, vrije halve dagen niet gekregen ${t.halfDaysMissing} van ${t.halfDaysWanted}` : ""}, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
-    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}`,
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}${c.wishes ? `, wensen niet gehaald ${c.wishesBroken} van ${c.wishes}` : ""}`,
   );
   const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
   return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;
@@ -379,6 +385,7 @@ export type ProposalInput = {
     | "leerkracht_eigen_lokaal"
     | "klas_vast_lokaal"
     | "klas_max_per_dag"
+    | "klas_liever_niet"
     | "les_blokuren"
     | "les_max_per_dag"
     | "les_week"
@@ -489,6 +496,14 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
         roomId = room.id;
       }
       return done({ ...base, kind: "eigen_lokaal", owner: isTeacher ? "teacher" : "class", ownerId: owner.id, roomId });
+    }
+    case "klas_liever_niet": {
+      if (!input.klas) return need("de klas");
+      const c = findByName(school.classes, input.klas, "klas");
+      if (isError(c)) return { text: c.error };
+      const slots = slotsOf();
+      if (isError(slots)) return { text: slots.error };
+      return done({ ...base, kind: "klas_wens", classId: c.id, slots, weight: Math.min(10, Math.max(1, Math.round(input.gewicht ?? 3))) });
     }
     case "klas_max_per_dag": {
       if (!input.klas) return need("de klas");

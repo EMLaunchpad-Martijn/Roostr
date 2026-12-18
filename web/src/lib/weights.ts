@@ -58,7 +58,7 @@ export const weightRules: WeightRule[] = [
   {
     key: "wish",
     name: "Wens van een leerkracht niet gehaald",
-    hint: "Elk lesuur op een moment dat een leerkracht liever niet lesgeeft, maal het gewicht van die wens.",
+    hint: "Elk lesuur op een moment dat een leerkracht liever niet lesgeeft of een klas liever geen les heeft, maal het gewicht van die wens.",
   },
   {
     key: "home_room",

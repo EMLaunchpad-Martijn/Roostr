@@ -270,7 +270,7 @@ def validate_references(problem: Problem) -> list[Issue]:
             issues.append(Issue(code="onbekend_lokaal", message=f"Een vastgezette les verwijst naar een onbekend lokaal '{pin.room_id}'.", refs=[pin.lesson_id, pin.room_id]))
 
     all_slots = [s for t in problem.teachers for s in t.unavailable] + [w.slot for t in problem.teachers for w in t.wishes]
-    all_slots += [s for c in problem.classes for s in c.unavailable]
+    all_slots += [s for c in problem.classes for s in c.unavailable] + [w.slot for c in problem.classes for w in c.wishes]
     all_slots += problem.grid.closed + [p.slot for p in problem.pins]
     for s in all_slots:
         if s.day >= n_days or s.period >= n_periods:

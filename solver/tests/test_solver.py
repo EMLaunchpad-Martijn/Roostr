@@ -1570,3 +1570,25 @@ def test_free_half_days_are_counted():
     # Wie meer vraagt dan er halve dagen zijn, vraagt er hoogstens zoveel.
     problem.teachers[0].free_half_days = 9
     assert score_of(problem, [at(0, 0), at(0, 1), at(1, 0)]).free_half_days_missing == 2
+
+
+def test_class_wish_is_respected_when_possible():
+    # 1A heeft liever geen les het laatste lesuur; met vijf lesuren op zes plaatsen kan dat.
+    from roostr_solver.models import Placement
+    from roostr_solver.scoring import score_of
+
+    problem = tiny(
+        classes=[{"id": "1a", "name": "1A", "size": 20, "wishes": [{"slot": {"day": d, "period": 2}, "weight": 3} for d in (0, 1)]}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "nw", "subject": "Natuurwetenschappen", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2, "room_type": "labo"},
+        ],
+    )
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    assert not any(p.period == 2 for p in solution.placements), solution.placements
+    assert solution.score.wishes_broken == 0
+    # Een les op dat uur telt als een wens die niet gehaald is, met het gewicht van de wens.
+    at = lambda lesson, day, period, room: Placement(lesson_id=lesson, day=day, period=period, room_id=room)
+    score = score_of(problem, [at("wis", 0, 2, "k1"), at("wis", 1, 0, "k1"), at("nw", 0, 0, "lab"), at("nw", 1, 1, "lab")])
+    assert score.wishes_broken == 1

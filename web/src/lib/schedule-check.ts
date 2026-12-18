@@ -225,6 +225,10 @@ export type ClassReport = {
   momentMisses: number;
   // Keren dat een vak van 2 of 3 lesuren per week op twee dagen na elkaar staat.
   nextDays: number;
+  // Lesuren waarop de klas liever geen les heeft, en hoeveel daarvan toch les hebben.
+  wishes: number;
+  wishesBroken: number;
+  wishPenalty: number;
 };
 export type RoomReport = { id: string; name: string; type: string; used: number; open: number };
 export type QualityReport = {
@@ -243,6 +247,8 @@ export type QualityReport = {
   moments: boolean;
   // Minstens één leerkracht vraagt vrije halve dagen.
   freeHalfDays: boolean;
+  // Minstens één klas heeft lesuren waarop ze liever geen les heeft.
+  classWishes: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -340,11 +346,14 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       const grid = busyGrid(school, index, "class", c.id, week);
       const perDay = grid.map((day) => day.filter(Boolean).length);
       const days = grid.map((day, d) => gapsOfDay(present(day, d)));
+      const broken = (c.wishes ?? []).filter((w) => grid[w.slot.day]?.[w.slot.period]);
       return {
         hours: total(perDay),
         gaps: total(days.map((d) => d.gaps)),
         lateStarts: total(days.map((d) => d.late)),
         longestDay: Math.max(0, ...perDay),
+        wishesBroken: broken.length,
+        wishPenalty: total(broken.map((w) => w.weight)),
       };
     });
     return {
@@ -359,6 +368,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       roomMisses: roomMisses.get(`class:${c.id}`) ?? 0,
       momentMisses: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (momentMisses.get(l.id) ?? 0), 0),
       nextDays: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (nextDays.get(l.id) ?? 0), 0),
+      wishes: (c.wishes ?? []).length,
+      wishesBroken: total(perWeek.map((w) => w.wishesBroken)),
+      wishPenalty: total(perWeek.map((w) => w.wishPenalty)),
     };
   });
 
@@ -386,7 +398,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     teacher_gaps: sum(teachers, (t) => t.gaps),
     spread: [...spread.values()].reduce((a, b) => a + b, 0),
     spread_heavy: [...spreadHeavy.values()].reduce((a, b) => a + b, 0),
-    wishes_broken: sum(teachers, (t) => t.wishesBroken),
+    wishes_broken: sum(teachers, (t) => t.wishesBroken) + sum(classes, (c) => c.wishesBroken),
     room_misses: [...roomMisses.values()].reduce((a, b) => a + b, 0),
     campus_trips: sum(teachers, (t) => t.campusTrips),
     moment_misses: [...momentMisses.values()].reduce((a, b) => a + b, 0),
@@ -403,14 +415,14 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.teacher_gap * score.teacher_gaps +
     weights.spread * score.spread +
     weights.spread_heavy * (score.spread_heavy ?? 0) +
-    weights.wish * sum(teachers, (t) => t.wishPenalty) +
+    weights.wish * (sum(teachers, (t) => t.wishPenalty) + sum(classes, (c) => c.wishPenalty)) +
     weights.home_room * score.room_misses +
     weights.campus_trip * (score.campus_trips ?? 0) +
     weights.lesson_moment * (score.moment_misses ?? 0) +
     weights.teacher_single_day * (score.single_days ?? 0) +
     weights.lesson_next_day * (score.next_days ?? 0) +
     weights.teacher_free_half_day * (score.free_half_days_missing ?? 0);
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0) };
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0) };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
