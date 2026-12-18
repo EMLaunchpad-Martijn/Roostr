@@ -10,8 +10,10 @@ import { familySchedule, meetingTime, type ParentEvening } from "./parent-evenin
 import type { SchoolData } from "./school-schema";
 import {
   absencePartLabels,
+  affectedCovers,
   affectedDuties,
   affectedLessons,
+  relevantCoverSubstitutions,
   relevantDutySubstitutions,
   relevantSubstitutions,
   substitutionKindLabels,
@@ -179,6 +181,22 @@ export function substitutionSheets(
       "",
       name.teachers(d.absent),
       x ? (x.substituteId ? "Toezicht overgenomen" : "Niemand nodig") : "Nog niet geregeld",
+      name.teacher(x?.substituteId ?? null),
+      "",
+    ]);
+  }
+  const hitCovers = duties ? affectedCovers(data, placements, duties, date, day.absences) : [];
+  const coverDecided = relevantCoverSubstitutions(hitCovers, day.covers);
+  for (const c of hitCovers) {
+    const x = coverDecided.find((y) => y.classId === c.classId && y.period === c.period);
+    rows.push([
+      ord(c.period + 1),
+      data.grid.periods[c.period] ?? "",
+      "Springuur",
+      name.classes([c.classId]),
+      "",
+      name.teacher(c.absent),
+      x ? (x.substituteId ? "Opvang overgenomen" : "Niemand nodig") : "Nog niet geregeld",
       name.teacher(x?.substituteId ?? null),
       "",
     ]);

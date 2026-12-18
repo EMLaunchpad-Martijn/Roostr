@@ -20,7 +20,11 @@ import { breakName, type DutyPlan } from "@/lib/duties";
 import { moveOptions, moveText, roomChanges, roomOnly, type MoveOption } from "@/lib/lesson-moves";
 import {
   absencePartLabels,
+  affectedCovers,
   affectedDuties,
+  coverBusy,
+  coverSubstituteCandidates,
+  relevantCoverSubstitutions,
   affectedLessons,
   careOn,
   dutySubstituteCandidates,
@@ -125,12 +129,25 @@ export function SubstitutionPlanner(props: Props) {
     const rest = (day.duties ?? []).filter((d) => !(d.postId === postId && d.after === after));
     update({ ...day, duties: value === "" ? rest : [...rest, { postId, after, substituteId: value === "-" ? null : value }] });
   };
+  const covers = useMemo(() => affectedCovers(school, placements, props.dutyPlan, date, day.absences), [school, placements, props.dutyPlan, date, day.absences]);
+  const coverDecisions = relevantCoverSubstitutions(covers, day.covers);
+  const coverDecision = (classId: string, period: number) => coverDecisions.find((c) => c.classId === classId && c.period === period) ?? null;
+  const decideCover = (classId: string, period: number, value: string) => {
+    const rest = (day.covers ?? []).filter((c) => !(c.classId === classId && c.period === period));
+    update({ ...day, covers: value === "" ? rest : [...rest, { classId, period, substituteId: value === "-" ? null : value }] });
+  };
   const dirty = JSON.stringify(day) !== saved;
   const recent = useMemo(() => new Map(Object.entries(props.recent)), [props.recent]);
   const care = useMemo(() => careOn(school, props.carePlan, date, day.absences), [school, props.carePlan, date, day.absences]);
   const standby = useMemo(() => standbyOn(school, props.meetingPlan ?? null, date), [school, props.meetingPlan, date]);
-  const busy = useMemo(() => new Set([...care.busy, ...meetingBusy(school, props.meetingPlan ?? null, date)]), [care.busy, school, props.meetingPlan, date]);
-  const open = affected.filter((a) => !decisions.has(keyOf(a))).length + duties.filter((d) => !dutyDecision(d.post.id, d.after)).length;
+  const busy = useMemo(
+    () => new Set([...care.busy, ...meetingBusy(school, props.meetingPlan ?? null, date), ...coverBusy(school, placements, props.dutyPlan, date, day)]),
+    [care.busy, school, props.meetingPlan, date, placements, props.dutyPlan, day],
+  );
+  const open =
+    affected.filter((a) => !decisions.has(keyOf(a))).length +
+    duties.filter((d) => !dutyDecision(d.post.id, d.after)).length +
+    covers.filter((c) => !coverDecision(c.classId, c.period)).length;
 
   const leave = (e: React.MouseEvent) => {
     if (dirty && !window.confirm("Je wijzigingen voor deze dag zijn nog niet bewaard. Toch verdergaan?")) e.preventDefault();
@@ -318,6 +335,7 @@ export function SubstitutionPlanner(props: Props) {
         absences: day.absences,
         substitutions: relevantSubstitutions(affected, day.substitutions),
         duties: relevantDutySubstitutions(duties, day.duties),
+        covers: relevantCoverSubstitutions(covers, day.covers),
         moves: result.moves ?? [],
       };
       setDay(clean);
@@ -804,6 +822,63 @@ export function SubstitutionPlanner(props: Props) {
             </section>
           )}
 
+          {covers.length > 0 && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="covers-title" data-affected-covers={covers.length}>
+              <h2 id="covers-title" className="text-lg font-semibold">
+                Opvang bij springuren zonder iemand
+              </h2>
+              <p className="mt-1 text-sm text-ink-soft">Deze klassen hebben een springuur en wie hen zou opvangen, is afwezig.</p>
+              <table className="mt-4 w-full min-w-[36rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-rule text-ink-soft">
+                    <th className="py-2 pr-3 font-medium">Lesuur</th>
+                    <th className="py-2 pr-3 font-medium">Klas</th>
+                    <th className="py-2 pr-3 font-medium">Afwezig</th>
+                    <th className="py-2 font-medium">Wie neemt over</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {covers.map((c) => {
+                    const decision = coverDecision(c.classId, c.period);
+                    const value = decision ? (decision.substituteId ?? "-") : "";
+                    const label = `${className.get(c.classId) ?? "?"}, ${periodName(c.period)}`;
+                    const candidates = canEdit ? coverSubstituteCandidates(school, placements, props.dutyPlan, date, c, day) : [];
+                    const missing = decision?.substituteId && !candidates.some((x) => x.teacher.id === decision.substituteId);
+                    return (
+                      <tr key={`${c.classId}@${c.period}`} className="border-b border-rule align-top" data-affected-cover={label} data-decided={decision ? "ja" : ""}>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">{periodName(c.period)}</td>
+                        <td className="py-2.5 pr-3 font-medium">{className.get(c.classId) ?? "?"}</td>
+                        <td className="py-2.5 pr-3">{name(c.absent)}</td>
+                        <td className="py-2.5">
+                          {canEdit && (
+                            <select
+                              value={value}
+                              onChange={(e) => decideCover(c.classId, c.period, e.target.value)}
+                              className={`${field} max-w-[22rem] print:hidden`}
+                              aria-label={`Wie neemt de opvang over: ${label}`}
+                            >
+                              <option value="">Nog niet geregeld</option>
+                              <option value="-">Niemand nodig</option>
+                              {missing && <option value={decision!.substituteId!}>{name(decision!.substituteId)}</option>}
+                              {candidates.map((x) => (
+                                <option key={x.teacher.id} value={x.teacher.id}>
+                                  {x.teacher.id === value ? x.teacher.name : `${x.teacher.name}: ${x.reasons.join(", ")}`}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <span className={canEdit ? "hidden print:inline" : ""} data-summary>
+                            {decision ? (decision.substituteId ? `${name(decision.substituteId)} neemt over` : "Niemand nodig") : "Nog niet geregeld"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          )}
+
           {care.cancelled.length > 0 && (
             <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="care-title" data-cancelled-care={care.cancelled.length}>
               <h2 id="care-title" className="text-lg font-semibold">
@@ -1041,6 +1116,25 @@ function Mine(props: {
       ) : (
         <ul className="mt-3 flex flex-col gap-1.5 text-sm">
           {items.map((item) => {
+            if (item.cover) {
+              const where = `de opvang van ${props.classesOf([item.cover.classId])}`;
+              const coverText =
+                item.role === "overnemen"
+                  ? `Je neemt ${where} over.`
+                  : item.substituteId
+                    ? `${name(item.substituteId)} neemt ${where} over.`
+                    : item.kind
+                      ? `Voor ${where} is niemand nodig.`
+                      : `${where[0].toUpperCase()}${where.slice(1)}: nog niet geregeld.`;
+              return (
+                <li key={`${item.date}-cover-${item.cover.classId}-${item.period}`} data-mine-item={`opvang-${item.role}`}>
+                  <Link href={`?datum=${item.date}`} className="font-medium underline underline-offset-2">
+                    {shortDate(item.date)}
+                  </Link>
+                  , {props.periodName(item.period)}: {coverText}
+                </li>
+              );
+            }
             if (item.duty) {
               const where = `het toezicht op ${item.duty.postName}`;
               const dutyText =

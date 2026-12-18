@@ -13,10 +13,12 @@ import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
 import {
   absentAt,
+  affectedCovers,
   affectedDuties,
   affectedLessons,
   careOn,
   dayIndexOf,
+  relevantCoverSubstitutions,
   relevantDutySubstitutions,
   relevantSubstitutions,
   schoolOpen,
@@ -208,6 +210,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     const hasLesson = placements.some((p) => p.day === index && p.period === c.period && inWeek(lessons.get(p.lesson_id) ?? {}, week) && lessons.get(p.lesson_id)?.class_ids.includes(c.classId));
     if (hasLesson || freeFor(holidays, d, partOfPeriod(data.grid, c.period), [c.classId])) continue;
     const away = absentAt(data.grid, absences, teacherId, c.period);
+    const taken = away ? (input.day.covers ?? []).find((x) => x.classId === c.classId && x.period === c.period) : undefined;
     entries.push({
       key: `opvang:${c.classId}@${c.period}`,
       at: c.period * 2,
@@ -216,8 +219,32 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       title: `Opvang ${classNames([c.classId])}`,
       place: "",
       status: away ? "vervalt" : "gewoon",
-      note: away ? "Je bent afwezig gemeld: de klas heeft dan iemand anders nodig." : "Springuur van de klas.",
+      note: !away
+        ? "Springuur van de klas."
+        : taken?.substituteId
+          ? `Je bent afwezig gemeld. ${name(taken.substituteId)} neemt over.`
+          : taken
+            ? "Je bent afwezig gemeld. Er is niemand nodig."
+            : "Je bent afwezig gemeld: de klas heeft dan iemand anders nodig.",
     });
+  }
+  // Opvang die deze leerkracht vandaag overneemt van een afwezige collega.
+  if (input.duties) {
+    const hit = affectedCovers(data, placements, input.duties, date, absences);
+    for (const x of relevantCoverSubstitutions(hit, input.day.covers)) {
+      if (x.substituteId !== teacherId) continue;
+      const h = hit.find((y) => y.classId === x.classId && y.period === x.period);
+      entries.push({
+        key: `opvang-overname:${x.classId}@${x.period}`,
+        at: x.period * 2,
+        when: periodWhen(x.period),
+        kind: "toezicht",
+        title: `Opvang ${classNames([x.classId])}`,
+        place: "",
+        status: "erbij",
+        note: `Springuur van de klas. Je neemt over van ${h ? name(h.absent) : "een collega"}.`,
+      });
+    }
   }
 
   // Begeleiding van leerlingen door deze leerkracht.

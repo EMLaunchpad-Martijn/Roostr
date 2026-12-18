@@ -5,8 +5,10 @@ import { activitiesOn, type ActivityPlan } from "./activities";
 import { breakName, type DutyPlan } from "./duties";
 import type { SchoolData } from "./school-schema";
 import {
+  affectedCovers,
   affectedDuties,
   affectedLessons,
+  relevantCoverSubstitutions,
   relevantDutySubstitutions,
   relevantSubstitutions,
   type SubstitutionDay,
@@ -97,6 +99,23 @@ export function screenBoard(data: SchoolData, placements: Placement[], date: str
         room: "",
         absent: d.absent.map(teacher).join(", "),
         status: x ? "toezicht" : "open",
+        who: teacher(x?.substituteId ?? null),
+      });
+    }
+    // Opvang van een klas op een springuur, als wie opvangt afwezig is.
+    const covers = affectedCovers(data, placements, plan, date, day.absences);
+    const coverDecided = relevantCoverSubstitutions(covers, day.covers);
+    for (const c of covers) {
+      const x = coverDecided.find((y) => y.classId === c.classId && y.period === c.period);
+      if (x && !x.substituteId) continue;
+      rows.push({
+        key: `opvang:${c.classId}@${c.period}`,
+        at: c.period * 2,
+        when: `${ord(c.period + 1)} lesuur${data.grid.periods[c.period] ? ` (${data.grid.periods[c.period]})` : ""}`,
+        what: `${classes([c.classId])} springuur`,
+        room: "",
+        absent: teacher(c.absent),
+        status: x ? "opvang" : "open",
         who: teacher(x?.substituteId ?? null),
       });
     }

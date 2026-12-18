@@ -5,7 +5,20 @@ import { cleanDutyPlan, emptyPlan } from "./duties";
 import { classGaps, cleanCovers, coverCandidates, coverIssue, currentCovers, distributeCovers, setCover } from "./gap-cover";
 import { myDay } from "./my-day";
 import type { SchoolData } from "./school-schema";
-import { emptyDay } from "./substitutions";
+import {
+  affectedCovers,
+  cleanSubstitutionDay,
+  coverSubstituteCandidates,
+  coversOn,
+  emptyDay,
+  mineFrom,
+  substituteItems,
+  substitutionTally,
+  suggestSubstitutions,
+  weekSummary,
+  withMoves,
+  type SubstitutionDay,
+} from "./substitutions";
 import type { Lesson, Placement } from "./types";
 
 const lesson = (id: string, teacher: string, cls: string, week?: "A" | "B"): Lesson => ({
@@ -122,4 +135,69 @@ test("de opvang staat op Mijn dag, zolang de klas dan geen les heeft", () => {
   assert.equal(myDay(data, placements, "cas", "2027-03-02", input).entries.filter((e) => e.key.startsWith("opvang:")).length, 0);
   const filled = [...placements, { lesson_id: "wis1a", day: 0, period: 1, room_id: "r1" }];
   assert.equal(myDay(data, filled, "cas", "2027-03-01", input).entries.filter((e) => e.key.startsWith("opvang:")).length, 0);
+});
+
+test("afwezig met opvang: de klas krijgt iemand anders, ook in Voorstellen, Mijn dag en de mail", () => {
+  const monday = "2027-03-01";
+  const plan = {
+    ...emptyPlan(),
+    covers: [
+      { day: 0, period: 1, classId: "1a", week: null, teacherId: "an" },
+      { day: 0, period: 2, classId: "1a", week: null, teacherId: "bert" },
+    ],
+  };
+  const absent: SubstitutionDay = { ...emptyDay(), absences: [{ teacherId: "bert", part: null, note: "" }] };
+  assert.equal(coversOn(data, placements, plan, monday).length, 2);
+  const hit = affectedCovers(data, placements, plan, monday, absent.absences);
+  assert.deepEqual(hit, [{ classId: "1a", period: 2, absent: "bert" }]);
+  // Cas is dan niet beschikbaar, Dina geeft les, Bert is afwezig: alleen An blijft over.
+  assert.deepEqual(
+    coverSubstituteCandidates(data, placements, plan, monday, hit[0], absent).map((c) => c.teacher.id),
+    ["an"],
+  );
+  // Wie dat uur al een les overneemt, kan de klas niet opvangen.
+  const busy = { ...absent, substitutions: [{ lessonId: "ned1b", period: 2, kind: "vervanger" as const, substituteId: "an", note: "" }] };
+  assert.deepEqual(coverSubstituteCandidates(data, placements, plan, monday, hit[0], busy), []);
+
+  const filled = suggestSubstitutions(data, placements, monday, absent, new Map(), plan);
+  assert.deepEqual(filled.covers, [{ classId: "1a", period: 2, substituteId: "an" }]);
+  assert.equal(weekSummary(data, placements, monday, [{ date: monday, ...absent }], plan)[0].openDuties, 1);
+  assert.equal(weekSummary(data, placements, monday, [{ date: monday, ...filled }], plan)[0].openDuties, 0);
+
+  // Mijn dag: An krijgt de opvang erbij, Bert ziet wie overneemt.
+  const input = { day: filled, duties: plan, care: null, bookings: [] };
+  const an = myDay(data, placements, "an", monday, input).entries.find((e) => e.key.startsWith("opvang-overname:"));
+  assert.equal(an?.status, "erbij");
+  assert.match(an?.note ?? "", /over van Bert/);
+  const bert = myDay(data, placements, "bert", monday, input).entries.find((e) => e.key === "opvang:1a@2");
+  assert.equal(bert?.status, "vervalt");
+  assert.match(bert?.note ?? "", /An neemt over/);
+
+  // Voor jou, de komende twee weken, de mail aan de vervanger en de telling.
+  const mine = mineFrom(data, placements, "bert", [{ date: monday, ...filled }], plan).filter((m) => m.cover);
+  assert.deepEqual(mine.map((m) => [m.role, m.substituteId]), [["afwezig", "an"]]);
+  const mail = substituteItems(data, placements, monday, filled, plan).get("an") ?? [];
+  assert.ok(mail.some((i) => i.key === "opvang:1a@2" && /opvang van klas 1A/.test(i.text)));
+  assert.equal(substitutionTally([{ date: monday, ...filled }]).find((r) => r.teacherId === "an")?.opvang, 1);
+
+  // Een les die die dag naar het springuur schuift, maakt de opvang overbodig.
+  const moved = withMoves(data, placements, monday, [{ lessonId: "ned1a", from: 3, to: 2 }]);
+  assert.deepEqual(affectedCovers(data, moved, plan, monday, absent.absences), []);
+});
+
+test("opvang in wat de browser stuurt bij de vervangingen", () => {
+  const ok = cleanSubstitutionDay(data, {
+    absences: [],
+    substitutions: [],
+    covers: [
+      { classId: "1a", period: 2, substituteId: "an" },
+      { classId: "1a", period: 2, substituteId: "dina" },
+      { classId: "zz", period: 1, substituteId: null },
+      { classId: "1a", period: 9, substituteId: null },
+    ],
+  });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.ok && ok.value.covers, [{ classId: "1a", period: 2, substituteId: "an" }]);
+  const bad = cleanSubstitutionDay(data, { absences: [], substitutions: [], covers: [{ classId: "1a", period: 1, substituteId: "x" }] });
+  assert.equal(bad.ok, false);
 });

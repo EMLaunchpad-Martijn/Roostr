@@ -27,6 +27,7 @@ import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
 import { listLinkedTeachers } from "@/lib/server/teachers";
 import {
+  affectedCovers,
   affectedDuties,
   affectedLessons,
   absencePartLabels,
@@ -42,6 +43,7 @@ import {
   lostSubstitutes,
   schoolDaysAfter,
   withAbsence,
+  relevantCoverSubstitutions,
   relevantDutySubstitutions,
   relevantSubstitutions,
   schoolYearStart,
@@ -97,6 +99,7 @@ export async function saveSubstitutionDay(
     absences: clean.value.absences.map((a) => withTasks(a, tasksOf(a.teacherId) ?? [])),
     substitutions: relevantSubstitutions(affected, clean.value.substitutions),
     duties: relevantDutySubstitutions(duties, clean.value.duties),
+    covers: relevantCoverSubstitutions(affectedCovers(school, placements, plan, date, clean.value.absences), clean.value.covers),
     moves,
   };
   const before = substituteItems(school, published.placements, date, current, plan);
@@ -291,7 +294,7 @@ export async function fillSubstitutionDays(
     .filter((d) => dayIndexOf(school.grid, d) !== null)
     .map((date): { date: string; day: SubstitutionDay | null } => {
       const row = history.find((h) => h.date === date);
-      return { date, day: row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [] } : null };
+      return { date, day: row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [], covers: row.covers ?? [] } : null };
     })
     .filter((d): d is { date: string; day: SubstitutionDay } => d.day !== null && d.day.absences.length > 0);
   const result = suggestForDays(school, published.placements, days, history, plan, carePlan, pruneMeetingPlan(school, await getMeetingPlan(organizationId)));
@@ -425,12 +428,13 @@ export async function endAbsence(organizationId: string, date: string, teacherId
   );
   const lost: LostDays = new Map();
   for (const d of later) {
-    const day: SubstitutionDay = { absences: d.absences, substitutions: d.substitutions, duties: d.duties ?? [], moves: d.moves ?? [] };
+    const day: SubstitutionDay = { absences: d.absences, substitutions: d.substitutions, duties: d.duties ?? [], covers: d.covers ?? [], moves: d.moves ?? [] };
     const absences = day.absences.filter((a) => a.teacherId !== teacherId);
     const placements = withMoves(school, scheduleOn(schedules, d.date)?.placements ?? [], d.date, day.moves);
     const substitutions = relevantSubstitutions(affectedLessons(school, placements, d.date, absences), day.substitutions);
     const duties = plan ? relevantDutySubstitutions(affectedDuties(school, plan, d.date, absences), day.duties) : day.duties;
-    const without = { ...day, absences, substitutions, duties };
+    const covers = plan ? relevantCoverSubstitutions(affectedCovers(school, placements, plan, d.date, absences), day.covers) : day.covers;
+    const without = { ...day, absences, substitutions, duties, covers };
     const published = scheduleOn(schedules, d.date)?.placements ?? [];
     const moves = cleanMoves(school, published, d.date, without, day.moves ?? []);
     await storeSubstitutionDay(organizationId, d.date, { ...without, moves }, ok.session.user.id);

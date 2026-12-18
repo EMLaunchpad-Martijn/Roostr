@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Opvang bij afwezigheid",
+    text: "Is wie een klas opvangt tijdens een springuur afwezig, dan staat dat bij Vervangingen. Vul de beste vervangers in kiest ook daar een collega.",
+    path: "/vervangingen",
+  },
+  {
+    date: "2026-12-18",
     title: "Opvang bij springuren",
     text: "Bij Toezichten staat nu elk springuur van een klas. Roostr kiest eerlijk een collega die de klas dan opvangt, en die ziet het op Mijn dag.",
     path: "/toezichten",

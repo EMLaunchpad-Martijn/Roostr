@@ -155,6 +155,7 @@ export const helpTopics: HelpTopic[] = [
       "Is iemand langer afwezig, klik dan bij die persoon op Meerdere dagen of interim. Kies tot wanneer, en eventueel een interim (staat die nog niet bij de leerkrachten, kies dan Een nieuwe leerkracht…): die neemt elke dag alle lessen en toezichten over op de uren dat het kan, en krijgt één bericht voor de hele periode. Terug vanaf deze dag haalt de afwezigheid weg op deze dag en alle dagen erna.",
       "Valt een les midden op de dag weg, dan stelt Roostr bij Lessen verschuiven voor om het eerste of laatste lesuur van die klas naar dat uur te zetten. Klik op Verschuiven: de klas begint later of is vroeger klaar, alleen die dag.",
       "Is een lokaal een dag niet beschikbaar, kies het dan bij Lokaal niet beschikbaar. Roostr toont per les de vrije lokalen; \"Kies overal het best passende vrije lokaal\" vult ze in één keer in.",
+      "Vangt de afwezige een klas op tijdens een springuur, dan staat dat bij Opvang bij springuren zonder iemand. Vul de beste vervangers in kiest ook daar een collega die dan vrij is.",
     ],
   },
   {

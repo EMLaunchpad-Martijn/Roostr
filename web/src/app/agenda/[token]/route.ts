@@ -56,7 +56,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     const schedule = scheduleOn(schedules, date);
     if (!schedule) continue;
     const row = history.find((h) => h.date === date);
-    const day = row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [] } : emptyDay();
+    const day = row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [], covers: row.covers ?? [] } : emptyDay();
     days.push({
       date,
       day: myDay(school, schedule.placements, link.teacherId, date, {

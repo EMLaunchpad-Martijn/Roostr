@@ -332,6 +332,10 @@ pull request.
 69. **Opvang bij springuren (klaar, na de MVP).** Bij Toezichten staat elk springuur van een klas in het gepubliceerde
    rooster. "Verdeel de opvang" kiest eerlijk een collega die dan vrij is, liefst iemand die de klas les geeft of net
    ervoor of erna lesgeeft. De opvang staat op Mijn dag, bij "Jouw toezichten" en in Excel.
+70. **Opvang bij afwezigheid (klaar, na de MVP).** Is wie een klas opvangt tijdens een springuur afwezig, dan staat
+   die opvang bij Vervangingen. "Vul de beste vervangers in" kiest een collega die dan vrij is (ook over meerdere
+   dagen), en wie een klas opvangt wordt op dat uur niet als vervanger voorgesteld. De opvang staat op Mijn dag van wie
+   overneemt, in de mail, op het scherm in de leraarskamer, in Excel en in de telling over het schooljaar.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
