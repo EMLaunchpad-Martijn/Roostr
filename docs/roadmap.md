@@ -154,6 +154,9 @@ pull request.
 23. **Vorige versies van de gegevens (klaar, na de MVP).** Bij elke keer bewaren houdt Roostr de versie ervoor bij (de
    laatste 50), met wie ze bewaarde en wanneer, en in gewone taal wat er veranderde ("2 lesopdrachten erbij, de
    dagindeling gewijzigd"). Een vorige versie terugzetten is zelf een nieuwe versie, dus ook dat kan weer ongedaan.
+24. **Als app op het startscherm (klaar, na de MVP).** Roostr heeft een webapp-manifest met pictogrammen: op een telefoon
+   of laptop zet je het met "Zet op beginscherm" of "Installeren" als app neer, die opent bij je scholen. (Nog niet
+   offline.)
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

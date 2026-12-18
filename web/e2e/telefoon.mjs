@@ -67,5 +67,20 @@ await page.setViewportSize({ width: 1280, height: 900 });
 await switcher.waitFor({ state: "detached" });
 assert.deepEqual(await headers(), days);
 
+// Als app op het startscherm: een manifest met naam, kleuren en pictogrammen die echt bestaan.
+const manifestHref = await page.locator('link[rel="manifest"]').getAttribute("href");
+assert.ok(manifestHref, "de pagina verwijst naar een manifest");
+const manifest = await (await fetch(new URL(manifestHref, base))).json();
+assert.equal(manifest.name, "Roostr");
+assert.equal(manifest.display, "standalone");
+assert.equal(manifest.start_url, "/scholen");
+for (const icon of manifest.icons) {
+  const res = await fetch(new URL(icon.src, base));
+  assert.equal(res.status, 200, `pictogram ${icon.src}`);
+  assert.equal(res.headers.get("content-type"), "image/png");
+}
+assert.ok(manifest.icons.some((i) => i.purpose === "maskable"));
+assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#00195e");
+
 await browser.close();
 console.log("Alle controles geslaagd.");
