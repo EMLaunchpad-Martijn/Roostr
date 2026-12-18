@@ -18,7 +18,7 @@ import { getDailySchoolData } from "@/lib/server/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
-import { canWithdrawOwnAbsence, dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
+import { canWithdrawOwnAbsence, dayIndexOf, nextSchoolDay, ownAffected, schoolOpen } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Mijn dag · Roostr" };
@@ -55,6 +55,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
   let result = null;
   let withdrawable = false;
+  let taskLessons: { lessonId: string; period: number; label: string; task: string }[] = [];
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
@@ -78,6 +79,16 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       activities: stored.activities,
     });
     withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
+    // Afwezig, vandaag of later: de eigen lessen om een opdracht bij klaar te zetten.
+    if (teacherId === own && date >= today && day.absences.some((a) => a.teacherId === teacherId)) {
+      const className = new Map(school.classes.map((c) => [c.id, c.name]));
+      taskLessons = ownAffected(school, published.placements, date, day, teacherId).map((x) => ({
+        lessonId: x.lessonId,
+        period: x.period,
+        label: `${x.period + 1}${x.period === 0 || x.period === 7 || x.period >= 19 ? "ste" : "de"} lesuur: ${x.subject} ${x.classIds.map((c) => className.get(c) ?? "?").join(", ")}`,
+        task: x.task,
+      }));
+    }
   }
 
   return (
@@ -99,6 +110,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
           linked={own !== null}
           choices={canPickAnyone ? school.teachers.map((t) => ({ id: t.id, name: t.name })) : null}
           day={result}
+          taskLessons={taskLessons}
         />
       </main>
       <PoweredBy />

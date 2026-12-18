@@ -19,6 +19,7 @@ import {
   relevantSubstitutions,
   schoolOpen,
   substitutionKindLabels,
+  taskFor,
   type Absence,
   type SubstitutionDay,
   weekOn,
@@ -140,7 +141,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       title: `${a.lesson.subject} ${classNames(a.lesson.class_ids)}`,
       place: roomName(a.roomId),
       status: "erbij",
-      note: `${substitutionKindLabels[s.kind]} voor ${a.absent.map(name).join(" en ")}${s.note ? `: ${s.note}` : ""}.`,
+      note: `${substitutionKindLabels[s.kind]} voor ${a.absent.map(name).join(" en ")}${s.note ? `: ${s.note}` : ""}.${taskFor(input.day, s.lessonId, s.period) ? ` Opdracht: ${taskFor(input.day, s.lessonId, s.period)}` : ""}`,
     });
   }
 

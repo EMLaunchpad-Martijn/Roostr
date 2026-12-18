@@ -1,5 +1,6 @@
 // End-to-end controle van "Mijn dag": een leerkracht ziet de eigen lessen van de dag, en na een
-// afwezigheid wat wegvalt; de roostermaker bekijkt de dag van elke leerkracht, ook die van de vervanger.
+// afwezigheid wat wegvalt en een opdracht voor de vervanger; de roostermaker bekijkt de dag van elke
+// leerkracht, ook die van de vervanger (met de opdracht).
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/mijndag.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -88,12 +89,20 @@ await kp.getByRole("button", { name: "Afwezig melden" }).click();
 await kp.getByLabel("Opmerking voor de vervanger").fill("Taken in de map");
 await kp.getByRole("button", { name: "Afwezigheid melden" }).click();
 await kp.locator("[data-absent]").waitFor();
+// Per les een opdracht voor wie overneemt: één klaarzetten.
+const tasks = kp.locator("[data-own-tasks]");
+await tasks.waitFor();
+assert.equal(Number(await tasks.getAttribute("data-own-tasks")), lessons, "elke les van die dag");
+await tasks.getByRole("textbox").first().fill("Werkbundel blz. 12 tot 14");
+await tasks.getByRole("button", { name: "Opdrachten bewaren" }).click();
+await kp.getByText("Je opdrachten zijn bewaard.", { exact: false }).waitFor();
 
 // Ria ziet de afwezigheid bij de vervangingen, met "zelf gemeld", en laat de vervangers invullen.
 await ria.goto(`${schoolUrl}/vervangingen?datum=${date}`);
 await ria.locator("[data-substitutions]").waitFor();
 await ria.locator('[data-absent="Mevr. Peeters"] [data-self-reported]').getByText("zelf gemeld").waitFor();
 assert.equal(await ria.getByLabel(/^Opmerking bij de afwezigheid van Mevr\. Peeters/).inputValue(), "Taken in de map");
+await ria.locator("[data-task]").getByText("Opdracht: Werkbundel blz. 12 tot 14").waitFor();
 await ria.getByRole("button", { name: "Vul de beste vervangers in" }).click();
 await ria.locator('[data-open-count="0"]').getByText("Alles is geregeld.").waitFor();
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
@@ -109,6 +118,7 @@ assert.equal(await kp.locator('[data-entry="les"][data-status="vervalt"]').count
 const note = await kp.locator('[data-entry="les"][data-status="vervalt"]').first().innerText();
 const substitute = /Vervangen door ([^\n]+)\.$/m.exec(note)?.[1];
 assert.ok(substitute, `de vervanger staat erbij: ${note}`);
+assert.equal(await kp.locator("[data-own-tasks]").getByRole("textbox").first().inputValue(), "Werkbundel blz. 12 tot 14", "de opdracht blijft na het bewaren door de roostermaker");
 await shot(kp, "mijndag-2-afwezig");
 
 // 6. Ria bekijkt de dag van de vervanger: de overgenomen les staat erbij.
@@ -118,6 +128,7 @@ await ria.getByRole("heading", { name: `De dag van ${substitute}` }).waitFor();
 const extra = ria.locator('[data-entry="overname"][data-status="erbij"]');
 await extra.first().getByText(/Vervanger voor Mevr\. Peeters/).waitFor();
 await ria.locator("[data-day-summary]").getByText(/overnames?/).waitFor();
+await ria.locator('[data-entry="overname"]', { hasText: "Opdracht: Werkbundel blz. 12 tot 14" }).waitFor();
 assert.equal(new URL(ria.url()).searchParams.get("datum"), date, "de datum blijft bij het kiezen van een leerkracht");
 await shot(ria, "mijndag-3-vervanger");
 const taken = await extra.count();

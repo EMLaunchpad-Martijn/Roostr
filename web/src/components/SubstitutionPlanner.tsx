@@ -26,6 +26,7 @@ import {
   relevantSubstitutions,
   substitutionClashes,
   substitutionKindLabels,
+  taskFor,
   suggestSubstitutions,
   RECENT_WEEKS,
   type AffectedLesson,
@@ -479,6 +480,7 @@ export function SubstitutionPlanner(props: Props) {
                             name={name}
                             candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a)), recent, care.busy) : []}
                             onDecide={(change) => decide(a, change)}
+                            task={taskFor(day, a.lesson.id, a.period)}
                           />
                         ))}
                       </tbody>
@@ -663,6 +665,8 @@ function Row(props: {
   name: (id: string | null) => string;
   candidates: ReturnType<typeof candidatesFor>;
   onDecide: (change: Partial<Substitution> | null) => void;
+  // De opdracht die de afwezige leerkracht klaarzette.
+  task: string;
 }) {
   const { affected: a, decision, clash, canEdit, name, candidates } = props;
   const label = `${a.lesson.subject} ${props.classes}, ${props.periodName}`;
@@ -688,7 +692,14 @@ function Row(props: {
       <td className="py-2.5 pr-3 font-medium">{props.classes}</td>
       <td className="py-2.5 pr-3">{a.lesson.subject}</td>
       <td className="py-2.5 pr-3">{props.room}</td>
-      <td className="py-2.5 pr-3">{a.absent.map(name).join(", ")}</td>
+      <td className="py-2.5 pr-3">
+        {a.absent.map(name).join(", ")}
+        {props.task && (
+          <span className="mt-1 block max-w-56 text-xs text-ink-soft" data-task>
+            Opdracht: {props.task}
+          </span>
+        )}
+      </td>
       <td className="py-2.5">
         {canEdit ? (
           <div className="flex flex-col gap-2 print:hidden">

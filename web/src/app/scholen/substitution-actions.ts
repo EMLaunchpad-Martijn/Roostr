@@ -37,6 +37,9 @@ import {
   schoolYearStart,
   substituteItems,
   suggestForDays,
+  cleanTasks,
+  ownAffected,
+  withTasks,
   type FilledDay,
   type SubstitutionDay,
 } from "@/lib/substitutions";
@@ -70,12 +73,16 @@ export async function saveSubstitutionDay(
   const affected = affectedLessons(school, published.placements, date, clean.value.absences);
   const plan = await getDutyPlan(organizationId);
   const duties = affectedDuties(school, plan, date, clean.value.absences);
+  // De opdrachten voor de vervanger zijn van de afwezige leerkracht zelf: die komen uit wat bewaard is,
+  // niet uit de browser van de roostermaker (die kan een oudere stand open hebben).
+  const current = await getSubstitutionDay(organizationId, date);
+  const tasksOf = (teacherId: string) => current.absences.find((a) => a.teacherId === teacherId)?.tasks;
   const day = {
-    absences: clean.value.absences,
+    absences: clean.value.absences.map((a) => withTasks(a, tasksOf(a.teacherId) ?? [])),
     substitutions: relevantSubstitutions(affected, clean.value.substitutions),
     duties: relevantDutySubstitutions(duties, clean.value.duties),
   };
-  const before = notify ? substituteItems(school, published.placements, date, await getSubstitutionDay(organizationId, date), plan) : null;
+  const before = notify ? substituteItems(school, published.placements, date, current, plan) : null;
   await storeSubstitutionDay(organizationId, date, day, ok.session.user.id);
   const mailed = before ? await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date, before, day }) : 0;
   revalidatePath(`/scholen/${organizationId}`, "layout");
@@ -256,6 +263,32 @@ export async function withdrawOwnAbsence(organizationId: string, date: string): 
   const refusal = canWithdrawOwnAbsence(stored.data, published?.placements ?? [], date, day, teacherId, await getDutyPlan(organizationId));
   if (refusal) return { ok: false, error: refusal };
   await storeSubstitutionDay(organizationId, date, { ...day, absences: day.absences.filter((a) => a.teacherId !== teacherId) }, ok.session.user.id);
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true };
+}
+
+/**
+ * Een afwezige leerkracht zet opdrachten klaar voor wie haar of zijn lessen overneemt (vandaag of later).
+ * Alleen voor de eigen lessen die door de afwezigheid wegvallen; een lege opdracht haalt ze weg.
+ */
+export async function saveOwnTasks(organizationId: string, date: string, input: unknown): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "rooster", "lezen");
+  if (!ok) return { ok: false, error: "Je bent geen lid van deze school." };
+  const teacherId = await getTeacherLink(organizationId, ok.session.user.id);
+  const stored = await getDailySchoolData(organizationId);
+  if (!stored || !teacherId || !stored.data.teachers.some((t) => t.id === teacherId)) return { ok: false, error: "Je account is niet aan een leerkracht gekoppeld." };
+  if (!parseIsoDate(date)) return { ok: false, error: "Die datum bestaat niet." };
+  if (date < dayOf(new Date())) return { ok: false, error: "Opdrachten klaarzetten kan alleen voor vandaag of later." };
+  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  if (!published) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };
+  const day = await getSubstitutionDay(organizationId, date);
+  if (!day.absences.some((a) => a.teacherId === teacherId)) return { ok: false, error: "Je staat die dag niet afwezig." };
+  const clean = cleanTasks(stored.data, input);
+  if (!clean.ok) return clean;
+  const mine = new Set(ownAffected(stored.data, published.placements, date, day, teacherId).map((x) => `${x.lessonId}@${x.period}`));
+  const tasks = clean.value.filter((t) => mine.has(`${t.lessonId}@${t.period}`));
+  const absences = day.absences.map((a) => (a.teacherId === teacherId ? withTasks(a, tasks) : a));
+  await storeSubstitutionDay(organizationId, date, { ...day, absences }, ok.session.user.id);
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true };
 }

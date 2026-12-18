@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { myDay } from "./my-day";
 import type { SchoolData } from "./school-schema";
 import type { DutyPlan } from "./duties";
 import {
@@ -30,6 +31,9 @@ import {
   suggestSubstitutions,
   suggestForDays,
   openOnDay,
+  taskFor,
+  ownAffected,
+  withTasks,
   weekDates,
   weekOn,
   weekSummary,
@@ -519,4 +523,33 @@ test("meerdere dagen in één keer aanvullen: eerlijk over de dagen heen, wat be
   const again = suggestForDays(data, placements, [{ date: tuesday, day: { absences, substitutions: [kept] } }], [{ date: monday, substitutions: result[0].day.substitutions }], null, null);
   assert.deepEqual([again[0].filled, again[0].open, again[0].day.substitutions], [0, 0, [kept]]);
   assert.equal(openOnDay(data, placements, monday, { absences, substitutions: [] }, null), 2);
+});
+
+test("opdrachten voor de vervanger: bij de afwezige, nagekeken, in de mail en bij Mijn dag", () => {
+  const data = school();
+  const tasks = [
+    { lessonId: "wisk1a", period: 0, text: "  Werkbundel blz. 12  " },
+    { lessonId: "bestaat-niet", period: 0, text: "weg" },
+    { lessonId: "wisk1a", period: 0, text: "dubbel" },
+    { lessonId: "frans1a", period: 1, text: "" },
+  ];
+  const clean = cleanSubstitutionDay(data, { absences: [{ teacherId: "an", part: null, note: "", tasks }], substitutions: [] });
+  assert.ok(clean.ok);
+  assert.deepEqual(clean.value.absences[0].tasks, [{ lessonId: "wisk1a", period: 0, text: "Werkbundel blz. 12" }]);
+  assert.equal(cleanSubstitutionDay(data, { absences: [{ teacherId: "an", part: null, note: "", tasks: [{ lessonId: "wisk1a", period: 0, text: "x".repeat(501) }] }], substitutions: [] }).ok, false);
+  const day = { ...clean.value, substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervanger" as const, substituteId: "els", note: "" }] };
+  assert.equal(taskFor(day, "wisk1a", 0), "Werkbundel blz. 12");
+  assert.equal(taskFor(day, "wisk1a", 1), "");
+  const items = substituteItems(data, placements, monday, day, null).get("els")!;
+  assert.match(items[0].text, /\. Opdracht: Werkbundel blz\. 12$/);
+  assert.deepEqual(
+    ownAffected(data, placements, monday, day, "an").map((x) => [x.lessonId, x.period, x.task]),
+    [
+      ["wisk1a", 0, "Werkbundel blz. 12"],
+      ["frans1a", 1, ""],
+    ],
+  );
+  assert.deepEqual(withTasks({ teacherId: "an", part: null, note: "", tasks: [{ lessonId: "x", period: 0, text: "y" }] }, []), { teacherId: "an", part: null, note: "" });
+  const els = myDay(data, placements, "els", monday, { day, duties: null, care: null, bookings: [] }).entries.find((e) => e.kind === "overname")!;
+  assert.match(els.note, /Opdracht: Werkbundel blz\. 12$/);
 });

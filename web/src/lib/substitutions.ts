@@ -34,7 +34,41 @@ export type Absence = {
   note: string;
   // De leerkracht meldde dit zelf (via "Mijn dag"), niet de roostermaker.
   self?: boolean;
+  // Opdrachten die de afwezige leerkracht klaarzet voor wie de les overneemt, per lesuur.
+  tasks?: LessonTask[];
 };
+
+/** Een opdracht voor de vervanger bij één les van de afwezige: "werkbundel p. 12-14". */
+export type LessonTask = { lessonId: string; period: number; text: string };
+
+export const MAX_TASK = 500;
+const MAX_TASKS = 30;
+
+/** De opdracht die de afwezige leerkracht bij dit lesuur klaarzette, of "". */
+export function taskFor(day: Pick<SubstitutionDay, "absences">, lessonId: string, period: number): string {
+  for (const a of day.absences) {
+    const t = a.tasks?.find((x) => x.lessonId === lessonId && x.period === period);
+    if (t) return t.text;
+  }
+  return "";
+}
+
+/** Kijkt opdrachten na: alleen voor lessen die bestaan, niet te lang, lege weg. */
+export function cleanTasks(data: Pick<SchoolData, "lessons">, input: unknown): Clean<LessonTask[]> {
+  if (!Array.isArray(input)) return { ok: true, value: [] };
+  const out: LessonTask[] = [];
+  for (const item of input.slice(0, MAX_TASKS)) {
+    const r = (item ?? {}) as Record<string, unknown>;
+    const lessonId = typeof r.lessonId === "string" ? r.lessonId : "";
+    const period = typeof r.period === "number" && Number.isInteger(r.period) ? r.period : -1;
+    const text = typeof r.text === "string" ? r.text.trim() : "";
+    if (!text || period < 0 || !data.lessons.some((l) => l.id === lessonId)) continue;
+    if (text.length > MAX_TASK) return { ok: false, error: `Een opdracht is langer dan ${MAX_TASK} tekens.` };
+    if (out.some((t) => t.lessonId === lessonId && t.period === period)) continue;
+    out.push({ lessonId, period, text });
+  }
+  return { ok: true, value: out };
+}
 
 /** Alles wat voor één dag beslist is: wie afwezig is en wat er met hun lessen gebeurt. */
 export type SubstitutionDay = { absences: Absence[]; substitutions: Substitution[]; duties?: DutySubstitution[] };
@@ -271,7 +305,9 @@ export function cleanSubstitutionDay(data: SchoolData, input: unknown): Clean<Su
     const part = a.part === "voormiddag" || a.part === "namiddag" ? a.part : null;
     const note = text(a.note);
     if (note.length > MAX_NOTE) return { ok: false, error: `Een opmerking is langer dan ${MAX_NOTE} tekens.` };
-    absences.push({ teacherId, part, note, ...(a.self === true ? { self: true } : {}) });
+    const tasks = cleanTasks(data, a.tasks);
+    if (!tasks.ok) return tasks;
+    absences.push({ teacherId, part, note, ...(a.self === true ? { self: true } : {}), ...(tasks.value.length > 0 ? { tasks: tasks.value } : {}) });
   }
 
   const substitutions: Substitution[] = [];
@@ -524,7 +560,8 @@ export function substituteItems(
     const a = affected.find((x) => x.lesson.id === s.lessonId && x.period === s.period)!;
     const when = `${ord(s.period + 1)} lesuur (${data.grid.periods[s.period] ?? ""})`;
     const what = `${a.lesson.subject} ${className(a.lesson.class_ids)}${roomName(a.roomId) ? ` in ${roomName(a.roomId)}` : ""}`;
-    add(s.substituteId, `les:${s.lessonId}@${s.period}:${s.kind}`, `${when}: ${s.kind === "opvang" ? `opvang van ${what}` : what}${note(s.note)}`);
+    const task = taskFor(day, s.lessonId, s.period);
+    add(s.substituteId, `les:${s.lessonId}@${s.period}:${s.kind}`, `${when}: ${s.kind === "opvang" ? `opvang van ${what}` : what}${note(s.note)}${task ? `. Opdracht: ${task}` : ""}`);
   }
   if (plan) {
     const duties = affectedDuties(data, plan, date, day.absences);
@@ -744,4 +781,23 @@ export function suggestForDays(
     done.push({ date, substitutions: next.substitutions, duties: next.duties ?? [] });
   }
   return out;
+}
+
+/** De eigen lessen van een afwezige leerkracht op een dag, met de opdracht die er al bij staat. */
+export function ownAffected(
+  data: SchoolData,
+  placements: Placement[],
+  date: string,
+  day: SubstitutionDay,
+  teacherId: string,
+): { lessonId: string; period: number; subject: string; classIds: string[]; task: string }[] {
+  return affectedLessons(data, placements, date, day.absences)
+    .filter((a) => a.absent.includes(teacherId))
+    .map((a) => ({ lessonId: a.lesson.id, period: a.period, subject: a.lesson.subject, classIds: a.lesson.class_ids, task: taskFor(day, a.lesson.id, a.period) }));
+}
+
+/** Een afwezigheid met deze opdrachten (zonder opdrachten: zonder het veld). */
+export function withTasks(a: Absence, tasks: LessonTask[]): Absence {
+  const rest: Absence = { teacherId: a.teacherId, part: a.part, note: a.note, ...(a.self ? { self: true } : {}) };
+  return tasks.length > 0 ? { ...rest, tasks } : rest;
 }

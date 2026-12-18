@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { reportOwnAbsence, withdrawOwnAbsence } from "@/app/scholen/substitution-actions";
+import { reportOwnAbsence, saveOwnTasks, withdrawOwnAbsence } from "@/app/scholen/substitution-actions";
 import { longDate } from "@/lib/holidays";
 import { daySummary, type DayEntry, type DayEntryKind, type MyDay } from "@/lib/my-day";
 
@@ -26,6 +26,8 @@ type Props = {
   // Voor wie het rooster mag publiceren: de leerkrachten om uit te kiezen.
   choices: { id: string; name: string }[] | null;
   day: MyDay | null;
+  // Afwezig: de eigen lessen van die dag, om een opdracht voor de vervanger bij te zetten.
+  taskLessons: { lessonId: string; period: number; label: string; task: string }[];
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -110,6 +112,7 @@ export function MyDayView(props: Props) {
       ) : day ? (
         <>
           {props.canReport && <OwnAbsence organizationId={props.organizationId} date={date} absence={day.absence} withdrawable={props.withdrawable} />}
+          {props.taskLessons.length > 0 && <OwnTasks organizationId={props.organizationId} date={date} lessons={props.taskLessons} />}
           <DayList day={day} own={props.own} name={teacher.name} />
         </>
       ) : null}
@@ -257,5 +260,57 @@ function OwnAbsence({ organizationId, date, absence, withdrawable }: { organizat
         </p>
       )}
     </div>
+  );
+}
+
+/** Afwezig: per eigen les een opdracht voor wie overneemt. Die ziet ze bij Mijn dag en in de mail. */
+function OwnTasks({ organizationId, date, lessons }: { organizationId: string; date: string; lessons: Props["taskLessons"] }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries(lessons.map((l) => [`${l.lessonId}@${l.period}`, l.task])));
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const save = () =>
+    startTransition(async () => {
+      const tasks = lessons.map((l) => ({ lessonId: l.lessonId, period: l.period, text: texts[`${l.lessonId}@${l.period}`] ?? "" }));
+      const result = await saveOwnTasks(organizationId, date, tasks);
+      setMessage(result.ok ? { ok: true, text: "Je opdrachten zijn bewaard. Wie je lessen overneemt, ziet ze bij Mijn dag." } : { ok: false, text: result.error });
+      if (result.ok) router.refresh();
+    });
+  return (
+    <section className="mt-4 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="own-tasks" data-own-tasks={lessons.length}>
+      <h2 id="own-tasks" className="font-semibold">
+        Opdrachten voor wie je lessen overneemt
+      </h2>
+      <p className="mt-1 max-w-prose text-sm text-ink-soft">Wat moeten de leerlingen doen? Laat leeg als er niets is.</p>
+      <ul className="mt-3 flex flex-col gap-3">
+        {lessons.map((l) => {
+          const key = `${l.lessonId}@${l.period}`;
+          return (
+            <li key={key}>
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="font-medium">{l.label}</span>
+                <textarea
+                  aria-label={`Opdracht bij ${l.label}`}
+                  value={texts[key] ?? ""}
+                  maxLength={500}
+                  rows={2}
+                  onChange={(e) => setTexts({ ...texts, [key]: e.target.value })}
+                  className={field}
+                  placeholder="Bv. werkbundel blz. 12 tot 14, oplossingen in de klasmap"
+                />
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={save} disabled={pending} className="mt-3 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+        {pending ? "Bezig…" : "Opdrachten bewaren"}
+      </button>
+      {message && (
+        <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
+          {message.text}
+        </p>
+      )}
+    </section>
   );
 }

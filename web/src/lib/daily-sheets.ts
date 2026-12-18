@@ -15,6 +15,7 @@ import {
   relevantDutySubstitutions,
   relevantSubstitutions,
   substitutionKindLabels,
+  taskFor,
   type SubstitutionDay,
 } from "./substitutions";
 import type { Placement } from "./types";
@@ -146,7 +147,7 @@ export function substitutionSheets(
       name.teachers(a.absent),
       s ? substitutionKindLabels[s.kind] : a.othersPresent.length > 0 ? `${name.teachers(a.othersPresent)} is er wel` : "Nog niet geregeld",
       s && s.kind !== "vervalt" ? name.teacher(s.substituteId) : "",
-      s?.note ?? "",
+      [s?.note ?? "", taskFor(day, a.lesson.id, a.period) && `Opdracht: ${taskFor(day, a.lesson.id, a.period)}`].filter(Boolean).join(". "),
     ];
   });
   const hitDuties = duties ? affectedDuties(data, duties, date, day.absences) : [];
