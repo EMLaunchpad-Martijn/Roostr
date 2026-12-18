@@ -72,6 +72,14 @@ class Teacher(BaseModel):
         ge=1,
         description="Harde regel: op hoogstens zoveel dagen les (deeltijdse leerkrachten).",
     )
+    max_consecutive: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Harde regel: hoogstens zoveel lesuren na elkaar. De middagpauze onderbreekt; "
+            "een korte pauze niet."
+        ),
+    )
     home_room_id: str | None = Field(
         default=None,
         description="Zachte regel: het eigen lokaal (vaklokaal) van de leerkracht, als het past bij de les.",

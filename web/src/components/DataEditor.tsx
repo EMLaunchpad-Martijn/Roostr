@@ -701,6 +701,9 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                 </Th>
                 <Th className="w-28 text-right">Max. per dag</Th>
                 <Th className="w-28 text-right">Max. dagen</Th>
+                <Th className="w-28 text-right">
+                  <span title="Hoogstens zoveel lesuren na elkaar. De middagpauze onderbreekt, een korte pauze niet.">Max. na elkaar</span>
+                </Th>
                 <Th className="w-44">Eigen lokaal</Th>
                 <Th>Beschikbaarheid</Th>
                 <Th className="w-8" />
@@ -786,6 +789,19 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                       max={data.grid.days.length}
                       value={t.max_days_per_week ?? ""}
                       onChange={(e) => patch(t.id, (x) => ({ ...x, max_days_per_week: toOptional(e.target.value) }))}
+                      placeholder="geen"
+                      className={num}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Hoogstens lesuren na elkaar voor ${t.name || "deze leerkracht"}`}
+                      title="Hoogstens zoveel lesuren na elkaar. De middagpauze onderbreekt, een korte pauze niet."
+                      type="number"
+                      min={1}
+                      max={data.grid.periods.length}
+                      value={t.max_consecutive ?? ""}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, max_consecutive: toOptional(e.target.value) }))}
                       placeholder="geen"
                       className={num}
                     />

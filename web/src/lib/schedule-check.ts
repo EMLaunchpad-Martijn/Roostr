@@ -81,6 +81,22 @@ function blockDays(grid: TimeGrid, placed: Placement[], size: number): number[] 
 }
 
 /** Springuren en late starts op één dag, gegeven per lesuur of er les is. */
+/** De langste reeks lesuren na elkaar op een dag; de middagpauze onderbreekt, een korte pauze niet. */
+export function longestRun(grid: Pick<TimeGrid, "lunch_after">, busy: boolean[]): { first: number; length: number } {
+  let best = { first: 0, length: 0 };
+  let start = 0;
+  let run = 0;
+  busy.forEach((on, period) => {
+    if (on) {
+      if (run === 0) start = period;
+      run++;
+      if (run > best.length) best = { first: start, length: run };
+    } else run = 0;
+    if (period === grid.lunch_after) run = 0;
+  });
+  return best;
+}
+
 function gapsOfDay(busy: boolean[]): { gaps: number; late: number } {
   const first = busy.indexOf(true);
   if (first === -1) return { gaps: 0, late: 0 };
@@ -518,6 +534,17 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       addPerWeek("leerkracht_max_per_dag", (week) => {
         const n = perDay("teacher", t.id, week)[d];
         return n > t.max_periods_per_day! ? `${t.name} heeft op ${dayName.toLowerCase()} ${n} lesuren, maar maximaal ${t.max_periods_per_day} per dag.` : null;
+      }),
+    );
+  }
+  for (const t of school.teachers) {
+    const most = t.max_consecutive;
+    if (most == null) continue;
+    grid.days.forEach((dayName, d) =>
+      addPerWeek("leerkracht_na_elkaar", (week) => {
+        const run = longestRun(grid, busyGrid(school, index, "teacher", t.id, week)[d] ?? []);
+        if (run.length <= most) return null;
+        return `${t.name} heeft op ${dayName.toLowerCase()} ${run.length} lesuren na elkaar (het ${ordinal(run.first + 1)} tot en met het ${ordinal(run.first + run.length)} uur), maar hoogstens ${most}.`;
       }),
     );
   }

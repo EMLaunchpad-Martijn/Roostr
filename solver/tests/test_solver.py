@@ -58,6 +58,7 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
     class_slots: dict[tuple, set] = defaultdict(set)
     per_day = Counter()
     by_lesson_slot = defaultdict(set)
+    busy_at: dict[tuple, set] = defaultdict(set)
     for p in solution.placements:
         lesson = lessons[p.lesson_id]
         slot = (p.day, p.period)
@@ -78,6 +79,8 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
                 class_slots[(cid, slot, week)].add(lesson.cluster or lesson.id)
         per_day[(lesson.id, p.day)] += 1
         by_lesson_slot[lesson.id].add(slot)
+        for tid in lesson.teacher_ids:
+            busy_at[(tid, p.day)].add(p.period)
         if lesson.moment and lesson.moment.startswith("enkel_"):
             assert in_moment(problem, lesson, p.period), f"{lesson.id} staat buiten de {lesson.moment} op {slot}"
 
@@ -99,6 +102,17 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         time_to_switch = period == grid.lunch_after or (grid.campus_switch_in_break and period in grid.breaks_after)
         assert time_to_switch, f"{who} wisselt van {here} naar {nxt} na lesuur {period + 1} op dag {day + 1}"
 
+    lunch = problem.grid.lunch_after
+    for (tid, _), periods in busy_at.items():
+        most = teachers[tid].max_consecutive
+        if most is None:
+            continue
+        run = 0
+        for period in range(len(problem.grid.periods)):
+            run = run + 1 if period in periods else 0
+            assert run <= most, f"{tid} heeft meer dan {most} lesuren na elkaar"
+            if period == lunch:
+                run = 0
     assert max(teacher_slots.values(), default=1) == 1
     assert max(room_slots.values()) == 1
     assert all(len(v) == 1 for v in class_slots.values())
@@ -1378,3 +1392,32 @@ def test_moment_misses_count_in_the_score():
     assert score_of(p, placed).moment_misses == 1
     p.lessons[0].moment = "enkel_voormiddag"
     assert score_of(p, placed).moment_misses == 0
+
+
+def test_teacher_at_most_three_lessons_in_a_row():
+    from roostr_solver.feasibility import consecutive_windows
+
+    p = tiny(
+        grid={"days": ["Ma"], "periods": ["1", "2", "3", "4", "5", "6"], "lunch_after": 3},
+        lessons=[{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 5}],
+    )
+    p.teachers[0].max_consecutive = 3
+    # Vensters van vier lesuren lopen niet over de middag.
+    assert [w[0][1] for w in consecutive_windows(p, 4)] == [0]
+    s = solve(p)
+    assert_valid(p, s)
+    periods = sorted(pl.period for pl in s.placements)
+    assert periods != [0, 1, 2, 3, 4] and len(periods) == 5
+    assert not {0, 1, 2, 3} <= set(periods)
+
+
+def test_too_many_lessons_in_a_row_is_explained():
+    p = tiny(
+        grid={"days": ["Ma"], "periods": ["1", "2", "3", "4", "5", "6"]},
+        lessons=[{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 5}],
+    )
+    p.teachers[0].max_consecutive = 2
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "leerkracht_na_elkaar"
+    assert "hoogstens 2 lesuren na elkaar passen er maar 4" in s.issues[0].message

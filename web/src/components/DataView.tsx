@@ -101,6 +101,7 @@ export function DataView({ school, issues }: { school: School; issues: Issue[] |
                       {[
                         t.max_periods_per_day ? `max. ${t.max_periods_per_day} u per dag` : null,
                         t.max_days_per_week ? `max. ${t.max_days_per_week} ${t.max_days_per_week === 1 ? "dag" : "dagen"}` : null,
+                        t.max_consecutive ? `max. ${t.max_consecutive} na elkaar` : null,
                         t.home_room_id ? `lokaal ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "?"}` : null,
                       ]
                         .filter(Boolean)

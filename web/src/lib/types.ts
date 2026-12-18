@@ -50,6 +50,8 @@ export type Teacher = {
   max_periods_per_day?: number | null;
   // Op hoogstens zoveel dagen les (deeltijdse leerkrachten).
   max_days_per_week?: number | null;
+  // Hoogstens zoveel lesuren na elkaar (harde regel); de middagpauze onderbreekt, een korte pauze niet.
+  max_consecutive?: number | null;
   // Het eigen lokaal (vaklokaal): lessen staan daar liefst, als het lokaal past.
   home_room_id?: string | null;
   // De opdracht: hoeveel lesuren per week deze leerkracht hoort te geven. Alleen om na te kijken; de solver gebruikt het niet.

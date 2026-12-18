@@ -73,11 +73,17 @@ const size = lessonRow("Technologie").getByLabel("Lesuren per blok");
 assert.deepEqual(await size.locator("option").allInnerTexts(), ["× 2 u", "× 3 u"]);
 await size.selectOption("3");
 await shot("1-lesopdrachten");
+// Janssens geeft hoogstens twee lesuren na elkaar.
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").fill("2");
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
 await save();
 await page.reload();
 await openData(page);
 assert.equal(await lessonRow("Technologie").getByLabel("Lesuren per blok").inputValue(), "3");
 assert.equal(await lessonRow("Nederlands").getByLabel("Moment van Nederlands").inputValue(), "enkel_voormiddag");
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+assert.equal(await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").inputValue(), "2");
 assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
 
 // 3. Rooster maken: praktijk twee halve dagen, technologie drie uur na elkaar, nooit over de middag.
@@ -193,6 +199,9 @@ assert.deepEqual(
     ["Engels", null, "Liefst namiddag"],
   ],
 );
+const staff = (await readExcelFile(file)).find((s) => s.sheet === "Leerkrachten").data;
+const janssens = staff.find((row) => row[0] === "Janssens");
+assert.equal(janssens[staff[0].indexOf("Max na elkaar")], 2);
 
 await browser.close();
 console.log("Alle controles geslaagd.");

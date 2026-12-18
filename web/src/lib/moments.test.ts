@@ -53,3 +53,16 @@ test("kwaliteit telt lesuren buiten de voorkeur per klas", () => {
   const none = { ...fixture.school, lessons: fixture.school.lessons.map((l) => ({ ...l, moment: null })) };
   assert.equal(qualityReport(none, fixture.placements).moments, false);
 });
+
+test("hoogstens zoveel lesuren na elkaar: de middagpauze onderbreekt", async () => {
+  const { longestRun } = await import("./schedule-check");
+  assert.deepEqual(longestRun({ lunch_after: 1 }, [true, true, true, true]), { first: 0, length: 2 });
+  assert.deepEqual(longestRun({}, [false, true, true, true]), { first: 1, length: 3 });
+  const school = { ...fixture.school, teachers: fixture.school.teachers.map((t) => ({ ...t, max_consecutive: t.id === "an" ? 1 : t.max_consecutive })) };
+  const lo = fixture.placements.filter((p) => p.lesson_id === "lo");
+  // LO twee lesuren na elkaar in de namiddag van dezelfde dag: botst met "hoogstens 1".
+  const together = fixture.placements.map((p) => (p === lo[1] ? { ...p, day: lo[0].day, period: lo[0].period === 2 ? 3 : 2 } : p));
+  const sameDay = together.filter((p) => p.lesson_id === "lo").every((p) => p.day === lo[0].day);
+  if (sameDay) assert.ok(findConflicts(school, together).some((c) => c.code === "leerkracht_na_elkaar" && /2 lesuren na elkaar .*maar hoogstens 1/.test(c.message)));
+  assert.deepEqual(findConflicts(fixture.school, fixture.placements), []);
+});

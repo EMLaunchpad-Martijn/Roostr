@@ -88,6 +88,37 @@ def moment_label(lesson: Lesson) -> str:
     return f"{'alleen in de' if strict else 'liefst in de'} {part}"
 
 
+def consecutive_windows(problem: Problem, size: int) -> list[list[tuple[int, int]]]:
+    """Alle reeksen van `size` lesuren na elkaar op een dag die niet over de middagpauze lopen."""
+    lunch = problem.grid.lunch_after
+    n = len(problem.grid.periods)
+    return [
+        [(d, p + i) for i in range(size)]
+        for d in range(len(problem.grid.days))
+        for p in range(n - size + 1)
+        if all(p + i != lunch for i in range(size - 1))
+    ]
+
+
+def consecutive_cap(problem: Problem, free: set[tuple[int, int]], most: int) -> int:
+    """Hoeveel lesuren er hoogstens passen in `free` met hoogstens `most` na elkaar."""
+    lunch = problem.grid.lunch_after
+    total = 0
+    for d in range(len(problem.grid.days)):
+        run = 0
+        for p in range(len(problem.grid.periods)):
+            if (d, p) in free:
+                run += 1
+            else:
+                total += run - run // (most + 1)
+                run = 0
+            if p == lunch:
+                total += run - run // (most + 1)
+                run = 0
+        total += run - run // (most + 1)
+    return total
+
+
 def loose_units(lesson: Lesson) -> int:
     """Hoe vaak de les in een week staat als elk blok als één keer telt."""
     return lesson.hours - lesson.double_periods * (lesson.block_size - 1)
@@ -339,6 +370,16 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 issues.append(Issue(
                     code="leerkracht_max_per_dag",
                     message=f"{teacher.name} heeft{week_label(week)} {hours} lesuren, maar met max. {teacher.max_periods_per_day} per dag passen er maar {cap}.",
+                    refs=[teacher.id],
+                ))
+
+        if teacher.max_consecutive is not None:
+            cap = consecutive_cap(problem, available, teacher.max_consecutive)
+            if hours > cap:
+                most = teacher.max_consecutive
+                issues.append(Issue(
+                    code="leerkracht_na_elkaar",
+                    message=f"{teacher.name} heeft{week_label(week)} {hours} lesuren, maar met hoogstens {most} {'lesuur' if most == 1 else 'lesuren'} na elkaar passen er maar {cap}.",
                     refs=[teacher.id],
                 ))
 

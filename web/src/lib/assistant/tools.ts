@@ -244,7 +244,7 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
       ? (() => {
           const t = school.teachers.find((x) => x.id === entity.id)!;
           const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
-          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
+          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Max. lesuren na elkaar: ${t.max_consecutive ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
         })()
       : "";
   return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
@@ -371,6 +371,7 @@ export type ProposalInput = {
     | "leerkracht_liever_niet"
     | "leerkracht_max_per_dag"
     | "leerkracht_max_dagen"
+    | "leerkracht_max_na_elkaar"
     | "leerkracht_eigen_lokaal"
     | "klas_vast_lokaal"
     | "klas_max_per_dag"
@@ -452,6 +453,14 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.aantal === undefined) return need("het aantal dagen (of null om het maximum weg te halen)");
       if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.days.length)) return { text: `Het aantal dagen moet tussen 1 en ${school.grid.days.length} liggen.` };
       return done({ ...base, kind: "leerkracht_max_dagen", teacherId: t.id, max: input.aantal });
+    }
+    case "leerkracht_max_na_elkaar": {
+      if (!input.leerkracht) return need("de leerkracht");
+      const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+      if (isError(t)) return { text: t.error };
+      if (input.aantal === undefined) return need("het aantal lesuren (of null om het maximum weg te halen)");
+      if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.periods.length)) return { text: "Het maximum moet tussen 1 en het aantal lesuren per dag liggen." };
+      return done({ ...base, kind: "leerkracht_max_na_elkaar", teacherId: t.id, max: input.aantal });
     }
     case "leerkracht_eigen_lokaal":
     case "klas_vast_lokaal": {

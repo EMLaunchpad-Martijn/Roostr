@@ -13,6 +13,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "wens"; teacherId: string; slots: Slot[]; weight: number }
   | { kind: "leerkracht_max_per_dag"; teacherId: string; max: number | null }
   | { kind: "leerkracht_max_dagen"; teacherId: string; max: number | null }
+  | { kind: "leerkracht_max_na_elkaar"; teacherId: string; max: number | null }
   | { kind: "eigen_lokaal"; owner: "teacher" | "class"; ownerId: string; roomId: string | null }
   | { kind: "klas_max_per_dag"; classId: string; max: number | null }
   | { kind: "blokuren"; lessonId: string; count: number; size?: number }
@@ -64,6 +65,8 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
       return `${teacher(p.teacherId)}: ${max(p.max)}.`;
     case "leerkracht_max_dagen":
       return `${teacher(p.teacherId)}: ${p.max === null ? "geen maximum aantal dagen meer" : `les op hoogstens ${p.max} ${p.max === 1 ? "dag" : "dagen"} per week`}.`;
+    case "leerkracht_max_na_elkaar":
+      return `${teacher(p.teacherId)}: ${p.max === null ? "geen maximum lesuren na elkaar meer" : `hoogstens ${p.max} ${p.max === 1 ? "lesuur" : "lesuren"} na elkaar`}.`;
     case "eigen_lokaal": {
       const who = p.owner === "teacher" ? teacher(p.ownerId) : `Klas ${school.classes.find((c) => c.id === p.ownerId)?.name ?? "?"}`;
       const room = school.rooms.find((r) => r.id === p.roomId)?.name;
@@ -124,6 +127,8 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return teacher(p.teacherId, (t) => ({ ...t, max_periods_per_day: p.max }));
     case "leerkracht_max_dagen":
       return teacher(p.teacherId, (t) => ({ ...t, max_days_per_week: p.max }));
+    case "leerkracht_max_na_elkaar":
+      return teacher(p.teacherId, (t) => ({ ...t, max_consecutive: p.max }));
     case "eigen_lokaal":
       if (p.owner === "teacher") return teacher(p.ownerId, (t) => ({ ...t, home_room_id: p.roomId }));
       return { ...data, classes: data.classes.map((c) => (c.id === p.ownerId ? { ...c, home_room_id: p.roomId } : c)) };

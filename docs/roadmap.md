@@ -236,6 +236,9 @@ pull request.
    in de voormiddag). De solver volgt het als voorkeur of als harde regel, Kwaliteit telt de lesuren buiten de
    voorkeur per klas, zelf plannen legt uit waarom een les niet naar de namiddag mag, en het staat als kolom
    "Moment" in Excel (ook "vm", "nm" of "alleen nm" wordt herkend). De assistent kan het voorstellen.
+44. **Hoogstens zoveel lesuren na elkaar (klaar, na de MVP).** Per leerkracht een maximum aantal lesuren na elkaar
+   (harde regel). De middagpauze onderbreekt de reeks, een korte pauze niet. Ook in Excel ("Max na elkaar"), bij zelf
+   plannen met uitleg, en als voorstel van de assistent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -31,6 +31,7 @@ from .feasibility import (
     block_word,
     can_switch_campus_after,
     check_feasibility,
+    consecutive_windows,
     heavy_spread_limit,
     in_moment,
     in_week,
@@ -346,6 +347,11 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         day_lit = days_lit = None
         if teacher.max_periods_per_day is not None:
             day_lit = switch(Issue(code="regel_leerkracht_max_per_dag", message=f"{teacher.name}: max. {teacher.max_periods_per_day} lesuren per dag", refs=[tid]))
+        run_lit = None
+        most = teacher.max_consecutive
+        windows = consecutive_windows(problem, most + 1) if most is not None else []
+        if windows:
+            run_lit = switch(Issue(code="regel_leerkracht_na_elkaar", message=f"{teacher.name}: hoogstens {most} {'lesuur' if most == 1 else 'lesuren'} na elkaar", refs=[tid]))
         max_days = teacher.max_days_per_week
         if max_days is not None and max_days < n_days:
             days_lit = switch(Issue(code="regel_leerkracht_max_dagen", message=f"{teacher.name}: les op hoogstens {max_days} {'dag' if max_days == 1 else 'dagen'}", refs=[tid]))
@@ -368,6 +374,10 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             if teacher.max_periods_per_day is not None:
                 for d in range(n_days):
                     add(sum(busy[s] for s in slots if s[0] == d) <= teacher.max_periods_per_day, day_lit)
+            for window in windows:
+                parts = [busy[s] for s in window if s in busy]
+                if len(parts) > most:
+                    add(sum(parts) <= most, run_lit)
             if max_days is not None:
                 used = []
                 for d in range(n_days):

@@ -125,9 +125,9 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Leerkrachten",
       frozenRows: 1,
-      widths: [26, 22, 22, 16, 12, 14, 10],
+      widths: [26, 22, 22, 16, 12, 14, 10, 18],
       rows: [
-        kop(["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht", "Functie", "Code"]),
+        kop(["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht", "Functie", "Code", "Max na elkaar"]),
         ...data.teachers.map((t): SheetCell[] => [
           t.name,
           t.max_periods_per_day ?? null,
@@ -136,6 +136,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
           t.target_hours ?? null,
           t.role && t.role !== "leerkracht" ? staffRoleLabels[t.role] : null,
           t.code || null,
+          t.max_consecutive ?? null,
         ]),
       ],
     },

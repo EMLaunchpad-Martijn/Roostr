@@ -139,6 +139,10 @@ test("voorstellen voor deeltijds werken en eigen lokalen", () => {
   assert.equal(describeProposal(ctx.school, days), "Mevr. Wouters: les op hoogstens 3 dagen per week.");
   assert.equal(applyDataProposal(ctx.school, days).teachers.find((t) => t.id === "wouters")!.max_days_per_week, 3);
   assert.match(propose(ctx, { soort: "leerkracht_max_dagen", uitleg: "", leerkracht: "Wouters", aantal: 9 }, "v2").text, /tussen 1 en 5/);
+  const run = propose(ctx, { soort: "leerkracht_max_na_elkaar", uitleg: "Na drie uur is ze moe.", leerkracht: "Wouters", aantal: 3 }, "v2b").proposal;
+  assert.ok(run && run.kind === "leerkracht_max_na_elkaar");
+  assert.match(describeProposal(ctx.school, run), /hoogstens 3 lesuren na elkaar\.$/);
+  assert.equal(applyDataProposal(ctx.school, run).teachers.find((t) => t.id === "wouters")!.max_consecutive, 3);
 
   const own = propose(ctx, { soort: "leerkracht_eigen_lokaal", uitleg: "", leerkracht: "Peeters", lokaal: "a102" }, "v3").proposal;
   assert.ok(own);
