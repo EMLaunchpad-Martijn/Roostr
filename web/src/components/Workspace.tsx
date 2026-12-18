@@ -31,6 +31,7 @@ import type { Issue, JobStatus, Pin, Placement, Problem, School, Slot, Solution 
 import { AssistantPanel, type ApplyResult } from "./AssistantPanel";
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate, type Week } from "@/lib/weeks";
 import { TimetableGrid, pinKey, type ViewKind } from "./TimetableGrid";
+import { pinState, placementsOfEntity } from "@/lib/bulk-pin";
 import { MoveBar } from "./MoveBar";
 import { PrintSheets, type PrintScope } from "./PrintSheets";
 import { QualityView } from "./QualityView";
@@ -904,6 +905,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   }
 
   const entityName = entities.find((e) => e.id === entityId)?.name ?? "";
+  // Alle lessen van de klas, leerkracht of het lokaal op het scherm, om in één keer vast te zetten.
+  const shownPlacements = placements && entityId ? placementsOfEntity(school, placements, view, entityId) : [];
+  const shownPinState = pinState(shownPlacements, (p) => pins.has(pinKey(p)));
+  const toggleShownPins = () =>
+    setPins((current) => {
+      const next = new Map(current);
+      for (const p of shownPlacements) {
+        if (shownPinState === "alle") next.delete(pinKey(p));
+        else next.set(pinKey(p), toPin(p));
+      }
+      return next;
+    });
   const waiting = saved?.schedules.filter((s) => s.status === "ter_goedkeuring") ?? [];
   const isEmpty = school.lessons.length === 0;
 
@@ -1403,6 +1416,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                         Alle leerkrachten
                       </PrintOption>
                       <PrintOption onClick={() => print({ view: "lokaal", ids: school.rooms.map((r) => r.id) })}>Alle lokalen</PrintOption>
+                      <PrintOption onClick={() => print({ view: "leerkracht", ids: [], overview: true })}>Verzamelrooster leerkrachten</PrintOption>
+                      <PrintOption onClick={() => print({ view: "klas", ids: [], overview: true })}>Verzamelrooster klassen</PrintOption>
                       <p className="px-2.5 pt-1.5 pb-1 text-xs leading-snug text-ink-soft">
                         Kies in het afdrukvenster “Opslaan als pdf” voor een pdf.
                       </p>
@@ -1613,6 +1628,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 error={error}
                 pinCount={pins.size}
                 onClearPins={() => setPins(new Map())}
+                shown={shownPlacements.length > 0 ? { label: entityName, state: shownPinState, toggle: toggleShownPins } : null}
                 hasPlacements={placements !== null}
                 school={school}
                 retryLonger={

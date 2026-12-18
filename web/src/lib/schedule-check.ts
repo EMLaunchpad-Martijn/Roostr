@@ -186,6 +186,8 @@ export type TeacherReport = {
   roomMisses: number;
   // Verplaatsingen: elke extra campus op één dag.
   campusTrips: number;
+  // Dagen met maar één lesuur (de leerkracht komt voor één les naar school).
+  singleDays: number;
 };
 export type ClassReport = {
   id: string;
@@ -279,6 +281,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
         wishesBroken: broken.length,
         wishPenalty: total(broken.map((w) => w.weight)),
         campusTrips: tripsOf(t.id, week),
+        singleDays: perDay.filter((n) => n === 1).length,
       };
     });
     return {
@@ -293,6 +296,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       wishPenalty: total(perWeek.map((w) => w.wishPenalty)),
       roomMisses: roomMisses.get(`teacher:${t.id}`) ?? 0,
       campusTrips: total(perWeek.map((w) => w.campusTrips)),
+      singleDays: total(perWeek.map((w) => w.singleDays)),
     };
   });
 
@@ -353,6 +357,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     room_misses: [...roomMisses.values()].reduce((a, b) => a + b, 0),
     campus_trips: sum(teachers, (t) => t.campusTrips),
     moment_misses: [...momentMisses.values()].reduce((a, b) => a + b, 0),
+    single_days: sum(teachers, (t) => t.singleDays),
     penalty: 0,
   };
   // De gewichten die de school koos, anders de standaard van de solver.
@@ -366,7 +371,8 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.wish * sum(teachers, (t) => t.wishPenalty) +
     weights.home_room * score.room_misses +
     weights.campus_trip * (score.campus_trips ?? 0) +
-    weights.lesson_moment * (score.moment_misses ?? 0);
+    weights.lesson_moment * (score.moment_misses ?? 0) +
+    weights.teacher_single_day * (score.single_days ?? 0);
   return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0 };
 }
 
@@ -736,6 +742,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["class_gaps", "springuur voor een klas", "springuren voor klassen"],
   ["class_late_starts", "lesuur dat een klas later begint", "lesuren dat een klas later begint"],
   ["teacher_gaps", "springuur voor een leerkracht", "springuren voor leerkrachten"],
+  ["single_days", "dag met één lesuur voor een leerkracht", "dagen met één lesuur voor leerkrachten"],
   ["wishes_broken", "wens van een leerkracht niet gehaald", "wensen van leerkrachten niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
   ["spread_heavy", "derde lesuur van een vak op dezelfde dag", "keer een derde lesuur van een vak op dezelfde dag"],

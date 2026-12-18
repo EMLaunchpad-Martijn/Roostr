@@ -23,8 +23,8 @@ export const variants: Variant[] = [
   {
     key: "leerkrachten",
     name: "Leerkrachten eerst",
-    hint: "Springuren, wensen en verplaatsingen van leerkrachten wegen vier keer zo zwaar.",
-    factors: { teacher_gap: 4, wish: 4, campus_trip: 4 },
+    hint: "Springuren, dagen voor één lesuur, wensen en verplaatsingen van leerkrachten wegen vier keer zo zwaar.",
+    factors: { teacher_gap: 4, teacher_single_day: 4, wish: 4, campus_trip: 4 },
   },
 ];
 
@@ -40,13 +40,14 @@ export function variantWeights(school: { weights?: Partial<Weights> | null }, va
   return out;
 }
 
-type RowKey = "penalty" | "class_gaps" | "class_late_starts" | "teacher_gaps" | "wishes_broken" | "spread" | "spread_heavy" | "room_misses" | "campus_trips" | "moment_misses";
+type RowKey = "penalty" | "class_gaps" | "class_late_starts" | "teacher_gaps" | "single_days" | "wishes_broken" | "spread" | "spread_heavy" | "room_misses" | "campus_trips" | "moment_misses";
 
 const rowLabels: { key: RowKey; label: string; always?: boolean }[] = [
   { key: "penalty", label: "Strafpunten volgens jullie voorkeuren", always: true },
   { key: "class_gaps", label: "Springuren klassen", always: true },
   { key: "class_late_starts", label: "Klas begint later", always: true },
   { key: "teacher_gaps", label: "Springuren leerkrachten", always: true },
+  { key: "single_days", label: "Dagen met één lesuur" },
   { key: "wishes_broken", label: "Wensen niet gehaald", always: true },
   { key: "spread", label: "Vak 2× op een dag" },
   { key: "spread_heavy", label: "Vak 3× op een dag" },

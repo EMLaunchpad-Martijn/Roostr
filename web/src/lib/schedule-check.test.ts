@@ -1,3 +1,4 @@
+import { defaultWeights } from "./weights";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
@@ -270,8 +271,10 @@ test("A- en B-weken: de score telt over de twee weken samen", () => {
   const score = scoreOf(school, [on("wis", 0), on("aard", 1), on("gesch", 2)]);
   assert.equal(score.class_gaps, 1);
   assert.equal(score.class_late_starts, 0);
-  // Samen op het 2de uur: geen springuren.
-  assert.equal(scoreOf(school, [on("wis", 0), on("aard", 1), on("gesch", 1)]).penalty, 0);
+  // Samen op het 2de uur: geen springuren; alleen de dagen met één lesuur voor een leerkracht tellen.
+  const together = scoreOf(school, [on("wis", 0), on("aard", 1), on("gesch", 1)]);
+  assert.equal(together.class_gaps + together.teacher_gaps, 0);
+  assert.equal(together.penalty, defaultWeights.teacher_single_day * (together.single_days ?? 0));
   // De klas heeft in elke week 2 lesuren, ook al staan er 3 lessen in het rooster.
   const report = qualityReport(school, [on("wis", 0), on("aard", 1), on("gesch", 1)]);
   assert.equal(report.classes[0].hours, 2);
@@ -331,7 +334,13 @@ test("een derde lesuur van hetzelfde vak op één dag telt extra, een blokuur te
   const loose = scoreOf(tech, [place("tech", 1, 0, "tech"), place("tech", 1, 2, "tech"), place("tech", 1, 4, "tech")]);
   assert.deepEqual([loose.spread, loose.spread_heavy], [2, 1]);
   // Een derde uur kost zes strafpunten: drie en één tegenover twee en twee, telkens zonder springuren.
+  // Bij drie en één komt de leerkracht op de tweede dag voor één lesuur: daar komen er vier bij.
   const threeOne = scoreOf(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 0, 2), place("wis", 1, 0)]);
   const twoTwo = scoreOf(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 1, 0), place("wis", 1, 1)]);
-  assert.equal(threeOne.penalty - twoTwo.penalty, 6);
+  assert.equal(threeOne.single_days, 1);
+  assert.equal(threeOne.penalty - twoTwo.penalty, 6 + 4);
+
+  // Een dag met één lesuur voor een leerkracht telt, een dag zonder les niet.
+  const report = qualityReport(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 0, 2), place("wis", 1, 0)]);
+  assert.equal(report.teachers.find((t) => t.hours > 0)?.singleDays, 1);
 });

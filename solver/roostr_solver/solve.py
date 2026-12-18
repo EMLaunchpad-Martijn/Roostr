@@ -75,22 +75,42 @@ class Progress:
 
 
 class _Watcher(cp_model.CpSolverSolutionCallback):
-    """Houdt bij elke betere oplossing de voortgang bij."""
+    """Houdt bij elke betere oplossing de voortgang bij, en wanneer die kwam."""
 
     def __init__(self, progress: Progress) -> None:
         super().__init__()
         self._progress = progress
+        self._own_best: int | None = None
+        self.last_better: float | None = None
 
     def on_solution_callback(self) -> None:
         # Zoekers melden soms een slechter rooster dan het beste tot nu toe, en bij het zoeken
         # in buurten komt het beste rooster elke ronde eerst zelf terug: dat tellen we niet.
         penalty = int(self.ObjectiveValue())
+        if self._own_best is None or penalty < self._own_best:
+            self._own_best = penalty
+            self.last_better = _work_seconds()
         best = self._progress.best_penalty
         if best is None or penalty < best:
             self._progress.solutions += 1
             self._progress.best_penalty = penalty
         if self._progress.stopped:
             self.StopSearch()
+
+
+def _single_day_var(model: cp_model.CpModel, busy: list, prefix: str) -> list[cp_model.IntVar]:
+    """Een dag met precies één lesuur: 1 als er op een lesuur les is en op geen enkel ander.
+
+    Per lesuur één ongelijkheid (les hier min de lessen elders) geeft de solver een sterkere
+    ondergrens dan één telling voor de hele dag, zodat hij sneller bewijst dat een rooster het beste is."""
+    open_slots = [b for b in busy if not isinstance(b, int)]
+    if not open_slots:
+        return []
+    single = model.NewBoolVar(f"{prefix}_s")
+    total = sum(open_slots)
+    for b in open_slots:
+        model.Add(single >= 2 * b - total)
+    return [single]
 
 
 @dataclass
@@ -112,6 +132,8 @@ class _Built:
     kept: list[cp_model.IntVar] = field(default_factory=list)
     # x-variabelen van lesuren buiten het deel van de dag dat de les liefst heeft.
     moment_misses: list[cp_model.IntVar] = field(default_factory=list)
+    # Per leerkracht en dag: 1 als die dag maar één lesuur heeft.
+    single_days: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
     switch_vars: dict[int, cp_model.IntVar] = field(default_factory=dict)
@@ -509,6 +531,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         for busy, repeat, tag in per_week:
             for d in range(n_days):
                 built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}") * repeat
+                built.single_days += _single_day_var(model, day_busy(busy, d), f"td_{tag}_{d}") * repeat
 
     # Spreiding: per les liefst max. één uur per dag (als er genoeg dagen zijn).
     # Een blokuur telt als één keer: op een blokuurdag zijn twee uren dus in orde.
@@ -559,6 +582,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.campus_trip * sum(built.campus_trips)
         + w.stability * sum(1 - v for v in built.kept)
         + w.lesson_moment * sum(built.moment_misses)
+        + w.teacher_single_day * sum(built.single_days)
     )
     return built
 
@@ -675,17 +699,57 @@ def _new_solver(seconds: float) -> cp_model.CpSolver:
     return solver
 
 
-def _run(solver: cp_model.CpSolver, model: cp_model.CpModel, progress: Progress | None):
-    """Lost op en houdt de voortgang bij. Stoppen van buitenaf werkt tijdens het zoeken."""
-    if progress is None:
-        return solver.Solve(model)
-    if progress.stopped:
+# Stoppen als het rooster niet meer beter wordt: na minstens STALL_MIN_S seconden zonder beter
+# rooster, en minstens de helft van de tijd die het tot het laatste betere rooster duurde.
+# Sommige zachte regels (een dag met één lesuur) maken het bewijs dat een rooster het beste is
+# bijna onmogelijk; zonder deze stop rekent de solver dan altijd de volle tijd voor niets.
+# De tijd is rekenwerk (processortijd per zoekdraad), geen kloktijd: op een trage of drukke
+# machine wacht de stop dus langer, zodat ze daar geen betere roosters afsnijdt.
+STALL_MIN_S = 8.0
+STALL_SHARE = 0.5
+
+
+def _work_seconds() -> float:
+    return time.process_time() / _threads()
+
+
+def _stalled(started: float, last_better: float | None, now: float) -> bool:
+    if last_better is None:
+        return False
+    return now - last_better >= max(STALL_MIN_S, STALL_SHARE * (last_better - started))
+
+
+def _run(solver: cp_model.CpSolver, model: cp_model.CpModel, progress: Progress | None, stall: bool = False):
+    """Lost op en houdt de voortgang bij. Stoppen van buitenaf werkt tijdens het zoeken.
+
+    Met `stall` stopt het zoeken ook zodra er een tijd geen beter rooster meer komt."""
+    if progress is not None and progress.stopped:
         return cp_model.UNKNOWN
-    progress._solver = solver
+    if progress is None and not stall:
+        return solver.Solve(model)
+    watcher = _Watcher(progress if progress is not None else Progress())
+    done = threading.Event()
+
+    def guard() -> None:
+        started = _work_seconds()
+        while not done.wait(0.25):
+            if _stalled(started, watcher.last_better, _work_seconds()):
+                solver.StopSearch()
+                return
+
+    if progress is not None:
+        progress._solver = solver
+    guard_thread = threading.Thread(target=guard, daemon=True) if stall else None
+    if guard_thread is not None:
+        guard_thread.start()
     try:
-        return solver.Solve(model, _Watcher(progress))
+        return solver.Solve(model, watcher)
     finally:
-        progress._solver = None
+        done.set()
+        if guard_thread is not None:
+            guard_thread.join()
+        if progress is not None:
+            progress._solver = None
 
 
 def _read(problem: Problem, built: _Built, solver: cp_model.CpSolver) -> tuple[list[Placement], Score, dict[int, int]]:
@@ -912,7 +976,9 @@ def solve(problem: Problem, progress: Progress | None = None) -> Solution:
     stopped = progress is not None and progress.stopped
     if not (best and (stopped or left() < 1.0)):
         solver = _new_solver(left() if best else max(left(), limit * (1 - TIMES_SHARE)))
-        status = _run(solver, built.model, progress)
+        # Alleen als er nog geen rooster is (kleine en middelgrote scholen): bij grote scholen
+        # loopt dit na het zoeken in buurten en is elke seconde voor alles samen welkom.
+        status = _run(solver, built.model, progress, stall=best is None)
         if status == cp_model.INFEASIBLE:
             return done(Status.INFEASIBLE, issues=_explain_infeasible(problem, max(1.0, left())))
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):

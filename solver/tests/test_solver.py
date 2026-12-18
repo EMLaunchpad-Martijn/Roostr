@@ -422,8 +422,9 @@ def test_teacher_max_days_per_week():
     days = {p.day for p in solution.placements if p.lesson_id in ("wis", "ned")}
     assert len(days) == 2
 
-    # Zonder de regel spreidt de solver de vakken liever over de dagen.
+    # Zonder de regel (en zonder de straf voor een dag met één lesuur) spreidt de solver de vakken liever over de dagen.
     problem.teachers[0].max_days_per_week = None
+    problem.weights.teacher_single_day = 0
     free = solve(problem)
     assert len({p.day for p in free.placements if p.lesson_id in ("wis", "ned")}) > 2
 
@@ -502,7 +503,7 @@ def test_home_room_of_class_and_teacher():
     solution = solve(clash)
     assert_valid(clash, solution)
     assert solution.score.room_misses == 1
-    assert solution.score.penalty == clash.weights.home_room
+    assert solution.score.penalty == clash.weights.home_room + clash.weights.teacher_single_day * solution.score.single_days
 
     unknown = tiny(classes=[{"id": "1a", "name": "1A", "size": 20, "home_room_id": "bestaat-niet"}])
     assert solve(unknown).status == Status.INVALID
@@ -1116,7 +1117,8 @@ def test_third_hour_of_a_subject_on_one_day_weighs_extra():
     assert s.score.spread_heavy == 1
     # Meer uren dan dagen: gewone spreiding telt hier niet, het derde uur wel.
     assert s.score.spread == 0
-    assert s.score.penalty == p.weights.spread_heavy
+    # An komt dinsdag voor één lesuur: ook dat is niet te vermijden.
+    assert s.score.penalty == p.weights.spread_heavy + p.weights.teacher_single_day * s.score.single_days
 
 
 def test_two_and_two_beats_three_and_one():
@@ -1192,6 +1194,8 @@ def runs_of(solution: Solution, lesson_id: str) -> dict[int, list[int]]:
 
 def test_blocks_of_three_and_four_periods():
     p = block_school()
+    # Alleen de blokken: een dag met één lesuur voor een leerkracht telt hier niet.
+    p.weights.teacher_single_day = 0
     s = solve(p)
     assert_valid(p, s)
     # Praktijk: twee halve dagen van vier lesuren, elk in één werkplaats, nooit over de middag.
@@ -1274,6 +1278,8 @@ def test_a_school_chooses_what_weighs_most():
         "classes": [{"id": "1a", "name": "1A", "size": 20}],
         "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}],
         "lessons": [{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1}],
+        # Eén lesuur in de week: dat An daarvoor naar school komt, is niet te vermijden en telt hier niet.
+        "weights": {"teacher_single_day": 0},
     }
     # Standaard: de klas begint het 1ste uur, al gaat dat tegen de wens van An in.
     usual = solve(Problem.model_validate(data))
@@ -1281,12 +1287,12 @@ def test_a_school_chooses_what_weighs_most():
     assert [(p.day, p.period) for p in usual.placements] == [(0, 0)]
     assert (usual.score.wishes_broken, usual.score.class_late_starts, usual.score.penalty) == (1, 0, 1)
     # Deze school vindt wensen belangrijker dan vroeg beginnen.
-    own = solve(Problem.model_validate({**data, "weights": {"class_late_start": 2, "wish": 5}}))
+    own = solve(Problem.model_validate({**data, "weights": {"class_late_start": 2, "wish": 5, "teacher_single_day": 0}}))
     assert own.status == Status.OPTIMAL
     assert [(p.day, p.period) for p in own.placements] == [(0, 1)]
     assert (own.score.wishes_broken, own.score.class_late_starts, own.score.penalty) == (0, 1, 2)
     # Een regel op 0 telt niet meer mee.
-    off = solve(Problem.model_validate({**data, "weights": {"class_late_start": 0, "wish": 0}}))
+    off = solve(Problem.model_validate({**data, "weights": {"class_late_start": 0, "wish": 0, "teacher_single_day": 0}}))
     assert off.score.penalty == 0
     # Een gewicht onder nul of een onbekende waarde wordt geweigerd.
     with pytest.raises(ValueError):
@@ -1421,3 +1427,49 @@ def test_too_many_lessons_in_a_row_is_explained():
     assert s.status == Status.INFEASIBLE
     assert s.issues[0].code == "leerkracht_na_elkaar"
     assert "hoogstens 2 lesuren na elkaar passen er maar 4" in s.issues[0].message
+
+
+def test_teacher_single_day_is_avoided():
+    # An geeft 2 lesuren; twee dagen met elk één lesuur kost meer dan één dag met twee lesuren na elkaar.
+    problem = tiny(
+        grid={"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3"]},
+        teachers=[{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert"}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1},
+            {"id": "ned", "subject": "Nederlands", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 1},
+            {"id": "fr", "subject": "Frans", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 7},
+        ],
+    )
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    an_days = {p.day for p in solution.placements if p.lesson_id in ("wis", "ned")}
+    assert len(an_days) == 1
+    assert solution.score.single_days == 1, "Bert heeft Frans 7 uur op 3 dagen: hoogstens een dag met 1 uur is niet te vermijden"
+
+
+def test_single_days_are_counted():
+    from roostr_solver.models import Placement
+    from roostr_solver.scoring import score_of
+
+    problem = tiny(
+        grid={"days": ["Ma", "Di"], "periods": ["1", "2"]},
+        teachers=[{"id": "an", "name": "An"}],
+        lessons=[{"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3}],
+    )
+    placements = [Placement(lesson_id="wis", day=0, period=0, room_id="k1"), Placement(lesson_id="wis", day=0, period=1, room_id="k1"), Placement(lesson_id="wis", day=1, period=0, room_id="k1")]
+    score = score_of(problem, placements)
+    assert score.single_days == 1
+    assert score.penalty >= problem.weights.teacher_single_day
+
+
+def test_stall_stop_waits_long_enough():
+    from roostr_solver.solve import STALL_MIN_S, _stalled
+
+    # Nog geen rooster: nooit stoppen.
+    assert not _stalled(0.0, None, 500.0)
+    # Snel een goed rooster, daarna niets beters: stoppen na de minimale wachttijd.
+    assert not _stalled(0.0, 1.0, 1.0 + STALL_MIN_S - 0.1)
+    assert _stalled(0.0, 1.0, 1.0 + STALL_MIN_S)
+    # Wie lang moest zoeken naar het laatste betere rooster, krijgt de helft van die tijd erbij.
+    assert not _stalled(0.0, 60.0, 60.0 + 25.0)
+    assert _stalled(0.0, 60.0, 60.0 + 30.0)

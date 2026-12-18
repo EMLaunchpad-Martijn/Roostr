@@ -66,7 +66,7 @@ await page.getByLabel("Rekentijd").selectOption("snel");
 await page.getByRole("button", { name: "Varianten vergelijken" }).click();
 const box = page.locator("[data-variants]");
 await box.getByText("Klassen eerst.").waitFor();
-await box.getByText("Springuren, wensen en verplaatsingen van leerkrachten wegen vier keer zo zwaar.").waitFor();
+await box.getByText("Springuren, dagen voor één lesuur, wensen en verplaatsingen van leerkrachten wegen vier keer zo zwaar.").waitFor();
 await shot("1-uitleg");
 await box.getByRole("button", { name: "Drie varianten berekenen (elk tot 20 seconden)" }).click();
 await page.locator('[data-variants="klaar"]').waitFor({ timeout: 120_000 });
@@ -81,7 +81,9 @@ assert.ok(sent.every((p) => !p.previous && p.time_limit_s === 20));
 
 // 4. De tabel: cijfers volgens de eigen voorkeuren, het laagste aangeduid.
 const cells = async (row) => (await box.locator(`tr[data-row="${row}"] td`).allInnerTexts()).map((t) => Number(t.trim()));
-assert.deepEqual(await cells("penalty"), [15, 15, 40]);
+// Elke leerkracht heeft hier onvermijdelijk een dag met één lesuur (5 x 4 strafpunten in alle drie).
+assert.deepEqual(await cells("single_days"), [5, 5, 5]);
+assert.deepEqual(await cells("penalty"), [35, 35, 60]);
 assert.deepEqual(await cells("wishes_broken"), [5, 5, 0]);
 assert.deepEqual(await cells("class_late_starts"), [0, 0, 5]);
 assert.equal(await box.locator('tr[data-row="spread"]').count(), 0, "een regel waar niemand op scoort, staat er niet");

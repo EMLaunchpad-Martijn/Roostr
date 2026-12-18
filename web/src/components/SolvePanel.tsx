@@ -20,6 +20,8 @@ type Props = {
   error: string | null;
   pinCount: number;
   onClearPins: () => void;
+  // De klas, leerkracht of het lokaal op het scherm: al zijn lessen in één keer vastzetten of losmaken.
+  shown?: { label: string; state: "alle" | "enkele" | "geen"; toggle: () => void } | null;
   hasPlacements: boolean;
   // Voor botsende regels: de gegevens, en wat de roostermaker er meteen aan kan doen.
   school: School;
@@ -63,6 +65,7 @@ export function SolvePanel(props: Props) {
               <Metric label="Springuren klassen" value={score.class_gaps} />
               <Metric label="Klas begint later" value={score.class_late_starts} />
               <Metric label="Springuren leerkrachten" value={score.teacher_gaps} />
+              {(score.single_days ?? 0) > 0 && <Metric label="Dagen met één lesuur" value={score.single_days ?? 0} />}
               <Metric label="Wensen niet gehaald" value={score.wishes_broken} />
               <Metric label="Vak 2× op een dag" value={score.spread} />
               {(score.spread_heavy ?? 0) > 0 && <Metric label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />}
@@ -141,6 +144,16 @@ export function SolvePanel(props: Props) {
             Versleep een les naar een ander lesuur. Roostr toont waar ze kan staan en legt uit waarom iets niet kan. Een
             les die je verplaatst of vastzet, blijft staan als je opnieuw berekent.
           </p>
+          {props.shown && (
+            <button
+              type="button"
+              onClick={props.shown.toggle}
+              className="mt-3 rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]"
+              data-pin-shown={props.shown.state}
+            >
+              {props.shown.state === "alle" ? `Alle lessen van ${props.shown.label} losmaken` : `Alle lessen van ${props.shown.label} vastzetten`}
+            </button>
+          )}
           {pinCount > 0 && (
             <div className="mt-3 flex items-center justify-between">
               <span>

@@ -72,14 +72,16 @@ assert.equal(await figure("Wensen niet gehaald"), 5);
 assert.equal(await figure("Klas begint later"), 0);
 await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
 const usual = await figure("Strafpunten");
-assert.equal(usual, 15, "vijf wensen van gewicht 3, één strafpunt per keer");
+// Vijf wensen van gewicht 3 (één strafpunt per keer), en Peeters komt elke dag voor één lesuur (4 per dag).
+assert.equal(await figure("Dagen met één lesuur"), 5);
+assert.equal(usual, 15 + 5 * 4, "vijf wensen van gewicht 3 en vijf dagen met één lesuur");
 assert.equal(await page.locator("[data-own-weights]").count(), 0);
 
 // 3. Voorkeuren: later beginnen telt niet mee, een wens weegt vijf keer zo zwaar.
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
 await page.getByRole("button", { name: "Voorkeuren" }).click();
 const rule = (key) => page.locator(`[data-weight="${key}"]`);
-assert.equal(await page.locator("[data-weight]").count(), 8, "zonder campussen acht regels");
+assert.equal(await page.locator("[data-weight]").count(), 9, "zonder campussen negen regels");
 assert.equal(await page.getByLabel("Springuur voor een klas").inputValue(), "10");
 assert.equal(await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).count(), 0);
 await page.getByLabel("Klas begint later").fill("0");
@@ -92,7 +94,7 @@ await save();
 
 // 4. Kwaliteit telt meteen met de nieuwe strafpunten, nog voor er opnieuw gerekend is.
 await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
-assert.equal(await figure("Strafpunten"), 5 * usual);
+assert.equal(await figure("Strafpunten"), 5 * 15 + 5 * 4, "de wensen wegen vijf keer zo zwaar, de dagen met één lesuur niet");
 const note = await page.locator("[data-own-weights]").innerText();
 assert.match(note, /klas begint later telt niet mee \(standaard 8\)/);
 assert.match(note, /wens van een leerkracht niet gehaald 5 \(standaard 1\)/);
@@ -112,7 +114,7 @@ assert.equal(await figure("Wensen niet gehaald"), 0);
 assert.ok((await figure("Klas begint later")) >= 5, "de klas begint elke dag later, en dat kost niets meer");
 await shot("3-rooster");
 await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
-assert.equal(await figure("Strafpunten"), 0);
+assert.equal(await figure("Strafpunten"), 5 * 4, "alleen de dagen met één lesuur blijven, die zijn hier niet te vermijden");
 
 // 6. De keuze blijft bewaard, en terugzetten geeft de standaardwaarden.
 await page.reload();

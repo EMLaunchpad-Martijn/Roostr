@@ -52,6 +52,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
           <Total label="Springuren klassen" value={score.class_gaps} />
           <Total label="Klas begint later" value={score.class_late_starts} />
           <Total label="Springuren leerkrachten" value={score.teacher_gaps} />
+          <Total label="Dagen met één lesuur" value={score.single_days ?? 0} />
           <Total label="Wensen niet gehaald" value={score.wishes_broken} />
           <Total label="Vak 2× op een dag" value={score.spread} />
           <Total label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />
@@ -83,6 +84,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
               <Th right>Lesuren</Th>
               <Th right>Dagen op school</Th>
               <Th right>Springuren</Th>
+              <Th right>Dagen met één lesuur</Th>
               <Th right>Langste dag</Th>
               <Th right>Wensen niet gehaald</Th>
               {report.homeRooms && <Th right>Niet in eigen lokaal</Th>}
@@ -96,6 +98,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
                 <Num value={t.hours} plain />
                 <Num value={t.days} plain />
                 <Num value={t.gaps} />
+                <Num value={t.singleDays} />
                 <Num value={t.longestDay} plain suffix=" u" />
                 <td className="px-3 py-2 text-right">
                   {t.wishes === 0 ? (

@@ -318,8 +318,9 @@ def main() -> None:
     for name, problem in scenarios():
         problem.time_limit_s = 60
         solution = solve(problem)
-        # Alleen bij een bewezen beste rooster zijn de tellingen van de solver exact.
-        assert solution.status == Status.OPTIMAL, (name, solution.status, solution.issues)
+        # De score komt uit scoring.py (nagerekend op de lessen zelf), dus ook een goed maar niet
+        # bewezen beste rooster geeft exacte tellingen om mee te vergelijken.
+        assert solution.status in (Status.OPTIMAL, Status.FEASIBLE), (name, solution.status, solution.issues)
         print(f"{name}: {solution.score}")
         cases.append({
             "name": name,

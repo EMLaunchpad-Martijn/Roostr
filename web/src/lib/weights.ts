@@ -11,6 +11,7 @@ export const defaultWeights = {
   home_room: 1,
   campus_trip: 5,
   lesson_moment: 3,
+  teacher_single_day: 4,
 } as const;
 
 export type WeightKey = keyof typeof defaultWeights;
@@ -31,6 +32,11 @@ export const weightRules: WeightRule[] = [
   { key: "class_gap", name: "Springuur voor een klas", hint: "Elk leeg lesuur tussen twee lessen van een klas." },
   { key: "class_late_start", name: "Klas begint later", hint: "Elk leeg lesuur vóór de eerste les van een klas." },
   { key: "teacher_gap", name: "Springuur voor een leerkracht", hint: "Elk leeg lesuur tussen twee lessen van een leerkracht." },
+  {
+    key: "teacher_single_day",
+    name: "Leerkracht komt voor één lesuur",
+    hint: "Elke dag waarop een leerkracht maar één lesuur heeft en dus voor één les naar school komt.",
+  },
   { key: "spread", name: "Vak twee keer op een dag", hint: "Elk lesuur van een vak dat die dag al op het rooster staat. Een blok telt als één keer." },
   {
     key: "spread_heavy",

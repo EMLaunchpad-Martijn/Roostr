@@ -13,6 +13,24 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Verzamelrooster afdrukken",
+    text: "Bij Afdrukken staan nu alle leerkrachten of alle klassen onder elkaar op één blad, voor de leraarskamer.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
+    title: "Een hele klas in één keer vastzetten",
+    text: "Bij Zelf plannen zet je alle lessen van de klas, leerkracht of het lokaal op het scherm vast, en bereken je de rest opnieuw.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
+    title: "Niet voor één lesuur naar school",
+    text: "Roostr vermijdt dagen waarop een leerkracht maar één lesuur heeft. Kwaliteit telt ze per leerkracht; bij Voorkeuren kies je hoe zwaar het weegt.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Mijn week",
     text: "Bij Mijn dag toont Hele week je lesdagen naast elkaar, met wat erbij komt en wat wegvalt.",
     path: "/mijn-dag/week",

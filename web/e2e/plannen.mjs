@@ -85,6 +85,18 @@ await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
 await page.getByText(/verschoven tegenover het vorige rooster/).waitFor({ timeout: 40_000 });
 assert.deepEqual(await where("Muziek"), [to]);
 
+// Alle lessen van de klas op het scherm in één keer vastzetten, en weer losmaken.
+const pinShown = page.locator("[data-pin-shown]");
+const before = await page.locator("[data-lesson][data-pinned]").count();
+await pinShown.click();
+await page.locator('[data-pin-shown="alle"]').waitFor();
+const all = await page.locator("[data-lesson]").count();
+assert.equal(await page.locator("[data-lesson][data-pinned]").count(), all, "elke les van de klas staat vast");
+assert.ok(all > before);
+await pinShown.click();
+await page.locator('[data-pin-shown="geen"]').waitFor();
+assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0, "losmaken haalt ook de eerder vastgezette les weg");
+
 // Kwaliteit per leerkracht, klas en lokaal; doorklikken opent het rooster.
 await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
 await page.getByRole("heading", { name: "Kwaliteit van dit rooster" }).waitFor();

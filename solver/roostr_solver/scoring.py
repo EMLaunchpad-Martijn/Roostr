@@ -118,11 +118,13 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             for gaps, late in days_of(class_busy[(cls.id, week)], away):
                 class_gaps += gaps
                 class_late += late
-    wishes_broken = wish_penalty = 0
+    wishes_broken = wish_penalty = single_days = 0
     for teacher in problem.teachers:
         for week in weeks:
             busy = teacher_busy[(teacher.id, week)]
             teacher_gaps += sum(gaps for gaps, _ in days_of(busy))
+            # Een dag waarop de leerkracht voor maar één lesuur naar school komt.
+            single_days += sum(1 for d in range(n_days) if sum(1 for p in range(n_periods) if (d, p) in busy) == 1)
             for wish in teacher.wishes:
                 if wish.slot.key() in busy:
                     wishes_broken += 1
@@ -168,6 +170,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.campus_trip * campus_trips
             + w.stability * changes
             + w.lesson_moment * moment_misses
+            + w.teacher_single_day * single_days
         ),
         class_gaps=class_gaps,
         class_late_starts=class_late,
@@ -178,5 +181,6 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         room_misses=room_misses,
         campus_trips=campus_trips,
         moment_misses=moment_misses,
+        single_days=single_days,
         changes=changes,
     )

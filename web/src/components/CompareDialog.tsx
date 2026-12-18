@@ -8,6 +8,7 @@ const metrics: [keyof Score, string][] = [
   ["class_gaps", "Springuren klassen"],
   ["class_late_starts", "Klas begint later"],
   ["teacher_gaps", "Springuren leerkrachten"],
+  ["single_days", "Dagen met één lesuur"],
   ["wishes_broken", "Wensen niet gehaald"],
   ["spread", "Vak 2× op een dag"],
   ["spread_heavy", "Vak 3× op een dag"],

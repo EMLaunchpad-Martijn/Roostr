@@ -217,6 +217,11 @@ class Weights(BaseModel):
         ge=0,
         description="Per extra campus waar een leerkracht op één dag les geeft (een verplaatsing).",
     )
+    teacher_single_day: int = Field(
+        default=4,
+        ge=0,
+        description="Per dag waarop een leerkracht maar één lesuur heeft (en dus voor één les naar school komt).",
+    )
     lesson_moment: int = Field(
         default=3,
         ge=0,
@@ -297,6 +302,7 @@ class Score(BaseModel):
     room_misses: int = 0
     campus_trips: int = 0
     moment_misses: int = 0
+    single_days: int = 0
     changes: int = 0
 
 

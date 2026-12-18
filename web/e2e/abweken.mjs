@@ -171,6 +171,20 @@ const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, pat
 assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length, 1);
 await page.emulateMedia({ media: "screen" });
 
+// Verzamelrooster: alle leerkrachten onder elkaar op één blad; A- en B-les op hetzelfde uur met een schuine streep.
+await page.getByText("Afdrukken", { exact: true }).click();
+await page.getByRole("button", { name: "Verzamelrooster leerkrachten" }).click();
+const overview = page.locator('[data-print-sheets][data-overview="leerkracht"]');
+await overview.waitFor({ state: "attached" });
+const teacherCount = await overview.locator("[data-overview-row]").count();
+assert.ok(teacherCount >= 2, `verzamelrooster met ${teacherCount} leerkrachten`);
+const cells = await overview.locator("td").allTextContents();
+assert.ok(cells.some((t) => t.includes("1A")), "het verzamelrooster toont de klassen");
+await page.emulateMedia({ media: "print" });
+const overviewPdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, path: shots ? `${shots}/verzamelrooster.pdf` : undefined });
+assert.equal((overviewPdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length, 1);
+await page.emulateMedia({ media: "screen" });
+
 // Bewaren en herladen: het rooster met weken blijft kloppen.
 await page.getByRole("button", { name: "Bewaren", exact: true }).click();
 await page.getByText("Dit rooster is nog niet bewaard").waitFor({ state: "detached" });

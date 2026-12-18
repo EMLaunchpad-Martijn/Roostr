@@ -76,7 +76,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Klik op Rooster maken. Roostr zoekt een rooster dat alle harde regels volgt (niemand op twee plaatsen tegelijk, beschikbaarheid, lokalen).",
       "Lukt het niet, dan toont Roostr welke regels niet samen kunnen en wat je kan loslaten.",
-      "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag.",
+      "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, of een leerkracht die voor één lesuur naar school komt.",
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Geeft iemand liever niet te veel lesuren na elkaar? Vul bij Gegevens, Leerkrachten \"Max. na elkaar\" in; de middagpauze onderbreekt, een korte pauze niet.",
       "Varianten vergelijken legt drie roosters met een andere nadruk naast elkaar.",
@@ -92,6 +92,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Sleep een les naar een ander lesuur, of klik op de les en daarna op het nieuwe uur.",
       "Roostr kijkt meteen na of dat kan en legt uit waarom niet. Een les die vastligt, blijft staan bij een nieuwe berekening.",
+      "Met Alle lessen van … vastzetten (rechts, bij Zelf plannen) zet je een hele klas, leerkracht of lokaal in één keer vast, bijvoorbeeld om een klas te houden zoals ze is en de rest opnieuw te berekenen.",
       "Met Ongedaan maken zet je een verplaatsing terug. Opnieuw berekenen houdt zoveel mogelijk van wat je al had.",
     ],
   },
@@ -116,6 +117,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Rooster",
     steps: [
       "Afdrukken maakt een blad per klas, leerkracht of lokaal, met het logo van de school als je er een koos.",
+      "Verzamelrooster leerkrachten of Verzamelrooster klassen zet iedereen onder elkaar op één liggend blad, zoals het vaak in de leraarskamer hangt.",
       "Exporteren geeft een Excel-werkmap met de weekroosters, een agendabestand, of de bestanden in het formaat van Untis voor een schoolplatform.",
     ],
   },

@@ -274,6 +274,14 @@ pull request.
    week van elke leerkracht.
 53. **Nieuw in Roostr (klaar, na de MVP).** Bovenaan de hulppagina staat in een paar woorden wat er onlangs bijkwam,
    met een link naar de juiste pagina van de school (`web/src/lib/whats-new.ts`).
+54. **Niet voor één lesuur naar school (klaar, na de MVP).** Nieuwe zachte regel: elke dag waarop een leerkracht maar
+   één lesuur heeft, kost 4 strafpunten (bij Voorkeuren te kiezen, 0 zet ze uit). De solver, Kwaliteit (kolom "Dagen
+   met één lesuur" per leerkracht), zelf plannen, varianten vergelijken en de assistent tellen ze op dezelfde manier.
+55. **Een hele klas vastzetten (klaar, na de MVP).** Bij Zelf plannen zet "Alle lessen van 1A vastzetten" elke les
+   van de klas, leerkracht of het lokaal op het scherm in één keer vast (of weer los), om dat deel te houden en de rest
+   opnieuw te laten berekenen.
+56. **Verzamelrooster (klaar, na de MVP).** Afdrukken kan ook alle leerkrachten of alle klassen onder elkaar op één
+   liggend blad zetten: per lesuur de klas (bij leerkrachten) of het vak met de code van de leerkracht (bij klassen).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
