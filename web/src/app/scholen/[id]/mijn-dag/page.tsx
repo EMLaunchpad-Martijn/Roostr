@@ -18,7 +18,8 @@ import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
-import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
+import { getFeedToken, getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
+import { FeedLink } from "@/components/FeedLink";
 import { canWithdrawOwnAbsence, dayIndexOf, nextSchoolDay, ownAffected, schoolOpen } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
@@ -92,6 +93,9 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
     }
   }
 
+  // Het eigen agenda-abonnement, voor wie als leerkracht gekoppeld is (undefined: niet tonen).
+  const feedToken = own && school.teachers.some((t) => t.id === own) ? await getFeedToken(id, session.user.id) : undefined;
+
   return (
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="mijn-dag" />
@@ -113,6 +117,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
           day={result}
           taskLessons={taskLessons}
         />
+        {feedToken !== undefined && <FeedLink organizationId={id} token={feedToken} />}
       </main>
       <PoweredBy />
     </>

@@ -107,10 +107,13 @@ export const teacherLink = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     // Het id van de leerkracht in school_data.data.teachers.
     teacherId: text("teacher_id").notNull(),
+    // De geheime sleutel van het agenda-abonnement (zie lib/calendar-feed.ts), of null als het uit staat.
+    calendarToken: text("calendar_token"),
   },
   (t) => [
     primaryKey({ columns: [t.organizationId, t.userId] }),
     uniqueIndex("teacher_link_teacher_idx").on(t.organizationId, t.teacherId),
+    uniqueIndex("teacher_link_calendar_token_idx").on(t.calendarToken),
   ],
 );
 

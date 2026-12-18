@@ -133,5 +133,27 @@ assert.equal(new URL(ria.url()).searchParams.get("datum"), date, "de datum blijf
 await shot(ria, "mijndag-3-vervanger");
 const taken = await extra.count();
 
+// 7. Katrien zet haar dag in haar eigen agenda: een link die zonder aanmelden werkt.
+await kp.goto(`${schoolUrl}/mijn-dag?datum=${date}`);
+await kp.locator('[data-feed-link="uit"] summary').click();
+await kp.getByRole("button", { name: "Link maken" }).click();
+await kp.getByRole("status").getByText("De link is klaar.").waitFor();
+await kp.locator('[data-feed-link="aan"]').waitFor();
+const feedUrl = await kp.getByLabel("Link voor je agenda").inputValue();
+assert.match(feedUrl, /\/agenda\/[A-Za-z0-9_-]{32}\.ics$/);
+const feed = await fetch(feedUrl);
+assert.equal(feed.status, 200);
+assert.match(feed.headers.get("content-type") ?? "", /text\/calendar/);
+const ics = await feed.text();
+assert.match(ics, /BEGIN:VEVENT/);
+assert.match(ics, /REFRESH-INTERVAL;VALUE=DURATION:PT2H/);
+assert.match(ics, new RegExp(`DTSTART;TZID=Europe/Brussels:${date.replaceAll("-", "")}T`), "de lessen van die dag staan erin");
+assert.match(ics, /SUMMARY:Valt weg: /, "de lessen die wegvallen omdat ze afwezig is");
+await shot(kp, "mijndag-4-agenda");
+// Ze zet het abonnement uit: de oude link werkt niet meer.
+await kp.getByRole("button", { name: "Abonnement uitzetten" }).click();
+await kp.getByRole("status").getByText(/Het abonnement werkt niet meer/).waitFor();
+assert.equal((await fetch(feedUrl)).status, 404);
+
 await browser.close();
 console.log(`Mijn dag: Mevr. Peeters ${lessons} lessen op ${date}, afwezig; ${substitute} neemt er ${taken} over.`);

@@ -65,3 +65,33 @@ export async function listWishRequestDates(organizationId: string) {
     .from(wishRequest)
     .where(eq(wishRequest.organizationId, organizationId));
 }
+
+/** Het agenda-abonnement achter een geheime link: welke leerkracht van welke school, of null. */
+export async function findFeedLink(token: string) {
+  const rows = await db
+    .select({ organizationId: teacherLink.organizationId, userId: teacherLink.userId, teacherId: teacherLink.teacherId })
+    .from(teacherLink)
+    .where(eq(teacherLink.calendarToken, token))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** De sleutel van het eigen agenda-abonnement, of null. */
+export async function getFeedToken(organizationId: string, userId: string): Promise<string | null> {
+  const rows = await db
+    .select({ token: teacherLink.calendarToken })
+    .from(teacherLink)
+    .where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, userId)))
+    .limit(1);
+  return rows[0]?.token ?? null;
+}
+
+/** Zet de sleutel van het eigen agenda-abonnement; false als dit account niet aan een leerkracht gekoppeld is. */
+export async function setFeedToken(organizationId: string, userId: string, token: string | null): Promise<boolean> {
+  const rows = await db
+    .update(teacherLink)
+    .set({ calendarToken: token })
+    .where(and(eq(teacherLink.organizationId, organizationId), eq(teacherLink.userId, userId)))
+    .returning({ userId: teacherLink.userId });
+  return rows.length > 0;
+}

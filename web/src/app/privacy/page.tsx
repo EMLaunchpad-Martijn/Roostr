@@ -129,6 +129,12 @@ export default function PrivacyPage() {
               Excel, CSV, agenda of pdf.
             </li>
             <li>
+              Bij Mijn dag kan een leerkracht een geheime link maken voor de eigen agenda (Outlook, Google Agenda,
+              iPhone). Daarin staan alleen de eigen lessen en afspraken, zonder notities bij afwezigheden. Wie de link
+              heeft, kan die agenda lezen; met &quot;Abonnement uitzetten&quot; of &quot;Nieuwe link maken&quot; werkt
+              de oude link meteen niet meer.
+            </li>
+            <li>
               Een beheerder verwijdert op de teampagina een collega uit de school, of de hele school met al haar
               gegevens en roosters.
             </li>

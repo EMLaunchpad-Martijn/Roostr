@@ -135,6 +135,12 @@ pull request.
    datums, per maand en in totaal, volgens het gepubliceerde rooster: vakanties, vrije (halve) dagen, uitstappen van
    de klas, de A- en B-week en examendagen tellen niet als les. Snelle keuzes: tot de volgende vakantie, tot de examens,
    tot het einde van het schooljaar. Af te drukken en naar Excel. Voor de jaarplanning van elke leerkracht.
+20. **Agenda-abonnement (klaar, na de MVP).** Een leerkracht met een account maakt bij Mijn dag een geheime link
+   en abonneert zich daarop in Outlook, Google Agenda of op de iPhone. De agenda toont de eigen dag van vorige week tot
+   acht weken vooruit: lessen (met de juiste roosterversie per dag), wat wegvalt of erbij komt door vervangingen,
+   toezichten, begeleiding, klassenraden, oudercontact, examens, toezichten tijdens examens, uitstappen en eigen
+   lokaalreservaties. De agenda haalt dat zelf opnieuw op. Een nieuwe link maken of het abonnement uitzetten maakt de
+   oude link meteen ongeldig.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
