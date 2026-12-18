@@ -81,6 +81,12 @@ export function CarePlanner(props: Props) {
     [school, plan.items, props.stagePlan, props.today],
   );
   const students = useMemo(() => studentSummaries(school, plan, props.stagePlan, props.today), [school, plan, props.stagePlan, props.today]);
+  // Klassen met minstens één leerling (geen groepje) met een bewaarde begeleiding of een stage: die weekroosters kunnen samen op papier.
+  const savedPlan = useMemo(() => JSON.parse(saved) as CarePlan, [saved]);
+  const printClasses = useMemo(() => {
+    const ids = new Set(studentSummaries(school, savedPlan, props.stagePlan, props.today).filter((st) => st.classIds.length === 1).map((st) => st.classIds[0]));
+    return school.classes.filter((c) => ids.has(c.id));
+  }, [school, savedPlan, props.stagePlan, props.today]);
   const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
   const dirty = JSON.stringify(plan) !== saved;
   const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
@@ -355,6 +361,21 @@ export function CarePlanner(props: Props) {
                   Per leerling
                 </h2>
                 <p className="mt-1 text-sm text-ink-soft">Begeleiding en stages van elke leerling samen, met het weekrooster om af te drukken voor de leerling of de ouders.</p>
+                {printClasses.length > 0 && (
+                  <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm" data-class-weeks-links>
+                    <span>Alle weekroosters van een klas afdrukken:</span>
+                    {printClasses.map((c) => (
+                      <Link
+                        key={c.id}
+                        href={`/scholen/${organizationId}/begeleiding/weekrooster?klas=${encodeURIComponent(c.id)}`}
+                        className="font-medium underline underline-offset-2"
+                        aria-label={`Alle weekroosters van ${c.name}`}
+                      >
+                        {c.name}
+                      </Link>
+                    ))}
+                  </p>
+                )}
                 <ul className="mt-3 flex flex-col divide-y divide-rule text-sm">
                   {students.map((s) => {
                     const savedItem = s.care.find((i) => savedIds.has(i.id));

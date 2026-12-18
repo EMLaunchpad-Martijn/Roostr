@@ -418,6 +418,9 @@ pull request.
 90. **Per leerling (klaar, na de MVP).** Bij Begeleiding staat elke leerling (of elk groepje) één keer, met alle
    begeleiding (bij wie, hoeveel keer per week) en de stages die nog niet voorbij zijn, en een link naar het
    weekrooster. Dezelfde initialen in dezelfde klas horen samen.
+91. **Alle weekroosters van een klas (klaar, na de MVP).** Bij Per leerling drukt een link per klas de
+   weekroosters van alle leerlingen van die klas met begeleiding of een stage in één keer af, elk op een eigen blad.
+   Een groepje uit meer klassen hoort bij geen enkele klas.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

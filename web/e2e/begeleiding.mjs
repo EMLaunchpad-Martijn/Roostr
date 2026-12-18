@@ -146,6 +146,15 @@ assert.equal(await studentPage.locator("[data-care-cell]").count(), 2, "twee kee
 assert.ok((await studentPage.locator("[data-missed]").count()) >= 2, "de les die J.D. mist, staat erbij");
 await studentPage.locator("[data-care-cell]").first().getByText("bij Mevr. Peeters").waitFor();
 await shot(ria, "begeleiding-2c-weekrooster");
+// Alle weekroosters van 1A samen om af te drukken: J.D. staat erbij, het groepje Sova niet (twee klassen).
+await ria.getByRole("link", { name: "Terug naar de begeleiding" }).click();
+await ria.getByRole("link", { name: "Alle weekroosters van 1A", exact: true }).click();
+const classSheets = ria.locator("[data-class-weeks]");
+await classSheets.locator('[data-student-sheet="J.D."]').waitFor();
+assert.ok((await classSheets.locator("[data-student-sheet]").count()) >= 1);
+assert.equal(await classSheets.locator('[data-student-sheet="Sova"]').count(), 0, "een groepje uit twee klassen hoort niet bij één klas");
+assert.equal(await classSheets.locator('[data-student-sheet="J.D."] [data-care-cell]').count(), 2);
+await shot(ria, "begeleiding-2d-klas");
 
 // 4. Katrien (Mevr. Peeters) ziet haar eigen begeleidingen, niet die van een collega, en wijzigt niets.
 await ria.goto(`${schoolUrl}/team`);
