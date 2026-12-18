@@ -1,0 +1,65 @@
+import "server-only";
+import { scheduleOn } from "@/lib/approval";
+import type { ActivityPlan } from "@/lib/activities";
+import { pruneMeetingPlan } from "@/lib/meetings";
+import { myDay, type MyDay } from "@/lib/my-day";
+import type { SchoolData } from "@/lib/school-schema";
+import { listBookings } from "./bookings";
+import { getCarePlan } from "./care";
+import { getCouncilPlan } from "./councils";
+import { getDutyPlan } from "./duties";
+import { getExamPlan } from "./exams";
+import { getMeetingPlan } from "./meetings";
+import { getParentEvening } from "./parent-evening";
+import { listSchedules } from "./schools";
+import { getSubstitutionDay } from "./substitutions";
+import { listTeacherLinks } from "./teachers";
+
+/**
+ * De dag van één leerkracht op elk van deze datums, met het rooster dat op die datum geldt (ook na een
+ * roosterwissel). null voor een datum zonder gepubliceerd rooster.
+ */
+export async function myDays(
+  organizationId: string,
+  school: SchoolData,
+  activities: ActivityPlan | null,
+  teacherId: string,
+  dates: string[],
+): Promise<Map<string, MyDay | null>> {
+  const [schedules, links, duties, care, councils, parentEvening, exams, meetings] = await Promise.all([
+    listSchedules(organizationId),
+    listTeacherLinks(organizationId),
+    getDutyPlan(organizationId),
+    getCarePlan(organizationId),
+    getCouncilPlan(organizationId),
+    getParentEvening(organizationId),
+    getExamPlan(organizationId),
+    getMeetingPlan(organizationId),
+  ]);
+  const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
+  const prunedMeetings = pruneMeetingPlan(school, meetings);
+  const out = new Map<string, MyDay | null>();
+  await Promise.all(
+    dates.map(async (date) => {
+      const published = scheduleOn(schedules, date);
+      if (!published) {
+        out.set(date, null);
+        return;
+      }
+      const [substitutionDay, bookings] = await Promise.all([getSubstitutionDay(organizationId, date), listBookings(organizationId, date)]);
+      const day = myDay(school, published.placements, teacherId, date, {
+        day: substitutionDay,
+        duties,
+        care,
+        bookings: bookings.filter((b) => userIds.has(b.userId)),
+        councils,
+        parentEvening,
+        exams,
+        activities,
+        meetings: prunedMeetings,
+      });
+      out.set(date, day);
+    }),
+  );
+  return out;
+}

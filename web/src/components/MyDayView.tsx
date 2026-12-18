@@ -78,6 +78,9 @@ export function MyDayView(props: Props) {
           <Link href={go({ datum: props.next })} className={navLink}>
             Volgende lesdag
           </Link>
+          <Link href={`/scholen/${props.organizationId}/mijn-dag/week${go({})}`} className={navLink}>
+            Hele week
+          </Link>
           <input type="date" value={date} onChange={(e) => e.target.value && router.push(go({ datum: e.target.value }))} className={field} aria-label="Datum" />
         </nav>
       </div>

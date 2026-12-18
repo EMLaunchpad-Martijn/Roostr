@@ -155,6 +155,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Mijn dag",
     steps: [
       "Mijn dag toont voor een leerkracht alles van een dag: lessen met lokaal, vervangingen, toezichten, begeleiding en overleg.",
+      "Met Hele week zie je de dagen van de week naast elkaar, met wat erbij komt en wat wegvalt. Vorige week en Volgende week bladeren verder; Afdrukken past op één blad.",
       "Met Naar agenda maak je een geheime link voor je eigen agenda (Outlook, Google Agenda, iPhone).",
       "Waar is wie? toont per lesuur waar elke klas en elke leerkracht is.",
     ],

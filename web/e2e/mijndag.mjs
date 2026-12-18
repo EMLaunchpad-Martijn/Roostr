@@ -121,6 +121,21 @@ assert.ok(substitute, `de vervanger staat erbij: ${note}`);
 assert.equal(await kp.locator("[data-own-tasks]").getByRole("textbox").first().inputValue(), "Werkbundel blz. 12 tot 14", "de opdracht blijft na het bewaren door de roostermaker");
 await shot(kp, "mijndag-2-afwezig");
 
+// 5b. Hele week: die dag staat erin met de afwezigheid en de lessen die wegvallen.
+await kp.getByRole("link", { name: "Hele week" }).click();
+await kp.getByRole("heading", { name: "Mijn week" }).waitFor();
+const weekDay = kp.locator(`[data-week-day="${date}"]`);
+await weekDay.locator("[data-absent]").getByText("Je bent afwezig, de hele dag").waitFor();
+assert.equal(await weekDay.locator('[data-entry="les"][data-status="vervalt"]').count(), lessons, "dezelfde lessen vallen weg in de week");
+assert.ok((await kp.locator("[data-week-day]").count()) >= 4, "de lesdagen van de week");
+await kp.locator("[data-week-summary]").getByText(/^Deze week: .*1 dag afwezig\.$/).waitFor();
+assert.equal(await weekDay.getByText("Taken in de map").count(), 0, "geen opmerking bij de afwezigheid in de week");
+await shot(kp, "mijndag-2b-week");
+await kp.getByRole("link", { name: "Volgende week" }).click();
+await kp.waitForURL((u) => u.searchParams.get("datum") !== null && !kp.url().includes(`datum=${date}`));
+await kp.locator("[data-my-week]").waitFor();
+assert.equal(await kp.locator(`[data-week-day="${date}"]`).count(), 0);
+
 // 6. Ria bekijkt de dag van de vervanger: de overgenomen les staat erbij.
 await ria.goto(`${schoolUrl}/mijn-dag?datum=${date}`);
 await ria.getByLabel("Leerkracht").selectOption({ label: substitute });
@@ -131,6 +146,10 @@ await ria.locator("[data-day-summary]").getByText(/overnames?/).waitFor();
 await ria.locator('[data-entry="overname"]', { hasText: "Opdracht: Werkbundel blz. 12 tot 14" }).waitFor();
 assert.equal(new URL(ria.url()).searchParams.get("datum"), date, "de datum blijft bij het kiezen van een leerkracht");
 await shot(ria, "mijndag-3-vervanger");
+// En de week van de vervanger, met de overname.
+await ria.goto(`${schoolUrl}/mijn-dag/week?datum=${date}&leerkracht=${encodeURIComponent(new URL(ria.url()).searchParams.get("leerkracht") ?? "")}`);
+await ria.getByRole("heading", { name: `De week van ${substitute}` }).waitFor();
+await ria.locator(`[data-week-day="${date}"] [data-entry="overname"][data-status="erbij"]`).first().waitFor();
 const taken = await extra.count();
 
 // 7. Katrien zet haar dag in haar eigen agenda: een link die zonder aanmelden werkt.

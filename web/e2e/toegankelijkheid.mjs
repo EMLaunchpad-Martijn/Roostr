@@ -107,6 +107,7 @@ for (const [label, path] of [
   ["lesverdeling", "lesverdeling"],
   ["team", "team"],
   ["meldingen", "meldingen"],
+  ["mijn week", "mijn-dag/week"],
 ]) {
   await visit(label, `${school}/${path}`, () => page.locator("main").first().waitFor());
 }

@@ -268,6 +268,10 @@ pull request.
    klas, leerkracht of lokaal, naar elke pagina of naar een uitleg bij de hulp. Hoofdletters, accenten en punten maken
    niet uit, en pagina's vind je ook met andere woorden (ziek, kine, vakantie). De bovenbalk en het zoekveld halen hun
    pagina's uit één lijst.
+52. **Mijn week (klaar, na de MVP).** Bij Mijn dag toont "Hele week" de lesdagen van de week naast elkaar: lessen,
+   overnames, toezichten, overleg en activiteiten, met wat wegvalt en wat erbij komt, een zin over de hele week en
+   vakanties. Met het rooster dat op elke dag geldt (ook na een roosterwissel). Wie vervangingen regelt, bekijkt de
+   week van elke leerkracht.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
