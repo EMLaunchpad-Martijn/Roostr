@@ -95,7 +95,8 @@ if (isToday) {
 await shot(ria, "dagplanning-1-dag");
 
 // 3b. Waar is wie? Op het eerste lesuur van de klas: Mevr. Peeters is afwezig (zonder de opmerking), de klas staat erbij.
-const firstStart = await lessons.first().getAttribute("data-start");
+// Een les die doorgaat (de eerste les van Mevr. Peeters valt weg).
+const firstStart = await list.locator('[data-item="les"]:not(:has([data-status="vervalt"]))').first().getAttribute("data-start");
 const dayUrl = ria.url();
 await ria.getByRole("link", { name: "Waar is wie?", exact: true }).click();
 await ria.waitForURL(/\/waar/);

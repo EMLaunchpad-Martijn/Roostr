@@ -1290,7 +1290,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                   <button
                     key={day}
                     type="button"
-                    aria-label={day}
+                    aria-label={`${dayShort(school.grid.days, i)} (${day})`}
                     aria-pressed={onlyDay === i}
                     onClick={() => setDayChoice(i)}
                     className={`flex-1 rounded-md py-1.5 text-sm font-semibold ${onlyDay === i ? "bg-ink text-paper" : "text-ink-soft"}`}
@@ -1477,6 +1477,15 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 Vorige versies van de gegevens
               </Link>{" "}
               <span className="text-ink-soft">bekijken of terugzetten.</span>
+              {saved.canPublish && (
+                <>
+                  {" "}
+                  <Link href={`/scholen/${saved.organizationId}/lesverdeling`} className="ml-4 font-medium underline underline-offset-2">
+                    Lesverdeling
+                  </Link>{" "}
+                  <span className="text-ink-soft">per leerkracht en per klas, om af te drukken.</span>
+                </>
+              )}
             </p>
           )}
           <DataEditor data={school} update={update} issues={dirty ? null : checkIssues} focus={dataFocus} />

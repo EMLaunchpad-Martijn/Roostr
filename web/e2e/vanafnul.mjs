@@ -220,6 +220,15 @@ for (const slot of ["0-0", "0-1", "0-2"]) {
 }
 await shot("vanafnul-4-rooster");
 
+// 8. De lesverdeling: per leerkracht tegenover de opdracht, per klas wat nog geen leerkracht heeft.
+await page.goto(`${page.url().replace(/[?#].*$/, "")}/lesverdeling`);
+await page.locator("[data-assignments]").waitFor();
+const janssens = page.locator('[data-assignment-teacher="Dhr. Janssens"]');
+assert.match(await janssens.innerText(), /lesuren van 20/);
+assert.equal(await page.locator('[data-assignment-teacher="Mevr. Jacobs"]').getAttribute("data-state"), "over");
+assert.match(await page.locator('[data-assignment-class="1A"]').innerText(), /Wiskunde/);
+await shot("vanafnul-5-lesverdeling");
+
 await browser.close();
 console.log("Alle controles geslaagd.");
 

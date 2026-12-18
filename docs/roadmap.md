@@ -169,6 +169,15 @@ pull request.
 27. **Waar is wie? (klaar, na de MVP).** Per lesuur van een dag (standaard het lesuur van nu) voor elke klas en elke
    leerkracht waar ze zijn: welk lokaal, welk vak, bij wie, met de vervangingen, examens, uitstappen en afwezigheden van
    die dag. Met een zoekveld, voor het secretariaat of wie een collega zoekt. De link "Team" staat nu rechts bovenaan.
+28. **Toegankelijkheid (klaar, na de MVP).** Een browsertest kijkt elke pagina na met axe-core op de regels van WCAG 2.1
+   A en AA (ook de onderdelen van Gegevens, het digibord, het deurbordje en drie pagina's op een telefoon). Verbeterd:
+   het contrast van de vakkleuren in het rooster (minstens 5:1), het rooster als echte tabel voor een schermlezer (rijen
+   met een kop), en knoppen waarvan de naam de zichtbare tekst bevat. Een automatische controle vindt niet alles: een
+   test met een echte schermlezer en alleen het toetsenbord is nog niet gebeurd.
+29. **Lesverdeling (klaar, na de MVP).** Voor wie het rooster publiceert: per leerkracht de lessen (vak, klas, lesuren,
+   samen met wie), het totaal tegenover de opdracht, de toezichten en de begeleiding van leerlingen; per klas de lesuren
+   tegenover de lesuren op school en de vakken zonder leerkracht. Af te drukken (elke leerkracht een eigen stuk, om de
+   opdracht mee te geven) en naar Excel. Te vinden bij Gegevens.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

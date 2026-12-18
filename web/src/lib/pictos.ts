@@ -51,10 +51,10 @@ export type Picto = {
 
 const tone = {
   talen: { bg: "#E6ECFB", ink: "#2F4FB8" },
-  exact: { bg: "#E2F3F0", ink: "#1C7C6D" },
-  mens: { bg: "#F4ECDF", ink: "#9A6417" },
-  kunst: { bg: "#F8E7EE", ink: "#B03A6B" },
-  beweging: { bg: "#FFF3D1", ink: "#9A6417" },
+  exact: { bg: "#E2F3F0", ink: "#146457" },
+  mens: { bg: "#F4ECDF", ink: "#7D5011" },
+  kunst: { bg: "#F8E7EE", ink: "#9C2F5C" },
+  beweging: { bg: "#FFF3D1", ink: "#7D5011" },
   leven: { bg: "#EEE9F8", ink: "#6447A8" },
   praktijk: { bg: "#FDEBDD", ink: "#B5541C" },
   pauze: { bg: "#E3F2E1", ink: "#2E7D32" },

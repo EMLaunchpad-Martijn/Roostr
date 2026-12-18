@@ -1,12 +1,13 @@
-// Kleur per vakgroep, zodat je een rooster in één oogopslag leest.
+// Kleur per vakgroep, zodat je een rooster in één oogopslag leest. De tekstkleur haalt een contrast van
+// minstens 5:1 op de achtergrond (WCAG AA vraagt 4.5:1), ook tijdens het invliegen van een les.
 type Tone = { bg: string; edge: string };
 
 const groups: Record<string, Tone> = {
   talen: { bg: "#E6ECFB", edge: "#2F4FB8" },
-  exact: { bg: "#E2F3F0", edge: "#1C7C6D" },
-  mens: { bg: "#F4ECDF", edge: "#9A6417" },
-  kunst: { bg: "#F8E7EE", edge: "#B03A6B" },
-  beweging: { bg: "#FFF3D1", edge: "#B7791F" },
+  exact: { bg: "#E2F3F0", edge: "#146457" },
+  mens: { bg: "#F4ECDF", edge: "#7D5011" },
+  kunst: { bg: "#F8E7EE", edge: "#9C2F5C" },
+  beweging: { bg: "#FFF3D1", edge: "#875A12" },
   levensbeschouwing: { bg: "#EEE9F8", edge: "#6447A8" },
 };
 

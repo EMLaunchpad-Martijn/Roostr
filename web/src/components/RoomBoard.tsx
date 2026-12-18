@@ -213,7 +213,7 @@ export function RoomBoard(props: Props) {
                                   setPicking({ roomId: room.id, period: p });
                                   setMessage(null);
                                 }}
-                                aria-label={`Reserveer ${label}`}
+                                aria-label={`vrij, reserveer ${label}`}
                                 aria-pressed={picking?.roomId === room.id && picking.period === p}
                                 className="w-full rounded-md bg-good/10 px-1 py-1 text-xs font-medium text-good hover:bg-good/20 aria-pressed:bg-good aria-pressed:text-paper"
                               >

@@ -143,7 +143,8 @@ async function Where({ params, searchParams }: { params: Promise<{ id: string }>
 
 function WhereTable({ title, first, whoLabel, rows, kind }: { title: string; first: string; whoLabel: string; rows: WhereRow[]; kind: "klas" | "leerkracht" }) {
   return (
-    <section className="overflow-x-auto rounded-xl bg-paper p-4" data-where-table={kind}>
+    // Op een smal scherm schuift de tabel opzij: met het toetsenbord bereikbaar (tabIndex) en met een naam.
+    <section className="overflow-x-auto rounded-xl bg-paper p-4" data-where-table={kind} tabIndex={0} aria-label={title}>
       <h2 className="text-lg font-semibold">{title}</h2>
       <table className="mt-2 w-full text-sm">
         <thead>

@@ -25,7 +25,8 @@ const today = weekday >= 1 && weekday <= 5 ? days[weekday - 1] : "Maandag";
 const switcher = page.locator("[data-day-switch]");
 await switcher.waitFor();
 const grid = page.getByRole("grid");
-const headers = () => grid.getByRole("columnheader").allInnerTexts();
+// De eerste kolomkop (boven de lesuren) is leeg op het scherm; voor een schermlezer heet ze "Lesuur".
+const headers = async () => (await grid.getByRole("columnheader").allInnerTexts()).filter(Boolean);
 assert.deepEqual(await headers(), [today]);
 assert.equal(await switcher.getByRole("button", { name: today }).getAttribute("aria-pressed"), "true");
 assert.equal(await grid.getAttribute("aria-label"), "Dagrooster");

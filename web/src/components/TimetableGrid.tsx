@@ -119,12 +119,14 @@ export function TimetableGrid({
         className={`grid gap-px ${shownDays.length === 1 ? "" : "min-w-[38rem]"}`}
         style={{ gridTemplateColumns: `4.5rem repeat(${shownDays.length}, minmax(6.5rem, 1fr))` }}
       >
-        <div />
-        {shownDays.map((day) => (
-          <div key={day} role="columnheader" className="px-2 pb-3 text-sm font-semibold">
-            {grid.days[day]}
-          </div>
-        ))}
+        <div role="row" className="contents">
+          <div role="columnheader" aria-label="Lesuur" />
+          {shownDays.map((day) => (
+            <div key={day} role="columnheader" className="px-2 pb-3 text-sm font-semibold">
+              {grid.days[day]}
+            </div>
+          ))}
+        </div>
 
         {grid.periods.map((time, period) => (
           <PeriodRow
@@ -230,11 +232,13 @@ function PeriodRow({
 }) {
   return (
     <>
-      <div role="rowheader" className="flex flex-col justify-center pr-3 text-right">
-        <span className="text-lg leading-none font-semibold">{period + 1}</span>
-        <span className="mt-1 text-xs text-ink-soft">{time}</span>
+      <div role="row" className="contents">
+        <div role="rowheader" className="flex flex-col justify-center pr-3 text-right">
+          <span className="text-lg leading-none font-semibold">{period + 1}</span>
+          <span className="mt-1 text-xs text-ink-soft">{time}</span>
+        </div>
+        {children}
       </div>
-      {children}
       {(breakAfter || lunchAfter) && (
         <div
           aria-hidden

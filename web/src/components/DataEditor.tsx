@@ -936,7 +936,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                     <button
                       type="button"
                       onClick={() => setAwayId(c.id)}
-                      aria-label={`Wanneer ${c.name || "deze klas"} niet op school is`}
+                      aria-label={`${present === openSlots ? "Altijd" : `${openSlots - present} u niet`}: wanneer ${c.name || "deze klas"} niet op school is`}
                       className={`${cell} text-left underline decoration-rule underline-offset-4`}
                       data-class-away={c.unavailable?.length ?? 0}
                     >
