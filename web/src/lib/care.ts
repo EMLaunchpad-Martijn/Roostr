@@ -2,6 +2,7 @@
 // bijvoorbeeld voor kine, logopedie of extra zorg. Roostr zoekt uren waarop de begeleider vrij is,
 // de klas les heeft en die les niet een vak is dat de leerling niet mag missen.
 // Een leerling staat hier alleen met initialen of een code: geen naam en geen diagnose.
+import { teacherHours } from "./lesson-table";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -210,6 +211,33 @@ export function planCare(data: SchoolData, placements: Placement[], plan: CarePl
     next = { ...next, slots: [...next.slots, { itemId: item.id, day: options[0].day, period: options[0].period }] };
   }
   return next;
+}
+
+export type CareLoad = { planned: number; asked: number; teaching: number; target: number | null };
+
+/**
+ * Hoe vol de week van een begeleider is: ingeplande en gevraagde uren begeleiding, eigen lesuren
+ * (in de drukste week bij A- en B-weken) en de opdracht als die ingevuld is.
+ */
+export function careLoad(data: Pick<SchoolData, "lessons" | "teachers">, plan: CarePlan, staffId: string): CareLoad {
+  const items = plan.items.filter((i) => i.staffId === staffId);
+  const ids = new Set(items.map((i) => i.id));
+  return {
+    planned: plan.slots.filter((s) => ids.has(s.itemId)).length,
+    asked: items.reduce((n, i) => n + i.sessions, 0),
+    teaching: teacherHours(data).get(staffId) ?? 0,
+    target: data.teachers.find((t) => t.id === staffId)?.target_hours ?? null,
+  };
+}
+
+/** "5 van 6 uren begeleiding ingepland en 2 lesuren les: samen 7, de opdracht is 12." */
+export function careLoadText(load: CareLoad): string {
+  const care = `${load.planned} van ${load.asked} ${load.asked === 1 ? "uur" : "uren"} begeleiding ingepland`;
+  const lessons = load.teaching > 0 ? ` en ${load.teaching} ${load.teaching === 1 ? "lesuur" : "lesuren"} les` : "";
+  const total = load.planned + load.teaching;
+  if (load.target === null) return `${care}${lessons}.`;
+  const verdict = total > load.target ? `, ${total - load.target} meer dan de opdracht van ${load.target}` : total < load.target ? `, de opdracht is ${load.target}` : `, precies de opdracht`;
+  return `${care}${lessons}: samen ${total}${verdict}.`;
 }
 
 /** De begeleidingen van één personeelslid, per dag en lesuur. */

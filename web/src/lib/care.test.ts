@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careIssues, careOf, careOptions, cleanCarePlan, onlyStaff, planCare, pruneCarePlan, subjectsOfClasses, type CarePlan } from "./care";
+import { careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyStaff, planCare, pruneCarePlan, subjectsOfClasses, type CarePlan } from "./care";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -111,4 +111,15 @@ test("een stagedag van de leerling: geen uur voorgesteld, een uur dat er al staa
   assert.ok(planCare(data, placements, plan, away).slots.every((s) => s.day !== 0));
   const kept = planCare(data, placements, { ...plan, slots: [{ itemId: "k", day: 0, period: 1 }] }, away);
   assert.deepEqual(kept.slots, [{ itemId: "k", day: 0, period: 1 }]);
+});
+
+test("hoe vol de week van een begeleider is: begeleiding, eigen lessen en de opdracht", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("k", "kine", { sessions: 2 }), item("x", "kine", { label: "K.L." })], slots: [{ itemId: "k", day: 0, period: 1 }] };
+  const load = careLoad(data, plan, "kine");
+  assert.deepEqual(load, { planned: 1, asked: 3, teaching: 1, target: null });
+  assert.equal(careLoadText(load), "1 van 3 uren begeleiding ingepland en 1 lesuur les.");
+  assert.equal(careLoadText({ ...load, target: 4 }), "1 van 3 uren begeleiding ingepland en 1 lesuur les: samen 2, de opdracht is 4.");
+  assert.equal(careLoadText({ ...load, target: 1 }), "1 van 3 uren begeleiding ingepland en 1 lesuur les: samen 2, 1 meer dan de opdracht van 1.");
+  assert.equal(careLoadText({ planned: 1, asked: 1, teaching: 0, target: 1 }), "1 van 1 uur begeleiding ingepland: samen 1, precies de opdracht.");
 });

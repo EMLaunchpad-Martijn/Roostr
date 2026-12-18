@@ -395,6 +395,9 @@ pull request.
    uur dat er al staat, blijft staan (een stage duurt vaak maar enkele weken).
 83. **Stagedagen tellen (klaar, na de MVP).** Bij elke stage staat hoeveel stagedagen er zijn (zonder vakanties en
    dagen zonder school) en hoeveel daarvan nog komen; ook als kolom "Stagedagen" in Excel.
+84. **Hoe vol de week van een begeleider is (klaar, na de MVP).** In het weekoverzicht per begeleider staat hoeveel
+   uren begeleiding ingepland zijn (van hoeveel gevraagd), de eigen lesuren en, als die ingevuld is, de opdracht:
+   samen meer, minder of precies de opdracht. Handig voor kine, logo en zorg in het buitengewoon onderwijs.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

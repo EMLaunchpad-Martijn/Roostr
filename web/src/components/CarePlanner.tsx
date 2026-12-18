@@ -6,6 +6,8 @@ import { useMemo, useState, useTransition } from "react";
 import { saveCarePlan } from "@/app/scholen/care-actions";
 import {
   careIssues,
+  careLoad,
+  careLoadText,
   careOf,
   careOptions,
   LABEL_MAX,
@@ -303,6 +305,9 @@ export function CarePlanner(props: Props) {
                   <div key={t.id} className="mt-4 break-inside-avoid" data-care-week={t.name}>
                     <div className="flex flex-wrap items-baseline gap-3">
                       <h3 className="font-medium">{t.name}</h3>
+                      <span className="text-sm text-ink-soft" data-care-load>
+                        {careLoadText(careLoad(school, plan, t.id))}
+                      </span>
                       {careOf(plan, t.id).length > 0 && (
                         <button type="button" onClick={() => toCalendar(t.id)} className="text-sm underline underline-offset-2 print:hidden" aria-label={`Begeleiding van ${t.name} naar agenda`}>
                           Naar agenda

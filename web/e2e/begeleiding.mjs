@@ -79,6 +79,8 @@ assert.ok(options.length > 2 && options.slice(1).every((o) => /, mist /.test(o) 
 await choose.selectOption({ index: 1 });
 await ria.locator('[data-care-open="0"]').waitFor();
 await ria.locator('[data-care-week="Mevr. Peeters"]').getByText("J.D. (1A)").first().waitFor();
+// Hoe vol haar week is: de begeleiding en haar eigen lessen.
+assert.match(await ria.locator('[data-care-week="Mevr. Peeters"] [data-care-load]').innerText(), /^2 van 2 uren begeleiding ingepland( en \d+ lesu(ur|ren) les)?[.:]/);
 await shot(ria, "begeleiding-1-ingepland");
 await ria.getByRole("button", { name: "Begeleiding bewaren" }).click();
 await ria.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
