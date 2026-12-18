@@ -37,6 +37,8 @@ type Props = {
   week?: Week | null;
   // Alleen deze dag tonen (op een smal scherm); zonder: de hele week.
   onlyDay?: number | null;
+  // Wat er buiten de lessen op een lesuur staat (bv. begeleiding van een leerling), per "dag-lesuur".
+  extras?: Map<string, string[]>;
 };
 
 export const pinKey = (p: { lesson_id: string; day: number; period: number }) => `${p.lesson_id}@${p.day}-${p.period}`;
@@ -66,6 +68,7 @@ export function TimetableGrid({
   compact,
   week = null,
   onlyDay = null,
+  extras,
 }: Props) {
   const { grid } = school;
   const shownDays = onlyDay !== null && onlyDay < grid.days.length ? [onlyDay] : grid.days.map((_, day) => day);
@@ -170,6 +173,11 @@ export function TimetableGrid({
                       : undefined
                   }
                 >
+                  {(extras?.get(k) ?? []).map((text) => (
+                    <span key={text} data-extra={text} className="m-0.5 rounded border border-dashed border-ink-soft px-2 py-1 text-xs">
+                      {text}
+                    </span>
+                  ))}
                   {unavailable.has(k) && here.length === 0 && (
                     <span className="m-auto text-xs text-ink-soft">{view === "klas" ? "niet op school" : "niet beschikbaar"}</span>
                   )}

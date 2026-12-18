@@ -11,7 +11,7 @@ import { can } from "@/lib/permissions";
 import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
-import { careOf, pruneCarePlan } from "@/lib/care";
+import { careOf, onlyStaff, pruneCarePlan } from "@/lib/care";
 import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getCarePlan } from "@/lib/server/care";
@@ -62,7 +62,9 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
   const myRequest = myTeacherId ? await latestWishRequest(id, myTeacherId) : null;
   const openRequests = canEdit ? await listOpenWishRequests(id) : [];
   const published = all.find((s) => s.status === "gepubliceerd");
-  const dutyPlan = myTeacherId ? await getDutyPlan(id) : null;
+  const allDuties = await getDutyPlan(id);
+  const fullCare = pruneCarePlan(stored.data, await getCarePlan(id));
+  const dutyPlan = myTeacherId ? allDuties : null;
   const mySubstitutions =
     myTeacherId && published ? (await upcomingFor(id, stored.data, published.placements, myTeacherId, dayOf(new Date()), dutyPlan)).length : 0;
   const myDuties = myTeacherId && dutyPlan ? dutiesOf(dutyPlan, myTeacherId).length : 0;
@@ -71,11 +73,15 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
     canGenerate && published
       ? {
           linkedTeachers: (await listTeacherLinks(id)).filter((l) => stored.data.teachers.some((t) => t.id === l.teacherId)).length,
-          dutyAssignments: (await getDutyPlan(id)).assignments.filter((a) => a.teacherIds.length > 0).length,
-          careItems: (await getCarePlan(id)).items.length,
+          dutyAssignments: allDuties.assignments.filter((a) => a.teacherIds.length > 0).length,
+          careItems: fullCare.items.length,
         }
       : null;
-  const myCare = myTeacherId ? careOf(pruneCarePlan(stored.data, await getCarePlan(id)), myTeacherId).length : 0;
+  // Toezichten en begeleiding bij het rooster van een leerkracht; begeleiding van anderen alleen voor wie ze regelt.
+  const outside = published
+    ? { duties: allDuties, care: canPublish ? fullCare : onlyStaff(fullCare, myTeacherId) }
+    : null;
+  const myCare = myTeacherId ? careOf(fullCare, myTeacherId).length : 0;
 
   return (
     <Workspace
@@ -91,6 +97,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         myDuties,
         myCare,
         next,
+        outside,
         myRequest: myRequest && {
           status: myRequest.status,
           createdAt: myRequest.createdAt.toISOString(),

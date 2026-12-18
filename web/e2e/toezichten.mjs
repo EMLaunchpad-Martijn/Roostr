@@ -93,6 +93,8 @@ await kp.waitForURL(/\/scholen\/[^/]+$/);
 await kp.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
 const mine = Number(await kp.locator("[data-my-duties]").getAttribute("data-my-duties"));
 assert.ok(mine > 0, "Mevr. Peeters heeft toezichten");
+// Onder haar rooster staan haar toezichten.
+await kp.locator(`[data-outside-duties="${mine}"]`).getByText("Toezichten:").waitFor();
 await kp.getByRole("link", { name: `Mijn toezichten (${mine})` }).click();
 await kp.waitForURL(/\/toezichten$/);
 await kp.locator(`[data-my-duties="${mine}"]`).getByRole("heading", { name: "Jouw toezichten" }).waitFor();

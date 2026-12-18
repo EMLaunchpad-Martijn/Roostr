@@ -16,6 +16,8 @@ import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, partOf, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
+import { careOf, type CarePlan } from "@/lib/care";
+import { breakName, dutiesOf, type DutyPlan } from "@/lib/duties";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import { ownWeights, type Weights } from "@/lib/weights";
@@ -76,6 +78,8 @@ export type SavedContext = {
   myDuties?: number;
   // Hoeveel uren begeleiding van leerlingen deze leerkracht per week heeft (kine, logo, zorg).
   myCare?: number;
+  // Toezichten en begeleiding, om bij het rooster van een leerkracht te tonen (begeleiding alleen wat dit lid mag zien).
+  outside?: { duties: DutyPlan; care: CarePlan } | null;
   // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
   next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
@@ -746,6 +750,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
       : null;
   const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens", "plattegrond"] : ["rooster", "gegevens", "plattegrond"];
 
+  // Buiten de lessen: begeleiding in de cellen, toezichten onder het rooster van een leerkracht.
+  const outside = view === "leerkracht" && entityId && saved?.outside && placements ? saved.outside : null;
+  const careExtras = new Map<string, string[]>();
+  if (outside) {
+    for (const { item, slot } of careOf(outside.care, entityId)) {
+      const key = `${slot.day}-${slot.period}`;
+      careExtras.set(key, [...(careExtras.get(key) ?? []), `Begeleiding ${item.label}`]);
+    }
+  }
+  const myDutyList = outside ? dutiesOf(outside.duties, entityId) : [];
+  const dutyPost = (id: string) => outside?.duties.posts.find((p) => p.id === id)?.name ?? "";
+
   const selectedLesson = selected ? school.lessons.find((l) => l.id === selected.lesson_id) : undefined;
   const selectedText =
     selected && selectedLesson
@@ -1290,7 +1306,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 onHoverTarget={setHoverSlot}
                 generation={generation}
                 animate={animate}
+                extras={careExtras}
               />
+              {myDutyList.length > 0 && (
+                <p className="mt-4 text-sm" data-outside-duties={myDutyList.length}>
+                  <span className="font-medium">Toezichten: </span>
+                  {myDutyList
+                    .map((a) => `${school.grid.days[a.day]} ${breakName(school.grid, a.after).toLowerCase()} (${dutyPost(a.postId)})`)
+                    .join(", ")}
+                </p>
+              )}
               {!placements && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <p className="max-w-xs rounded-lg bg-paper/95 px-5 py-4 text-center text-sm leading-relaxed shadow-[0_0_0_1px_var(--color-rule)]">

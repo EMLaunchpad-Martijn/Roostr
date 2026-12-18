@@ -119,6 +119,10 @@ const kp = await signUp(katrien, new URL(invite).pathname);
 await kp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
 await kp.waitForURL(/\/scholen\/[^/]+$/);
 await kp.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
+// In haar eigen rooster staan de begeleidingen in de lege lesuren.
+await kp.locator('[data-extra="Begeleiding J.D."]').nth(1).waitFor();
+assert.equal(await kp.locator("[data-extra]").count(), 2, "alleen haar eigen begeleidingen");
+await shot(kp, "begeleiding-3a-rooster");
 await kp.getByRole("link", { name: "Mijn begeleidingen (2)" }).click();
 await kp.waitForURL(/\/begeleiding$/);
 const mine = kp.locator('[data-my-care="2"]');
