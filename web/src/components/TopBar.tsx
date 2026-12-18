@@ -1,7 +1,9 @@
 import { HeaderLogo } from "./Brand";
 import Link from "next/link";
 import { signOut } from "@/app/scholen/actions";
+import { schoolPages } from "@/lib/quick-nav";
 import { NotificationBell } from "./NotificationBell";
+import { QuickNav } from "./QuickNav";
 
 type Props = {
   userName?: string;
@@ -20,48 +22,11 @@ export function TopBar({ userName, school, active, children }: Props) {
         <>
           <span className="text-sm font-medium">{school.name}</span>
           <nav className="order-last -mx-2 flex basis-full gap-0.5 overflow-x-auto whitespace-nowrap text-sm" aria-label="School">
-            <NavLink href={`/scholen/${school.id}`} current={active === "rooster"}>
-              Rooster
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/mijn-dag`} current={active === "mijn-dag"}>
-              Mijn dag
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/waar`} current={active === "waar"}>
-              Waar is wie?
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/dagplanning`} current={active === "dagplanning"}>
-              Dagplanning
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/vervangingen`} current={active === "vervangingen"}>
-              Vervangingen
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/toezichten`} current={active === "toezichten"}>
-              Toezichten
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/begeleiding`} current={active === "begeleiding"}>
-              Begeleiding
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/lokalen`} current={active === "lokalen"}>
-              Lokalen
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/klassenraden`} current={active === "klassenraden"}>
-              Klassenraden
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/overleg`} current={active === "overleg"}>
-              Overleg
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/oudercontact`} current={active === "oudercontact"}>
-              Oudercontact
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/examens`} current={active === "examens"}>
-              Examens
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/kalender`} current={active === "kalender"}>
-              Jaarkalender
-            </NavLink>
-            <NavLink href={`/scholen/${school.id}/lessen`} current={active === "lessen"}>
-              Lessen tellen
-            </NavLink>
+            {schoolPages.map((p) => (
+              <NavLink key={p.key} href={`/scholen/${school.id}${p.path}`} current={active === p.key}>
+                {p.label}
+              </NavLink>
+            ))}
           </nav>
         </>
       )}
@@ -74,6 +39,7 @@ export function TopBar({ userName, school, active, children }: Props) {
       )}
       <div className="ml-auto flex items-center gap-4">
         {children}
+        {school && userName && <QuickNav schoolId={school.id} />}
         {school && userName && <NotificationBell schoolId={school.id} current={active === "meldingen"} />}
         {school && (
           <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>

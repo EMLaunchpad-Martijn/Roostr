@@ -76,6 +76,8 @@ export type SavedContext = {
   schedules: SavedSchedule[];
   // De leerkracht uit de gegevens die bij deze gebruiker hoort, en wat die het laatst doorgaf.
   myTeacherId: string | null;
+  // Welke klas, leerkracht of welk lokaal het rooster toont (uit "Snel naar"), anders null.
+  show?: { view: ViewKind; id: string } | null;
   myRequest: MyWishRequest | null;
   // Hoeveel lesuren van deze leerkracht de komende twee weken veranderen door vervangingen.
   mySubstitutions?: number;
@@ -143,11 +145,23 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Een leerkracht die het rooster alleen bekijkt, begint bij het eigen rooster.
   const myTeacherId = saved?.myTeacherId ?? null;
   const startWithMine = myTeacherId !== null && !canGenerate;
-  const [view, setView] = useState<ViewKind>(startWithMine ? "leerkracht" : "klas");
+  const show = saved?.show ?? null;
+  const [view, setView] = useState<ViewKind>(show?.view ?? (startWithMine ? "leerkracht" : "klas"));
   // Met A- en B-weken: beide weken samen (null) of één week.
   const [weekFilter, setWeekFilter] = useState<Week | null>(null);
   // De gekozen klas, leerkracht of lokaal. Bestaat die niet (meer), dan de eerste van de lijst.
-  const [chosenId, setEntityId] = useState(startWithMine ? myTeacherId : (school.classes[0]?.id ?? ""));
+  const [chosenId, setEntityId] = useState(show?.id ?? (startWithMine ? myTeacherId : (school.classes[0]?.id ?? "")));
+  // Springt iemand met "Snel naar" naar een ander rooster terwijl deze pagina al openstaat: die weergave tonen.
+  const showKey = show ? `${show.view}:${show.id}` : "";
+  const [shownKey, setShownKey] = useState(showKey);
+  if (showKey !== shownKey) {
+    setShownKey(showKey);
+    if (show) {
+      setView(show.view);
+      setEntityId(show.id);
+      setTab("rooster");
+    }
+  }
   const [wishesOpen, setWishesOpen] = useState<"mijn" | "alle" | null>(null);
   // Een rij in de gegevens waar de roostermaker vanuit een botsende regel naartoe springt.
   const [dataFocus, setDataFocus] = useState<DataFocus | null>(null);

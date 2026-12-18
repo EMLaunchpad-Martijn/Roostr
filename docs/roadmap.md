@@ -264,6 +264,10 @@ pull request.
 50. **Zelf kiezen welke pushberichten (klaar, na de MVP).** Bij Meldingen vinkt elke collega per soort aan of uit
    wat als pushbericht komt (vervanging, wensen, nieuw rooster, afwezigheid, goedkeuring), en kan 's avonds en
    's nachts (21 tot 7 uur) stil houden. De meldingen zelf blijven altijd in Roostr staan.
+51. **Snel naar (klaar, na de MVP).** Met Zoeken in de bovenbalk, Ctrl+K of / spring je naar het rooster van een
+   klas, leerkracht of lokaal, naar elke pagina of naar een uitleg bij de hulp. Hoofdletters, accenten en punten maken
+   niet uit, en pagina's vind je ook met andere woorden (ziek, kine, vakantie). De bovenbalk en het zoekveld halen hun
+   pagina's uit één lijst.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

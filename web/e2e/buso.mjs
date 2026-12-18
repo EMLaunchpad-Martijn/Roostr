@@ -48,6 +48,24 @@ assert.equal(await third.getByText("niet op school").count(), 8, "de hele donder
 await third.getByText("Verzorging").first().waitFor();
 await shot("buso-2-3vz");
 
+// Snel naar: met Ctrl+K het rooster van een leerkracht openen, zonder het berekende rooster kwijt te raken.
+await page.keyboard.press("Control+k");
+const quick = page.locator("[data-quick-nav]");
+await quick.getByRole("combobox", { name: "Snel naar" }).fill("claes");
+await quick.getByRole("option", { name: /^Mevr\. Claes/ }).waitFor();
+await shot("buso-3-zoeken");
+await page.keyboard.press("Enter");
+await page.waitForURL(/\?toon=leerkracht:/);
+await page.getByRole("region", { name: "Rooster van Mevr. Claes" }).waitFor();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor();
+await shot("buso-4-snel-naar");
+// Met de knop en een ander woord voor een pagina: "ziek" vindt Vervangingen.
+await page.locator("[data-quick-nav-open]").click();
+await quick.getByRole("combobox", { name: "Snel naar" }).fill("ziek");
+await quick.getByRole("option").first().getByText("Vervangingen").waitFor();
+await page.keyboard.press("Escape");
+assert.equal(await quick.isVisible(), false);
+
 assert.deepEqual(errors, []);
 await browser.close();
 console.log("Alle controles geslaagd.");

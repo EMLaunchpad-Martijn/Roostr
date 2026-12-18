@@ -22,19 +22,21 @@ import { getMeetingPlan } from "@/lib/server/meetings";
 import { upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests, listTeacherLinks } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
+import { parseShow } from "@/lib/quick-nav";
 
 export const metadata: Metadata = { title: "Rooster · Roostr" };
 
-export default function SchoolPage({ params }: PageProps<"/scholen/[id]">) {
+export default function SchoolPage({ params, searchParams }: PageProps<"/scholen/[id]">) {
   return (
     <Suspense fallback={<div className="h-14 border-b border-rule bg-paper" />}>
-      <School params={params} />
+      <School params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function School({ params }: { params: Promise<{ id: string }> }) {
+async function School({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const { toon } = await searchParams;
   const session = await requireSession(`/scholen/${id}`);
   const membership = await getMembership(id, session.user.id);
   // Wie geen lid is, krijgt dezelfde 404 als bij een school die niet bestaat.
@@ -113,6 +115,8 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         canGenerate,
         canEdit,
         myTeacherId,
+        // "Snel naar" opent het rooster van een klas, leerkracht of lokaal.
+        show: parseShow(toon, stored.data),
         mySubstitutions,
         myDuties,
         myCare,

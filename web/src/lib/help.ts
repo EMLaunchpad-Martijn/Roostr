@@ -57,6 +57,17 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "zoeken",
+    group: "Aan de slag",
+    title: "Snel iets terugvinden",
+    path: null,
+    page: "Zoeken",
+    steps: [
+      "Met Zoeken in de bovenbalk, Ctrl+K (Cmd+K op een Mac) of de toets / typ je een klas, een leerkracht, een lokaal of een pagina. Een paar letters is genoeg, hoofdletters en accenten maken niet uit.",
+      "Kies met de pijltjes en druk op Enter: een klas, leerkracht of lokaal opent meteen het rooster ervan. Ook andere woorden werken, zoals ziek voor Vervangingen of kine voor Begeleiding.",
+    ],
+  },
+  {
     id: "rooster-maken",
     group: "Het rooster",
     title: "Een rooster laten berekenen",
