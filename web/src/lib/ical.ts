@@ -342,6 +342,7 @@ export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, tod
       start: time.start,
       end: time.end,
       summary: `Begeleiding ${item.label} (${item.classIds.map((c) => classes.get(c) ?? "").join(", ")})`,
+      location: item.roomId ? school.rooms.find((r) => r.id === item.roomId)?.name : undefined,
       classIds: item.classIds,
     });
   }

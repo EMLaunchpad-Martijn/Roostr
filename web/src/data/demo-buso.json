@@ -290,6 +290,12 @@
       "name": "Serre",
       "type": "groen",
       "capacity": 12
+    },
+    {
+      "id": "kinelokaal",
+      "name": "Kinelokaal",
+      "type": "kine",
+      "capacity": 4
     }
   ],
   "lessons": [

@@ -521,6 +521,7 @@ function ItemRow(props: {
     const ids = new Set(props.placements.filter((p) => p.day === s.day && p.period === s.period).map((p) => p.lesson_id));
     return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
   };
+  const roomName = item.roomId ? (school.rooms.find((r) => r.id === item.roomId)?.name ?? "") : "";
   const toggleAvoid = (subject: string) =>
     props.onChange({ avoid: item.avoid.includes(subject) ? item.avoid.filter((s) => s !== subject) : [...item.avoid, subject] });
 
@@ -528,7 +529,11 @@ function ItemRow(props: {
     <li className="flex flex-col gap-3 py-4" data-care-item={item.label}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="font-medium">
-          {item.label} <span className="font-normal text-ink-soft">uit {props.className(item.classIds)}, bij {props.staffName(item.staffId)}</span>
+          {item.label}{" "}
+          <span className="font-normal text-ink-soft">
+            uit {props.className(item.classIds)}, bij {props.staffName(item.staffId)}
+            {roomName ? `, in ${roomName}` : ""}
+          </span>
         </p>
         {props.weekHref && (
           <Link href={props.weekHref} className="text-sm font-medium underline underline-offset-2" aria-label={`Weekrooster van ${item.label}`}>
@@ -597,6 +602,27 @@ function ItemRow(props: {
                   </option>
                 ))}
             </select>
+          )}
+          {school.rooms.length > 0 && (
+            <label className="ml-2 flex items-center gap-2">
+              <span className="text-ink-soft">Lokaal:</span>
+              <select
+                value={item.roomId ?? ""}
+                onChange={(e) => props.onChange({ roomId: e.target.value || undefined })}
+                aria-label={`Lokaal voor ${item.label}`}
+                className={field}
+                data-care-room
+              >
+                <option value="">Geen vast lokaal</option>
+                {[...school.rooms]
+                  .sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }))
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
           )}
         </div>
       )}

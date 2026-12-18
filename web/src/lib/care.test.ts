@@ -123,3 +123,26 @@ test("hoe vol de week van een begeleider is: begeleiding, eigen lessen en de opd
   assert.equal(careLoadText({ ...load, target: 1 }), "1 van 3 uren begeleiding ingepland en 1 lesuur les: samen 2, 1 meer dan de opdracht van 1.");
   assert.equal(careLoadText({ planned: 1, asked: 1, teaching: 0, target: 1 }), "1 van 1 uur begeleiding ingepland: samen 1, precies de opdracht.");
 });
+
+test("een vast lokaal voor de begeleiding: niet als er les is, niet als er al iemand begeleidt, weg als het lokaal verdwijnt", () => {
+  const data = { ...school(), rooms: [{ id: "r", name: "A1", type: "klas", capacity: 10 }, { id: "therapie", name: "Therapie", type: "klas", capacity: 4, unavailable: [{ day: 1, period: 1 }] }] } as SchoolData;
+  // In A1 is er altijd les: geen enkel uur kan.
+  const inA1: CarePlan = { items: [item("k", "kine", { roomId: "r" })], slots: [] };
+  assert.deepEqual(careOptions(data, placements, inA1, "k"), []);
+  // Het therapielokaal is dinsdag het 2de lesuur niet beschikbaar; Lien heeft het maandag het 2de lesuur al.
+  const shared: CarePlan = {
+    items: [item("k", "kine", { roomId: "therapie" }), item("l", "logo", { label: "M.N.", roomId: "therapie" })],
+    slots: [{ itemId: "l", day: 0, period: 1 }],
+  };
+  assert.deepEqual(careOptions(data, placements, shared, "k").map((o) => `${o.day}-${o.period}`).sort(), ["0-0", "1-0"]);
+  const clash: CarePlan = { ...shared, slots: [...shared.slots, { itemId: "k", day: 0, period: 1 }, { itemId: "k", day: 1, period: 1 }] };
+  const why = [...careIssues(data, placements, clash).slots.values()].sort();
+  assert.deepEqual(why, ["In Therapie heeft J.D. dan al begeleiding.", "In Therapie heeft M.N. dan al begeleiding.", "Therapie is dan niet beschikbaar."]);
+  // Bewaren: een onbekend lokaal valt stil weg; na het verwijderen van het lokaal ook.
+  const clean = cleanCarePlan(data, { items: [item("k", "kine", { roomId: "therapie" }), item("l", "logo", { roomId: "weg" })], slots: [] });
+  assert.ok(clean.ok);
+  assert.deepEqual(clean.value.items.map((i) => i.roomId), ["therapie", undefined]);
+  const pruned = pruneCarePlan({ ...data, rooms: [data.rooms[0]] }, clean.value);
+  assert.equal(pruned.items[0].roomId, undefined);
+  assert.ok(!("roomId" in pruned.items[0]));
+});

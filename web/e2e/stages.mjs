@@ -143,6 +143,18 @@ await careLv.locator("[data-care-stage]").waitFor();
 assert.match(await careLv.locator("[data-care-stage]").innerText(), /Op stage bij Bakkerij Smet, van .* elke donderdag\./);
 const careChoices = await careLv.getByLabel("Uur toevoegen voor L.V.").locator("option").allInnerTexts();
 assert.ok(careChoices.length > 1 && careChoices.every((t) => !/^donderdag/i.test(t)), "geen uur op de stagedag");
+// Het kinelokaal van de demo: A.B. heeft kine in het kinelokaal. Ook C.D. (logo) erin: nooit tegelijk met de kine.
+const careAb = page.locator('[data-care-item="A.B."]');
+assert.match(await careAb.locator("p").first().innerText(), /bij Kine Karel, in Kinelokaal/);
+assert.equal(await careAb.getByLabel("Lokaal voor A.B.").inputValue(), "kinelokaal");
+await page.getByLabel("Lokaal voor C.D.").selectOption({ label: "Kinelokaal" });
+await page.getByRole("button", { name: "Plan alles in" }).click();
+await page.locator('[data-care-item="C.D."] [data-care-slot]').first().waitFor();
+const slotsOf = async (label) => page.locator(`[data-care-item="${label}"] [data-care-slot]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-care-slot")));
+const kineSlots = new Set([...(await slotsOf("A.B.")), ...(await slotsOf("E.F."))]);
+assert.ok(kineSlots.size >= 2, "de kine staat ingepland");
+assert.ok((await slotsOf("C.D.")).every((s) => !kineSlots.has(s)), "logo en kine nooit tegelijk in het kinelokaal");
+assert.equal(await page.locator('[data-care-item] [data-care-slot][title]').count(), 0, "geen uur met een probleem");
 await page.goto(`${schoolUrl}/stages`);
 await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
 

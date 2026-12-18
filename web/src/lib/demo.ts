@@ -29,9 +29,9 @@ export function demoBusoPlans(today: string): { care: CarePlan; stages: StagePla
   return {
     care: {
       items: [
-        { id: "demo-k1", staffId: "kine", label: "A.B.", classIds: ["1a"], sessions: 2, avoid: ["Zwemmen"] },
+        { id: "demo-k1", staffId: "kine", label: "A.B.", classIds: ["1a"], sessions: 2, avoid: ["Zwemmen"], roomId: "kinelokaal" },
         { id: "demo-k2", staffId: "logo", label: "C.D.", classIds: ["2vz"], sessions: 1, avoid: [] },
-        { id: "demo-k3", staffId: "kine", label: "E.F.", classIds: ["3vz"], sessions: 1, avoid: [] },
+        { id: "demo-k3", staffId: "kine", label: "E.F.", classIds: ["3vz"], sessions: 1, avoid: [], roomId: "kinelokaal" },
       ],
       slots: [],
     },

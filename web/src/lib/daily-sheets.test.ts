@@ -32,11 +32,11 @@ test("toezichten: elke pauze van een plaats, met wie er staat en wat nog open is
 
 test("begeleiding: ingeplande uren per begeleider, en wat nog in te plannen is", () => {
   const plan: CarePlan = {
-    items: [{ id: "k", staffId: "bert", label: "J.D.", classIds: ["1a"], sessions: 2, avoid: ["Wiskunde"] }],
+    items: [{ id: "k", staffId: "bert", label: "J.D.", classIds: ["1a"], sessions: 2, avoid: ["Wiskunde"], roomId: data.rooms[0].id }],
     slots: [{ itemId: "k", day: 1, period: 2 }],
   };
   const [sheet] = careSheets(data, plan);
-  assert.deepEqual(text(sheet.rows[1]), ["Bert", "J.D.", "1A", "di", "3de", "10:20", "Wiskunde"]);
+  assert.deepEqual(text(sheet.rows[1]), ["Bert", "J.D.", "1A", "di", "3de", "10:20", "Wiskunde", data.rooms[0].name]);
   assert.equal(text(sheet.rows[2])[3], "nog 1 uur in te plannen");
 });
 

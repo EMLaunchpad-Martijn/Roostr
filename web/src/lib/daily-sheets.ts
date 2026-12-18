@@ -115,9 +115,9 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
         name: "Begeleiding",
         frozenRows: 1,
         landscape: true,
-        widths: [24, 18, 14, 12, 10, 10, 34],
+        widths: [24, 18, 14, 12, 10, 10, 34, 16],
         rows: [
-          kop(["Begeleider", "Leerling of groepje", "Klas", "Dag", "Lesuur", "Tijd", "Niet tijdens"]),
+          kop(["Begeleider", "Leerling of groepje", "Klas", "Dag", "Lesuur", "Tijd", "Niet tijdens", "Lokaal"]),
           ...slots.map(({ s, item }): SheetCell[] => [
             name.teacher(item.staffId),
             item.label,
@@ -126,6 +126,7 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
             ord(s.period + 1),
             data.grid.periods[s.period] ?? "",
             item.avoid.join(", "),
+            item.roomId ? name.room(item.roomId) : "",
           ]),
           ...missing.map(({ item, left }): SheetCell[] => [
             name.teacher(item.staffId),
@@ -135,6 +136,7 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
             "",
             "",
             item.avoid.join(", "),
+            item.roomId ? name.room(item.roomId) : "",
           ]),
         ],
       },

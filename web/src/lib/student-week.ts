@@ -72,7 +72,7 @@ export function studentWeek(
     const cell = cells[slot.day]?.[slot.period];
     if (!own || !cell || stages.byDay.has(slot.day)) continue;
     for (const c of cell) c.missed = true;
-    cell.unshift({ subject: "Begeleiding", picto: "zorg", teacher: staff(own.staffId), room: "", care: true });
+    cell.unshift({ subject: "Begeleiding", picto: "zorg", teacher: staff(own.staffId), room: own.roomId ? (data.rooms.find((r) => r.id === own.roomId)?.name ?? "") : "", care: true });
   }
   const mentors = stages.own.flatMap((p) => (p.mentorId ? [p.mentorId] : []));
   return {

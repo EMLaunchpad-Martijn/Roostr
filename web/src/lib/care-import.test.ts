@@ -16,6 +16,7 @@ const data = {
     { id: "w", subject: "Wiskunde", teacher_ids: [], class_ids: ["1a"], hours: 4, room_type: "klas" },
     { id: "p", subject: "PAV", teacher_ids: [], class_ids: ["1a", "1b"], hours: 4, room_type: "klas" },
   ],
+  rooms: [{ id: "kine", name: "Kinelokaal", type: "klas", capacity: 4 }],
 } as unknown as SchoolData;
 
 let n = 0;
@@ -55,7 +56,7 @@ test("het lege Excel-blad heeft de kolommen die het plakken herkent, en een uitl
   const { careColumns } = await import("./care-import");
   const [sheet, guide] = pasteTemplate("Begeleiding", careColumns);
   const header = sheet.rows[0].map((c) => (typeof c === "object" && c ? c.value : c));
-  assert.deepEqual(header, ["Leerling", "Klas", "Begeleider", "Keer per week", "Niet missen"]);
+  assert.deepEqual(header, ["Leerling", "Klas", "Begeleider", "Keer per week", "Niet missen", "Lokaal"]);
   assert.equal(sheet.rows.length, 1, "geen voorbeeldrij die mee geplakt wordt");
   assert.equal(guide.name, "Uitleg");
   assert.equal(guide.rows.length, careColumns.length + 3);
@@ -63,4 +64,11 @@ test("het lege Excel-blad heeft de kolommen die het plakken herkent, en een uitl
   const { items, errors } = parseCareRows(`${header.join("\t")}\nQ.R.\t1B\tLien Logo\t2\tPAV`, data, newId);
   assert.deepEqual(errors, []);
   assert.deepEqual(items.map((i) => [i.label, i.sessions, i.avoid]), [["Q.R.", 2, ["PAV"]]]);
+});
+
+test("begeleiding plakken met een lokaal: bekend lokaal komt mee, een onbekend wordt gemeld", () => {
+  const text = "Leerling\tKlas\tBegeleider\tLokaal\nS.T.\t1A\tKim\tkinelokaal\nU.V.\t1A\tKim\tZwembad\nW.X.\t1B\tLien Logo\t\n";
+  const { items, errors } = parseCareRows(text, data, newId);
+  assert.deepEqual(items.map((i) => [i.label, i.roomId]), [["S.T.", "kine"], ["W.X.", undefined]]);
+  assert.deepEqual(errors, ['Rij 3 (U.V.): lokaal "Zwembad" bestaat niet.']);
 });

@@ -17,6 +17,8 @@ export type CareItem = {
   sessions: number;
   // Vakken die de leerling niet mag missen (zoals ze in de lesopdrachten staan).
   avoid: string[];
+  // Het lokaal waar de begeleiding doorgaat (bv. het kinelokaal); leeg = geen vast lokaal.
+  roomId?: string;
 };
 
 export type CareSlot = { itemId: string; day: number; period: number };
@@ -45,9 +47,11 @@ function weekIndex(data: Pick<SchoolData, "lessons">, placements: Placement[]) {
   const classAt = new Map<string, Lesson[]>();
   const staffAt = new Set<string>();
   const staffDays = new Map<string, Set<number>>();
+  const roomAt = new Set<string>();
   for (const p of placements) {
     const lesson = lessons.get(p.lesson_id);
     if (!lesson) continue;
+    if (p.room_id) roomAt.add(`${p.room_id}@${p.day}@${p.period}`);
     for (const c of lesson.class_ids) {
       const key = `${c}@${p.day}@${p.period}`;
       const list = classAt.get(key) ?? [];
@@ -59,7 +63,7 @@ function weekIndex(data: Pick<SchoolData, "lessons">, placements: Placement[]) {
       staffDays.set(t, (staffDays.get(t) ?? new Set()).add(p.day));
     }
   }
-  return { classAt, staffAt, staffDays };
+  return { classAt, staffAt, staffDays, roomAt };
 }
 
 type Index = ReturnType<typeof weekIndex>;
@@ -87,14 +91,19 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
   if (!staff) return "De begeleider bestaat niet meer.";
   if (index.staffAt.has(`${staff.id}@${day}@${period}`)) return `${staff.name} geeft dan zelf les.`;
   if (staff.unavailable.some((s) => sameSlot(s, slot))) return `${staff.name} is dan niet beschikbaar.`;
+  const room = item.roomId ? data.rooms.find((r) => r.id === item.roomId) : undefined;
+  if (item.roomId && !room) return "Het lokaal bestaat niet meer.";
+  if (room?.unavailable?.some((s) => sameSlot(s, slot))) return `${room.name} is dan niet beschikbaar.`;
+  if (room && index.roomAt.has(`${room.id}@${day}@${period}`)) return `${room.name} is dan bezet door een les.`;
   const items = new Map(plan.items.map((i) => [i.id, i]));
   for (const o of others) {
     if (!sameSlot(o, slot)) continue;
     const other = items.get(o.itemId);
     if (!other) continue;
     if (other.id === item.id) return "Dit uur staat er al.";
-    if (other.staffId === item.staffId) return `${staff.name} begeleidt dan al ${other.label}.`;
+    if (other.staffId === item.staffId) return `${other.label} heeft dan al begeleiding bij ${staff.name}.`;
     if (sameStudent(other, item)) return `${item.label} heeft dan al andere begeleiding.`;
+    if (room && other.roomId === room.id) return `In ${room.name} heeft ${other.label} dan al begeleiding.`;
   }
   return null;
 }
@@ -272,6 +281,7 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
   if (rawItems.length > MAX_ITEMS) return { ok: false, error: `Hoogstens ${MAX_ITEMS} begeleidingen.` };
   const staff = new Set(data.teachers.map((t) => t.id));
   const classes = new Set(data.classes.map((c) => c.id));
+  const rooms = new Set(data.rooms.map((r) => r.id));
   const items: CareItem[] = [];
   for (const entry of rawItems) {
     const i = (entry ?? {}) as Record<string, unknown>;
@@ -285,7 +295,9 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     const sessions = typeof i.sessions === "number" && Number.isInteger(i.sessions) ? i.sessions : 0;
     if (sessions < 1 || sessions > MAX_SESSIONS) return { ok: false, error: `${label}: 1 tot ${MAX_SESSIONS} keer per week.` };
     const avoid = [...new Set((Array.isArray(i.avoid) ? i.avoid : []).filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean))].slice(0, 40);
-    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid });
+    // Een lokaal dat niet (meer) bestaat, valt stil weg: de begeleiding heeft dan geen vast lokaal.
+    const roomId = typeof i.roomId === "string" && rooms.has(i.roomId) ? i.roomId : undefined;
+    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid, ...(roomId ? { roomId } : {}) });
   }
   const slots: CareSlot[] = [];
   for (const entry of rawSlots) {
@@ -302,9 +314,13 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
 }
 
 /** Na het verwijderen van personeel of klassen: begeleidingen die ernaar verwezen, vallen weg. */
-export function pruneCarePlan(data: Pick<SchoolData, "teachers" | "classes">, plan: CarePlan): CarePlan {
+export function pruneCarePlan(data: Pick<SchoolData, "teachers" | "classes" | "rooms">, plan: CarePlan): CarePlan {
   const items = plan.items
-    .map((i) => ({ ...i, classIds: classIdsOf(i).filter((c) => data.classes.some((k) => k.id === c)) }))
+    .map(({ roomId, ...i }): CareItem => ({
+      ...i,
+      classIds: classIdsOf(i).filter((c) => data.classes.some((k) => k.id === c)),
+      ...(roomId && data.rooms.some((r) => r.id === roomId) ? { roomId } : {}),
+    }))
     .filter((i) => data.teachers.some((t) => t.id === i.staffId) && i.classIds.length > 0);
   return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)) };
 }

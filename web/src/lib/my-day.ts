@@ -292,7 +292,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         when: periodWhen(slot.period),
         kind: "begeleiding",
         title: `Begeleiding ${item.label}`,
-        place: classNames(item.classIds),
+        place: [item.roomId ? (data.rooms.find((r) => r.id === item.roomId)?.name ?? "") : "", classNames(item.classIds)].filter(Boolean).join(", "),
         status: off ? "vervalt" : "gewoon",
         note: off ? careNote[off.why] : "",
       });

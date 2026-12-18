@@ -421,6 +421,9 @@ pull request.
 91. **Alle weekroosters van een klas (klaar, na de MVP).** Bij Per leerling drukt een link per klas de
    weekroosters van alle leerlingen van die klas met begeleiding of een stage in één keer af, elk op een eigen blad.
    Een groepje uit meer klassen hoort bij geen enkele klas.
+92. **Een vast lokaal voor de begeleiding (klaar, na de MVP).** Per begeleiding een lokaal (bv. het kinelokaal):
+   Plan alles in kiest geen uur waarop er les is in dat lokaal of al een andere begeleiding. Het lokaal staat in het
+   weekrooster van de leerling, Mijn dag, Waar is wie?, de agenda en Excel, en kan mee geplakt worden.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
