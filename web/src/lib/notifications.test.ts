@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, clipText, safeHref, substitutionText } from "./notifications";
+import { ago, clipText, interimText, safeHref, substitutionText } from "./notifications";
 
 test("de tekst van een melding is kort en zonder overbodige witruimte", () => {
   assert.equal(clipText("  een\n  korte   tekst "), "een korte tekst");
@@ -27,4 +27,8 @@ test("hoe lang geleden", () => {
   assert.equal(ago(new Date("2027-01-04T07:00:00Z"), now), "3 u geleden");
   assert.equal(ago(new Date("2027-01-03T07:00:00Z"), now), "gisteren");
   assert.equal(ago(new Date("2026-12-20T07:00:00Z"), now), "20 december");
+});
+
+test("een melding voor de interim noemt de collega en de periode", () => {
+  assert.equal(interimText("Dhr. Peeters", "maandag 8 maart", "vrijdag 26 maart"), "Je bent interim voor Dhr. Peeters, van maandag 8 maart tot en met vrijdag 26 maart: je neemt de lessen en toezichten over.");
 });

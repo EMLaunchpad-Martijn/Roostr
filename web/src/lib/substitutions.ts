@@ -37,6 +37,8 @@ export type Absence = {
   self?: boolean;
   // Opdrachten die de afwezige leerkracht klaarzet voor wie de les overneemt, per lesuur.
   tasks?: LessonTask[];
+  // Een interim neemt (op deze dag) alle lessen en toezichten van deze leerkracht over.
+  interimId?: string;
 };
 
 /** Een opdracht voor de vervanger bij één les van de afwezige: "werkbundel p. 12-14". */
@@ -337,7 +339,15 @@ export function cleanSubstitutionDay(data: SchoolData, input: unknown): Clean<Su
     if (note.length > MAX_NOTE) return { ok: false, error: `Een opmerking is langer dan ${MAX_NOTE} tekens.` };
     const tasks = cleanTasks(data, a.tasks);
     if (!tasks.ok) return tasks;
-    absences.push({ teacherId, part, note, ...(a.self === true ? { self: true } : {}), ...(tasks.value.length > 0 ? { tasks: tasks.value } : {}) });
+    const interimId = text(a.interimId);
+    absences.push({
+      teacherId,
+      part,
+      note,
+      ...(a.self === true ? { self: true } : {}),
+      ...(tasks.value.length > 0 ? { tasks: tasks.value } : {}),
+      ...(interimId && interimId !== teacherId && teacherIds.has(interimId) ? { interimId } : {}),
+    });
   }
 
   const substitutions: Substitution[] = [];
@@ -620,11 +630,22 @@ const RECENT_MAX_PENALTY = 4;
 
 export type TallyRow = { teacherId: string; lessons: number; opvang: number; duties: number; days: number };
 
-type StoredDay = { date: string; substitutions: Substitution[]; duties?: DutySubstitution[] | null; moves?: LessonMove[] | null };
+type StoredDay = {
+  date: string;
+  substitutions: Substitution[];
+  duties?: DutySubstitution[] | null;
+  moves?: LessonMove[] | null;
+  absences?: Absence[] | null;
+};
+
+/** Wie op deze dag als interim de plaats van een afwezige inneemt. */
+export const interimsOf = (absences: Absence[] | null | undefined): Set<string> =>
+  new Set((absences ?? []).flatMap((a) => (a.interimId ? [a.interimId] : [])));
 
 /**
  * Wat elke leerkracht over een reeks bewaarde dagen overnam: lessen, opvang en toezichten, en op
- * hoeveel dagen. Afwezigheden tellen bewust niet mee: dat is geen overzicht van wie ziek was.
+ * hoeveel dagen. Afwezigheden tellen bewust niet mee: dat is geen overzicht van wie ziek was. Een
+ * interim telt niet: die neemt een opdracht over, geen losse vervangingen.
  */
 export function substitutionTally(days: StoredDay[]): TallyRow[] {
   const rows = new Map<string, TallyRow & { dates: Set<string> }>();
@@ -634,15 +655,16 @@ export function substitutionTally(days: StoredDay[]): TallyRow[] {
     return r;
   };
   for (const d of days) {
+    const interims = interimsOf(d.absences);
     for (const s of d.substitutions) {
-      if (!s.substituteId || s.kind === "vervalt") continue;
+      if (!s.substituteId || s.kind === "vervalt" || interims.has(s.substituteId)) continue;
       const r = row(s.substituteId);
       if (s.kind === "opvang") r.opvang++;
       else r.lessons++;
       r.dates.add(d.date);
     }
     for (const t of d.duties ?? []) {
-      if (!t.substituteId) continue;
+      if (!t.substituteId || interims.has(t.substituteId)) continue;
       const r = row(t.substituteId);
       r.duties++;
       r.dates.add(d.date);
@@ -701,12 +723,14 @@ export function careOn(data: SchoolData, plan: CarePlan | null, date: string, ab
 
 /** Hoogstens zoveel lesdagen in één keer afwezig melden. */
 export const MAX_EXTEND_DAYS = 30;
+/** Een interim kan langer: hoogstens zoveel lesdagen (ongeveer een half schooljaar). */
+export const MAX_INTERIM_DAYS = 100;
 
 /** De lesdagen na `from` tot en met `until` (vakanties en weekends overgeslagen), hoogstens MAX_EXTEND_DAYS. */
-export function schoolDaysAfter(data: Pick<SchoolData, "grid">, from: string, until: string): string[] {
+export function schoolDaysAfter(data: Pick<SchoolData, "grid">, from: string, until: string, max = MAX_EXTEND_DAYS): string[] {
   const out: string[] = [];
   let current = from;
-  for (let i = 0; i < MAX_EXTEND_DAYS; i++) {
+  for (let i = 0; i < max; i++) {
     const next = nextSchoolDay(data, current);
     if (next === current || next > until) break;
     out.push(next);
@@ -816,7 +840,7 @@ export function suggestForDays(
     const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy, standbyOn(data, meetingPlan, date));
     const open = openOnDay(data, placements, date, next, plan);
     out.push({ date, day: next, filled: before - open, open });
-    done.push({ date, substitutions: next.substitutions, duties: next.duties ?? [] });
+    done.push({ date, substitutions: next.substitutions, duties: next.duties ?? [], absences: next.absences });
   }
   return out;
 }
@@ -837,6 +861,71 @@ export function ownAffected(
 
 /** Een afwezigheid met deze opdrachten (zonder opdrachten: zonder het veld). */
 export function withTasks(a: Absence, tasks: LessonTask[]): Absence {
-  const rest: Absence = { teacherId: a.teacherId, part: a.part, note: a.note, ...(a.self ? { self: true } : {}) };
+  const rest: Absence = { teacherId: a.teacherId, part: a.part, note: a.note, ...(a.self ? { self: true } : {}), ...(a.interimId ? { interimId: a.interimId } : {}) };
   return tasks.length > 0 ? { ...rest, tasks } : rest;
+}
+
+// ── Een interim voor een langere afwezigheid ───────────────────────────────
+
+export type InterimResult = { day: SubstitutionDay; filled: number; open: number };
+
+/**
+ * Een interim neemt op deze dag alles over van een afwezige leerkracht: elke les en elk toezicht gaat
+ * naar de interim, als die op dat uur kan (aanwezig, geen eigen les, geen andere vervanging, niet
+ * onbeschikbaar), ook als er al een collega als vervanger stond. Opvang en "les valt weg" blijven,
+ * dat zijn bewuste keuzes. Wat de interim niet kan overnemen en nog niets heeft, telt in `open`. De
+ * afwezige staat de hele dag afwezig, tenzij er al een halve dag stond.
+ */
+export function withInterim(
+  data: SchoolData,
+  placements: Placement[],
+  date: string,
+  day: SubstitutionDay,
+  absence: { teacherId: string; note: string },
+  interimId: string,
+  plan: DutyPlan | null = null,
+  careBusy: ReadonlySet<string> = new Set(),
+): InterimResult {
+  const has = day.absences.some((a) => a.teacherId === absence.teacherId);
+  const absences = has
+    ? day.absences.map((a) => (a.teacherId === absence.teacherId ? { ...a, interimId } : a))
+    : [...day.absences, { teacherId: absence.teacherId, part: null, note: absence.note, interimId }];
+  const next: SubstitutionDay = { ...day, absences };
+  if (dayIndexOf(data.grid, date) === null) return { day: next, filled: 0, open: 0 };
+  const moved = withMoves(data, placements, date, day.moves);
+  const affected = affectedLessons(data, moved, date, absences);
+  let out = relevantSubstitutions(affected, day.substitutions);
+  let filled = 0;
+  let open = 0;
+  for (const a of affected) {
+    if (!a.absent.includes(absence.teacherId)) continue;
+    const same = (s: Substitution) => s.lessonId === a.lesson.id && s.period === a.period;
+    const current = out.find(same);
+    if (current && (current.kind !== "vervanger" || current.substituteId === interimId)) continue;
+    const others = out.filter((s) => !same(s));
+    const free = candidatesFor(data, moved, date, a, absences, others, new Map(), careBusy).some((c) => c.teacher.id === interimId);
+    if (free) {
+      out = [...others, { lessonId: a.lesson.id, period: a.period, kind: "vervanger", substituteId: interimId, note: current?.note ?? "" }];
+      filled++;
+    } else if (!current) open++;
+  }
+  let duties = day.duties;
+  if (plan) {
+    const affectedD = affectedDuties(data, plan, date, absences);
+    let dutyOut = relevantDutySubstitutions(affectedD, day.duties);
+    for (const d of affectedD) {
+      if (!d.absent.includes(absence.teacherId)) continue;
+      const same = (x: DutySubstitution) => x.postId === d.post.id && x.after === d.after;
+      const current = dutyOut.find(same);
+      if (current?.substituteId === interimId) continue;
+      const others = dutyOut.filter((x) => !same(x));
+      const free = dutySubstituteCandidates(data, placements, plan, date, d, { ...next, duties: others }).some((c) => c.teacher.id === interimId);
+      if (free) {
+        dutyOut = [...others, { postId: d.post.id, after: d.after, substituteId: interimId }];
+        filled++;
+      } else if (!current?.substituteId) open++;
+    }
+    duties = dutyOut;
+  }
+  return { day: { ...next, substitutions: out, ...(duties ? { duties } : {}) }, filled, open };
 }

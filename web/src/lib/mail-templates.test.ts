@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { absenceReportedMail, invitationMail, resetPasswordMail, substitutionMail, verificationMail, wishDecisionMail } from "./mail-templates";
+import { absenceReportedMail, interimMail, invitationMail, resetPasswordMail, substitutionMail, verificationMail, wishDecisionMail } from "./mail-templates";
 
 test("uitnodiging noemt de school, de collega en de rol", () => {
   const mail = invitationMail({ schoolName: "Sint-Jozefscollege", inviterName: "Ria Roostermaker", roleLabel: "Leerkracht", url: "https://roostr.example/uitnodiging/abc" });
@@ -106,4 +106,12 @@ test("zelf afwezig gemeld: de roostermaker krijgt wie, wanneer en de opmerking",
   assert.match(mail.text, /Opmerking: Taken in de <map>/);
   assert.ok(mail.html.includes("Taken in de &lt;map&gt;"));
   assert.ok(!absenceReportedMail({ teacherName: "X", schoolName: "S", dateText: "d", partText: "de hele dag", note: "", url: "https://x.example" }).text.includes("Opmerking"));
+});
+
+test("de interim hoort voor welke collega en tot wanneer", () => {
+  const mail = interimMail({ name: "Ines", schoolName: "De Linde", teacherName: "Dhr. Peeters", fromText: "maandag 8 maart", untilText: "vrijdag 26 maart", url: "https://roostr.example/mijn-dag" });
+  assert.equal(mail.subject, "Je neemt de lessen van Dhr. Peeters over");
+  assert.match(mail.text, /interim voor Dhr\. Peeters in De Linde, van maandag 8 maart tot en met vrijdag 26 maart\./);
+  const one = interimMail({ schoolName: "De Linde", teacherName: "X", fromText: "maandag 8 maart", untilText: "maandag 8 maart", url: "https://roostr.example" });
+  assert.match(one.text, /op maandag 8 maart\./);
 });

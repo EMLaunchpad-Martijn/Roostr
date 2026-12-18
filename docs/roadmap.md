@@ -247,6 +247,11 @@ pull request.
 46. **Lessen overdragen (klaar, na de MVP).** Bij Leerkrachten geeft "Overdragen" alle lesopdrachten van een leerkracht
    in één keer aan een andere of een nieuwe leerkracht (bv. een interim of wie de opdracht overneemt), eventueel met de
    vorige leerkracht uit de lijst. De lessen blijven op hun plaats in het rooster.
+47. **Interim voor een langere afwezigheid (klaar, na de MVP).** Bij Vervangingen meld je een leerkracht afwezig tot
+   een datum (tot ongeveer een half schooljaar) en kies je een interim: die neemt elke lesdag alle lessen en toezichten
+   van die collega over op de uren dat het kan, ook waar al een andere vervanger stond (opvang of een les die wegvalt
+   blijft). Wat de interim niet kan, blijft open. De interim krijgt één bericht voor de hele periode en telt niet mee
+   bij wie het meest overnam. "Terug vanaf deze dag" haalt een afwezigheid in één keer weg op alle dagen erna.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

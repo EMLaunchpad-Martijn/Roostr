@@ -161,7 +161,11 @@ assert.equal(await rows.first().getByLabel(/^Opmerking bij /).inputValue(), "Taa
 
 // Wie nam dit schooljaar al iets over: samen even veel lessen als er vervangers gekozen zijn.
 const tally = ria.locator("[data-tally]");
-await tally.getByText("Wie nam dit schooljaar al iets over?").click();
+// Een klik vlak na het laden kan verloren gaan terwijl de pagina nog hydrateert: klik tot het open staat.
+for (let i = 0; i < 5 && !(await tally.evaluate((d) => d.open)); i++) {
+  await tally.getByText("Wie nam dit schooljaar al iets over?").click();
+  await ria.waitForTimeout(300);
+}
 const tallyRows = tally.locator("[data-tally-row]");
 await tallyRows.first().waitFor();
 let taken = 0;
@@ -315,6 +319,43 @@ const stillOpen = (await strip.getByRole("link").evaluateAll((links) => links.ma
 if (filledText.includes("Nog ")) assert.ok(stillOpen > 0, filledText);
 else assert.equal(stillOpen, 0, `${filledText} maar nog ${stillOpen} open in de week`);
 if (!filledText.includes("Nog ")) assert.equal(await ria.locator('[data-affected][data-decided=""]').count(), 0, "elke les van deze dag heeft een beslissing");
+
+// 10. Interim: vanaf de eerste lesdag neemt een collega alles van Dhr. Janssens over, tot en met day2.
+await ria.goto(`${schoolUrl}/vervangingen?datum=${day1}`);
+const jan1 = ria.locator('[data-absent="Dhr. Janssens"]');
+await jan1.getByRole("button", { name: "Meerdere dagen of interim" }).click();
+await jan1.getByLabel("Dhr. Janssens afwezig tot en met").fill(day2);
+// Kies als interim iemand die op elk lesuur van Dhr. Janssens vrij is (die staat bij elke les als kandidaat).
+const janRows = ria.locator("[data-affected]");
+const perRow = await janRows.evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll("option")].map((o) => o.textContent)));
+const choices = await jan1.getByLabel("Interim voor Dhr. Janssens").evaluate((s) => [...s.options].slice(1).map((o) => o.textContent));
+const everywhere = choices.filter((c) => perRow.every((opts) => opts.includes(c)));
+await jan1.getByLabel("Interim voor Dhr. Janssens").selectOption(everywhere.length > 0 ? { label: everywhere[0] } : { index: 1 });
+const interimName = await jan1.getByLabel("Interim voor Dhr. Janssens").evaluate((s) => s.selectedOptions[0].textContent);
+await jan1.getByRole("button", { name: "Interim inplannen" }).click();
+await ria.getByRole("status").getByText(`${interimName} is interim voor Dhr. Janssens tot en met`, { exact: false }).waitFor();
+await jan1.locator(`[data-interim="${interimName}"]`).waitFor();
+// De lessen van Dhr. Janssens gaan naar de interim, ook waar al een collega als vervanger stond.
+const byInterim = await ria
+  .locator("[data-affected] select")
+  .evaluateAll((els, n) => els.filter((e) => e.selectedOptions[0]?.textContent === n).length, interimName);
+if (everywhere.length > 0) assert.equal(byInterim, perRow.length, `${interimName} neemt ${byInterim} van de ${perRow.length} lessen over`);
+else assert.ok(byInterim >= 1, `${interimName} neemt ${byInterim} lessen over`);
+await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+await shot(ria, "vervangingen-5-interim");
+await ria.goto(`${schoolUrl}/vervangingen?datum=${day2}`);
+await ria.locator(`[data-absent="Dhr. Janssens"] [data-interim="${interimName}"]`).waitFor();
+// Terug vanaf day1: ook op day2 staat Dhr. Janssens niet meer afwezig.
+await ria.goto(`${schoolUrl}/vervangingen?datum=${day1}`);
+await jan1.getByRole("button", { name: "Terug vanaf deze dag" }).click();
+await ria.getByRole("status").getByText("Dhr. Janssens staat niet meer afwezig, ook niet op 1 latere lesdag.", { exact: false }).waitFor();
+await jan1.waitFor({ state: "detached" });
+await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+await ria.goto(`${schoolUrl}/vervangingen?datum=${day2}`);
+await strip.waitFor();
+assert.equal(await ria.locator('[data-absent="Dhr. Janssens"]').count(), 0, "Dhr. Janssens is terug");
 
 await browser.close();
 console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}; met ${away} op uitstap nog ${left}. Week aanvullen: ${filledText}`);

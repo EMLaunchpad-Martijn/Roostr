@@ -30,6 +30,7 @@ import {
   substitutionsFor,
   suggestSubstitutions,
   suggestForDays,
+  withInterim,
   openOnDay,
   taskFor,
   ownAffected,
@@ -38,6 +39,7 @@ import {
   weekOn,
   weekSummary,
   type Substitution,
+  type SubstitutionDay,
 } from "./substitutions";
 import type { Lesson, Placement, Teacher } from "./types";
 
@@ -552,4 +554,57 @@ test("opdrachten voor de vervanger: bij de afwezige, nagekeken, in de mail en bi
   assert.deepEqual(withTasks({ teacherId: "an", part: null, note: "", tasks: [{ lessonId: "x", period: 0, text: "y" }] }, []), { teacherId: "an", part: null, note: "" });
   const els = myDay(data, placements, "els", monday, { day, duties: null, care: null, bookings: [] }).entries.find((e) => e.kind === "overname")!;
   assert.match(els.note, /Opdracht: Werkbundel blz\. 12$/);
+});
+
+test("een interim neemt alle lessen en toezichten over op de uren dat die kan", () => {
+  const data = withBreaks();
+  const empty: SubstitutionDay = { absences: [], substitutions: [], duties: [] };
+  // Els heeft maandag pas les in het 6de lesuur: ze neemt alles van An over.
+  const els = withInterim(data, placements, monday, empty, { teacherId: "an", note: "" }, "els", dutyPlan);
+  assert.deepEqual(els.day.absences, [{ teacherId: "an", part: null, note: "", interimId: "els" }]);
+  assert.deepEqual(
+    els.day.substitutions.map((s) => [s.lessonId, s.period, s.kind, s.substituteId]),
+    [
+      ["wisk1a", 0, "vervanger", "els"],
+      ["frans1a", 1, "vervanger", "els"],
+    ],
+  );
+  assert.deepEqual(els.day.duties?.map((d) => [d.postId, d.after, d.substituteId]), [["poort", -1, "els"], ["speel", 1, "els"]]);
+  assert.equal(els.filled, 2 + (els.day.duties?.length ?? 0));
+  // Chris geeft zelf les in het 1ste lesuur: die les blijft open.
+  const chris = withInterim(data, placements, monday, empty, { teacherId: "an", note: "" }, "chris");
+  assert.deepEqual(chris.day.substitutions.map((s) => s.lessonId), ["frans1a"]);
+  assert.equal(chris.open, 1);
+  // Een collega die al als vervanger stond, maakt plaats voor de interim.
+  const bert: Substitution = { lessonId: "wisk1a", period: 0, kind: "vervanger", substituteId: "bert", note: "taak" };
+  const over = withInterim(data, placements, monday, { absences: [{ teacherId: "an", part: null, note: "" }], substitutions: [bert] }, { teacherId: "an", note: "" }, "els");
+  assert.deepEqual(over.day.substitutions.find((s) => s.lessonId === "wisk1a"), { ...bert, substituteId: "els" });
+  assert.equal(over.filled, 2);
+  // Opvang of een les die wegvalt blijft; een halve dag blijft een halve dag.
+  const kept: Substitution = { lessonId: "wisk1a", period: 0, kind: "opvang", substituteId: null, note: "" };
+  const half = withInterim(data, placements, monday, { absences: [{ teacherId: "an", part: "voormiddag", note: "x" }], substitutions: [kept] }, { teacherId: "an", note: "" }, "els");
+  assert.deepEqual(half.day.absences, [{ teacherId: "an", part: "voormiddag", note: "x", interimId: "els" }]);
+  assert.deepEqual(half.day.substitutions[0], kept);
+  assert.equal(half.filled, 1);
+  // De interim blijft bewaard, maar niet als die de afwezige zelf is of niet bestaat.
+  const clean = (interimId: string) => cleanSubstitutionDay(data, { absences: [{ teacherId: "an", part: null, note: "", interimId }], substitutions: [] });
+  const kept2 = clean("els");
+  assert.equal(kept2.ok && kept2.value.absences[0].interimId, "els");
+  const self = clean("an");
+  assert.equal(self.ok && self.value.absences[0].interimId, undefined);
+  const gone = clean("niemand");
+  assert.equal(gone.ok && gone.value.absences[0].interimId, undefined);
+});
+
+test("een interim telt niet mee bij wie het meest overnam", () => {
+  const absences = [{ teacherId: "an", part: null, note: "", interimId: "els" }];
+  const substitutions: Substitution[] = [
+    { lessonId: "wisk1a", period: 0, kind: "vervanger", substituteId: "els", note: "" },
+    { lessonId: "ned1b", period: 2, kind: "opvang", substituteId: "bert", note: "" },
+  ];
+  const duties = [{ postId: "poort", after: -1, substituteId: "els" }];
+  assert.deepEqual(
+    substitutionTally([{ date: monday, absences, substitutions, duties }]).map((r) => r.teacherId),
+    ["bert"],
+  );
 });

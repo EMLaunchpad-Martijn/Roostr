@@ -68,6 +68,12 @@ async function Substitutions({
   const yearDays = canEdit ? await listSubstitutionDays(id, yearStart, `${Number(yearStart.slice(0, 4)) + 1}-08-31`) : [];
   const recent = Object.fromEntries(recentCounts(yearDays, date));
   const tally = substitutionTally(yearDays);
+  // Wie ook op latere bewaarde dagen afwezig staat: daar kan "Terug vanaf deze dag" in één keer bij.
+  const later: Record<string, string> = {};
+  for (const d of canEdit ? await listSubstitutionDays(id, date, `${Number(date.slice(0, 4)) + 2}-08-31`) : []) {
+    if (d.date <= date) continue;
+    for (const a of d.absences) later[a.teacherId] = d.date;
+  }
   const carePlan = canEdit ? pruneCarePlan(school, await getCarePlan(id)) : null;
   const meetingPlan = canEdit ? pruneMeetingPlan(school, await getMeetingPlan(id)) : null;
 
@@ -107,6 +113,7 @@ async function Substitutions({
           screenToken={canEdit ? (stored.screenToken ?? null) : null}
           activities={activitiesOn(stored.activities, date)}
           companions={companionsOn(stored.activities, date)}
+          later={later}
         />
       </main>
       <div className="print:hidden">

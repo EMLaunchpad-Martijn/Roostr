@@ -38,6 +38,11 @@ export function movedText(dateText: string, items: string[]): string {
   return clipText(`Op ${dateText} ${items.length === 1 ? "verandert je les" : "veranderen je lessen"}: ${shown}${more}.`);
 }
 
+export function interimText(teacherName: string, fromText: string, untilText: string): string {
+  const period = fromText === untilText ? `op ${fromText}` : `van ${fromText} tot en met ${untilText}`;
+  return clipText(`Je bent interim voor ${teacherName}, ${period}: je neemt de lessen en toezichten over.`);
+}
+
 /** Alleen een link binnen deze school; anders de startpagina van de school. */
 export function safeHref(organizationId: string, href: string): string {
   const root = `/scholen/${organizationId}`;

@@ -7,7 +7,7 @@ import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
-import { extendAbsence, fillSubstitutionDays, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
+import { endAbsence, extendAbsence, fillSubstitutionDays, saveSubstitutionDay, startInterim } from "@/app/scholen/substitution-actions";
 import type { Activity } from "@/lib/activities";
 import { createScreenLink, disableScreenLink } from "@/app/scholen/screen-actions";
 import { longDate, shortDate } from "@/lib/holidays";
@@ -32,6 +32,7 @@ import {
   suggestSubstitutions,
   lessonsOn,
   withMoves,
+  withInterim,
   RECENT_WEEKS,
   type AffectedLesson,
   type TallyRow,
@@ -78,6 +79,8 @@ type Props = {
   // Uitstappen en andere activiteiten op deze dag, en wie ze begeleidt.
   activities: Activity[];
   companions: { teacherId: string; part: DayPart | null; note: string }[];
+  // Wie ook op latere (bewaarde) lesdagen afwezig staat, met de laatste van die dagen.
+  later?: Record<string, string>;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -96,6 +99,7 @@ export function SubstitutionPlanner(props: Props) {
   const [notify, setNotify] = useState(true);
   const [extending, setExtending] = useState<string | null>(null);
   const [until, setUntil] = useState("");
+  const [interim, setInterim] = useState("");
 
   const teacherName = useMemo(() => new Map(school.teachers.map((t) => [t.id, t.name])), [school.teachers]);
   const className = useMemo(() => new Map(school.classes.map((c) => [c.id, c.name])), [school.classes]);
@@ -186,6 +190,43 @@ export function SubstitutionPlanner(props: Props) {
     }
     update({ ...day, moves: next });
   };
+
+  const planInterim = (teacherId: string, note: string) =>
+    startTransition(async () => {
+      const result = await startInterim(organizationId, date, { teacherId, note, interimId: interim }, until);
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      // Vandaag regelt het scherm zelf (nog niet bewaard); de volgende dagen staan al klaar.
+      const here = withInterim(school, props.placements, date, day, { teacherId, note }, interim, props.dutyPlan, care.busy);
+      setDay(here.day);
+      const days = result.days ?? [];
+      const open = here.open + (result.open ?? 0);
+      setExtending(null);
+      setMessage({
+        ok: true,
+        text: `${name(interim)} is interim voor ${name(teacherId)}${days.length > 0 ? ` tot en met ${longDate(days.at(-1)!)} (nog ${days.length === 1 ? "1 lesdag" : `${days.length} lesdagen`})` : ""}.${
+          result.limited ? " Meer dagen in één keer kan niet: plan de rest later." : ""
+        }${open > 0 ? ` ${open === 1 ? "1 les of toezicht kan" : `${open} lessen of toezichten kunnen`} ${name(interim)} niet overnemen: die staan nog open.` : ""} Bewaar deze dag nog.`,
+      });
+      router.refresh();
+    });
+  const backFrom = (teacherId: string) =>
+    startTransition(async () => {
+      const result = await endAbsence(organizationId, date, teacherId);
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      setDay({ ...day, absences: day.absences.filter((a) => a.teacherId !== teacherId) });
+      const n = result.days?.length ?? 0;
+      setMessage({
+        ok: true,
+        text: `${name(teacherId)} staat niet meer afwezig${n > 0 ? `, ook niet op ${n === 1 ? "1 latere lesdag" : `${n} latere lesdagen`}` : ""}. Bewaar deze dag nog.`,
+      });
+      router.refresh();
+    });
 
   const extend = (teacherId: string, note: string) =>
     startTransition(async () => {
@@ -376,6 +417,11 @@ export function SubstitutionPlanner(props: Props) {
                         zelf gemeld
                       </span>
                     )}
+                    {a.interimId && (
+                      <span className="ml-2 text-xs font-normal text-ink-soft" data-interim={name(a.interimId)}>
+                        interim: {name(a.interimId)}
+                      </span>
+                    )}
                   </span>
                   {canEdit ? (
                     <>
@@ -424,13 +470,29 @@ export function SubstitutionPlanner(props: Props) {
                               aria-label={`${name(a.teacherId)} afwezig tot en met`}
                             />
                           </label>
+                          <label className="flex items-center gap-2">
+                            interim
+                            <select
+                              value={interim}
+                              onChange={(e) => setInterim(e.target.value)}
+                              className={field}
+                              aria-label={`Interim voor ${name(a.teacherId)}`}
+                            >
+                              <option value="">Geen interim</option>
+                              {present.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
                           <button
                             type="button"
                             disabled={!until || pending}
-                            onClick={() => extend(a.teacherId, a.note)}
+                            onClick={() => (interim ? planInterim(a.teacherId, a.note) : extend(a.teacherId, a.note))}
                             className="rounded-lg bg-ink px-3 py-1.5 font-medium text-paper disabled:opacity-60"
                           >
-                            Ook die dagen afwezig melden
+                            {interim ? "Interim inplannen" : "Ook die dagen afwezig melden"}
                           </button>
                         </span>
                       ) : (
@@ -439,10 +501,22 @@ export function SubstitutionPlanner(props: Props) {
                           onClick={() => {
                             setExtending(a.teacherId);
                             setUntil("");
+                            setInterim("");
                           }}
                           className="text-sm font-medium underline underline-offset-2 print:hidden"
                         >
-                          Meerdere dagen
+                          Meerdere dagen of interim
+                        </button>
+                      )}
+                      {props.later?.[a.teacherId] && (
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => backFrom(a.teacherId)}
+                          className="text-sm font-medium underline underline-offset-2 print:hidden"
+                          title={`Staat nu afwezig tot en met ${longDate(props.later[a.teacherId])}`}
+                        >
+                          Terug vanaf deze dag
                         </button>
                       )}
                     </>

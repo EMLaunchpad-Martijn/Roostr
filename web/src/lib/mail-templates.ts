@@ -234,6 +234,21 @@ export function lessonMovedMail(input: { name?: string | null; schoolName: strin
   });
 }
 
+export function interimMail(input: { name?: string | null; schoolName: string; teacherName: string; fromText: string; untilText: string; url: string }): Mail {
+  const period = input.fromText === input.untilText ? `op ${input.fromText}` : `van ${input.fromText} tot en met ${input.untilText}`;
+  return layout({
+    subject: `Je neemt de lessen van ${input.teacherName} over`,
+    greeting: hello(input.name),
+    lines: [
+      `Je bent interim voor ${input.teacherName} in ${input.schoolName}, ${period}.`,
+      "Je neemt de lessen en toezichten van die collega over, op de uren dat je kan. In Mijn dag zie je elke dag wat je hebt, met het lokaal en de klas.",
+    ],
+    button: "Mijn dag bekijken",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat de roostermaker van ${input.schoolName} je als interim inplande.`,
+  });
+}
+
 export function absenceReportedMail(input: { name?: string | null; teacherName: string; schoolName: string; dateText: string; partText: string; note: string; url: string }): Mail {
   return layout({
     subject: `${input.teacherName} is afwezig op ${input.dateText}`,

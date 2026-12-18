@@ -3,8 +3,8 @@
 import { scheduleOn } from "@/lib/approval";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { longDate, parseIsoDate } from "@/lib/holidays";
-import { absenceReportedMail, lessonMovedMail, substitutionMail } from "@/lib/mail-templates";
+import { addDays, isoDate, longDate, parseIsoDate } from "@/lib/holidays";
+import { absenceReportedMail, interimMail, lessonMovedMail, substitutionMail } from "@/lib/mail-templates";
 import { can } from "@/lib/permissions";
 import { membersWho } from "@/lib/server/approval";
 import { getTeacherLink } from "@/lib/server/teachers";
@@ -13,7 +13,7 @@ import { authorize } from "@/lib/server/authorize";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { notify } from "@/lib/server/notifications";
-import { movedText, substitutionText } from "@/lib/notifications";
+import { interimText, movedText, substitutionText } from "@/lib/notifications";
 import { cleanMoves, moveItems } from "@/lib/lesson-moves";
 import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
@@ -31,10 +31,13 @@ import {
   affectedLessons,
   absencePartLabels,
   canWithdrawOwnAbsence,
+  careOn,
   cleanSubstitutionDay,
   schoolOpen,
   dayIndexOf,
   MAX_EXTEND_DAYS,
+  MAX_INTERIM_DAYS,
+  withInterim,
   newSubstitutes,
   schoolDaysAfter,
   withAbsence,
@@ -240,6 +243,104 @@ export async function extendAbsence(
   revalidatePath(`/scholen/${organizationId}`, "layout");
   // Langer dan MAX_EXTEND_DAYS lesdagen: de rest meldt de roostermaker later.
   return { ok: true, days, limited: days.length === MAX_EXTEND_DAYS && days.at(-1)! < until };
+}
+
+/**
+ * Een interim voor een langere afwezigheid: de leerkracht staat afwezig op de lesdagen na `date` tot en
+ * met `until`, en de interim neemt op elk van die dagen alle lessen en toezichten over die nog geen
+ * beslissing hebben (als de interim op dat uur kan). De dag `date` zelf regelt het scherm, dat nog
+ * niet bewaard is. De interim krijgt één melding (en een mail) voor de hele periode.
+ */
+export async function startInterim(
+  organizationId: string,
+  date: string,
+  input: { teacherId: string; note: string; interimId: string },
+  until: string,
+): Promise<ActionResult & { days?: string[]; limited?: boolean; filled?: number; open?: number }> {
+  const ok = await authorize(organizationId, "rooster", "publiceren");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
+  if (!parseIsoDate(date) || !parseIsoDate(until) || until < date) return { ok: false, error: "Kies een einddatum vanaf deze dag." };
+  const stored = await getDailySchoolData(organizationId);
+  if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+  const school = stored.data;
+  const absent = school.teachers.find((t) => t.id === input.teacherId);
+  const interim = school.teachers.find((t) => t.id === input.interimId);
+  if (!absent || !interim) return { ok: false, error: "Die leerkracht bestaat niet meer." };
+  if (absent.id === interim.id) return { ok: false, error: "Kies een andere leerkracht als interim." };
+  const note = typeof input.note === "string" ? input.note.trim().slice(0, 200) : "";
+  const days = until > date ? schoolDaysAfter(school, date, until, MAX_INTERIM_DAYS) : [];
+  const schedules = await listSchedules(organizationId);
+  const plan = await getDutyPlan(organizationId);
+  const carePlan = pruneCarePlan(school, await getCarePlan(organizationId));
+  let filled = 0;
+  let open = 0;
+  for (const d of days) {
+    const published = scheduleOn(schedules, d);
+    const day = await getSubstitutionDay(organizationId, d);
+    if (!published) {
+      // Nog geen rooster voor die dag: de afwezigheid en de interim staan er wel al.
+      await storeSubstitutionDay(organizationId, d, withInterim(school, [], d, day, { teacherId: absent.id, note }, interim.id).day, ok.session.user.id);
+      continue;
+    }
+    const busy = careOn(school, carePlan, d, day.absences).busy;
+    const r = withInterim(school, published.placements, d, day, { teacherId: absent.id, note }, interim.id, plan, busy);
+    filled += r.filled;
+    open += r.open;
+    await storeSubstitutionDay(organizationId, d, r.day, ok.session.user.id);
+  }
+  const last = days.at(-1) ?? date;
+  // Eén bericht voor de hele periode, niet één per dag.
+  const linked = (await listLinkedTeachers(organizationId)).filter((t) => t.teacherId === interim.id && t.userId !== ok.session.user.id);
+  const text = interimText(absent.name, longDate(date), longDate(last));
+  for (const r of linked) {
+    await notify(organizationId, [r.userId], { kind: "vervanging", text, href: `/scholen/${organizationId}/mijn-dag?datum=${date}` });
+  }
+  if (mailEnabled() && linked.length > 0) {
+    const schoolName = ok.membership.schoolName;
+    const url = `${origin()}/scholen/${organizationId}/mijn-dag?datum=${date}`;
+    after(async () => {
+      for (const r of linked) {
+        try {
+          await sendMail(r.email, interimMail({ name: r.userName, schoolName, teacherName: absent.name, fromText: longDate(date), untilText: longDate(last), url }));
+        } catch (e) {
+          console.error("De interim verwittigen lukte niet:", e);
+        }
+      }
+    });
+  }
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true, days, limited: days.length === MAX_INTERIM_DAYS && last < until, filled, open };
+}
+
+/**
+ * Een leerkracht is terug: haalt de afwezigheid weg op alle bewaarde dagen na `date` (de dag zelf
+ * regelt het scherm). Wat voor die lessen en toezichten beslist was, valt mee weg, ook een interim.
+ */
+export async function endAbsence(organizationId: string, date: string, teacherId: string): Promise<ActionResult & { days?: string[] }> {
+  const ok = await authorize(organizationId, "rooster", "publiceren");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
+  if (!parseIsoDate(date)) return { ok: false, error: "Die datum bestaat niet." };
+  const stored = await getDailySchoolData(organizationId);
+  if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+  const school = stored.data;
+  const schedules = await listSchedules(organizationId);
+  const plan = await getDutyPlan(organizationId);
+  const start = isoDate(addDays(parseIsoDate(date)!, 1));
+  const later = (await listSubstitutionDays(organizationId, start, `${Number(date.slice(0, 4)) + 2}-08-31`)).filter((d) =>
+    (d.absences as SubstitutionDay["absences"]).some((a) => a.teacherId === teacherId),
+  );
+  for (const d of later) {
+    const day: SubstitutionDay = { absences: d.absences, substitutions: d.substitutions, duties: d.duties ?? [], moves: d.moves ?? [] };
+    const absences = day.absences.filter((a) => a.teacherId !== teacherId);
+    const placements = withMoves(school, scheduleOn(schedules, d.date)?.placements ?? [], d.date, day.moves);
+    const substitutions = relevantSubstitutions(affectedLessons(school, placements, d.date, absences), day.substitutions);
+    const duties = plan ? relevantDutySubstitutions(affectedDuties(school, plan, d.date, absences), day.duties) : day.duties;
+    const without = { ...day, absences, substitutions, duties };
+    const moves = cleanMoves(school, scheduleOn(schedules, d.date)?.placements ?? [], d.date, without, day.moves ?? []);
+    await storeSubstitutionDay(organizationId, d.date, { ...without, moves }, ok.session.user.id);
+  }
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true, days: later.map((d) => d.date) };
 }
 
 const MAX_OWN_NOTE = 200;
