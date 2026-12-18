@@ -147,6 +147,11 @@ await panel.getByText("Niemand heeft springuren.").waitFor();
 assert.doesNotMatch(JSON.stringify(stub.requests[0].body.messages), /sleutel voor de AI-assistent/, "een foutmelding hoort niet bij het gesprek");
 await shot("assistent-gesprek");
 
+// Vervangingen komen van de server (gepubliceerd rooster). Hier is er nog niets gepubliceerd.
+stub.script([{ tools: [{ name: "vervangingen_bekijken", input: { datum: "morgen" } }] }, { text: "@tool_results" }]);
+await ask("Wie is morgen afwezig?");
+await panel.getByText("Er is nog geen gepubliceerd rooster, dus ook geen vervangingen.").waitFor();
+
 // Sluiten en weer openen: het gesprek staat er nog. Het rooster blijft bruikbaar naast het paneel.
 await panel.getByRole("button", { name: "Sluiten" }).click();
 assert.equal(await panel.isVisible(), false);

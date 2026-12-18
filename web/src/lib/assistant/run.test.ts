@@ -72,7 +72,7 @@ test("een vraag met een hulpmiddel: het model krijgt de uitkomst en het antwoord
   const tools = first.body.tools as { name: string; input_schema: { type: string } }[];
   assert.deepEqual(
     tools.map((t) => t.name),
-    ["rooster_bekijken", "lesopdrachten", "kwaliteit", "verplaatsing_nakijken", "vrije_plekken_zoeken", "gegevens_controleren", "wijziging_voorstellen"],
+    ["rooster_bekijken", "lesopdrachten", "kwaliteit", "verplaatsing_nakijken", "vrije_plekken_zoeken", "vervangingen_bekijken", "gegevens_controleren", "wijziging_voorstellen"],
   );
   assert.equal(tools.every((t) => t.input_schema.type === "object"), true);
 
@@ -120,6 +120,22 @@ test("de gegevenscontrole loopt via de rekendienst", async () => {
   stub.script([{ tools: [{ name: "gegevens_controleren", input: {} }] }, { text: "@tool_results" }]);
   const result = await runAssistant({ ctx, question: "Kloppen de gegevens?", history: [], checkData: async () => "De rekendienst vindt geen problemen in de gegevens." });
   assert.equal(result.text, "De rekendienst vindt geen problemen in de gegevens.");
+});
+
+test("de vervangingen van een dag komen van de server, met de gevraagde datum", async () => {
+  stub.script([{ tools: [{ name: "vervangingen_bekijken", input: { datum: "morgen" } }] }, { text: "@tool_results" }]);
+  const asked: (string | undefined)[] = [];
+  const result = await runAssistant({
+    ctx,
+    question: "Wie is morgen afwezig?",
+    history: [],
+    dailyWork: async (date) => {
+      asked.push(date);
+      return "Afwezig: Mevr. Peeters (de hele dag).";
+    },
+  });
+  assert.deepEqual(asked, ["morgen"]);
+  assert.equal(result.text, "Afwezig: Mevr. Peeters (de hele dag).");
 });
 
 test("een weigering, een leeg antwoord en te veel stappen geven een duidelijke tekst", async () => {

@@ -7,6 +7,12 @@ import { parseSchoolData } from "@/lib/school-schema";
 import { getMembership, getSession } from "@/lib/server/session";
 import { assistantEnabled, assistantErrorMessage, runAssistant, type AssistantEvent } from "@/lib/assistant/run";
 import { checkWithSolver } from "@/lib/solver-client";
+import { dailySummary, resolveDate } from "@/lib/assistant/daily";
+import { getCarePlan } from "@/lib/server/care";
+import { getDutyPlan } from "@/lib/server/duties";
+import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { getSubstitutionDay } from "@/lib/server/substitutions";
+import { dayOf } from "@/lib/wish-period";
 
 export const maxDuration = 300;
 
@@ -62,6 +68,17 @@ async function checkData(school: unknown): Promise<string> {
   return `Problemen in de gegevens (${issues.length}):\n${issues.slice(0, 30).map((i) => `- ${i.message}`).join("\n")}`;
 }
 
+/** De vervangingen van een dag uit de database, volgens het gepubliceerde rooster. */
+async function dailyWork(organizationId: string, input: string | undefined): Promise<string> {
+  const date = resolveDate(input, dayOf(new Date()));
+  if (!date) return "Die datum begrijp ik niet. Gebruik vandaag, morgen of een datum zoals 2027-03-01.";
+  const stored = await getSchoolData(organizationId);
+  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  if (!stored || !published) return "Er is nog geen gepubliceerd rooster, dus ook geen vervangingen.";
+  const [day, duties, care] = await Promise.all([getSubstitutionDay(organizationId, date), getDutyPlan(organizationId), getCarePlan(organizationId)]);
+  return dailySummary(stored.data, published.placements, date, day, duties, care);
+}
+
 const refuse = (error: string, status: number) => Response.json({ error }, { status });
 
 export async function POST(request: Request) {
@@ -98,6 +115,7 @@ export async function POST(request: Request) {
           question: body.question,
           history: body.history,
           checkData: () => checkData(school.data),
+          dailyWork: (date) => dailyWork(body.organizationId, date),
           onEvent: send,
           signal: request.signal,
         });

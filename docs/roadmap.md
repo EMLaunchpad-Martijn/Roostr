@@ -42,7 +42,8 @@ pull request.
    blokuren, een les verplaatsen of vastzetten) die de roostermaker toepast of negeert. Is er geen rooster
    mogelijk, dan toont Roostr zelf welke regels niet samen kunnen en of één regel loslaten volstaat, en de
    assistent krijgt die uitleg mee. "Varianten vergelijken" legt drie roosters met een andere nadruk naast
-   elkaar (evenwicht, klassen eerst, leerkrachten eerst), zonder AI. Nog te doen: testen met het echte model en
+   elkaar (evenwicht, klassen eerst, leerkrachten eerst), zonder AI. De assistent beantwoordt ook vragen over afwezigheden en
+   vervangingen van een dag (vandaag, morgen of een datum), zonder opmerkingen of redenen. Nog te doen: testen met het echte model en
    de opdracht bijsturen op echte vragen.
 7. **Versies en publiceren (deels klaar).** Klaar: twee roosters vergelijken, agenda-export (iCal) per klas,
    leerkracht of lokaal, en goedkeuring door de directie met opmerkingen (verplicht als de beheerder dat

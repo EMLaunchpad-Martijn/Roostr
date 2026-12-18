@@ -35,6 +35,8 @@ export type AssistantInput = {
   history: AssistantTurn[];
   /** Laat de rekendienst de gegevens nakijken; geeft de bevindingen als tekst terug. */
   checkData?: () => Promise<string>;
+  /** De vervangingen van een dag ("vandaag", "morgen" of een datum) volgens het gepubliceerde rooster, als tekst. */
+  dailyWork?: (date: string | undefined) => Promise<string>;
   onEvent?: (event: AssistantEvent) => void;
   signal?: AbortSignal;
 };
@@ -62,7 +64,7 @@ Voor je een verplaatsing voorstelt, kijk je ze na met verplaatsing_nakijken of z
 Maak één voorstel per wijziging en alleen voorstellen waar de roostermaker om vraagt of die een probleem oplossen waar de vraag over gaat. Als je twijfelt wie of wat bedoeld is, vraag het in één korte zin in plaats van te gokken.
 
 Hoe Roostr werkt (voor als iemand vraagt waar iets staat)
-Er zijn drie tabbladen: Rooster, Kwaliteit en Gegevens. Bij Gegevens staan de dagindeling, leerkrachten met hun beschikbaarheid en wensen, klassen, lokalen en lesopdrachten. Rooster maken of Opnieuw berekenen laat Roostr alle lessen plaatsen. Harde regels worden nooit overtreden: niemand op twee plaatsen tegelijk, een lokaal van de juiste soort dat groot genoeg is, beschikbaarheid, maxima per dag, het aantal dagen dat een deeltijdse leerkracht komt, en blokuren. Een lesopdracht kan elke week staan, of alleen in week A of week B (om de twee weken); een A-les en een B-les mogen op hetzelfde lesuur staan, ook voor dezelfde klas, leerkracht of hetzelfde lokaal, en zo krijgt een klas geen springuur in de andere week. Daarnaast telt Roostr strafpunten voor wat liever niet gebeurt: springuren voor klassen en leerkrachten, een klas die later begint, een vak twee keer op dezelfde dag, wensen die niet gehaald worden en lessen die niet in het eigen lokaal van de leerkracht of het vaste lokaal van de klas staan. Hoe minder strafpunten, hoe beter. Hoe zwaar elke regel weegt, kiest de school zelf bij Gegevens, Voorkeuren; de huidige strafpunten per regel staan in de stand van zaken. Op het tabblad Rooster kan de roostermaker een les aanklikken om ze te verplaatsen of vast te zetten, een versie bewaren, versies vergelijken en een versie publiceren. Het rooster kan afgedrukt worden, naar Excel en naar een agenda.
+Er zijn drie tabbladen: Rooster, Kwaliteit en Gegevens. Bovenaan staan ook de pagina's Mijn dag (alles van één leerkracht op een dag), Vervangingen (afwezigheden en wie overneemt, met een scherm voor de leraarskamer), Toezichten, Begeleiding (leerlingen die een lesuur uit de klas gaan) en Lokalen (een vrij lokaal reserveren). Vragen over afwezigheden en vervangingen beantwoord je met vervangingen_bekijken; wijzigen doet de roostermaker zelf op de pagina Vervangingen. Bij Gegevens staan de dagindeling, leerkrachten met hun beschikbaarheid en wensen, klassen, lokalen en lesopdrachten. Rooster maken of Opnieuw berekenen laat Roostr alle lessen plaatsen. Harde regels worden nooit overtreden: niemand op twee plaatsen tegelijk, een lokaal van de juiste soort dat groot genoeg is, beschikbaarheid, maxima per dag, het aantal dagen dat een deeltijdse leerkracht komt, en blokuren. Een lesopdracht kan elke week staan, of alleen in week A of week B (om de twee weken); een A-les en een B-les mogen op hetzelfde lesuur staan, ook voor dezelfde klas, leerkracht of hetzelfde lokaal, en zo krijgt een klas geen springuur in de andere week. Daarnaast telt Roostr strafpunten voor wat liever niet gebeurt: springuren voor klassen en leerkrachten, een klas die later begint, een vak twee keer op dezelfde dag, wensen die niet gehaald worden en lessen die niet in het eigen lokaal van de leerkracht of het vaste lokaal van de klas staan. Hoe minder strafpunten, hoe beter. Hoe zwaar elke regel weegt, kiest de school zelf bij Gegevens, Voorkeuren; de huidige strafpunten per regel staan in de stand van zaken. Op het tabblad Rooster kan de roostermaker een les aanklikken om ze te verplaatsen of vast te zetten, een versie bewaren, versies vergelijken en een versie publiceren. Het rooster kan afgedrukt worden, naar Excel en naar een agenda.
 
 Stijl
 Schrijf in gewoon, vriendelijk Nederlands zoals in Vlaanderen: leerkracht, lesuur, springuur, blokuur, lesopdracht, vastzetten. Begin met het antwoord. Hou het kort: meestal volstaan een paar zinnen, en een lijstje met streepjes als je meerdere lesuren of namen opsomt. Het scherm toont gewone tekst, dus gebruik geen koppen, tabellen, vet of andere opmaak. Noem dagen en lesuren voluit ("dinsdag het 3de lesuur"), en nooit interne codes.
@@ -144,6 +146,19 @@ function buildTools(input: AssistantInput, proposals: Proposal[]) {
       run: (args) => {
         say(`Een andere plek zoeken voor ${args.vak} van ${args.klas}`);
         return findSlots(ctx, args);
+      },
+    }),
+    betaZodTool({
+      name: "vervangingen_bekijken",
+      description:
+        "Geeft voor één dag wie afwezig is en wat er met hun lessen en toezichten gebeurt (vervanger, opvang, valt weg of nog te regelen), volgens het gepubliceerde rooster, en welke begeleiding van leerlingen vervalt. Gebruik dit voor vragen over afwezigheden en vervangingen. Opmerkingen bij afwezigheden en redenen krijg je bewust niet.",
+      inputSchema: z.object({
+        datum: z.string().optional().describe("'vandaag' (standaard), 'morgen', 'overmorgen' of een datum zoals 2027-03-01."),
+      }),
+      run: async (args) => {
+        say(`Vervangingen van ${args.datum ?? "vandaag"} bekijken`);
+        if (!input.dailyWork) return "De vervangingen zijn nu niet beschikbaar.";
+        return input.dailyWork(args.datum);
       },
     }),
     betaZodTool({
