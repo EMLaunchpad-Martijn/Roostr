@@ -39,6 +39,7 @@ import { teacherCodes } from "@/lib/untis-export";
 import { ImportDialog } from "./ImportDialog";
 import { LessonTable, QuickAdd } from "./LessonTable";
 import { WeightSettings } from "./WeightSettings";
+import { OptionBlocksDialog } from "./OptionBlocksDialog";
 import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
 
@@ -91,6 +92,7 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
   const [lessonView, setLessonView] = useState<LessonView>(() => (data.lessons.length === 0 ? "tabel" : "lijst"));
   const [importing, setImporting] = useState<ImportKind | null>(null);
   const [workbookOpen, setWorkbookOpen] = useState<"excel" | "programma" | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   async function downloadData() {
     const logo = await fetchLogo();
@@ -177,6 +179,7 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
             onImport={() => setImporting("lesopdrachten")}
             view={lessonView}
             onView={setLessonView}
+            onOptions={() => setOptionsOpen(true)}
           />
         )}
         {section === "leerkrachten" && (
@@ -204,6 +207,16 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
             if (importing === "lesopdrachten") setLessonView("lijst");
           }}
           onClose={() => setImporting(null)}
+        />
+      )}
+      {optionsOpen && (
+        <OptionBlocksDialog
+          data={data}
+          onApply={(next) => {
+            update(() => next);
+            setLessonView("lijst");
+          }}
+          onClose={() => setOptionsOpen(false)}
         />
       )}
       {workbookOpen && (
@@ -307,12 +320,13 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 
 type LessonView = "lijst" | "tabel";
 
-function Lessons({ data, update, onImport, view, onView }: {
+function Lessons({ data, update, onImport, view, onView, onOptions }: {
   data: SchoolData;
   update: Update;
   onImport: () => void;
   view: LessonView;
   onView: (view: LessonView) => void;
+  onOptions: () => void;
 }) {
   const [filter, setFilter] = useState("");
   const types = useMemo(() => roomTypes(data), [data]);
@@ -363,6 +377,11 @@ function Lessons({ data, update, onImport, view, onView }: {
             </button>
           ))}
         </div>
+        {canAdd && (
+          <button type="button" onClick={onOptions} className="rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist">
+            Keuzevakken indelen
+          </button>
+        )}
         {view === "lijst" && data.lessons.length > 0 && (
           <label className="flex items-center gap-2 text-sm">
             Toon

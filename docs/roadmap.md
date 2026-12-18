@@ -189,6 +189,10 @@ pull request.
 32. **Weekrooster van een leerling (klaar, na de MVP).** Bij de begeleiding: het weekrooster van de klas met
    pictogrammen, met de kine, logopedie of zorg van die leerling erin en de les die de leerling dan mist doorstreept.
    Om af te drukken voor de leerling of de ouders. Een begeleider ziet alleen het weekrooster van de eigen leerlingen.
+33. **Keuzevakken indelen (klaar, na de MVP).** Bij de lesopdrachten: plak per leerling een code, de klas en de gekozen
+   vakken. Roostr verdeelt de keuzevakken over zo weinig mogelijk blokken zodat geen leerling twee keuzes in hetzelfde
+   blok heeft, splitst te grote groepen, en zet elk blok als cluster in de lesopdrachten (nog zonder leerkracht). De
+   keuzes van de leerlingen worden niet bewaard.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
