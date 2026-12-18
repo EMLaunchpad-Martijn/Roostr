@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentStep, guideSteps, type GuideInput } from "./guide";
+import { currentStep, guideSteps, nextSteps, type GuideInput } from "./guide";
 
 const base: GuideInput = { lessons: 0, rooms: 0, dirty: false, issues: null, hasRoster: false, conflicts: 0, savedVersions: 0, published: false, requireApproval: false };
 const at = (over: Partial<GuideInput>) => {
@@ -33,4 +33,13 @@ test("een stap is pas klaar als de vorige dat zijn", () => {
   assert.equal(at({ lessons: 12, rooms: 4, issues: 0, hasRoster: true, conflicts: 3, savedVersions: 1 }).key, "publiceren");
   // Na publiceren blijft de gids rond, ook met onbewaarde wijzigingen.
   assert.equal(at({ lessons: 12, rooms: 4, dirty: true, published: true }).key, null);
+});
+
+test("na het publiceren: team en toezichten, begeleiding alleen met therapeuten of begeleiders", () => {
+  const none = { linkedTeachers: 0, dutyAssignments: 0, careItems: 0, hasCareStaff: false };
+  assert.deepEqual(nextSteps(none).map((s) => s.key), ["team", "toezichten"]);
+  assert.deepEqual(nextSteps({ ...none, hasCareStaff: true }).map((s) => s.key), ["team", "toezichten", "begeleiding"]);
+  const done = nextSteps({ linkedTeachers: 3, dutyAssignments: 12, careItems: 2, hasCareStaff: true });
+  assert.ok(done.every((s) => s.done));
+  assert.deepEqual(nextSteps({ ...none, careItems: 1 }).map((s) => [s.key, s.done]), [["team", false], ["toezichten", false], ["begeleiding", true]]);
 });

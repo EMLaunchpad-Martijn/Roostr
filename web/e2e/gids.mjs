@@ -96,5 +96,20 @@ await page.getByText("Gepubliceerd", { exact: true }).waitFor();
 await guide.waitFor({ state: "detached" });
 assert.equal(await page.getByRole("button", { name: "Aan de slag" }).count(), 0);
 
+// 6. Na het publiceren: wat nu? Collega's uitnodigen en toezichten verdelen, met een link naar elke pagina.
+const next = page.locator("[data-next-steps]");
+await next.getByRole("heading", { name: "Het rooster is gepubliceerd. Wat nu?" }).waitFor();
+assert.match(await next.getAttribute("data-next-steps"), /team toezichten/);
+await shot("gids-5-wat-nu");
+await next.getByRole("link", { name: "Naar Toezichten" }).click();
+await page.waitForURL(/\/toezichten$/);
+await page.goBack();
+await next.getByRole("button", { name: "Verbergen" }).click();
+await next.waitFor({ state: "detached" });
+await page.reload();
+await page.getByText("Gepubliceerd", { exact: true }).first().waitFor();
+await page.waitForTimeout(500);
+assert.equal(await page.locator("[data-next-steps]").count(), 0, "verborgen blijft verborgen");
+
 await browser.close();
 console.log("Alle controles geslaagd.");

@@ -92,3 +92,59 @@ export function guideSteps(input: GuideInput): GuideStep[] {
 
 /** De stap waar de school nu staat; null als alles klaar is. */
 export const currentStep = (steps: GuideStep[]): GuideStep | null => steps.find((s) => !s.done) ?? null;
+
+export type NextStepKey = "team" | "toezichten" | "begeleiding";
+
+export type NextStep = {
+  key: NextStepKey;
+  title: string;
+  done: boolean;
+  text: string;
+  /** De pagina waar dat gebeurt, na /scholen/[id]. */
+  path: "/team" | "/toezichten" | "/begeleiding";
+  link: string;
+};
+
+export type NextInput = {
+  /** Leerkrachten uit de gegevens met een gekoppeld account. */
+  linkedTeachers: number;
+  /** Ingevulde toezichten (plaats en pauze). */
+  dutyAssignments: number;
+  /** Begeleidingen van leerlingen. */
+  careItems: number;
+  /** Zijn er therapeuten of begeleiders in de gegevens? Alleen dan is begeleiding een stap. */
+  hasCareStaff: boolean;
+};
+
+/** Na het publiceren: wat een school daarna meestal nog regelt. Leeg betekent: niets meer te doen. */
+export function nextSteps(input: NextInput): NextStep[] {
+  const steps: NextStep[] = [
+    {
+      key: "team",
+      title: "Collega's uitnodigen",
+      done: input.linkedTeachers > 0,
+      text: "Nodig je collega's uit. Een leerkracht met een account ziet het eigen rooster, geeft wensen door en ziet vervangingen en toezichten.",
+      path: "/team",
+      link: "Naar Team",
+    },
+    {
+      key: "toezichten",
+      title: "Toezichten verdelen",
+      done: input.dutyAssignments > 0,
+      text: "Kies de plaatsen voor toezicht (speelplaats, refter, poort) en laat Roostr ze eerlijk verdelen over wie die dag op school is.",
+      path: "/toezichten",
+      link: "Naar Toezichten",
+    },
+  ];
+  if (input.hasCareStaff || input.careItems > 0) {
+    steps.push({
+      key: "begeleiding",
+      title: "Begeleiding inplannen",
+      done: input.careItems > 0,
+      text: "Haalt een therapeut of begeleider leerlingen uit de klas (kine, logopedie, zorg)? Plan die uren in, zonder lessen die ze niet mogen missen.",
+      path: "/begeleiding",
+      link: "Naar Begeleiding",
+    });
+  }
+  return steps;
+}

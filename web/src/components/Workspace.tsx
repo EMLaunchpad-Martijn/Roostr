@@ -11,7 +11,7 @@ import type { SchoolData } from "@/lib/school-schema";
 import { compareSchedules } from "@/lib/compare";
 import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
-import { currentStep, guideSteps } from "@/lib/guide";
+import { currentStep, guideSteps, nextSteps } from "@/lib/guide";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, partOf, upcomingHoliday } from "@/lib/holidays";
@@ -33,7 +33,7 @@ import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
-import { GuidePanel, useGuideHidden } from "./GuidePanel";
+import { GuidePanel, NextStepsPanel, useGuideHidden } from "./GuidePanel";
 import { RosterImportDialog } from "./RosterImportDialog";
 import { VariantsDialog } from "./VariantsDialog";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
@@ -76,6 +76,8 @@ export type SavedContext = {
   myDuties?: number;
   // Hoeveel uren begeleiding van leerlingen deze leerkracht per week heeft (kine, logo, zorg).
   myCare?: number;
+  // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
+  next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
   wishRequests: OpenWishRequest[];
   // De periode waarin leerkrachten wensen kunnen doorgeven (null: altijd), en de dag van vandaag op school.
@@ -737,6 +739,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
         })
       : null;
   const guideOpen = guide !== null && currentStep(guide) !== null;
+  const [nextHidden, setNextHidden] = useGuideHidden(saved?.organizationId ?? "demo", "volgende");
+  const next =
+    saved?.next && canGenerate && !guideOpen
+      ? nextSteps({ ...saved.next, hasCareStaff: school.teachers.some((t) => t.role === "therapeut" || t.role === "begeleider") })
+      : null;
   const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens", "plattegrond"] : ["rooster", "gegevens", "plattegrond"];
 
   const selectedLesson = selected ? school.lessons.find((l) => l.id === selected.lesson_id) : undefined;
@@ -929,6 +936,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           onHide={() => setGuideHidden(true)}
         />
       )}
+      {saved && next && !nextHidden && <NextStepsPanel steps={next} organizationId={saved.organizationId} onHide={() => setNextHidden(true)} />}
 
       {canEdit && saved && saved.wishRequests.length > 0 && (
         <div className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-marker/40 px-4 py-2.5 text-sm" data-wish-requests={saved.wishRequests.length}>

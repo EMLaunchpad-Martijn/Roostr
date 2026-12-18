@@ -42,7 +42,7 @@ await ria.getByRole("button", { name: "Publiceren" }).click();
 await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
 
 // 2. Plaatsen kiezen: de speelplaats op elke pauze, de refter met twee mensen maar niet voor de eerste les op woensdag.
-await ria.getByRole("link", { name: "Toezichten" }).click();
+await ria.getByRole("link", { name: "Toezichten", exact: true }).click();
 await ria.waitForURL(/\/toezichten$/);
 await ria.getByRole("button", { name: "Speelplaats", exact: true }).click();
 await ria.getByLabel("Nieuwe plaats").fill("Refter");

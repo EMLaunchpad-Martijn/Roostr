@@ -37,7 +37,7 @@ await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await ria.getByRole("button", { name: "School aanmaken" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = ria.url();
-await ria.getByRole("link", { name: "Vervangingen" }).click();
+await ria.getByRole("link", { name: "Vervangingen", exact: true }).click();
 await ria.waitForURL(/\/vervangingen/);
 await ria.locator("[data-no-published]").getByText("Er is nog geen gepubliceerd rooster.").waitFor();
 

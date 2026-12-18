@@ -1,14 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { currentStep, type GuideStep } from "@/lib/guide";
+import Link from "next/link";
+import { currentStep, type GuideStep, type NextStep } from "@/lib/guide";
 
 const tabNames = { gegevens: "Gegevens", rooster: "Rooster" } as const;
 const changed = "roostr-gids";
-const keyOf = (organizationId: string) => `roostr-gids-verborgen-${organizationId}`;
+const keyOf = (organizationId: string, kind: string) => `roostr-${kind}-verborgen-${organizationId}`;
 
 /** Of deze bezoeker de gids voor deze school verborgen heeft (bewaard in de browser). */
-export function useGuideHidden(organizationId: string): [boolean, (hidden: boolean) => void] {
+export function useGuideHidden(organizationId: string, kind: "gids" | "volgende" = "gids"): [boolean, (hidden: boolean) => void] {
   const hidden = useSyncExternalStore(
     (notify) => {
       window.addEventListener("storage", notify);
@@ -20,7 +21,7 @@ export function useGuideHidden(organizationId: string): [boolean, (hidden: boole
     },
     () => {
       try {
-        return window.localStorage.getItem(keyOf(organizationId)) === "1";
+        return window.localStorage.getItem(keyOf(organizationId, kind)) === "1";
       } catch {
         return false;
       }
@@ -30,8 +31,8 @@ export function useGuideHidden(organizationId: string): [boolean, (hidden: boole
   );
   const set = (next: boolean) => {
     try {
-      if (next) window.localStorage.setItem(keyOf(organizationId), "1");
-      else window.localStorage.removeItem(keyOf(organizationId));
+      if (next) window.localStorage.setItem(keyOf(organizationId, kind), "1");
+      else window.localStorage.removeItem(keyOf(organizationId, kind));
     } catch {
       // Zonder opslag in de browser blijft de gids gewoon staan.
     }
@@ -116,6 +117,42 @@ export function GuidePanel({
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+/** Na het publiceren: wat de school daarna nog kan regelen, met een link naar elke pagina. */
+export function NextStepsPanel({ steps, organizationId, onHide }: { steps: NextStep[]; organizationId: string; onHide: () => void }) {
+  const open = steps.filter((s) => !s.done);
+  if (open.length === 0) return null;
+  return (
+    <section aria-label="Na het publiceren" data-next-steps={open.map((s) => s.key).join(" ")} className="mx-6 mt-4 rounded-lg bg-paper px-5 py-4 shadow-[inset_0_0_0_1px_var(--color-rule)]">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-base font-semibold">Het rooster is gepubliceerd. Wat nu?</h2>
+        <button type="button" onClick={onHide} className="ml-auto text-sm text-ink-soft underline underline-offset-2 hover:text-ink">
+          Verbergen
+        </button>
+      </div>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+        {steps.map((step) => (
+          <li key={step.key} data-next-step={step.key} data-done={step.done || undefined} className={`flex flex-col gap-2 border-t-[3px] pt-2 text-sm ${step.done ? "border-good" : "border-marker"}`}>
+            <span className="font-semibold">
+              {step.done && <span aria-hidden>✓ </span>}
+              {step.title}
+              {step.done && <span className="sr-only"> (klaar)</span>}
+            </span>
+            {!step.done && (
+              <>
+                <span className="leading-relaxed">{step.text}</span>
+                <Link href={`/scholen/${organizationId}${step.path}`} className="font-medium underline underline-offset-2">
+                  {step.link}
+                </Link>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-ink-soft">Is er iemand afwezig? Bij Vervangingen zie je welke lessen opgevangen moeten worden en wie dat kan.</p>
     </section>
   );
 }

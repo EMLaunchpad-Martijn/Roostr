@@ -16,7 +16,7 @@ import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getCarePlan } from "@/lib/server/care";
 import { upcomingFor } from "@/lib/server/substitutions";
-import { getTeacherLink, latestWishRequest, listOpenWishRequests } from "@/lib/server/teachers";
+import { getTeacherLink, latestWishRequest, listOpenWishRequests, listTeacherLinks } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Rooster · Roostr" };
@@ -66,6 +66,15 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
   const mySubstitutions =
     myTeacherId && published ? (await upcomingFor(id, stored.data, published.placements, myTeacherId, dayOf(new Date()), dutyPlan)).length : 0;
   const myDuties = myTeacherId && dutyPlan ? dutiesOf(dutyPlan, myTeacherId).length : 0;
+  // Na het publiceren toont de werkruimte wat er nog te regelen valt.
+  const next =
+    canGenerate && published
+      ? {
+          linkedTeachers: (await listTeacherLinks(id)).filter((l) => stored.data.teachers.some((t) => t.id === l.teacherId)).length,
+          dutyAssignments: (await getDutyPlan(id)).assignments.filter((a) => a.teacherIds.length > 0).length,
+          careItems: (await getCarePlan(id)).items.length,
+        }
+      : null;
   const myCare = myTeacherId ? careOf(pruneCarePlan(stored.data, await getCarePlan(id)), myTeacherId).length : 0;
 
   return (
@@ -81,6 +90,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         mySubstitutions,
         myDuties,
         myCare,
+        next,
         myRequest: myRequest && {
           status: myRequest.status,
           createdAt: myRequest.createdAt.toISOString(),

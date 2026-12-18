@@ -42,7 +42,7 @@ await ria.getByRole("button", { name: "Publiceren" }).click();
 await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
 
 // 2. Twee begeleidingen voor J.D. uit 1A (bij Mevr. Peeters, niet tijdens Wiskunde) en één voor K.L.
-await ria.getByRole("link", { name: "Begeleiding" }).click();
+await ria.getByRole("link", { name: "Begeleiding", exact: true }).click();
 await ria.waitForURL(/\/begeleiding$/);
 await ria.getByRole("heading", { name: "Begeleiding van leerlingen" }).waitFor();
 const add = async (label, klas, staff, times) => {
