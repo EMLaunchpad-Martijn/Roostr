@@ -1,0 +1,116 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { HeaderLogo } from "@/components/Brand";
+import { ScreenRefresh } from "@/components/ScreenRefresh";
+import { longDate, parseIsoDate } from "@/lib/holidays";
+import { isScreenToken, screenBoard, screenStatusLabels, type ScreenBoard } from "@/lib/screen";
+import { getDutyPlan } from "@/lib/server/duties";
+import { findScreenSchool } from "@/lib/server/screen";
+import { listSchedules } from "@/lib/server/schools";
+import { getSubstitutionDay } from "@/lib/server/substitutions";
+import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
+import { dayOf } from "@/lib/wish-period";
+
+export const metadata: Metadata = {
+  title: "Vervangingen · Roostr",
+  // Een geheime link: niet in zoekmachines en geen voorbeeld bij het delen.
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
+export default function ScreenPage({ params, searchParams }: PageProps<"/scherm/[token]">) {
+  return (
+    <Suspense fallback={null}>
+      <Screen params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Screen({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { token } = await params;
+  const query = await searchParams;
+  if (!isScreenToken(token)) notFound();
+  const school = await findScreenSchool(token);
+  if (!school) notFound();
+  const data = school.data;
+  const isSchoolDay = (d: string) => dayIndexOf(data.grid, d) !== null && data.grid.periods.some((_, p) => schoolOpen(data, d, p));
+  const today = dayOf(new Date());
+  // Met ?datum= toont het scherm die dag (om vooraf te bekijken); anders vandaag of de eerstvolgende lesdag.
+  const asked = typeof query.datum === "string" && parseIsoDate(query.datum) ? query.datum : null;
+  const start = asked ?? today;
+  const first = isSchoolDay(start) ? start : nextSchoolDay(data, start);
+  const second = nextSchoolDay(data, first);
+  const published = (await listSchedules(school.organizationId)).find((s) => s.status === "gepubliceerd") ?? null;
+  const plan = await getDutyPlan(school.organizationId);
+  const boards = published
+    ? await Promise.all([first, second].map(async (date) => ({ date, board: screenBoard(data, published.placements, date, await getSubstitutionDay(school.organizationId, date), plan) })))
+    : [];
+  const time = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" }).format(new Date());
+
+  return (
+    <div className="flex min-h-screen flex-col gap-8 px-[4vw] py-[3vw] text-[clamp(1rem,1.4vw,2rem)]" data-screen>
+      <ScreenRefresh seconds={60} />
+      <header className="flex flex-wrap items-center justify-between gap-6">
+        <div className="flex items-center gap-3">
+          <HeaderLogo />
+        </div>
+        <p className="text-ink-soft">
+          {school.schoolName}, bijgewerkt om {time}
+        </p>
+      </header>
+      {!published ? (
+        <p className="text-[1.4em]">Er is nog geen gepubliceerd rooster.</p>
+      ) : (
+        boards.map(({ date, board }, i) => <Day key={date} date={date} board={board} today={date === today} big={i === 0} />)
+      )}
+    </div>
+  );
+}
+
+function Day({ date, board, today, big }: { date: string; board: ScreenBoard; today: boolean; big: boolean }) {
+  return (
+    <section className={big ? "" : "opacity-80"} aria-labelledby={`dag-${date}`} data-screen-day={date}>
+      <h1 id={`dag-${date}`} className={`font-semibold tracking-tight first-letter:uppercase ${big ? "text-[2.4em]" : "text-[1.5em]"}`}>
+        {today ? "Vandaag, " : ""}
+        {longDate(date)}
+      </h1>
+      {board.absent.length === 0 ? (
+        <p className="mt-2 text-[1.2em] text-ink-soft">Geen vervangingen.</p>
+      ) : (
+        <>
+          <p className="mt-2 text-[1.1em]" data-screen-absent>
+            Afwezig: {board.absent.join(", ")}
+          </p>
+          {board.rows.length > 0 && (
+            <table className="mt-4 w-full border-collapse rounded-2xl bg-paper text-left">
+              <thead className="text-[0.8em] text-ink-soft">
+                <tr>
+                  <th className="px-[1.25em] py-[0.75em] font-medium">Wanneer</th>
+                  <th className="px-[1.25em] py-[0.75em] font-medium">Klas en vak</th>
+                  <th className="px-[1.25em] py-[0.75em] font-medium">Lokaal</th>
+                  <th className="px-[1.25em] py-[0.75em] font-medium">Voor</th>
+                  <th className="px-[1.25em] py-[0.75em] font-medium">Wat</th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.rows.map((r) => (
+                  <tr key={r.key} className="border-t border-rule" data-screen-row={r.status}>
+                    <td className="px-[1em] py-[0.6em] whitespace-nowrap tabular-nums">{r.when}</td>
+                    <td className="px-[1em] py-[0.6em] font-semibold">{r.what}</td>
+                    <td className="px-[1em] py-[0.6em]">{r.room}</td>
+                    <td className="px-[1em] py-[0.6em] text-ink-soft">{r.absent}</td>
+                    <td className={`px-[1em] py-[0.6em] ${r.status === "open" ? "font-semibold text-alarm" : r.status === "vervalt" ? "text-ink-soft" : ""}`}>
+                      {screenStatusLabels[r.status]}
+                      {r.who && <span className="font-semibold"> {r.who}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

@@ -97,6 +97,7 @@ async function Substitutions({
           yearStart={yearStart}
           carePlan={carePlan}
           week={week}
+          screenToken={canEdit ? (stored.screenToken ?? null) : null}
         />
       </main>
       <div className="print:hidden">

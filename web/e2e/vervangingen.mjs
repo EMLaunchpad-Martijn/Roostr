@@ -103,6 +103,41 @@ await shot(ria, "vervangingen-1-plannen");
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
 await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
 
+// Het scherm in de leraarskamer: een geheime link, zonder aanmelden, zonder opmerkingen.
+await ria.locator("[data-screen-link]").getByText("Scherm in de leraarskamer").click();
+await ria.getByRole("button", { name: "Link maken" }).click();
+await ria.getByRole("status").getByText("De link is klaar.").waitFor();
+const screenUrl = await ria.getByLabel("Link voor het scherm").inputValue();
+assert.match(screenUrl, /\/scherm\/[A-Za-z0-9_-]{32}$/);
+const screen = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+await screen.goto(`${screenUrl}?datum=${date}`);
+const screenDay = screen.locator(`[data-screen-day="${date}"]`);
+await screenDay.locator("[data-screen-absent]").getByText("Afwezig: Mevr. Peeters").waitFor();
+assert.equal(await screenDay.locator("[data-screen-row]").count(), count);
+assert.equal(await screenDay.locator('[data-screen-row="vervalt"]').count(), 1);
+assert.equal(await screenDay.locator('[data-screen-row="vervanger"]').count(), count - 1);
+const screenText = await screen.locator("[data-screen]").innerText();
+assert.ok(!screenText.includes("Taak in de map") && !screenText.includes("Nascholing"), "geen opmerkingen op het scherm");
+assert.equal(await screen.locator('meta[name="robots"]').getAttribute("content"), "noindex, nofollow");
+await shot(screen, "vervangingen-scherm");
+// Een nieuwe link maken: de oude werkt niet meer; uitzetten: geen enkele link werkt.
+await ria.getByRole("button", { name: "Nieuwe link maken" }).click();
+await ria.getByRole("status").getByText("Er is een nieuwe link. De vorige werkt niet meer.").waitFor();
+// (Met streaming blijft de statuscode 200; de pagina zegt wel dat ze niet bestaat.)
+const gone = async (url) => {
+  await screen.goto(url);
+  await screen.getByRole("heading", { name: "Deze pagina is niet gevonden" }).waitFor();
+  assert.equal(await screen.locator("[data-screen]").count(), 0);
+};
+await gone(screenUrl);
+const newUrl = await ria.getByLabel("Link voor het scherm").inputValue();
+await screen.goto(newUrl);
+await screen.locator("[data-screen]").waitFor();
+await ria.getByRole("button", { name: "Link uitzetten" }).click();
+await ria.getByRole("status").getByText("De link werkt niet meer.").waitFor();
+await gone(newUrl);
+await screen.context().close();
+
 // Na herladen staat alles er nog.
 await ria.reload();
 await ria.locator('[data-absent="Mevr. Peeters"]').waitFor();

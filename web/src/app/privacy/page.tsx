@@ -79,7 +79,11 @@ export default function PrivacyPage() {
             <li>de directie bekijkt alles, schrijft opmerkingen en keurt een rooster goed of af;</li>
             <li>beheerder, roostermaker en directie plannen de vervangingen, die elk lid van de school kan bekijken;</li>
             <li>elk lid reserveert een vrij lokaal en haalt de eigen reservaties weg;</li>
-            <li>een leerkracht ziet het gepubliceerde rooster en geeft eigen wensen door.</li>
+            <li>een leerkracht ziet het gepubliceerde rooster en geeft eigen wensen door;</li>
+            <li>
+              wie de geheime link van het scherm in de leraarskamer heeft (als de school die aanzet), ziet zonder aan te melden de
+              vervangingen van vandaag en de volgende lesdag: namen, klassen, vakken en lokalen, zonder opmerkingen.
+            </li>
           </ul>
           <p>
             De <Link href="/demo" className="underline underline-offset-2">demoschool</Link> werkt zonder account. Wat

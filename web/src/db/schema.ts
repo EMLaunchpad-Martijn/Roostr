@@ -26,6 +26,8 @@ export const schoolData = pgTable("school_data", {
   // De periode waarin leerkrachten zelf wensen kunnen doorgeven (eerste en laatste dag). Leeg: altijd.
   wishFrom: date("wish_from", { mode: "string" }),
   wishUntil: date("wish_until", { mode: "string" }),
+  // Geheime link voor een scherm in de leraarskamer met de vervangingen van vandaag. Leeg: uit.
+  screenToken: text("screen_token").unique(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

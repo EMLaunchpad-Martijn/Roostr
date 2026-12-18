@@ -1,0 +1,91 @@
+// Het scherm in de leraarskamer: de vervangingen van een dag, groot en zonder knoppen, te openen
+// met een geheime link zonder aan te melden. Er staan alleen namen, klassen, vakken en lokalen op:
+// geen opmerkingen en geen reden van een afwezigheid.
+import { breakName, type DutyPlan } from "./duties";
+import type { SchoolData } from "./school-schema";
+import {
+  affectedDuties,
+  affectedLessons,
+  relevantDutySubstitutions,
+  relevantSubstitutions,
+  type SubstitutionDay,
+} from "./substitutions";
+import type { Placement } from "./types";
+
+export type ScreenRow = {
+  key: string;
+  at: number;
+  when: string;
+  what: string;
+  room: string;
+  absent: string;
+  // "vervanger", "opvang", "vervalt", "toezicht" of "open" (nog niets beslist).
+  status: "vervanger" | "opvang" | "vervalt" | "toezicht" | "open";
+  who: string;
+};
+
+export type ScreenBoard = { absent: string[]; rows: ScreenRow[] };
+
+const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+
+export const screenStatusLabels: Record<ScreenRow["status"], string> = {
+  vervanger: "Vervangen door",
+  opvang: "Opvang",
+  vervalt: "Valt weg",
+  toezicht: "Toezicht door",
+  open: "Nog te regelen",
+};
+
+/** Wat er op het scherm staat voor deze dag, in de volgorde van de dag. */
+export function screenBoard(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, plan: DutyPlan | null): ScreenBoard {
+  const teacher = (id: string | null) => data.teachers.find((t) => t.id === id)?.name ?? "";
+  const classes = (ids: string[]) => ids.map((id) => data.classes.find((c) => c.id === id)?.name ?? "?").join(", ");
+  const room = (id: string) => data.rooms.find((r) => r.id === id)?.name ?? "";
+  const affected = affectedLessons(data, placements, date, day.absences);
+  const decided = relevantSubstitutions(affected, day.substitutions);
+  const rows: ScreenRow[] = affected.map((a) => {
+    const s = decided.find((x) => x.lessonId === a.lesson.id && x.period === a.period);
+    const status: ScreenRow["status"] = !s ? "open" : s.kind;
+    return {
+      key: `les:${a.lesson.id}@${a.period}`,
+      at: a.period * 2,
+      when: `${ord(a.period + 1)} lesuur${data.grid.periods[a.period] ? ` (${data.grid.periods[a.period]})` : ""}`,
+      what: `${classes(a.lesson.class_ids)} ${a.lesson.subject}`,
+      room: room(a.roomId),
+      absent: a.absent.map(teacher).join(", "),
+      status,
+      who: s && s.kind !== "vervalt" ? teacher(s.substituteId) : "",
+    };
+  });
+  if (plan) {
+    const duties = affectedDuties(data, plan, date, day.absences);
+    const dutyDecided = relevantDutySubstitutions(duties, day.duties ?? []);
+    for (const d of duties) {
+      const x = dutyDecided.find((y) => y.postId === d.post.id && y.after === d.after);
+      // Een toezicht waarvoor niemand nodig is, hoeft niet op het scherm.
+      if (x && !x.substituteId) continue;
+      rows.push({
+        key: `toezicht:${d.post.id}@${d.after}`,
+        at: d.after * 2 + 1,
+        when: breakName(data.grid, d.after),
+        what: `Toezicht ${d.post.name}`,
+        room: "",
+        absent: d.absent.map(teacher).join(", "),
+        status: x ? "toezicht" : "open",
+        who: teacher(x?.substituteId ?? null),
+      });
+    }
+  }
+  rows.sort((a, b) => a.at - b.at || a.what.localeCompare(b.what, "nl", { numeric: true }));
+  const absent = day.absences.map((a) => teacher(a.teacherId)).filter(Boolean).sort((a, b) => a.localeCompare(b, "nl"));
+  return { absent, rows };
+}
+
+/** Een nieuwe geheime sleutel voor de link van het scherm (32 tekens, niet te raden). */
+export function newScreenToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Ziet dit eruit als een sleutel die Roostr maakte? Zo raakt een vreemde waarde de database niet. */
+export const isScreenToken = (value: string) => /^[A-Za-z0-9_-]{32}$/.test(value);

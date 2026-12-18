@@ -6,8 +6,9 @@ import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
 import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { extendAbsence, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
+import { createScreenLink, disableScreenLink } from "@/app/scholen/screen-actions";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
@@ -64,6 +65,8 @@ type Props = {
   carePlan: CarePlan | null;
   // De lesdagen van deze week met het aantal afwezigen en wat nog open is.
   week: WeekDaySummary[];
+  // De geheime link voor het scherm in de leraarskamer (alleen voor wie vervangingen regelt).
+  screenToken: string | null;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -521,6 +524,7 @@ export function SubstitutionPlanner(props: Props) {
         </>
       )}
       {canEdit && <Tally rows={props.tally} yearStart={props.yearStart} name={name} />}
+      {canEdit && published && <ScreenLink organizationId={organizationId} token={props.screenToken} />}
     </div>
   );
 }
@@ -772,5 +776,68 @@ function WeekStrip({ week, date, today, onLeave }: { week: WeekDaySummary[]; dat
         );
       })}
     </nav>
+  );
+}
+
+/** Een geheime link voor een scherm in de leraarskamer: de vervangingen van vandaag en de volgende lesdag. */
+function ScreenLink({ organizationId, token: initial }: { organizationId: string; token: string | null }) {
+  const [token, setToken] = useState(initial);
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
+  const url = token ? `${origin}/scherm/${token}` : "";
+
+  const create = () =>
+    startTransition(async () => {
+      const result = await createScreenLink(organizationId);
+      if (!result.ok) return setMessage({ ok: false, text: result.error });
+      setToken(result.token ?? null);
+      setMessage({ ok: true, text: token ? "Er is een nieuwe link. De vorige werkt niet meer." : "De link is klaar." });
+    });
+  const disable = () =>
+    startTransition(async () => {
+      const result = await disableScreenLink(organizationId);
+      if (!result.ok) return setMessage({ ok: false, text: result.error });
+      setToken(null);
+      setMessage({ ok: true, text: "De link werkt niet meer." });
+    });
+
+  return (
+    <details className="mt-6 rounded-xl bg-paper p-6 print:hidden" data-screen-link={token ? "aan" : "uit"}>
+      <summary className="cursor-pointer text-lg font-semibold">Scherm in de leraarskamer</summary>
+      <p className="mt-2 max-w-prose text-sm text-ink-soft">
+        Open deze link op een scherm of tv: het toont de vervangingen van vandaag en de volgende lesdag, met namen, klassen, vakken en
+        lokalen, zonder opmerkingen. Aanmelden is niet nodig, dus deel de link alleen binnen de school. Het scherm ververst elke minuut.
+      </p>
+      {token ? (
+        <div className="mt-3 flex flex-col gap-3">
+          <input readOnly value={url} onFocus={(e) => e.target.select()} className={`${field} w-full font-mono`} aria-label="Link voor het scherm" />
+          <div className="flex flex-wrap gap-2">
+            <a href={url} target="_blank" rel="noreferrer" className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              Scherm openen
+            </a>
+            <button type="button" onClick={create} disabled={pending} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-rule)]">
+              Nieuwe link maken
+            </button>
+            <button type="button" onClick={disable} disabled={pending} className="rounded-lg px-4 py-2 text-sm font-medium text-alarm">
+              Link uitzetten
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={create} disabled={pending} className="mt-3 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+          Link maken
+        </button>
+      )}
+      {message && (
+        <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
+          {message.text}
+        </p>
+      )}
+    </details>
   );
 }
