@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { member, schedule, scheduleComment, schoolData, teacherLink, user, wishRequest } from "@/db/schema";
+import { classDisplay, member, schedule, scheduleComment, schoolData, schoolLogo, teacherLink, user, wishRequest } from "@/db/schema";
 import { plannable, publishBlocker } from "@/lib/approval";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
@@ -25,6 +25,7 @@ import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { longDate, parseIsoDate } from "@/lib/holidays";
+import { nextSchoolYear, nextYearData } from "@/lib/next-year";
 import type { Pin, Placement, Score } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -69,6 +70,59 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
     updatedBy: session.user.id,
   });
   redirect(`/scholen/${organizationId}`);
+}
+
+/**
+ * Maakt een kopie van de school voor het volgende schooljaar: de gegevens (zonder de vrije dagen van dit jaar,
+ * eventueel met de Vlaamse schoolvakanties van het nieuwe jaar), het logo, de pictogrammen en, als gevraagd,
+ * het team met dezelfde rollen en koppelingen. Roosters en de dagelijkse werking blijven bij de oude school.
+ */
+export async function copySchoolForNextYear(organizationId: string, _prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Alleen wie de gegevens mag bewerken, maakt een kopie voor volgend schooljaar." };
+  const name = String(form.get("name") ?? "").trim();
+  if (name.length < 2) return { ok: false, error: "Geef de kopie een naam van minstens 2 tekens." };
+  if (name.length > 80) return { ok: false, error: "Kies een naam van hoogstens 80 tekens." };
+  const stored = await getSchoolData(organizationId);
+  if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+  const userId = ok.session.user.id;
+  const startYear = nextSchoolYear(dayOf(new Date()));
+
+  let copyId: string;
+  try {
+    const org = await auth.api.createOrganization({ headers: await headers(), body: { name, slug: slugify(name) } });
+    if (!org) return { ok: false, error: "De kopie kon niet aangemaakt worden." };
+    copyId = org.id;
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "De kopie kon niet aangemaakt worden.") };
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.insert(schoolData).values({
+      organizationId: copyId,
+      data: nextYearData(stored.data, startYear, form.get("holidays") === "on"),
+      requireApproval: stored.requireApproval,
+      updatedBy: userId,
+    });
+    const [logo] = await tx.select().from(schoolLogo).where(eq(schoolLogo.organizationId, organizationId)).limit(1);
+    if (logo) await tx.insert(schoolLogo).values({ organizationId: copyId, mime: logo.mime, base64: logo.base64, updatedBy: userId });
+    const [display] = await tx.select({ pictos: classDisplay.pictos }).from(classDisplay).where(eq(classDisplay.organizationId, organizationId)).limit(1);
+    if (display) await tx.insert(classDisplay).values({ organizationId: copyId, pictos: display.pictos, updatedBy: userId });
+    if (form.get("team") === "on") {
+      const others = await tx
+        .select({ userId: member.userId, role: member.role })
+        .from(member)
+        .where(and(eq(member.organizationId, organizationId), ne(member.userId, userId)));
+      if (others.length > 0) {
+        await tx.insert(member).values(others.map((m) => ({ id: randomUUID(), organizationId: copyId, userId: m.userId, role: m.role, createdAt: new Date() })));
+      }
+      // Koppelingen aan een naam in het rooster gaan mee (de leerkrachten houden hun id), het agenda-abonnement niet.
+      const links = await tx.select({ userId: teacherLink.userId, teacherId: teacherLink.teacherId }).from(teacherLink).where(eq(teacherLink.organizationId, organizationId));
+      if (links.length > 0) await tx.insert(teacherLink).values(links.map((l) => ({ organizationId: copyId, userId: l.userId, teacherId: l.teacherId })));
+    }
+  });
+  revalidatePath("/scholen", "layout");
+  redirect(`/scholen/${copyId}`);
 }
 
 /**

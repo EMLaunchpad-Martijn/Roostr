@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-import { chooseLogo } from "./lib.mjs";
+import { chooseLogo, openData } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -139,6 +139,40 @@ const direct = await bea.request.post(`${base}/api/auth/delete-user`, { data: { 
 assert.ok(direct.status() >= 400, `account verwijderd als enige beheerder (${direct.status()})`);
 await bea.reload();
 await section(bea, "Je gegevens").getByText(owner.email).waitFor();
+
+// 4b. Bea maakt een kopie voor volgend schooljaar, met het team. Leo ziet beide scholen; de kopie heeft dezelfde
+// lesopdrachten en de schoolvakanties van het nieuwe jaar. Daarna verwijdert ze de kopie weer.
+await bea.goto(`${schoolUrl}/team`);
+const nextYear = bea.locator("[data-next-year]");
+const copyName = await nextYear.getByLabel("Naam van de kopie").inputValue();
+assert.match(copyName, /^Atheneum Beheer 20\d\d-20\d\d$/);
+await nextYear.getByRole("button", { name: "Kopie maken" }).click();
+await bea.waitForURL((url) => /\/scholen\/[^/]+$/.test(url.pathname) && url.href !== schoolUrl);
+const copyUrl = bea.url();
+await bea.getByRole("banner").getByText(copyName, { exact: true }).waitFor();
+await openData(bea);
+const lessonsTab = async (page) => (await page.getByRole("button", { name: /^Lesopdrachten/ }).innerText()).trim();
+const copiedLessons = await lessonsTab(bea);
+await bea.getByRole("button", { name: "Dagindeling", exact: true }).click();
+// De vakanties van het nieuwe schooljaar: de kerstvakantie begint in december van het beginjaar.
+const startYear = copyName.match(/(20\d\d)-20\d\d$/)[1];
+const christmas = bea.locator("[data-holiday]", { has: bea.locator('input[value="Kerstvakantie"]') });
+assert.match(await christmas.locator("input[type=date]").first().inputValue(), new RegExp(`^${startYear}-12-`));
+await leo.goto(`${base}/scholen`);
+await leo.getByRole("link", { name: new RegExp(copyName) }).getByText("Leerkracht").waitFor();
+await leo.getByRole("link", { name: /^Atheneum Beheer\s*Leerkracht$/ }).waitFor();
+await bea.goto(schoolUrl);
+await openData(bea);
+assert.equal(await lessonsTab(bea), copiedLessons, "de kopie heeft dezelfde lesopdrachten");
+await bea.goto(`${copyUrl}/team`);
+await section(bea, "Deze school").getByRole("button", { name: "School verwijderen" }).click();
+await bea.locator("[data-delete-school]").getByLabel("Typ de naam van de school om te bevestigen").fill(copyName);
+await bea.locator("[data-delete-school]").getByRole("button", { name: "School definitief verwijderen" }).click();
+await bea.waitForURL(/\/scholen$/);
+await bea.getByRole("link", { name: /^Atheneum Beheer/ }).waitFor();
+assert.equal(await bea.getByRole("link", { name: new RegExp(copyName) }).count(), 0);
+await bea.goto(`${base}/account`);
+await leo.goto(`${schoolUrl}/team`);
 
 // 5. Leo verlaat de school: hij ziet ze niet meer.
 await leoSchool.getByRole("button", { name: "Deze school verlaten" }).click();

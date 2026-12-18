@@ -205,6 +205,10 @@ pull request.
 36. **Hulp (klaar, na de MVP).** Een hulppagina (/hulp, ook zonder account) met korte uitleg per onderdeel in de
    woorden die op de knoppen staan, per thema en met een zoekveld. Vanuit een school brengt elke uitleg je naar de
    juiste pagina. De link "Hulp" staat in de bovenbalk.
+37. **Volgend schooljaar voorbereiden (klaar, na de MVP).** Bij Team maakt wie de gegevens bewerkt een kopie van de
+   school voor het volgende schooljaar: gegevens, logo, pictogrammen en (naar keuze) het team met dezelfde rollen en
+   koppelingen. De vrije dagen van dit jaar gaan niet mee; de Vlaamse schoolvakanties van het nieuwe jaar wel, naar
+   keuze. Roosters en de dagelijkse werking blijven bij de oude school, die gewoon blijft gelden.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -279,6 +279,18 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "volgend-jaar",
+    group: "Je account en de school",
+    title: "Volgend schooljaar voorbereiden",
+    path: "team",
+    page: "Team",
+    steps: [
+      "Bij Team, Volgend schooljaar voorbereiden, maakt Kopie maken een nieuwe school met dezelfde leerkrachten, klassen, lokalen en lesopdrachten.",
+      "De vrije dagen van dit jaar gaan niet mee; de Vlaamse schoolvakanties van het nieuwe jaar komen erin als je dat aanvinkt. Het team kan mee, met dezelfde rollen.",
+      "Pas in de kopie aan wat verandert en maak daar het nieuwe rooster. Het huidige rooster blijft ondertussen gewoon gelden.",
+    ],
+  },
+  {
     id: "vergissing",
     group: "Je account en de school",
     title: "Een vergissing terugdraaien",

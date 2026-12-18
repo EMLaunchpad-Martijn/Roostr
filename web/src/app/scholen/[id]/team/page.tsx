@@ -12,10 +12,12 @@ import { getPublicTimetable } from "@/lib/server/public-timetable";
 import { getSchoolData } from "@/lib/server/schools";
 import { mailEnabled } from "@/lib/server/mail";
 import { listTeacherLinks, listWishRequestDates } from "@/lib/server/teachers";
+import { nextSchoolYear, nextYearName, schoolYearLabel } from "@/lib/next-year";
 import { dayOf, wishProgress } from "@/lib/wish-period";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { ApprovalSetting } from "./ApprovalSetting";
 import { LogoSetting } from "./LogoSetting";
+import { NextYearCopy } from "./NextYearCopy";
 import { PublicTimetableLink } from "./PublicTimetableLink";
 import { SchoolSettings } from "./SchoolSettings";
 import { TeamManager } from "./TeamManager";
@@ -108,6 +110,14 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
           />
         )}
         {isAdmin(membership.role) && <LogoSetting organizationId={id} schoolName={membership.schoolName} logo={await getSchoolLogo(id)} />}
+        {canLink && stored && (
+          <NextYearCopy
+            organizationId={id}
+            defaultName={nextYearName(membership.schoolName, nextSchoolYear(dayOf(new Date())))}
+            yearLabel={schoolYearLabel(nextSchoolYear(dayOf(new Date())))}
+            members={org.members.length - 1}
+          />
+        )}
         <SchoolSettings
           organizationId={id}
           schoolName={membership.schoolName}
