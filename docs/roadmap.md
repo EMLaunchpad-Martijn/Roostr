@@ -371,6 +371,11 @@ pull request.
    wordt nagekeken zoals bij het bewaren; wat niet klopt, valt weg en Roostr zegt wat. Bij Team staat wanneer de
    laatste back-up was; op een server zonder reservekopieën (`ROOSTR_BACKUP_REMINDER_DAYS`, 7 op de gratis server)
    herinnert een balk op het rooster de beheerder eraan.
+79. **Beveiligingskoppen (klaar, na de MVP).** Elke pagina zegt de browser dat ze niet in een kader van een
+   andere site mag (tegen clickjacking), dat bestanden niet anders gelezen worden dan hun type (nosniff) en dat
+   een geheime link niet via de Referer naar een andere site lekt. Alleen het scherm voor de leraarskamer, het
+   digibord of deurbordje en het rooster voor ouders mogen in een kader, zodat een school ze in haar eigen
+   website of schermsoftware kan tonen. Op de server (HTTPS) ook HSTS.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

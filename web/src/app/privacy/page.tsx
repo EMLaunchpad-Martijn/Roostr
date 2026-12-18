@@ -172,6 +172,11 @@ export default function PrivacyPage() {
               link maken of de link uitzetten maakt de oude meteen onbruikbaar.
             </li>
             <li>
+              Een klik op een link naar een andere site geeft die site niet het adres van de pagina mee, zodat een
+              geheime link niet uitlekt. Alleen het scherm voor de leraarskamer, het digibord en het rooster voor
+              ouders mogen in een andere website getoond worden; de rest van Roostr niet.
+            </li>
+            <li>
               “Waar is wie?” toont elk lid van de school per lesuur waar elke klas en leerkracht is. Een afwezige leerkracht
               staat er als “afwezig”, zonder opmerking of reden.
             </li>
