@@ -86,7 +86,8 @@ for (let i = 0; i < lessonCount; i++) {
 await list.locator('[data-status="vervalt"]').getByText("Deze les valt vandaag weg").waitFor();
 assert.equal(await ria.getByText("Nascholing").count(), 0, "geen opmerking bij de afwezigheid");
 // Op de dag zelf staat bij wat nu bezig is "Nu" (?uur= doet alsof het dat uur is).
-if ((await ria.getByText("(vandaag)").count()) > 0) {
+const isToday = (await ria.getByText("(vandaag)").count()) > 0;
+if (isToday) {
   const start = await lessons.first().getAttribute("data-start");
   await ria.goto(`${ria.url()}&uur=${start}`);
   await list.locator("li[data-now]").first().getByText("Nu", { exact: true }).waitFor();
@@ -128,6 +129,27 @@ await shot(board, "dagplanning-3-digibord");
 await board.goto(screenUrl.replace(/\?.*$/, ""));
 await board.locator("[data-class-screen-picker]").getByRole("link", { name: klass, exact: true }).waitFor();
 
+// 6b. Het deurbordje van het lokaal waar de klas een gewone les heeft: wie er les heeft en wanneer het vrij is.
+await board.goto(`${screenUrl}&datum=${date}`);
+const usual = (await board.locator('[data-class-day] [data-status="gewoon"]').first().innerText()).trim();
+const roomName = usual.split(", ").at(-1);
+await board.goto(screenUrl.replace(/\?.*$/, ""));
+await board.locator("[data-room-picker]").getByRole("link", { name: roomName, exact: true }).click();
+await board.waitForURL((url) => url.searchParams.has("lokaal"));
+await board.goto(`${board.url()}&datum=${date}`);
+await board.locator(`[data-room-screen="${roomName}"]`).waitFor();
+await board.getByRole("heading", { name: roomName, exact: true }).waitFor();
+const door = board.locator("[data-room-day]");
+assert.ok((await door.locator('[data-item="les"]').filter({ hasText: klass }).count()) > 0, `${klass} heeft les in ${roomName}`);
+assert.equal(await board.getByText("Nascholing").count(), 0);
+if (isToday) {
+  const start = await door.locator('[data-item="les"]').first().getAttribute("data-start");
+  await board.goto(`${board.url()}&uur=${start}`);
+  await board.locator('[data-room-now="bezet"]').waitFor();
+  await door.locator("li[data-now]").first().waitFor();
+}
+await shot(board, "dagplanning-4-deurbordje");
+
 // 7. Een nieuwe link maken: de oude werkt niet meer.
 await ria.getByRole("button", { name: "Nieuwe link maken" }).click();
 await ria.getByRole("status").getByText(/De vorige werkt niet meer/).waitFor();
@@ -147,4 +169,4 @@ assert.equal(await ria.locator("[data-week-of]").count(), classCount, "een weekr
 
 assert.deepEqual(errors, []);
 await browser.close();
-console.log(`Dagplanning: ${klass} op ${date}, ${lessonCount} lessen; pictogram gekozen voor ${subject}; digibord werkt.`);
+console.log(`Dagplanning: ${klass} op ${date}, ${lessonCount} lessen; pictogram gekozen voor ${subject}; digibord en deurbordje werken.`);

@@ -157,6 +157,10 @@ pull request.
 24. **Als app op het startscherm (klaar, na de MVP).** Roostr heeft een webapp-manifest met pictogrammen: op een telefoon
    of laptop zet je het met "Zet op beginscherm" of "Installeren" als app neer, die opent bij je scholen. (Nog niet
    offline.)
+25. **Deurbordje per lokaal (klaar, na de MVP).** Dezelfde geheime link als het digibord toont voor een lokaal wat er
+   vandaag gebeurt: welke klas er les heeft en bij wie (met de vervanger), een examen met de toezichter, een reservatie,
+   en wanneer het lokaal vrij is. Bovenaan groot of het nu bezet of vrij is en wat daarna komt. Voor een scherm of
+   tablet aan de deur.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

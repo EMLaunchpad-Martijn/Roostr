@@ -48,7 +48,7 @@ export type ClassDay = { date: string; schoolDay: boolean; reason: string | null
 /** "8.25" uit minuten sinds middernacht. */
 export const clock = (minutes: number) => `${Math.floor(minutes / 60)}.${String(minutes % 60).padStart(2, "0")}`;
 
-const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+export const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
 
 type Slot =
   | { kind: "les"; lessons: ClassDayLesson[] }

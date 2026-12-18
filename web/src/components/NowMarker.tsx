@@ -24,7 +24,7 @@ export function NowMarker({ today }: { today: boolean }) {
     const forced = minutes(new URLSearchParams(window.location.search).get("uur") ?? undefined);
     const mark = () => {
       const now = forced ?? brusselsNow();
-      for (const el of document.querySelectorAll<HTMLElement>("[data-class-day] > li")) {
+      for (const el of document.querySelectorAll<HTMLElement>("[data-class-day] > li, [data-room-day] > li")) {
         const start = minutes(el.dataset.start);
         const end = minutes(el.dataset.end);
         const isNow = start !== null && start <= now && (end === null || now < end);

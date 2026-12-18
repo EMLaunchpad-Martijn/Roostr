@@ -62,6 +62,13 @@ export function ClassScreenLink({ organizationId, token: initial, classId, class
               </>
             )}
           </div>
+          <p className="max-w-prose text-sm text-ink-soft">
+            Dezelfde link werkt ook als deurbordje voor een lokaal, op een scherm of tablet aan de deur:{" "}
+            <a href={`${origin}/klas/${token}`} target="_blank" rel="noreferrer" className="font-medium text-ink underline" data-room-screens>
+              kies een lokaal
+            </a>
+            .
+          </p>
         </div>
       ) : (
         <button type="button" onClick={create} disabled={pending} className="mt-3 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
