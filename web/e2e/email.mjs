@@ -258,6 +258,13 @@ const foreign = await tp.evaluate(async (sub) => (await fetch("/api/push", { met
 assert.equal(foreign, 403, "zonder JSON geen abonnement");
 const elsewhere = await tp.evaluate(async (sub) => (await fetch("/api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) })).status, { ...pushes.subscription("x"), endpoint: "https://evil.example/push" });
 assert.equal(elsewhere, 400, "alleen de pushdiensten van de browsers");
+// Een testbericht komt alleen op de eigen toestellen, en niet twee keer kort na elkaar.
+const testStatus = (school) => tp.evaluate(async (s) => (await fetch("/api/push/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ school: s }) })).status, school);
+assert.equal(await testStatus(schoolUrl.split("/").pop()), 200);
+const test = await pushes.waitFor((m) => m.path === "/push/tom" && m.payload?.body === "Pushberichten werken op dit toestel.");
+assert.match(test.payload.url, /\/meldingen$/);
+assert.equal(await testStatus(schoolUrl.split("/").pop()), 429);
+assert.equal(await testStatus("een-andere-school"), 404);
 
 // Ria laat die les toch wegvallen: Tom hoort dat hij niet meer moet komen.
 const tomRow = page.locator("[data-affected]", { has: page.locator("[data-substitute] option:checked", { hasText: /^Dhr\. Janssens/ }) });

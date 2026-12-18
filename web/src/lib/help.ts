@@ -157,7 +157,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Bij Meldingen in de bovenbalk staat met een getal hoeveel nieuwe meldingen je hebt: een vervanging, een beslissing over je wensen, een nieuw rooster of een vraag om goedkeuring.",
       "Je krijgt ze ook als de school geen mail verstuurt. Klik op een melding om naar de juiste pagina te gaan.",
-      "Met Aanzetten op dit toestel komen nieuwe meldingen ook als bericht op je telefoon of computer, ook als Roostr niet open staat. Dat doe je per toestel. Op een iPhone of iPad zet je Roostr eerst op je beginscherm.",
+      "Met Aanzetten op dit toestel komen nieuwe meldingen ook als bericht op je telefoon of computer, ook als Roostr niet open staat. Dat doe je per toestel; met Testbericht sturen zie je of het werkt. Op een iPhone of iPad zet je Roostr eerst op je beginscherm.",
     ],
   },
   {

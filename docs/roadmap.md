@@ -259,7 +259,8 @@ pull request.
 49. **Meldingen als pushbericht (klaar, na de MVP).** Bij Meldingen zet een leerkracht met "Aanzetten op dit
    toestel" pushberichten aan: een nieuwe vervanging, een vervanging die wegvalt of een nieuw rooster verschijnt dan
    op de telefoon of computer, ook als Roostr niet open staat. Een tik opent de juiste pagina. Werkt zonder extra
-   instellingen (Roostr maakt zelf de sleutels). Getest met een nagebootste pushdienst, nog niet op echte toestellen.
+   instellingen (Roostr maakt zelf de sleutels). Met "Testbericht sturen" zie je meteen of het op je toestel werkt.
+   Getest met een nagebootste pushdienst, nog niet op echte toestellen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

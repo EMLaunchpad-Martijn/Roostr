@@ -30,10 +30,11 @@ async function currentState(): Promise<State> {
  * Meldingen als pushbericht op dit toestel (telefoon of computer), ook als Roostr niet open staat.
  * Per toestel: aanzetten op de telefoon zet het niet aan op de laptop.
  */
-export function PushSetting() {
+export function PushSetting({ organizationId }: { organizationId: string }) {
   const [state, setState] = useState<State>("laden");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -91,6 +92,20 @@ export function PushSetting() {
     }
   };
 
+  const sendTest = async () => {
+    setBusy(true);
+    setError(null);
+    setSent(false);
+    try {
+      const res = await fetch("/api/push/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ school: organizationId }) });
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (body?.ok) setSent(true);
+      else setError(body?.error ?? "Het testbericht versturen lukte niet.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="mt-6 rounded-xl bg-paper p-5" aria-labelledby="push-title" data-push={state}>
       <h2 id="push-title" className="font-semibold">
@@ -121,7 +136,17 @@ export function PushSetting() {
           >
             {busy ? "Bezig…" : state === "aan" ? "Uitzetten op dit toestel" : "Aanzetten op dit toestel"}
           </button>
+          {state === "aan" && (
+            <button type="button" disabled={busy} onClick={sendTest} className="font-medium underline underline-offset-2 disabled:opacity-60">
+              Testbericht sturen
+            </button>
+          )}
         </div>
+      )}
+      {sent && (
+        <p role="status" className="mt-2 text-sm text-ink-soft">
+          Verstuurd. Zie je binnen een minuut geen bericht, kijk dan of meldingen van je browser aan staan.
+        </p>
       )}
       {error && (
         <p role="alert" className="mt-2 rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
