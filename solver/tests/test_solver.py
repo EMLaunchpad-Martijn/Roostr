@@ -754,8 +754,12 @@ def test_staged_and_direct_agree_on_small_schools(monkeypatch):
     monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
     staged = solve(plain_demo())
     assert_valid(plain_demo(), staged)
-    assert staged.status == direct.status == Status.OPTIMAL
-    assert staged.score.penalty == direct.score.penalty
+    # De demo kan zonder enige straf (0 is het minimum: straffen zijn nooit negatief). Beide moeten dat halen.
+    # Het bewijs van "optimaal" vroeg op de trage CI-runner soms meer dan 40 s (3 keer FEASIBLE op
+    # 2026-12-18), dus de straf zelf is de maatstaf, niet de status.
+    assert direct.status in (Status.OPTIMAL, Status.FEASIBLE)
+    assert staged.status in (Status.OPTIMAL, Status.FEASIBLE)
+    assert staged.score.penalty == direct.score.penalty == 0
 
     # Vastgezette les met lokaal en een blokuur blijven ook in stappen gerespecteerd.
     problem = tiny(
