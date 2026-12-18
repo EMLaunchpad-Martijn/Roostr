@@ -2,12 +2,12 @@
 // van kine, logopedie of zorg de begeleiding in de plaats van de les die de leerling dan mist, en op de stagedagen
 // de stage. Voor het buitengewoon onderwijs, waar een leerling zijn eigen week vaak in beeld nodig heeft. De
 // leerling staat er alleen met initialen; van de stageplaats alleen de naam en de gemeente.
-import { sameStudent, type CarePlan } from "./care";
+import { sameStudent, type CareItem, type CarePlan, type CareSlot } from "./care";
 import { classWeek, type ClassWeekCell } from "./class-day";
 import type { PictoChoices } from "./pictos";
 import type { SchoolData } from "./school-schema";
 import { stageWhen, studentStages, type StagePlan } from "./stages";
-import type { Placement } from "./types";
+import type { Lesson, Placement } from "./types";
 
 /** Welke leerling: via een begeleiding of via een stage. */
 export type StudentRef = { item: string } | { stage: string };
@@ -21,6 +21,8 @@ export type StudentWeek = {
   // Wie deze leerling begeleidt (begeleiding of stage): die mag het weekrooster zien.
   staffIds: string[];
   stages: StudentStage[];
+  // Welke lessen de leerling per week mist door begeleiding buiten de klas.
+  missed: MissedSubject[];
   cells: ClassWeekCell[][][];
 };
 
@@ -86,6 +88,7 @@ export function studentWeek(
     className: data.classes.find((c) => c.id === classId)?.name ?? "",
     staffIds: [...new Set([...items.map((i) => i.staffId), ...mentors])],
     stages: stages.own.map((p) => ({ id: p.id, place: p.place, town: p.town, when: stageWhen(p) })),
+    missed: missedPerWeek(data, placements, items, plan.slots),
     cells,
   };
 }
@@ -124,3 +127,49 @@ export function studentSummaries(data: Pick<SchoolData, "classes" | "grid">, car
   for (const s of out) s.stages.sort((a, b) => a.start.localeCompare(b.start));
   return out.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "nl"));
 }
+
+export type MissedSubject = { subject: string; missed: number; total: number };
+
+/**
+ * Welke lessen een leerling per week mist door begeleiding buiten de klas: per vak hoeveel lesuren, en hoeveel
+ * lesuren de klas van dat vak heeft. Een les in alleen de A- of de B-week telt voor een half uur. Begeleiding in
+ * de klas telt niet mee (de leerling mist niets).
+ */
+export function missedPerWeek(data: Pick<SchoolData, "lessons">, placements: Placement[], items: CareItem[], slots: CareSlot[]): MissedSubject[] {
+  const norm = (x: string) => x.trim().toLowerCase();
+  const weight = (l: Lesson) => (l.week ? 0.5 : 1);
+  const lessons = new Map(data.lessons.map((l) => [l.id, l]));
+  const out = new Map<string, MissedSubject>();
+  const classIds = [...new Set(items.flatMap((i) => i.classIds))];
+  for (const slot of slots) {
+    const item = items.find((i) => i.id === slot.itemId);
+    if (!item || item.inClass) continue;
+    const here = new Set<Lesson>();
+    for (const p of placements) {
+      const lesson = p.day === slot.day && p.period === slot.period ? lessons.get(p.lesson_id) : undefined;
+      if (lesson && lesson.class_ids.some((c) => item.classIds.includes(c))) here.add(lesson);
+    }
+    for (const lesson of here) {
+      const key = norm(lesson.subject);
+      const current = out.get(key) ?? { subject: lesson.subject.trim(), missed: 0, total: 0 };
+      current.missed += weight(lesson);
+      out.set(key, current);
+    }
+  }
+  for (const [key, entry] of out) {
+    // Hoeveel lesuren per week de klas van dit vak heeft (bij een groepje: de klas met de meeste).
+    entry.total = Math.max(
+      0,
+      ...classIds.map((c) => data.lessons.filter((l) => norm(l.subject) === key && l.class_ids.includes(c)).reduce((n, l) => n + l.hours * weight(l), 0)),
+    );
+  }
+  return [...out.values()].sort((a, b) => b.missed - a.missed || a.subject.localeCompare(b.subject, "nl"));
+}
+
+const hours = (n: number) => n.toLocaleString("nl-BE", { maximumFractionDigits: 1 });
+
+/** "PAV 2 van 4 uur" */
+export const missedText = (m: MissedSubject) => (m.total > 0 ? `${m.subject} ${hours(m.missed)} van ${hours(m.total)} uur` : `${m.subject} ${hours(m.missed)} uur`);
+
+/** De helft of meer van de lesuren van een vak: om op te letten. */
+export const missesMuch = (m: MissedSubject) => m.total > 0 && m.missed * 2 >= m.total;

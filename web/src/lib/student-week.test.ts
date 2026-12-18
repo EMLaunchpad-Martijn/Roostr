@@ -112,3 +112,21 @@ test("per leerling: begeleiding en stages van dezelfde leerling samen, voorbije 
   const only = studentSummaries(data, { items: [], slots: [] }, stagePlan, "2026-12-18");
   assert.deepEqual(only.map((s) => [s.label, s.stages.length]), [["j.d.", 1], ["J.D.", 1]]);
 });
+
+test("wat een leerling per week mist: per vak, met de lesuren van de klas; in de klas telt niet", async () => {
+  const { missedPerWeek, missedText, missesMuch } = await import("./student-week");
+  const items = [
+    { id: "k", staffId: "kine", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] },
+    { id: "i", staffId: "logo", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [], inClass: true },
+  ];
+  const slots = [
+    { itemId: "k", day: 0, period: 0 },
+    { itemId: "i", day: 1, period: 1 },
+  ];
+  const missed = missedPerWeek(data, placements, items, slots);
+  assert.deepEqual(missed, [{ subject: "Wiskunde", missed: 1, total: 2 }]);
+  assert.equal(missedText(missed[0]), "Wiskunde 1 van 2 uur");
+  assert.ok(missesMuch(missed[0]), "de helft van Wiskunde");
+  const week = studentWeek(data, placements, plan, { item: "k" }, null, null);
+  assert.deepEqual(week?.missed.map(missedText), ["Wiskunde 1 van 2 uur"]);
+});

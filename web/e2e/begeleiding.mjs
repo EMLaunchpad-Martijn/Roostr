@@ -135,6 +135,10 @@ await shot(ria, "begeleiding-2b-groepje");
 const jdRow = ria.locator('[data-student-list] [data-student="J.D."]');
 assert.match(await jdRow.innerText(), /J\.D\. \(1A\)\s+bij Mevr\. Peeters 2 keer per week/);
 await jdRow.getByRole("link", { name: "Weekrooster van J.D. (1A)" }).waitFor();
+// Wat J.D. per week mist (twee uren, nooit Wiskunde), met de lesuren van 1A per vak.
+const jdMissed = await jdRow.locator("[data-student-missed]").innerText();
+assert.match(jdMissed, /^Mist per week: .+ van \d+ uur/);
+assert.doesNotMatch(jdMissed, /Wiskunde/);
 assert.match(await ria.locator('[data-student-list] [data-student="Sova"]').innerText(), /Sova \(1A en 1B\)/);
 // Begeleiding in de klas: geen vakken om te vermijden, de keuzes zeggen "tijdens" in plaats van "mist". Daarna weer weg.
 await add("Q.R.", "1A", "Dhr. Willems", 1);
@@ -154,6 +158,7 @@ await ria.locator('[data-care-item="J.D."]').getByRole("link", { name: "Weekroos
 const studentPage = ria.locator('[data-student-week="J.D."]');
 await studentPage.getByRole("heading", { name: /^Weekrooster J\.D\. \(1A\)/ }).waitFor();
 assert.equal(await studentPage.locator("[data-care-cell]").count(), 2, "twee keer begeleiding bij Mevr. Peeters");
+assert.match(await studentPage.locator("[data-student-missed-week]").innerText(), /^Mist per week door begeleiding: .+ van \d+ uur\.$/);
 assert.ok((await studentPage.locator("[data-missed]").count()) >= 2, "de les die J.D. mist, staat erbij");
 await studentPage.locator("[data-care-cell]").first().getByText("bij Mevr. Peeters").waitFor();
 await shot(ria, "begeleiding-2c-weekrooster");

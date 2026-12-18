@@ -31,7 +31,7 @@ import { careIcs } from "@/lib/ical";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import { stageWhen, studentStages, type StagePlacement, type StagePlan } from "@/lib/stages";
-import { studentSummaries } from "@/lib/student-week";
+import { missedPerWeek, missedText, missesMuch, studentSummaries } from "@/lib/student-week";
 import type { Placement } from "@/lib/types";
 
 type Props = {
@@ -396,6 +396,24 @@ export function CarePlanner(props: Props) {
                             Weekrooster
                           </Link>
                         )}
+                        {(() => {
+                          const missed = missedPerWeek(school, placements, s.care, plan.slots);
+                          if (missed.length === 0) return null;
+                          return (
+                            <span className="basis-full text-ink-soft" data-student-missed>
+                              Mist per week:{" "}
+                              {missed.map((m, k) => (
+                                <span key={m.subject}>
+                                  {k > 0 && ", "}
+                                  <span className={missesMuch(m) ? "rounded bg-warn-bg px-1 text-ink" : ""} data-misses-much={missesMuch(m) ? "" : undefined}>
+                                    {missedText(m)}
+                                  </span>
+                                </span>
+                              ))}
+                              {missed.some(missesMuch) ? ". Gemarkeerd: de helft of meer van dat vak." : "."}
+                            </span>
+                          );
+                        })()}
                       </li>
                     );
                   })}

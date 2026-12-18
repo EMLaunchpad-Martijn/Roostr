@@ -16,7 +16,7 @@ import { getStagePlan } from "@/lib/server/stages";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getTeacherLink } from "@/lib/server/teachers";
 import { pruneStagePlan } from "@/lib/stages";
-import { studentSummaries, studentWeek, type StudentRef, type StudentWeek } from "@/lib/student-week";
+import { missedText, studentSummaries, studentWeek, type StudentRef, type StudentWeek } from "@/lib/student-week";
 import { weekOn } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
@@ -113,6 +113,11 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
                   </li>
                 ))}
               </ul>
+            )}
+            {week.missed.length > 0 && (
+              <p className="mt-3" data-student-missed-week>
+                Mist per week door begeleiding: {week.missed.map(missedText).join(", ")}.
+              </p>
             )}
             <div className="mt-6">
               <ClassWeekGrid days={school.grid.days} periods={school.grid.periods} cells={week.cells} closed={school.grid.closed} />
