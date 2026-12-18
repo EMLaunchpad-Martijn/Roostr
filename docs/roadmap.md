@@ -186,6 +186,9 @@ pull request.
 31. **Permanentie (klaar, na de MVP).** Op dezelfde pagina: collega's die een aantal uren per week klaarstaan om te
    vervangen. Roostr verdeelt die uren over hun vrije lesuren, liefst verspreid zodat zo veel mogelijk uren gedekt zijn,
    en houdt ze vrij in een nieuw rooster. Bij een afwezigheid komt wie permanentie heeft bovenaan de voorstellen.
+32. **Weekrooster van een leerling (klaar, na de MVP).** Bij de begeleiding: het weekrooster van de klas met
+   pictogrammen, met de kine, logopedie of zorg van die leerling erin en de les die de leerling dan mist doorstreept.
+   Om af te drukken voor de leerling of de ouders. Een begeleider ziet alleen het weekrooster van de eigen leerlingen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

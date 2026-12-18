@@ -100,6 +100,10 @@ export function CarePlanner(props: Props) {
     });
 
   const mine = props.myTeacherId ? careOf(plan, props.myTeacherId) : [];
+  // Het weekrooster van een leerling gaat over wat bewaard is.
+  const savedIds = useMemo(() => new Set((JSON.parse(saved) as CarePlan).items.map((i) => i.id)), [saved]);
+  const weekHref = (itemId: string) => `/scholen/${organizationId}/begeleiding/weekrooster?item=${encodeURIComponent(itemId)}`;
+  const myItems = [...new Map(mine.map(({ item }) => [item.id, item])).values()].filter((i) => savedIds.has(i.id));
   const toCalendar = (staffId: string) => {
     const result = careIcs(school, plan, staffId);
     if (!result.ok) setMessage({ ok: false, text: result.error });
@@ -136,6 +140,15 @@ export function CarePlanner(props: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {myItems.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {myItems.map((i) => (
+                <Link key={i.id} href={weekHref(i.id)} className="font-medium underline underline-offset-2">
+                  Weekrooster {i.label}
+                </Link>
+              ))}
+            </p>
           )}
           {mine.length > 0 && (
             <button type="button" onClick={() => toCalendar(props.myTeacherId!)} className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
@@ -261,6 +274,7 @@ export function CarePlanner(props: Props) {
                       onRemove={() => remove(item.id)}
                       onRemoveSlot={removeSlot}
                       onAddSlot={(value) => addSlot(item.id, value)}
+                      weekHref={savedIds.has(item.id) ? weekHref(item.id) : null}
                     />
                   ))}
                 </ul>
@@ -369,6 +383,7 @@ function ItemRow(props: {
   onRemove: () => void;
   onRemoveSlot: (slot: CareSlot) => void;
   onAddSlot: (value: string) => void;
+  weekHref: string | null;
 }) {
   const { item, plan, school, canEdit } = props;
   const slots = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
@@ -387,6 +402,11 @@ function ItemRow(props: {
         <p className="font-medium">
           {item.label} <span className="font-normal text-ink-soft">uit {props.className(item.classIds)}, bij {props.staffName(item.staffId)}</span>
         </p>
+        {props.weekHref && (
+          <Link href={props.weekHref} className="text-sm font-medium underline underline-offset-2" aria-label={`Weekrooster van ${item.label}`}>
+            Weekrooster
+          </Link>
+        )}
         {canEdit ? (
           <label className="flex items-center gap-2 text-sm">
             <input

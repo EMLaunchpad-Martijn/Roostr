@@ -210,7 +210,16 @@ export function classDay(
   return { date, schoolDay: true, reason: null, items };
 }
 
-export type ClassWeekCell = { subject: string; picto: PictoKey; text?: string; teacher: string; room: string };
+export type ClassWeekCell = {
+  subject: string;
+  picto: PictoKey;
+  text?: string;
+  teacher: string;
+  room: string;
+  // Alleen in het weekrooster van één leerling: begeleiding op dat uur, en de les die de leerling dan mist.
+  care?: boolean;
+  missed?: boolean;
+};
 
 /** Het vaste weekrooster van een klas (zonder vervangingen of vrije dagen), om af te drukken en op te hangen. */
 export function classWeek(

@@ -29,13 +29,20 @@ export function ClassWeekGrid({ days, periods, cells, closed }: { days: string[]
                 const cell = cells[day]?.[p] ?? [];
                 const shut = closed.some((s) => s.day === day && s.period === p);
                 return (
-                  <td key={d} className={`h-20 rounded-xl align-top ${cell.length ? "bg-paper p-2" : shut ? "" : "bg-paper/40"}`} data-week-cell={`${day}-${p}`}>
+                  <td
+                    key={d}
+                    className={`h-20 rounded-xl align-top ${cell.length ? "bg-paper p-2" : shut ? "" : "bg-paper/40"} ${cell.some((c) => c.care) ? "shadow-[inset_0_0_0_3px_var(--color-marker)]" : ""}`} data-week-cell={`${day}-${p}`}>
                     {cell.map((c) => (
-                      <div key={c.subject} className="flex items-center gap-2">
-                        <PictoIcon picto={c.picto} text={c.text} size={cell.length > 1 ? 2 : 2.75} />
+                      <div
+                        key={`${c.care ? "zorg" : "les"}-${c.subject}`}
+                        className={`flex items-center gap-2 ${c.missed ? "mt-1" : ""}`}
+                        data-care-cell={c.care ? "" : undefined}
+                        data-missed={c.missed ? "" : undefined}
+                      >
+                        <PictoIcon picto={c.picto} text={c.text} size={c.missed ? 1.5 : cell.length > 1 ? 2 : 2.75} muted={c.missed} />
                         <div className="min-w-0 text-sm leading-tight">
-                          <div className="truncate font-semibold">{c.subject}</div>
-                          <div className="truncate text-ink-soft">{[c.teacher, c.room].filter(Boolean).join(", ")}</div>
+                          <div className={`truncate ${c.missed ? "text-ink-soft line-through" : "font-semibold"}`}>{c.subject}</div>
+                          {!c.missed && <div className="truncate text-ink-soft">{[c.care ? `bij ${c.teacher}` : c.teacher, c.room].filter(Boolean).join(", ")}</div>}
                         </div>
                       </div>
                     ))}

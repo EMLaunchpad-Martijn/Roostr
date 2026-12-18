@@ -116,6 +116,16 @@ await ria.locator('[data-care-week="Dhr. Willems"]').getByText("Sova (1A en 1B)"
 assert.equal(await ria.locator('[data-care-item="Sova"] [data-care-class]').count(), 2);
 await shot(ria, "begeleiding-2b-groepje");
 
+// 3c. Het weekrooster van J.D.: het rooster van 1A met de twee begeleidingen, de gemiste les doorstreept.
+const klHref = await ria.locator('[data-care-item="K.L."]').getByRole("link", { name: "Weekrooster van K.L." }).getAttribute("href");
+await ria.locator('[data-care-item="J.D."]').getByRole("link", { name: "Weekrooster van J.D." }).click();
+const studentPage = ria.locator('[data-student-week="J.D."]');
+await studentPage.getByRole("heading", { name: /^Weekrooster J\.D\. \(1A\)/ }).waitFor();
+assert.equal(await studentPage.locator("[data-care-cell]").count(), 2, "twee keer begeleiding bij Mevr. Peeters");
+assert.ok((await studentPage.locator("[data-missed]").count()) >= 2, "de les die J.D. mist, staat erbij");
+await studentPage.locator("[data-care-cell]").first().getByText("bij Mevr. Peeters").waitFor();
+await shot(ria, "begeleiding-2c-weekrooster");
+
 // 4. Katrien (Mevr. Peeters) ziet haar eigen begeleidingen, niet die van een collega, en wijzigt niets.
 await ria.goto(`${schoolUrl}/team`);
 await ria.getByLabel("E-mailadres").fill(katrien.email);
@@ -136,6 +146,14 @@ await mine.getByRole("heading", { name: "Jouw begeleidingen" }).waitFor();
 assert.equal(await mine.getByText(/J\.D\. uit 1A/).count(), 2);
 assert.equal(await kp.getByText("K.L.").count(), 0, "een leerling van een collega blijft verborgen");
 assert.equal(await kp.getByRole("button", { name: "Plan alles in" }).count(), 0);
+// Haar eigen leerling krijgt een weekrooster; dat van een leerling van een collega niet.
+await kp.getByRole("link", { name: "Weekrooster J.D." }).click();
+await kp.locator('[data-student-week="J.D."] [data-care-cell]').nth(1).waitFor();
+await kp.goto(`${base}${klHref}`);
+await kp.getByText("Deze pagina is niet gevonden").waitFor();
+assert.equal(await kp.getByText("K.L.").count(), 0);
+await kp.goto(`${schoolUrl}/begeleiding`);
+await kp.locator('[data-my-care="2"]').getByRole("heading", { name: "Jouw begeleidingen" }).waitFor();
 assert.equal(await kp.getByLabel("Leerling of groepje").count(), 0);
 await shot(kp, "begeleiding-3-begeleider");
 // In de eigen agenda: elke week, zonder vakanties.
