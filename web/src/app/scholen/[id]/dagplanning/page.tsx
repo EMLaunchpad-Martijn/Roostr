@@ -64,6 +64,8 @@ async function ClassDayContent({ params, searchParams }: { params: Promise<{ id:
   const linked = await getTeacherLink(id, session.user.id);
   const mine = linked ? school.lessons.filter((l) => l.teacher_ids.includes(linked)).flatMap((l) => l.class_ids) : [];
   const classes = [...school.classes].sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }));
+  // In de weekweergave kan "alle" klassen na elkaar tonen, elk op een eigen blad om af te drukken.
+  const all = query.klas === "alle";
   const klass = classes.find((c) => c.id === query.klas) ?? classes.find((c) => mine.includes(c.id)) ?? classes[0];
   const schedule = scheduleOn(schedules, date);
   const href = (changes: Record<string, string | null>) => {
@@ -76,7 +78,8 @@ async function ClassDayContent({ params, searchParams }: { params: Promise<{ id:
   };
 
   const day = klass && schedule && !week ? classDay(school, schedule.placements, date, await getSubstitutionDay(id, date), { activities, exams, pictos: display.pictos }, klass.id) : null;
-  const weekGrid = klass && schedule && week ? classWeek(school, schedule.placements, klass.id, weekOn(school, date), display.pictos) : null;
+  const weekGrids =
+    schedule && week ? (all ? classes : klass ? [klass] : []).map((c) => ({ klass: c, cells: classWeek(school, schedule.placements, c.id, weekOn(school, date), display.pictos) })) : [];
   const abWeek = week ? weekOn(school, date) : null;
 
   return (
@@ -96,7 +99,8 @@ async function ClassDayContent({ params, searchParams }: { params: Promise<{ id:
             <form className="mt-6 flex flex-wrap items-end gap-4 print:hidden" method="get">
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Klas
-                <select name="klas" defaultValue={klass?.id} className={field}>
+                <select name="klas" defaultValue={all && week ? "alle" : klass?.id} className={field}>
+                  {week && <option value="alle">Alle klassen</option>}
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -139,16 +143,18 @@ async function ClassDayContent({ params, searchParams }: { params: Promise<{ id:
 
             {!schedule ? (
               <p className="mt-8 rounded-lg bg-mist px-4 py-3">Er is nog geen gepubliceerd rooster: dan is er nog geen dagplanning.</p>
-            ) : week && weekGrid ? (
-              <section className="mt-8" aria-labelledby="titel">
-                <h2 id="titel" className="text-2xl font-semibold">
-                  Weekrooster {klass!.name}
-                  {abWeek ? `, week ${abWeek}` : ""}
-                </h2>
-                <div className="mt-4">
-                  <ClassWeekGrid days={school.grid.days} periods={school.grid.periods} cells={weekGrid} closed={school.grid.closed} />
-                </div>
-              </section>
+            ) : week && weekGrids.length > 0 ? (
+              weekGrids.map(({ klass: c, cells }, i) => (
+                <section key={c.id} className={`mt-8 ${i > 0 ? "print:break-before-page" : ""}`} aria-labelledby={`titel-${c.id}`} data-week-of={c.name}>
+                  <h2 id={`titel-${c.id}`} className="text-2xl font-semibold">
+                    Weekrooster {c.name}
+                    {abWeek ? `, week ${abWeek}` : ""}
+                  </h2>
+                  <div className="mt-4">
+                    <ClassWeekGrid days={school.grid.days} periods={school.grid.periods} cells={cells} closed={school.grid.closed} />
+                  </div>
+                </section>
+              ))
             ) : day ? (
               <section className="mt-8" aria-labelledby="titel">
                 <h2 id="titel" className="text-2xl font-semibold">

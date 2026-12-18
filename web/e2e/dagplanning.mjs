@@ -108,7 +108,6 @@ await ria.getByRole("link", { name: "Week", exact: true }).click();
 await ria.locator("[data-class-week]").waitFor();
 assert.ok((await ria.locator("[data-class-week] [data-picto]").count()) >= lessonCount, "het weekrooster heeft minstens de lessen van die dag");
 await shot(ria, "dagplanning-2-week");
-
 // 6. Het digibord in de klas: een geheime link, zonder aanmelden.
 await ria.getByRole("link", { name: "Dag", exact: true }).click();
 await list.waitFor();
@@ -134,6 +133,17 @@ await ria.getByRole("button", { name: "Nieuwe link maken" }).click();
 await ria.getByRole("status").getByText(/De vorige werkt niet meer/).waitFor();
 await board.goto(screenUrl);
 await board.getByText("Deze pagina is niet gevonden").waitFor();
+
+// 8. Alle klassen na elkaar, elk op een eigen blad.
+await ria.getByRole("link", { name: "Week", exact: true }).click();
+await ria.locator("[data-class-week]").waitFor();
+await page.getByLabel("Klas").selectOption({ label: "Alle klassen" });
+await page.getByRole("button", { name: "Tonen" }).click();
+await ria.waitForURL((url) => url.searchParams.get("klas") === "alle");
+await ria.locator("[data-week-of]").nth(1).waitFor();
+const classCount = await page.getByLabel("Klas").locator("option").count() - 1;
+assert.equal(await ria.locator("[data-week-of]").count(), classCount, "een weekrooster per klas");
+
 
 assert.deepEqual(errors, []);
 await browser.close();
