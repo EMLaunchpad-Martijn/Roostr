@@ -190,6 +190,13 @@
       "when": 1797598516409,
       "tag": "0026_toetsenkalender",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797600458115,
+      "tag": "0027_toetsvrije_periodes",
+      "breakpoints": true
     }
   ]
 }

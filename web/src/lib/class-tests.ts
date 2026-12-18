@@ -23,10 +23,26 @@ export type ClassTest = {
 
 export type ClassTestInput = Omit<ClassTest, "id">;
 
-/** Hoogstens zoveel toetsen per klas per dag en per week (null: geen grens). */
-export type TestLimits = { perDay: number | null; perWeek: number | null };
+/** Een toetsvrije periode, beide datums inbegrepen. */
+export type TestFreePeriod = { name: string; start: string; end: string };
 
-export const defaultTestLimits: TestLimits = { perDay: 2, perWeek: null };
+/** Hoogstens zoveel toetsen per klas per dag en per week (null: geen grens), en de toetsvrije periodes. */
+export type TestLimits = { perDay: number | null; perWeek: number | null; freePeriods: TestFreePeriod[] };
+
+export const defaultTestLimits: TestLimits = { perDay: 2, perWeek: null, freePeriods: [] };
+
+export const MAX_FREE_PERIODS = 30;
+export const MAX_FREE_PERIOD_NAME = 60;
+
+/** De toetsvrije periode waarin deze dag valt, of null. */
+export function freePeriodOn(limits: Pick<TestLimits, "freePeriods">, date: string): TestFreePeriod | null {
+  return limits.freePeriods.find((p) => p.start <= date && date <= p.end) ?? null;
+}
+
+/** "van 7 juni tot 11 juni" of "op 7 juni". */
+export function freePeriodText(period: TestFreePeriod): string {
+  return period.start === period.end ? `op ${shortDate(period.start)}` : `van ${shortDate(period.start)} tot ${shortDate(period.end)}`;
+}
 
 export const MAX_TEST_TITLE = 80;
 export const MAX_TEST_SUBJECT = 60;
@@ -66,7 +82,22 @@ export function cleanLimits(input: unknown): Result<TestLimits> {
   const perWeek = one(r.perWeek, 20);
   if (perDay === undefined) return { ok: false, error: "Kies per dag een getal van 1 tot 6, of geen grens." };
   if (perWeek === undefined) return { ok: false, error: "Kies per week een getal van 1 tot 20, of geen grens." };
-  return { ok: true, value: { perDay, perWeek } };
+  const raw = Array.isArray(r.freePeriods) ? r.freePeriods : [];
+  if (raw.length > MAX_FREE_PERIODS) return { ok: false, error: `Hoogstens ${MAX_FREE_PERIODS} toetsvrije periodes.` };
+  const freePeriods: TestFreePeriod[] = [];
+  for (const item of raw) {
+    const p = (item ?? {}) as Record<string, unknown>;
+    const name = typeof p.name === "string" ? p.name.trim() : "";
+    const start = typeof p.start === "string" && parseIsoDate(p.start) ? p.start : null;
+    const end = typeof p.end === "string" && p.end !== "" ? (parseIsoDate(p.end) ? p.end : null) : start;
+    if (!name) return { ok: false, error: "Geef elke toetsvrije periode een naam." };
+    if (name.length > MAX_FREE_PERIOD_NAME) return { ok: false, error: `De naam van een toetsvrije periode is langer dan ${MAX_FREE_PERIOD_NAME} tekens.` };
+    if (!start || !end) return { ok: false, error: `Kies de datums van ${name}.` };
+    if (end < start) return { ok: false, error: `${name} eindigt voor ze begint.` };
+    freePeriods.push({ name, start, end });
+  }
+  freePeriods.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+  return { ok: true, value: { perDay, perWeek, freePeriods } };
 }
 
 /** De maandag van de week van `date`. */
@@ -81,6 +112,8 @@ export function mondayOfIso(date: string): string {
  */
 export function limitProblems(data: Pick<SchoolData, "classes">, existing: ClassTest[], input: ClassTestInput, limits: TestLimits): string[] {
   if (input.kind !== "toets") return [];
+  const free = freePeriodOn(limits, input.date);
+  if (free) return [`${capitalize(freePeriodText(free))} is het toetsvrij (${free.name}). Een taak kan wel.`];
   const week = mondayOfIso(input.date);
   const out: string[] = [];
   for (const classId of input.classIds) {
@@ -103,6 +136,8 @@ export function testsOf<T extends ClassTest>(tests: T[], classId: string, date: 
     .filter((t) => t.date === date && t.classIds.includes(classId))
     .sort((a, b) => (a.period ?? 99) - (b.period ?? 99) || a.subject.localeCompare(b.subject, "nl"));
 }
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
 

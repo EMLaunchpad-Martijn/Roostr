@@ -45,7 +45,9 @@ export async function deleteClassTest(organizationId: string, id: string) {
 }
 
 export async function getTestLimits(organizationId: string): Promise<TestLimits> {
-  const rows = await db.select({ perDay: classTestLimit.perDay, perWeek: classTestLimit.perWeek }).from(classTestLimit).where(eq(classTestLimit.organizationId, organizationId)).limit(1);
+  const rows = await db
+    .select({ perDay: classTestLimit.perDay, perWeek: classTestLimit.perWeek, freePeriods: classTestLimit.freePeriods })
+    .from(classTestLimit).where(eq(classTestLimit.organizationId, organizationId)).limit(1);
   return rows[0] ?? defaultTestLimits;
 }
 

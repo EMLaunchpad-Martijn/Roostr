@@ -292,7 +292,8 @@ pull request.
 59. **Toetsenkalender (klaar, na de MVP).** Per klas en per week zien welke toetsen en taken gepland zijn. Een leerkracht
    plant voor de eigen klassen; de school kiest hoeveel toetsen een klas hoogstens per dag en per week krijgt, en de
    roostermaker kan die grens bewust overschrijden. Eigen toetsen staan op Mijn dag en in het agenda-abonnement; de toetsen
-   van een klas staan op het digibord en op het weekrooster voor ouders en leerlingen.
+   van een klas staan op het digibord en op het weekrooster voor ouders en leerlingen. De school kan periodes toetsvrij
+   maken (bv. de week voor de examens).
 60. **Een vrije halve dag (klaar, na de MVP).** Bij een leerkracht vul je in hoeveel voormiddagen of namiddagen per
    week die liefst zonder les heeft. Nieuwe zachte regel (5 strafpunten per halve dag die ontbreekt), gelijk geteld in
    de solver, Kwaliteit, zelf plannen, varianten en de assistent; ook in Excel en bij het plakken.

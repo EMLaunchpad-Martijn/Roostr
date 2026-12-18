@@ -186,6 +186,7 @@ export const helpTopics: HelpTopic[] = [
       "Bij Toets of taak plannen kies je een klas, de datum, eventueel het lesuur, het vak en of het een toets of een taak is. Als leerkracht plan je alleen voor je eigen klassen, vanaf vandaag.",
       "Heeft de klas die dag al genoeg toetsen, dan zegt Roostr dat en wordt de toets niet gepland. De roostermaker kan dan Toch plannen kiezen. Taken tellen niet mee.",
       "De roostermaker kiest bij Hoeveel toetsen per klas? de grens per dag en per week en bewaart met Grenzen bewaren.",
+      "Met Toetsvrije periode toevoegen maak je bv. de week voor de examens toetsvrij: dan plant een leerkracht er geen toetsen, wel taken.",
       "Je eigen toetsen en taken staan ook op Mijn dag en in je agenda-abonnement. De toetsen van een klas staan op het digibord van die dag en op het weekrooster voor ouders en leerlingen.",
     ],
   },

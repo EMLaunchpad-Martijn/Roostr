@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classesOf, cleanLimits, cleanTestInput, limitProblems, mondayOfIso, subjectsFor, testsOf, testText, type ClassTest } from "./class-tests";
+import { classesOf, cleanLimits, freePeriodOn, cleanTestInput, limitProblems, mondayOfIso, subjectsFor, testsOf, testText, type ClassTest } from "./class-tests";
 import { myDay } from "./my-day";
 import type { SchoolData } from "./school-schema";
 
@@ -44,8 +44,8 @@ test("cleanTestInput keurt een gewone toets goed en weigert wat niet klopt", () 
 });
 
 test("cleanLimits aanvaardt geen grens of een getal binnen de grenzen", () => {
-  assert.deepEqual(cleanLimits({ perDay: "2", perWeek: "" }), { ok: true, value: { perDay: 2, perWeek: null } });
-  assert.deepEqual(cleanLimits({ perDay: null, perWeek: 5 }), { ok: true, value: { perDay: null, perWeek: 5 } });
+  assert.deepEqual(cleanLimits({ perDay: "2", perWeek: "" }), { ok: true, value: { perDay: 2, perWeek: null, freePeriods: [] } });
+  assert.deepEqual(cleanLimits({ perDay: null, perWeek: 5 }), { ok: true, value: { perDay: null, perWeek: 5, freePeriods: [] } });
   assert.equal(cleanLimits({ perDay: 0 }).ok, false);
   assert.equal(cleanLimits({ perDay: 7 }).ok, false);
   assert.equal(cleanLimits({ perWeek: 21 }).ok, false);
@@ -61,17 +61,17 @@ test("mondayOfIso geeft de maandag van de week", () => {
 test("limitProblems telt alleen toetsen, per klas, per dag en per week", () => {
   const existing = [toets("t1", "2027-01-05"), toets("t2", "2027-01-05"), toets("t3", "2027-01-05", ["1a"], "taak"), toets("t4", "2027-01-06", ["1b"])];
   const input = { ...toets("x", "2027-01-05", ["1a", "1b"]) };
-  const limits = { perDay: 2, perWeek: null };
+  const limits = { perDay: 2, perWeek: null, freePeriods: [] };
   assert.deepEqual(limitProblems(data, existing, input, limits), ["1A heeft op 5 januari al 2 toetsen (hoogstens 2 per dag)."]);
   // Een taak mag altijd.
   assert.deepEqual(limitProblems(data, existing, { ...input, kind: "taak" }, limits), []);
   // Zonder grens per dag, wel per week (de toets van 1B op woensdag telt voor die week).
-  assert.deepEqual(limitProblems(data, existing, input, { perDay: null, perWeek: 1 }), [
+  assert.deepEqual(limitProblems(data, existing, input, { perDay: null, perWeek: 1, freePeriods: [] }), [
     "1A heeft die week al 2 toetsen (hoogstens 1 per week).",
     "1B heeft die week al 1 toets (hoogstens 1 per week).",
   ]);
   // Een week later telt niet mee.
-  assert.deepEqual(limitProblems(data, existing, { ...input, date: "2027-01-12" }, { perDay: 2, perWeek: 2 }), []);
+  assert.deepEqual(limitProblems(data, existing, { ...input, date: "2027-01-12" }, { perDay: 2, perWeek: 2, freePeriods: [] }), []);
 });
 
 test("testsOf sorteert op lesuur, zonder lesuur achteraan; testText leest goed", () => {
@@ -105,4 +105,35 @@ test("myDay toont de eigen toetsen van die dag", () => {
     entries.map((e) => [e.title, e.when, e.note]),
     [["Toets Frans 1A", "2de lesuur", "werkwoorden"]],
   );
+});
+
+test("toetsvrije periodes: gecontroleerd, gesorteerd, en daar kan geen toets", () => {
+  const clean = cleanLimits({
+    perDay: 2,
+    freePeriods: [
+      { name: " Week voor de examens ", start: "2027-06-07", end: "2027-06-11" },
+      { name: "Sportdag", start: "2027-04-20", end: "" },
+    ],
+  });
+  assert.deepEqual(clean, {
+    ok: true,
+    value: {
+      perDay: 2,
+      perWeek: null,
+      freePeriods: [
+        { name: "Sportdag", start: "2027-04-20", end: "2027-04-20" },
+        { name: "Week voor de examens", start: "2027-06-07", end: "2027-06-11" },
+      ],
+    },
+  });
+  assert.equal(cleanLimits({ freePeriods: [{ name: "", start: "2027-06-07", end: "2027-06-11" }] }).ok, false);
+  assert.equal(cleanLimits({ freePeriods: [{ name: "X", start: "2027-06-11", end: "2027-06-07" }] }).ok, false);
+  assert.equal(cleanLimits({ freePeriods: [{ name: "X", start: "", end: "" }] }).ok, false);
+  assert.ok(clean.ok);
+  const limits = clean.value;
+  assert.equal(freePeriodOn(limits, "2027-06-09")?.name, "Week voor de examens");
+  assert.equal(freePeriodOn(limits, "2027-06-12"), null);
+  assert.deepEqual(limitProblems(data, [], toets("x", "2027-06-09"), limits), ["Van 7 juni tot 11 juni is het toetsvrij (Week voor de examens). Een taak kan wel."]);
+  assert.deepEqual(limitProblems(data, [], toets("x", "2027-04-20"), limits), ["Op 20 april is het toetsvrij (Sportdag). Een taak kan wel."]);
+  assert.deepEqual(limitProblems(data, [], toets("x", "2027-06-09", ["1a"], "taak"), limits), []);
 });

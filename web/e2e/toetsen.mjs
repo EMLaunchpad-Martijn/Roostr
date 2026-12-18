@@ -161,5 +161,23 @@ await kp.getByRole("status").getByText("Weggehaald.").waitFor();
 await mine.filter({ hasText: "breuken" }).waitFor({ state: "detached" });
 assert.equal(await mine.count(), 2);
 
+// 7. De roostermaker maakt die dag toetsvrij: Katrien plant er geen toets meer, een taak wel.
+await ria.goto(`${schoolUrl}/toetsen?week=${date}`);
+await ria.getByRole("button", { name: "Toetsvrije periode toevoegen" }).click();
+const period = ria.locator("[data-free-period]").last();
+await period.getByLabel("Naam").fill("Week voor de examens");
+await period.getByLabel("Van").fill(date);
+await period.getByLabel("Tot en met").fill(date);
+await ria.getByRole("button", { name: "Grenzen bewaren" }).click();
+await ria.getByRole("status").getByText("Bewaard.").waitFor();
+await kp.goto(`${schoolUrl}/toetsen?week=${date}`);
+await kp.locator("[data-free-period-note]").getByText("is het toetsvrij (Week voor de examens)", { exact: false }).waitFor();
+await kp.locator("th[data-free-day]").getByText("toetsvrij").waitFor();
+await plan(kp, { date, title: "te laat" });
+await kp.getByRole("alert").getByText("is het toetsvrij (Week voor de examens). Een taak kan wel.", { exact: false }).waitFor();
+await plan(kp, { date, title: "samenvatting", kind: "taak" });
+await kp.getByRole("status").getByText("Taak gepland.").waitFor();
+await shot(kp, "toetsen-5-toetsvrij");
+
 await browser.close();
 console.log("Toetsenkalender werkt.");

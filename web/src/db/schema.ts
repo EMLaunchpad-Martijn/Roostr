@@ -12,7 +12,7 @@ import type { ActivityPlan } from "@/lib/activities";
 import type { PictoChoices } from "@/lib/pictos";
 import type { Absence, DutySubstitution, LessonMove, Substitution } from "@/lib/substitutions";
 import type { SwapStatus } from "@/lib/lesson-swaps";
-import type { ClassTestKind } from "@/lib/class-tests";
+import type { ClassTestKind, TestFreePeriod } from "@/lib/class-tests";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -468,5 +468,7 @@ export const classTestLimit = pgTable("class_test_limit", {
     .references(() => organization.id, { onDelete: "cascade" }),
   perDay: integer("per_day"),
   perWeek: integer("per_week"),
+  // Toetsvrije periodes (bv. de week voor de examens): daar plant een leerkracht geen toetsen.
+  freePeriods: jsonb("free_periods").$type<TestFreePeriod[]>().default([]).notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

@@ -4,7 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { addClassTest, removeClassTest, setTestLimits } from "@/app/scholen/test-actions";
-import { classTestKindLabels, MAX_TEST_TITLE, subjectsFor, testsOf, type ClassTest, type ClassTestKind, type TestLimits } from "@/lib/class-tests";
+import {
+  classTestKindLabels,
+  freePeriodOn,
+  freePeriodText,
+  MAX_FREE_PERIOD_NAME,
+  MAX_FREE_PERIODS,
+  MAX_TEST_TITLE,
+  subjectsFor,
+  testsOf,
+  type ClassTest,
+  type ClassTestKind,
+  type TestFreePeriod,
+  type TestLimits,
+} from "@/lib/class-tests";
 import { shortDate } from "@/lib/holidays";
 import { shiftWeeks, weekRangeText } from "@/lib/my-week";
 import type { SchoolData } from "@/lib/school-schema";
@@ -67,6 +80,7 @@ export function ClassTestBoard(props: Props) {
     });
 
   const rows = shown ? school.classes.filter((c) => c.id === shown) : school.classes;
+  const weekFree = limits.freePeriods.filter((p) => p.start <= dates[dates.length - 1].date && dates[0].date <= p.end);
   const weekLink = (d: string) => `?week=${d}${shown ? `&klas=${shown}` : ""}`;
   const toetsCount = (classId: string, date: string) => testsOf(tests, classId, date).filter((t) => t.kind === "toets").length;
 
@@ -94,6 +108,11 @@ export function ClassTestBoard(props: Props) {
           ? "Er is geen grens op het aantal toetsen per klas."
           : `Een klas krijgt hoogstens ${[limits.perDay !== null ? `${limits.perDay} ${limits.perDay === 1 ? "toets" : "toetsen"} per dag` : "", limits.perWeek !== null ? `${limits.perWeek} per week` : ""].filter(Boolean).join(" en ")}. Taken tellen niet mee.`}
       </p>
+      {weekFree.length > 0 && (
+        <p className="mt-2 max-w-prose rounded-md bg-warn-bg px-3 py-2 text-sm" data-free-period-note>
+          {weekFree.map((p) => `${freePeriodText(p).replace(/^./, (c) => c.toUpperCase())} is het toetsvrij (${p.name}).`).join(" ")} Een taak kan wel.
+        </p>
+      )}
 
       {canPlan ? (
         <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="plan-test">
@@ -192,8 +211,9 @@ export function ClassTestBoard(props: Props) {
                 Klas
               </th>
               {dates.map((d) => (
-                <th key={d.date} scope="col" className="px-2 py-2 text-left font-medium first-letter:uppercase">
+                <th key={d.date} scope="col" className="px-2 py-2 text-left font-medium first-letter:uppercase" data-free-day={freePeriodOn(limits, d.date) ? "" : undefined}>
                   {weekday(d.date)} <span className="font-normal text-ink-soft">{shortDate(d.date)}</span>
+                  {d.open && freePeriodOn(limits, d.date) && <span className="block text-xs font-normal text-ink-soft">toetsvrij</span>}
                 </th>
               ))}
             </tr>
@@ -250,10 +270,12 @@ function LimitsSetting({ organizationId, limits }: { organizationId: string; lim
   const [pending, startTransition] = useTransition();
   const [perDay, setPerDay] = useState(limits.perDay === null ? "" : String(limits.perDay));
   const [perWeek, setPerWeek] = useState(limits.perWeek === null ? "" : String(limits.perWeek));
+  const [periods, setPeriods] = useState<TestFreePeriod[]>(limits.freePeriods);
+  const change = (i: number, patch: Partial<TestFreePeriod>) => setPeriods((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const save = () =>
     startTransition(async () => {
-      const result = await setTestLimits(organizationId, { perDay, perWeek });
+      const result = await setTestLimits(organizationId, { perDay, perWeek, freePeriods: periods });
       setMessage(result.ok ? { ok: true, text: "Bewaard." } : { ok: false, text: result.error });
       if (result.ok) router.refresh();
     });
@@ -285,6 +307,38 @@ function LimitsSetting({ organizationId, limits }: { organizationId: string; lim
             ))}
           </select>
         </label>
+      </div>
+      <h3 className="mt-5 text-sm font-semibold">Toetsvrije periodes</h3>
+      <p className="mt-1 max-w-prose text-sm text-ink-soft">Bijvoorbeeld de week voor de examens. Een leerkracht plant daar geen toetsen; taken kunnen wel.</p>
+      {periods.length > 0 && (
+        <ul className="mt-3 flex flex-col gap-2">
+          {periods.map((p, i) => (
+            <li key={i} className="flex flex-wrap items-end gap-3" data-free-period>
+              <label className="flex flex-col gap-1 text-sm">
+                Naam
+                <input value={p.name} onChange={(e) => change(i, { name: e.target.value })} maxLength={MAX_FREE_PERIOD_NAME} className={field} placeholder="Bv. week voor de examens" />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Van
+                <input type="date" value={p.start} onChange={(e) => change(i, { start: e.target.value })} className={field} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                Tot en met
+                <input type="date" value={p.end} onChange={(e) => change(i, { end: e.target.value })} className={field} />
+              </label>
+              <button type="button" onClick={() => setPeriods((list) => list.filter((_, j) => j !== i))} className="py-2 text-sm text-ink-soft underline underline-offset-2 hover:text-ink">
+                Periode weghalen
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap gap-3">
+        {periods.length < MAX_FREE_PERIODS && (
+          <button type="button" onClick={() => setPeriods((list) => [...list, { name: "", start: "", end: "" }])} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist">
+            Toetsvrije periode toevoegen
+          </button>
+        )}
         <button type="button" onClick={save} disabled={pending} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-60">
           Grenzen bewaren
         </button>

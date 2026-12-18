@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Toetsvrije periodes",
+    text: "Maak bij Toetsen bv. de week voor de examens toetsvrij. Een leerkracht plant er dan geen toetsen, taken kunnen wel.",
+    path: "/toetsen",
+  },
+  {
+    date: "2026-12-18",
     title: "Een vrije halve dag voor een leerkracht",
     text: "Vraagt iemand een vrije namiddag? Vul bij Gegevens, Leerkrachten Vrije halve dagen in. Roostr houdt er zoveel voormiddagen of namiddagen zonder les vrij als het kan.",
     path: "",
