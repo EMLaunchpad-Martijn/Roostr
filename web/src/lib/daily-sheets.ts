@@ -2,6 +2,7 @@
 // vervangingen van één dag. Telkens een lijst (goed om te filteren en te sorteren in Excel) en waar
 // het helpt een overzicht per persoon.
 import type { CarePlan } from "./care";
+import { sortedVisits, stageWhen, visitHours, type StagePlan } from "./stages";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
 import { longDate } from "./holidays";
@@ -135,6 +136,50 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
             "",
             item.avoid.join(", "),
           ]),
+        ],
+      },
+    ],
+    brand,
+  );
+}
+
+/** De stages (wie, waar, wanneer, wie begeleidt) en alle stagebezoeken op datum. */
+export function stageSheets(data: SchoolData, plan: StagePlan, brand?: SheetBrand): SheetSpec[] {
+  const name = namesOf(data);
+  const placements = new Map(plan.placements.map((p) => [p.id, p]));
+  const stages = [...plan.placements].sort((a, b) => a.start.localeCompare(b.start) || a.label.localeCompare(b.label, "nl"));
+  const visits = sortedVisits(plan.visits).filter((v) => placements.has(v.placementId));
+  return withBrand(
+    [
+      {
+        name: "Stages",
+        frozenRows: 1,
+        landscape: true,
+        widths: [12, 12, 28, 18, 50, 24, 12],
+        rows: [
+          kop(["Leerling", "Klas", "Stageplaats", "Gemeente", "Wanneer", "Stagebegeleider", "Bezoeken"]),
+          ...stages.map((p): SheetCell[] => [
+            p.label,
+            name.classes([p.classId]),
+            p.place,
+            p.town,
+            stageWhen(p),
+            name.teacher(p.mentorId),
+            `${plan.visits.filter((v) => v.placementId === p.id).length} van ${p.visits}`,
+          ]),
+        ],
+      },
+      {
+        name: "Bezoeken",
+        frozenRows: 1,
+        landscape: true,
+        widths: [30, 20, 24, 12, 12, 28, 18],
+        rows: [
+          kop(["Datum", "Lesuren", "Begeleider", "Leerling", "Klas", "Stageplaats", "Gemeente"]),
+          ...visits.map((v): SheetCell[] => {
+            const p = placements.get(v.placementId)!;
+            return [longDate(v.date), visitHours(v), name.teacher(v.teacherId), p.label, name.classes([p.classId]), p.place, p.town];
+          }),
         ],
       },
     ],

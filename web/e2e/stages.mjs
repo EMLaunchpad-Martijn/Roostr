@@ -5,6 +5,7 @@
 //   node e2e/stages.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { downloadWorkbook } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -105,6 +106,13 @@ await page.getByRole("button", { name: "Stages bewaren" }).click();
 await page.getByRole("status").filter({ hasText: "De stages zijn bewaard." }).waitFor();
 const visitDate = (await datesOf("K.P."))[0];
 
+// Naar Excel: de stages en alle bezoeken.
+const book = await downloadWorkbook(page, page.getByRole("button", { name: "Naar Excel" }));
+assert.match(book.name, /-stages\.xlsx$/);
+assert.deepEqual(book.sheets, ["Stages", "Bezoeken"]);
+assert.match(book.text, /Bakkerij Smet/);
+assert.match(book.text, /Garage Peeters/);
+
 // 5. Bij Mijn dag van Mevr. Wouters staat het stagebezoek.
 await page.goto(`${schoolUrl}/mijn-dag?datum=${visitDate}`);
 await page.getByLabel("Leerkracht").selectOption({ label: "Mevr. Wouters" });
@@ -113,6 +121,17 @@ await entry.waitFor();
 assert.match(await entry.innerText(), /Stagebezoek K\.P\. \(3VZ\)/);
 assert.match(await entry.innerText(), /Garage Peeters, Brugge/);
 await shot(page, "stages-2-mijn-dag");
+
+// 6. Bij Waar is wie? staat Mevr. Wouters tijdens het bezoek op stagebezoek (met de klas, zonder de leerling).
+const hours = (await entry.innerText()).match(/(\d+)(?:ste|de)( tot \d+(?:ste|de))? lesuur/);
+assert.ok(hours, "lesuren van het bezoek");
+await page.goto(`${schoolUrl}/waar?datum=${visitDate}&lesuur=${hours[1]}`);
+const row = page.locator('[data-where-row="Mevr. Wouters"]');
+await row.waitFor();
+assert.equal(await row.getAttribute("data-kind"), "stagebezoek");
+assert.match(await row.innerText(), /Stagebezoek/);
+assert.match(await row.innerText(), /Garage Peeters, Brugge|Bakkerij Smet, Brugge/);
+assert.doesNotMatch(await row.innerText(), /K\.P\.|L\.V\./);
 
 await browser.close();
 console.log("Alle controles geslaagd.");

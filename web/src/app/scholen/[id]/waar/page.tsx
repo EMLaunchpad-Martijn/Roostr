@@ -14,6 +14,8 @@ import { pruneExamPlan } from "@/lib/exams";
 import { longDate, parseIsoDate } from "@/lib/holidays";
 import { periodTimes } from "@/lib/ical";
 import { can } from "@/lib/permissions";
+import { getStagePlan } from "@/lib/server/stages";
+import { pruneStagePlan } from "@/lib/stages";
 import { getActivityPlan } from "@/lib/server/activities";
 import { getCarePlan } from "@/lib/server/care";
 import { getMeetingPlan } from "@/lib/server/meetings";
@@ -67,6 +69,7 @@ async function Where({ params, searchParams }: { params: Promise<{ id: string }>
             exams: pruneExamPlan(data, await getExamPlan(id)),
             care: pruneCarePlan(data, await getCarePlan(id)),
             meetings: pruneMeetingPlan(data, await getMeetingPlan(id)),
+            stages: pruneStagePlan(data, await getStagePlan(id)),
           },
           period,
         )

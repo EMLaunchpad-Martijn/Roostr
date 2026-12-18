@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { saveStagePlan } from "@/app/scholen/stage-actions";
 import type { ActivityPlan } from "@/lib/activities";
+import { stageSheets } from "@/lib/daily-sheets";
+import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
+import { sheetLogo } from "@/lib/workbook";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { longDate, weekdayNames } from "@/lib/holidays";
 import type { SchoolData } from "@/lib/school-schema";
 import {
@@ -114,6 +118,11 @@ export function StagePlanner(props: Props) {
       router.refresh();
     });
 
+  const exportExcel = async () => {
+    const logo = await fetchLogo();
+    const bytes = writeWorkbook(stageSheets(school, plan, { title: `Stages ${school.name}`, logo: logo && sheetLogo(logo) }));
+    downloadBlob(`${fileSlug(school.name)}-stages.xlsx`, new Blob([bytes], { type: xlsxMime }));
+  };
   const placementOf = (v: StageVisit) => plan.placements.find((p) => p.id === v.placementId);
   const mine = props.myTeacherId ? sortedVisits(plan.visits.filter((v) => v.teacherId === props.myTeacherId && v.date >= today)) : [];
   const upcoming = sortedVisits(plan.visits.filter((v) => v.date >= today));
@@ -429,6 +438,11 @@ export function StagePlanner(props: Props) {
         {seesAll && upcoming.length > 0 && published && (
           <button type="button" onClick={() => window.print()} className={outline}>
             Afdrukken
+          </button>
+        )}
+        {seesAll && plan.placements.length > 0 && published && (
+          <button type="button" onClick={exportExcel} className={outline}>
+            Naar Excel
           </button>
         )}
         {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}

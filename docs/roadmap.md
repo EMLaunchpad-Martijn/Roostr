@@ -381,7 +381,8 @@ pull request.
    begeleider lang genoeg vrij is (geen les, geen activiteit, niet onbeschikbaar), verspreid over de stage, met
    bezoeken in dezelfde gemeente op dezelfde dag na elkaar. Een gepland rooster vanaf een datum telt mee. De
    bezoeken staan bij Mijn dag en in het agenda-abonnement, en wie op bezoek is, krijgt geen vervanging of ruil
-   voorgesteld. Zit in de back-up.
+   voorgesteld. Bij "Waar is wie?" staat de begeleider op stagebezoek (klas en stageplaats, niet de leerling).
+   Stages en bezoeken naar Excel. Zit in de back-up.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

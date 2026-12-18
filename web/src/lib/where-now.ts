@@ -3,6 +3,7 @@
 // Een afwezige leerkracht staat er als "afwezig", zonder reden of notitie.
 import { activitiesOn, withActivities, type ActivityPlan } from "./activities";
 import type { CarePlan } from "./care";
+import { visitsOn, type StagePlan } from "./stages";
 import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { classDay } from "./class-day";
 import { examRoomOf, type ExamPlan } from "./exams";
@@ -12,7 +13,7 @@ import type { SchoolData } from "./school-schema";
 import { absentAt, affectedLessons, careOn, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay, withMoves } from "./substitutions";
 import type { Placement } from "./types";
 
-export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "activiteit" | "vrij" | "geen-les" | "afwezig";
+export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "activiteit" | "stagebezoek" | "vrij" | "geen-les" | "afwezig";
 
 export type WhereRow = {
   id: string;
@@ -60,7 +61,7 @@ export function whereAt(
   placements: Placement[],
   date: string,
   day: SubstitutionDay,
-  plans: { activities: ActivityPlan | null; exams: ExamPlan | null; care?: CarePlan | null; meetings?: MeetingPlan | null },
+  plans: { activities: ActivityPlan | null; exams: ExamPlan | null; care?: CarePlan | null; meetings?: MeetingPlan | null; stages?: StagePlan | null },
   period: number,
 ): WhereAt {
   placements = withMoves(data, placements, date, day.moves);
@@ -140,6 +141,10 @@ export function whereAt(
         changed: true,
       };
     }
+    // Op stagebezoek: de klas en de stageplaats, niet de leerling.
+    const visit = open ? visitsOn(plans.stages ?? null, date, t.id).find(({ visit: v }) => v.from <= period && period <= v.to) : undefined;
+    if (visit)
+      return { id: t.id, name: t.name, kind: "stagebezoek", what: "Stagebezoek", where: [visit.placement.place, visit.placement.town].filter(Boolean).join(", "), who: className(visit.placement.classId), changed: true };
     const sessions = careNow.map((s) => careItems.get(s.itemId)!).filter((i) => i.staffId === t.id);
     if (sessions.length > 0)
       return { id: t.id, name: t.name, kind: "begeleiding", what: "Begeleiding van leerlingen", where: "", who: classList(sessions.flatMap((i) => i.classIds)), changed: false };

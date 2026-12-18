@@ -262,7 +262,7 @@ export const helpTopics: HelpTopic[] = [
       "Bij Stages voeg je per leerling een stage toe: initialen of een code, de klas, de stageplaats en de gemeente, van wanneer tot wanneer, de stagedagen en de stagebegeleider.",
       "Kies hoeveel bezoeken er nodig zijn en hoeveel lesuren één bezoek duurt (met de verplaatsing). Stel bezoeken voor zoekt momenten waarop de begeleider geen les heeft, verspreid over de stage, met bezoeken in dezelfde gemeente na elkaar.",
       "Een ander moment? Haal het bezoek weg en kies er een bij Bezoek toevoegen. Vergeet niet op Stages bewaren te klikken.",
-      "De begeleider ziet de bezoeken bij Mijn dag en in het agenda-abonnement, en krijgt op dat moment geen vervanging voorgesteld.",
+      "De begeleider ziet de bezoeken bij Mijn dag en in het agenda-abonnement, en krijgt op dat moment geen vervanging voorgesteld. Bij Waar is wie? staat de begeleider dan op stagebezoek. Naar Excel geeft de stages en alle bezoeken.",
     ],
   },
   {

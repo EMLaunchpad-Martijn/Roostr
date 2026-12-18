@@ -186,3 +186,22 @@ test("wie op stagebezoek is, is bezet voor vervangingen", async () => {
   assert.deepEqual([...visitBusy(plan, "2027-02-16")], ["an@2", "an@3"]);
   assert.equal(visitBusy(plan, "2027-02-17").size, 0);
 });
+
+test("Waar is wie? toont wie op stagebezoek is, met de klas en de stageplaats (niet de leerling)", async () => {
+  const { whereAt } = await import("./where-now");
+  const { emptyDay } = await import("./substitutions");
+  const plan: StagePlan = { placements: [stage("s")], visits: [{ id: "v", placementId: "s", date: "2027-02-16", from: 2, to: 3, teacherId: "an" }] };
+  const at = whereAt(school(), placements, "2027-02-16", emptyDay(), { activities: null, exams: null, stages: plan }, 2);
+  const an = at.teachers.find((t) => t.id === "an");
+  assert.deepEqual({ kind: an?.kind, what: an?.what, where: an?.where, who: an?.who }, { kind: "stagebezoek", what: "Stagebezoek", where: "Bakkerij Smet, Brugge", who: "OV3 A" });
+  assert.notEqual(whereAt(school(), placements, "2027-02-16", emptyDay(), { activities: null, exams: null, stages: plan }, 1).teachers.find((t) => t.id === "an")?.kind, "stagebezoek");
+});
+
+test("stages en bezoeken naar Excel", async () => {
+  const { stageSheets } = await import("./daily-sheets");
+  const plan: StagePlan = { placements: [stage("s")], visits: [{ id: "v", placementId: "s", date: "2027-02-16", from: 2, to: 3, teacherId: "an" }] };
+  const [stages, visits] = stageSheets(school(), plan);
+  assert.equal(stages.name, "Stages");
+  assert.deepEqual(stages.rows[1], ["L.V.", "OV3 A", "Bakkerij Smet", "Brugge", "van maandag 1 februari 2027 tot en met vrijdag 26 februari 2027, elke dinsdag", "An", "1 van 2"]);
+  assert.deepEqual(visits.rows[1], ["dinsdag 16 februari 2027", "3de tot 4de lesuur", "An", "L.V.", "OV3 A", "Bakkerij Smet", "Brugge"]);
+});
