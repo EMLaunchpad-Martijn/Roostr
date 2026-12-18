@@ -601,6 +601,14 @@ export function SubstitutionPlanner(props: Props) {
         </>
       )}
       {canEdit && <Tally rows={props.tally} yearStart={props.yearStart} name={name} />}
+      {canEdit && (
+        <p className="mt-4 text-sm print:hidden">
+          <Link href={`/scholen/${organizationId}/vervangingen/overzicht`} className="font-medium underline underline-offset-2">
+            Overzicht van de lesuitval
+          </Link>{" "}
+          <span className="text-ink-soft">per maand, per klas en per vak, voor de directie.</span>
+        </p>
+      )}
       {canEdit && published && <ScreenLink organizationId={organizationId} token={props.screenToken} />}
     </div>
   );

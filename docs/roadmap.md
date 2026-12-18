@@ -147,6 +147,10 @@ pull request.
    Op een geheime link voor het digibord in de klas (groot, met wat nu bezig is, elke minuut bijgewerkt) en als
    weekrooster met pictogrammen om af te drukken. Roostr kiest het pictogram uit de naam van het vak; de school kan
    per vak een ander kiezen. De pictogrammen zijn eigen tekeningen.
+22. **Overzicht van de lesuitval (klaar, na de MVP).** Voor de directie: over een periode (standaard het schooljaar tot
+   vandaag) hoeveel lesuren een afwezige leerkracht hadden en wat ermee gebeurde (vervanger of collega, studie of opvang,
+   valt weg, niet geregeld), tegenover de geplande lesuren. Per maand, per klas en per vak, af te drukken en naar Excel.
+   Bewust zonder wie afwezig was.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

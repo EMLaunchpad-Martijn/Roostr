@@ -103,6 +103,19 @@ await shot(ria, "vervangingen-1-plannen");
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
 await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
 
+// Het overzicht van de lesuitval voor de directie: die dag, zonder wie afwezig was.
+const lossPage = await ria.context().newPage();
+await lossPage.goto(`${schoolUrl}/vervangingen/overzicht?van=${date}&tot=${date}`);
+await lossPage.locator("[data-lesson-loss]").waitFor();
+const summary = lossPage.locator("[data-loss-summary]");
+assert.equal(Number(await summary.getAttribute("data-affected")), count, "elk lesuur van Mevr. Peeters");
+assert.equal(Number(await summary.getAttribute("data-lost")), 1, "het eerste lesuur viel weg, de rest kreeg een vervanger");
+assert.equal(await lossPage.locator('[data-loss-table="klas"] [data-loss-row]').count() > 0, true);
+assert.equal(await lossPage.getByText("Mevr. Peeters").count(), 0, "niet wie afwezig was");
+assert.equal(await lossPage.getByText("Nascholing").count(), 0);
+await shot(lossPage, "vervangingen-lesuitval");
+await lossPage.close();
+
 // Het scherm in de leraarskamer: een geheime link, zonder aanmelden, zonder opmerkingen.
 await ria.locator("[data-screen-link]").getByText("Scherm in de leraarskamer").click();
 await ria.getByRole("button", { name: "Link maken" }).click();
