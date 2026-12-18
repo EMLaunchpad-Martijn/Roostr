@@ -13,6 +13,18 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Een lesuur ruilen met een collega",
+    text: "Op Mijn dag vraag je een collega van dezelfde klas om die dag van lesuur te wisselen. Aanvaardt die, dan is het meteen geregeld.",
+    path: "/mijn-dag",
+  },
+  {
+    date: "2026-12-18",
+    title: "Een dag tussen twee lessen van een vak",
+    text: "Een vak van twee of drie uur per week staat liefst niet op twee dagen na elkaar, zoals maandag en dinsdag. Kwaliteit telt het per klas.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Verzamelrooster afdrukken",
     text: "Bij Afdrukken staan nu alle leerkrachten of alle klassen onder elkaar op één blad, voor de leraarskamer.",
     path: "",

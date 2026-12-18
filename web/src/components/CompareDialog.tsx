@@ -12,6 +12,7 @@ const metrics: [keyof Score, string][] = [
   ["wishes_broken", "Wensen niet gehaald"],
   ["spread", "Vak 2× op een dag"],
   ["spread_heavy", "Vak 3× op een dag"],
+  ["next_days", "Vak op dagen na elkaar"],
   ["room_misses", "Niet in eigen lokaal"],
   ["campus_trips", "Verplaatsingen tussen campussen"],
   ["moment_misses", "Niet in het gekozen dagdeel"],

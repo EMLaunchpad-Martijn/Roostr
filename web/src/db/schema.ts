@@ -11,6 +11,7 @@ import type { ExamPlan } from "@/lib/exams";
 import type { ActivityPlan } from "@/lib/activities";
 import type { PictoChoices } from "@/lib/pictos";
 import type { Absence, DutySubstitution, LessonMove, Substitution } from "@/lib/substitutions";
+import type { SwapStatus } from "@/lib/lesson-swaps";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -404,4 +405,32 @@ export const notificationPreference = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
+);
+
+/**
+ * Een vraag om een lesuur te ruilen: leerkracht A vraagt aan B om op één dag twee lessen van dezelfde
+ * klas van uur te wisselen. Aanvaardt B, dan komen de twee verschuivingen bij die dag (substitution_day.moves).
+ * status: gevraagd, aanvaard, geweigerd, ingetrokken, vervallen (kon niet meer), ongedaan (na aanvaarden teruggezet).
+ */
+export const lessonSwap = pgTable(
+  "lesson_swap",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    fromTeacherId: text("from_teacher_id").notNull(),
+    fromUserId: text("from_user_id").references(() => user.id, { onDelete: "set null" }),
+    fromLessonId: text("from_lesson_id").notNull(),
+    fromPeriod: integer("from_period").notNull(),
+    toTeacherId: text("to_teacher_id").notNull(),
+    toLessonId: text("to_lesson_id").notNull(),
+    toPeriod: integer("to_period").notNull(),
+    status: text("status").$type<SwapStatus>().notNull().default("gevraagd"),
+    answeredBy: text("answered_by").references(() => user.id, { onDelete: "set null" }),
+    answeredAt: timestamp("answered_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("lesson_swap_org_date").on(t.organizationId, t.date)],
 );

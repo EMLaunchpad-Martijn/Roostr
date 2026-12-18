@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { checkAllMoves, checkMove, findConflicts, moveLesson, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
+import { checkAllMoves, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -23,7 +23,7 @@ for (const c of fixtures) {
 }
 
 test("de fixtures raken elke soort strafpunt", () => {
-  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses"] as const) {
+  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses", "single_days", "next_days"] as const) {
     assert.ok(fixtures.some((c) => (c.score[metric] ?? 0) > 0), metric);
   }
 });
@@ -343,4 +343,25 @@ test("een derde lesuur van hetzelfde vak op één dag telt extra, een blokuur te
   // Een dag met één lesuur voor een leerkracht telt, een dag zonder les niet.
   const report = qualityReport(wis, [place("wis", 0, 0), place("wis", 0, 1), place("wis", 0, 2), place("wis", 1, 0)]);
   assert.equal(report.teachers.find((t) => t.hours > 0)?.singleDays, 1);
+});
+
+test("een vak van twee of drie lesuren op twee dagen na elkaar telt, vrijdag en maandag niet", () => {
+  const school = structuredClone(demoSchool);
+  const five = { grid: { ...school.grid, days: ["ma", "di", "wo", "do", "vr"] } };
+  assert.equal(nextDayApplies(five, { hours: 2 }), true);
+  assert.equal(nextDayApplies(five, { hours: 3 }), true);
+  assert.equal(nextDayApplies(five, { hours: 4 }), false);
+  assert.equal(nextDayApplies(five, { hours: 1 }), false);
+  // Een blokuur telt als één keer: 3 lesuren met één blokuur zijn twee keer per week.
+  assert.equal(nextDayApplies(five, { hours: 3, double_periods: 1, block_size: 2 }), true);
+  assert.equal(nextDayApplies({ grid: { ...school.grid, days: ["ma", "di"] } }, { hours: 2 }), false);
+
+  const lesson = school.lessons.find((l) => l.hours === 2 && !l.double_periods)!;
+  const only: SchoolData = { ...school, grid: { ...school.grid, ...five.grid, closed: [] }, lessons: [lesson] };
+  const place = (day: number): Placement => ({ lesson_id: lesson.id, day, period: 0, room_id: school.rooms[0].id });
+  assert.equal(scoreOf(only, [place(0), place(1)]).next_days, 1);
+  assert.equal(scoreOf(only, [place(0), place(2)]).next_days, 0);
+  assert.equal(scoreOf(only, [place(4), place(0)]).next_days, 0);
+  const report = qualityReport(only, [place(2), place(3)]);
+  assert.equal(report.classes.find((c) => lesson.class_ids.includes(c.id))?.nextDays, 1);
 });

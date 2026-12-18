@@ -81,7 +81,7 @@ assert.equal(await page.locator("[data-own-weights]").count(), 0);
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
 await page.getByRole("button", { name: "Voorkeuren" }).click();
 const rule = (key) => page.locator(`[data-weight="${key}"]`);
-assert.equal(await page.locator("[data-weight]").count(), 9, "zonder campussen negen regels");
+assert.equal(await page.locator("[data-weight]").count(), 10, "zonder campussen tien regels");
 assert.equal(await page.getByLabel("Springuur voor een klas").inputValue(), "10");
 assert.equal(await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).count(), 0);
 await page.getByLabel("Klas begint later").fill("0");

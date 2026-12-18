@@ -40,7 +40,7 @@ export function variantWeights(school: { weights?: Partial<Weights> | null }, va
   return out;
 }
 
-type RowKey = "penalty" | "class_gaps" | "class_late_starts" | "teacher_gaps" | "single_days" | "wishes_broken" | "spread" | "spread_heavy" | "room_misses" | "campus_trips" | "moment_misses";
+type RowKey = "penalty" | "class_gaps" | "class_late_starts" | "teacher_gaps" | "single_days" | "wishes_broken" | "spread" | "spread_heavy" | "next_days" | "room_misses" | "campus_trips" | "moment_misses";
 
 const rowLabels: { key: RowKey; label: string; always?: boolean }[] = [
   { key: "penalty", label: "Strafpunten volgens jullie voorkeuren", always: true },
@@ -51,6 +51,7 @@ const rowLabels: { key: RowKey; label: string; always?: boolean }[] = [
   { key: "wishes_broken", label: "Wensen niet gehaald", always: true },
   { key: "spread", label: "Vak 2× op een dag" },
   { key: "spread_heavy", label: "Vak 3× op een dag" },
+  { key: "next_days", label: "Vak op dagen na elkaar" },
   { key: "room_misses", label: "Niet in eigen lokaal" },
   { key: "campus_trips", label: "Verplaatsingen tussen campussen" },
   { key: "moment_misses", label: "Niet in het gekozen dagdeel" },

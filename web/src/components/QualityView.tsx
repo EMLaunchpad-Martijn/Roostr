@@ -56,6 +56,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
           <Total label="Wensen niet gehaald" value={score.wishes_broken} />
           <Total label="Vak 2× op een dag" value={score.spread} />
           <Total label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />
+          <Total label="Vak op dagen na elkaar" value={score.next_days ?? 0} />
           {report.homeRooms && <Total label="Niet in eigen lokaal" value={score.room_misses} />}
           {report.campuses && <Total label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
           {report.moments && <Total label="Niet in het gekozen dagdeel" value={score.moment_misses ?? 0} />}
@@ -128,6 +129,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
               <Th right>Langste dag</Th>
               <Th right>Vak 2× op een dag</Th>
               <Th right>Vak 3× op een dag</Th>
+              <Th right>Vak op dagen na elkaar</Th>
               {report.homeRooms && <Th right>Niet in vast lokaal</Th>}
               {report.moments && <Th right>Niet in het gekozen dagdeel</Th>}
             </tr>
@@ -142,6 +144,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
                 <Num value={c.longestDay} plain suffix=" u" />
                 <Num value={c.repeats} />
                 <Num value={c.triples} />
+                <Num value={c.nextDays} />
                 {report.homeRooms && <Num value={c.roomMisses} />}
                 {report.moments && <Num value={c.momentMisses} />}
               </tr>

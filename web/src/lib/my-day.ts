@@ -131,7 +131,15 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     }
     const away = lesson.teacher_ids.filter((t) => t !== teacherId && absentAt(data.grid, absences, t, p.period));
     const moved = (input.day.moves ?? []).find((m) => m.lessonId === lesson.id && m.to === p.period);
-    const notes = [moved ? (moved.from === moved.to ? "Vandaag in een ander lokaal." : `Vandaag verschoven van het ${ord(moved.from + 1)} lesuur.`) : "", away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : ""].filter(Boolean);
+    const swappedWith = moved?.swap ? data.lessons.find((l) => l.id === moved.swap) : undefined;
+    const movedNote = !moved
+      ? ""
+      : moved.from === moved.to
+        ? "Vandaag in een ander lokaal."
+        : swappedWith
+          ? `Vandaag geruild met ${swappedWith.subject}${swappedWith.teacher_ids.length ? ` van ${swappedWith.teacher_ids.map(name).join(" en ")}` : ""}: van het ${ord(moved.from + 1)} lesuur.`
+          : `Vandaag verschoven van het ${ord(moved.from + 1)} lesuur.`;
+    const notes = [movedNote, away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : ""].filter(Boolean);
     entries.push({ ...base, status: moved ? "erbij" : "gewoon", note: notes.join(" ") });
   }
 

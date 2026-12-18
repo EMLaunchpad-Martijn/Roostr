@@ -175,7 +175,11 @@ export function SubstitutionPlanner(props: Props) {
     const dropped = o.replaces.map((r) => ({ lessonId: r.lessonId, period: r.period, kind: "vervalt" as const, substituteId: null, note: "" }));
     update({ ...day, substitutions: [...rest, ...dropped], moves: [...moves, o.move] });
   };
-  const removeMove = (index: number) => update({ ...day, moves: moves.filter((_, i) => i !== index) });
+  // Een ruil gaat altijd als geheel terug: de andere les ook.
+  const removeMove = (index: number) => {
+    const m = moves[index];
+    update({ ...day, moves: moves.filter((x, i) => i !== index && !(m.swap && x.lessonId === m.swap && x.swap === m.lessonId && x.from === m.to)) });
+  };
 
   // Een lokaal dat vandaag niet beschikbaar is: per les een ander, vrij lokaal.
   const [closedRoom, setClosedRoom] = useState("");
@@ -647,12 +651,12 @@ export function SubstitutionPlanner(props: Props) {
               </h2>
               <p className="mt-1 text-sm text-ink-soft">
                 Valt er een lesuur weg midden op de dag, dan kan het eerste of laatste lesuur van de klas naar dat uur. De klas begint dan later of is
-                vroeger klaar. Alleen voor deze dag; de leerkracht krijgt bericht.
+                vroeger klaar. Alleen voor deze dag; de leerkracht krijgt bericht. Lesuren die leerkrachten onderling ruilden, staan hier ook.
               </p>
               {moves.length > 0 && (
                 <ul className="mt-3 flex flex-col gap-2 text-sm">
                   {moves.map((m, i) => (
-                    <li key={`${m.lessonId}@${m.from}`} className="flex flex-wrap items-center gap-3" data-move={moveText(school, m)}>
+                    <li key={`${m.lessonId}@${m.from}`} className="flex flex-wrap items-center gap-3" data-move={moveText(school, m)} data-swapped={m.swap ? "" : undefined}>
                       <span className="font-medium">{moveText(school, m)}</span>
                       {canEdit && (
                         <button type="button" onClick={() => removeMove(i)} className="text-ink-soft underline underline-offset-2 hover:text-ink print:hidden">

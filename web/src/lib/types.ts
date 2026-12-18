@@ -144,6 +144,8 @@ export type Score = {
   room_misses: number;
   // Dagen waarop een leerkracht maar één lesuur heeft.
   single_days?: number;
+  // Keren dat een les van 2 of 3 lesuren per week op twee dagen na elkaar staat.
+  next_days?: number;
   // Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
   campus_trips?: number;
   // Lesuren van een les met een voorkeur voor de voormiddag of namiddag die in het andere deel staan.

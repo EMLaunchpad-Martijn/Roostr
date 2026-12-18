@@ -32,6 +32,13 @@ def heavy_spread_limit(problem: Problem) -> int:
     return 2 * len(problem.grid.days)
 
 
+def next_day_applies(problem: Problem, lesson: Lesson) -> bool:
+    """Of "een vak op twee dagen na elkaar" telt voor deze les: alleen voor lessen die maar een paar keer
+    per week staan (2 keer, of 3 keer bij vijf dagen) en dus makkelijk een dag ertussen krijgen."""
+    n_days = len(problem.grid.days)
+    return n_days >= 3 and 2 <= loose_units(lesson) <= (n_days + 1) // 2
+
+
 def week_label(week: str | None) -> str:
     return f" in week {week}" if week else ""
 

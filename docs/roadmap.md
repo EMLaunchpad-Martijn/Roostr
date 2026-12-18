@@ -282,6 +282,13 @@ pull request.
    opnieuw te laten berekenen.
 56. **Verzamelrooster (klaar, na de MVP).** Afdrukken kan ook alle leerkrachten of alle klassen onder elkaar op één
    liggend blad zetten: per lesuur de klas (bij leerkrachten) of het vak met de code van de leerkracht (bij klassen).
+57. **Een dag ertussen (klaar, na de MVP).** Nieuwe zachte regel: een vak van 2 of 3 keer per week staat liefst niet
+   op twee dagen na elkaar (2 strafpunten per keer, bij Voorkeuren te kiezen). Solver, Kwaliteit (kolom per klas),
+   zelf plannen, varianten en de assistent tellen het gelijk.
+58. **Lesuren ruilen (klaar, na de MVP).** Op Mijn dag vraagt een leerkracht een collega van dezelfde klas om op één dag
+   twee lessen van uur te wisselen. De collega krijgt een melding en aanvaardt of weigert; na aanvaarden staan beide
+   lessen op hun nieuwe uur en ziet de roostermaker de ruil bij de vervangingen. Beide leerkrachten (en de roostermaker)
+   kunnen de ruil terugzetten.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

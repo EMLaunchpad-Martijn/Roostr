@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanMoves, moveItems, moveOptions, moveText, roomChanges } from "./lesson-moves";
+import { cleanMoves, moveItems, moveOptions, moveText, roomChanges, swapOptions } from "./lesson-moves";
 import { myDay } from "./my-day";
 import { screenBoard } from "./screen";
 import type { SchoolData } from "./school-schema";
@@ -128,4 +128,41 @@ test("een lokaal dat vandaag niet beschikbaar is: per les een vrij lokaal", () =
   const row = screenBoard(data, busy, date, day, null).rows.find((r) => r.status === "lokaal")!;
   assert.equal(row.room, "A102");
   assert.equal(row.absent, "in plaats van A101");
+});
+
+const plain: SubstitutionDay = { absences: [], substitutions: [], duties: [] };
+
+test("twee leerkrachten van dezelfde klas ruilen een lesuur", () => {
+  // An geeft Frans het 2de lesuur; Cas Nederlands het 4de. An kan het 4de, Cas het 2de: ruilen kan.
+  const options = swapOptions(data, placements, date, plain, "an");
+  const withCas = options.find((o) => o.theirs.lessonId === "ne")!;
+  assert.deepEqual(withCas.mine, { lessonId: "fr", period: 1 });
+  assert.deepEqual(withCas.moves, [
+    { lessonId: "fr", from: 1, to: 3, swap: "ne" },
+    { lessonId: "ne", from: 3, to: 1, swap: "fr" },
+  ]);
+  // Na de ruil staat Frans het 4de en Nederlands het 2de lesuur, in hetzelfde lokaal.
+  const after = withMoves(data, placements, date, withCas.moves);
+  assert.deepEqual(after.filter((p) => p.day === 0).map((p) => `${p.lesson_id}@${p.period}`).sort(), ["fr@3", "ne@1", "wi@0"]);
+  assert.equal(moveText(data, withCas.moves[0]), "Frans 1A van het 2de naar het 4de lesuur (11.00) (geruild met Nederlands)");
+  // De mijn-dag van An zegt waarom de les verschoof.
+  const day = { ...plain, moves: withCas.moves };
+  const an = myDay(data, placements, "an", date, { day, duties: null, care: null, bookings: [] } as never);
+  assert.match(an!.entries.find((e) => e.kind === "les")!.note, /geruild met Nederlands van Cas: van het 2de lesuur/);
+  // cleanMoves houdt de ruil als geheel, en laat een halve ruil vallen.
+  assert.deepEqual(cleanMoves(data, placements, date, plain, withCas.moves), withCas.moves);
+  assert.deepEqual(cleanMoves(data, placements, date, plain, [withCas.moves[0]]), []);
+});
+
+test("geen ruil als een leerkracht op het nieuwe uur al les heeft of afwezig is", () => {
+  // Cas geeft het 2de lesuur Geschiedenis aan 1B: dan kan Cas niet ruilen naar het 2de.
+  const busyCas = [...placements, { lesson_id: "gs", day: 0, period: 1, room_id: "r2" }];
+  assert.ok(!swapOptions(data, busyCas, date, plain, "an").some((o) => o.theirs.lessonId === "ne"));
+  // Een ruil met een les van een andere klas bestaat niet.
+  assert.ok(swapOptions(data, busyCas, date, plain, "an").every((o) => o.classId === "1a"));
+  // Wie de hele dag afwezig is, ruilt niet.
+  assert.deepEqual(swapOptions(data, placements, date, anAway, "an"), []);
+  // Een ruil die niet meer kan (Cas heeft nu het 2de les), valt weg bij het bewaren.
+  const pair = swapOptions(data, placements, date, plain, "an").find((o) => o.theirs.lessonId === "ne")!.moves;
+  assert.deepEqual(cleanMoves(data, busyCas, date, plain, pair), []);
 });

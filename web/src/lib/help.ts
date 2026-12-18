@@ -76,7 +76,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Klik op Rooster maken. Roostr zoekt een rooster dat alle harde regels volgt (niemand op twee plaatsen tegelijk, beschikbaarheid, lokalen).",
       "Lukt het niet, dan toont Roostr welke regels niet samen kunnen en wat je kan loslaten.",
-      "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, of een leerkracht die voor één lesuur naar school komt.",
+      "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, een vak van twee of drie uur op twee dagen na elkaar, of een leerkracht die voor één lesuur naar school komt.",
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Geeft iemand liever niet te veel lesuren na elkaar? Vul bij Gegevens, Leerkrachten \"Max. na elkaar\" in; de middagpauze onderbreekt, een korte pauze niet.",
       "Varianten vergelijken legt drie roosters met een andere nadruk naast elkaar.",
@@ -160,6 +160,18 @@ export const helpTopics: HelpTopic[] = [
       "Met Hele week zie je de dagen van de week naast elkaar, met wat erbij komt en wat wegvalt. Vorige week en Volgende week bladeren verder; Afdrukken past op één blad.",
       "Met Naar agenda maak je een geheime link voor je eigen agenda (Outlook, Google Agenda, iPhone).",
       "Waar is wie? toont per lesuur waar elke klas en elke leerkracht is.",
+    ],
+  },
+  {
+    id: "ruilen",
+    group: "Elke dag",
+    title: "Een lesuur ruilen met een collega",
+    path: "mijn-dag",
+    page: "Mijn dag",
+    steps: [
+      "Op Mijn dag kies je bij Lesuren ruilen voor Een lesuur ruilen. Je ziet de lessen van collega's in dezelfde klas die die dag met jou van uur kunnen wisselen.",
+      "Kies een les: je collega krijgt een melding en ziet je vraag op Mijn dag, met Aanvaarden en Weigeren. Zolang er niet geantwoord is, kan je de vraag intrekken.",
+      "Na Aanvaarden staan beide lessen die dag op hun nieuwe uur. De roostermaker ziet de ruil bij de vervangingen. Met Terugzetten staan de lessen weer op hun eigen uur.",
     ],
   },
   {

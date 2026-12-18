@@ -169,6 +169,21 @@ export function cleanMoves(data: SchoolData, placements: Placement[], date: stri
     if (!lesson || to < 0 || to >= data.grid.periods.length) continue;
     const original = placements.find((p) => p.day === index && p.lesson_id === lessonId && p.period === from);
     if (!original) continue;
+    if (typeof r.swap === "string") {
+      // Een ruil: alleen samen met de omgekeerde verschuiving van de andere les, en alleen als ze nog kan.
+      if (kept.some((m) => m.lessonId === lessonId || m.lessonId === r.swap)) continue;
+      const other = raw.find((x) => {
+        const o = (x ?? {}) as Record<string, unknown>;
+        return o.lessonId === r.swap && o.swap === lessonId && o.from === to && o.to === from;
+      });
+      if (!other) continue;
+      const s = state(data, placements, date, { ...day, moves: kept });
+      const partner = data.lessons.find((l) => l.id === r.swap);
+      if (!s || !partner) continue;
+      const pair = swapPair(data, s, day, busy, kept, lesson, from, partner, to);
+      if (pair) kept.push(...pair);
+      continue;
+    }
     if (kept.some((m) => m.lessonId === lessonId && (m.from === from || m.from === to || m.to === from || m.to === to))) continue;
     if (from === to) {
       // Alleen een ander lokaal (het eigen lokaal is die dag niet beschikbaar).
@@ -196,6 +211,90 @@ export function cleanMoves(data: SchoolData, placements: Placement[], date: stri
   return kept;
 }
 
+export type SwapOption = {
+  // De eigen les en het uur waar ze nu staat.
+  mine: { lessonId: string; period: number };
+  // De les van een collega in dezelfde klas, op een ander uur van die dag.
+  theirs: { lessonId: string; period: number; teacherIds: string[] };
+  classId: string;
+  moves: [LessonMove, LessonMove];
+};
+
+/** Kan deze les meedoen aan een ruil: een gewone les van één klas, met leerkracht, geen deel van een blok, vandaag nog niet verschoven. */
+function swappable(s: DayState, moves: LessonMove[], lesson: Lesson, period: number): boolean {
+  if (lesson.class_ids.length !== 1 || lesson.cluster || lesson.teacher_ids.length === 0) return false;
+  if (s.dropped.has(`${lesson.id}@${period}`)) return false;
+  if (moves.some((m) => m.lessonId === lesson.id)) return false;
+  return !s.placed.some((p) => p.day === s.index && p.lesson_id === lesson.id && Math.abs(p.period - period) === 1);
+}
+
+/** Een lokaal voor de les op het uur van de andere les: het eigen lokaal, anders dat van de andere les (die vertrekt), anders een passend vrij lokaal. */
+function swapRoom(data: SchoolData, s: DayState, lesson: Lesson, ownRoom: string, period: number, leaving: string, leftRoom: string): string | null {
+  const used = new Set(
+    s.today.filter(({ placement, lesson: l }) => placement.period === period && l.id !== leaving && !s.dropped.has(`${l.id}@${period}`)).map(({ placement }) => placement.room_id),
+  );
+  if (!used.has(ownRoom)) return ownRoom;
+  const size = lesson.size ?? lesson.class_ids.reduce((n, c) => n + (data.classes.find((k) => k.id === c)?.size ?? 0), 0);
+  const allowed = lesson.room_ids && lesson.room_ids.length > 0 ? new Set(lesson.room_ids) : null;
+  const fits = (r: SchoolData["rooms"][number]) => !used.has(r.id) && (allowed ? allowed.has(r.id) : r.type === lesson.room_type) && r.capacity >= size;
+  const left = data.rooms.find((r) => r.id === leftRoom);
+  if (left && fits(left)) return left.id;
+  return data.rooms.find(fits)?.id ?? null;
+}
+
+/**
+ * De twee verschuivingen van een ruil, of null als die niet kan: twee lessen van dezelfde klas op dezelfde dag
+ * wisselen van uur. Elke leerkracht moet op het nieuwe uur vrij zijn, en elke les krijgt een lokaal.
+ */
+function swapPair(data: SchoolData, s: DayState, day: SubstitutionDay, busy: ReadonlySet<string>, moves: LessonMove[], a: Lesson, p: number, b: Lesson, q: number): [LessonMove, LessonMove] | null {
+  if (a.id === b.id || p === q) return null;
+  const at = (lesson: Lesson, period: number) => s.today.find(({ lesson: l, placement }) => l.id === lesson.id && placement.period === period)?.placement;
+  const pa = at(a, p);
+  const pb = at(b, q);
+  if (!pa || !pb) return null;
+  if (!swappable(s, moves, a, p) || !swappable(s, moves, b, q)) return null;
+  if (a.class_ids[0] !== b.class_ids[0]) return null;
+  if (a.teacher_ids.some((t) => b.teacher_ids.includes(t))) return null;
+  if (s.placed.some((x) => x.day === s.index && ((x.lesson_id === a.id && x.period === q) || (x.lesson_id === b.id && x.period === p)))) return null;
+  if (!a.teacher_ids.every((t) => teacherFree(data, s, day, t, q, busy, a.id))) return null;
+  if (!b.teacher_ids.every((t) => teacherFree(data, s, day, t, p, busy, b.id))) return null;
+  const roomA = swapRoom(data, s, a, pa.room_id, q, b.id, pb.room_id);
+  const roomB = swapRoom(data, s, b, pb.room_id, p, a.id, pa.room_id);
+  if (!roomA || !roomB) return null;
+  return [
+    { lessonId: a.id, from: p, to: q, ...(roomA !== pa.room_id ? { roomId: roomA } : {}), swap: b.id },
+    { lessonId: b.id, from: q, to: p, ...(roomB !== pb.room_id ? { roomId: roomB } : {}), swap: a.id },
+  ];
+}
+
+/**
+ * Met wie kan deze leerkracht op deze dag een lesuur ruilen? Per eigen les de lessen van collega's in
+ * dezelfde klas op een ander uur, waarbij beide leerkrachten op het nieuwe uur vrij zijn.
+ */
+export function swapOptions(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, teacherId: string, busy: ReadonlySet<string> = new Set()): SwapOption[] {
+  const s = state(data, placements, date, day);
+  if (!s) return [];
+  const moves = day.moves ?? [];
+  if (moves.length + 2 > MAX_MOVES) return [];
+  if (day.absences.some((x) => x.teacherId === teacherId && x.part === null)) return [];
+  const out: SwapOption[] = [];
+  for (const { lesson: a, placement: pa } of s.today) {
+    if (!a.teacher_ids.includes(teacherId)) continue;
+    for (const { lesson: b, placement: pb } of s.today) {
+      if (b.teacher_ids.includes(teacherId)) continue;
+      const pair = swapPair(data, s, day, busy, moves, a, pa.period, b, pb.period);
+      if (!pair) continue;
+      out.push({
+        mine: { lessonId: a.id, period: pa.period },
+        theirs: { lessonId: b.id, period: pb.period, teacherIds: b.teacher_ids },
+        classId: a.class_ids[0],
+        moves: pair,
+      });
+    }
+  }
+  return out.sort((x, y) => x.mine.period - y.mine.period || x.theirs.period - y.theirs.period);
+}
+
 /** Alleen een ander lokaal, op hetzelfde lesuur? */
 export const roomOnly = (move: LessonMove) => move.from === move.to;
 
@@ -209,7 +308,8 @@ export function moveText(data: SchoolData, move: LessonMove): string {
   const room = move.roomId ? data.rooms.find((r) => r.id === move.roomId)?.name : null;
   const at = data.grid.periods[move.to];
   if (roomOnly(move)) return `${lesson?.subject ?? "Les"} ${classes}, ${ord(move.from + 1)} lesuur${at ? ` (${at})` : ""}: in ${room ?? "een ander lokaal"}`;
-  return `${lesson?.subject ?? "Les"} ${classes} van het ${ord(move.from + 1)} naar het ${ord(move.to + 1)} lesuur${at ? ` (${at})` : ""}${room ? `, in ${room}` : ""}`;
+  const swapped = move.swap ? data.lessons.find((l) => l.id === move.swap)?.subject : null;
+  return `${lesson?.subject ?? "Les"} ${classes} van het ${ord(move.from + 1)} naar het ${ord(move.to + 1)} lesuur${at ? ` (${at})` : ""}${room ? `, in ${room}` : ""}${swapped ? ` (geruild met ${swapped})` : ""}`;
 }
 
 /** Per leerkracht de verschuivingen van zijn of haar lessen, als sleutel en tekst (voor mail en meldingen). */

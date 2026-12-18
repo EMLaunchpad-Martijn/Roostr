@@ -12,6 +12,7 @@ export const defaultWeights = {
   campus_trip: 5,
   lesson_moment: 3,
   teacher_single_day: 4,
+  lesson_next_day: 2,
 } as const;
 
 export type WeightKey = keyof typeof defaultWeights;
@@ -38,6 +39,11 @@ export const weightRules: WeightRule[] = [
     hint: "Elke dag waarop een leerkracht maar één lesuur heeft en dus voor één les naar school komt.",
   },
   { key: "spread", name: "Vak twee keer op een dag", hint: "Elk lesuur van een vak dat die dag al op het rooster staat. Een blok telt als één keer." },
+  {
+    key: "lesson_next_day",
+    name: "Vak op twee dagen na elkaar",
+    hint: "Elke keer dat een vak van twee of drie lesuren per week op twee dagen na elkaar staat, zoals maandag en dinsdag. Vrijdag en maandag tellen niet.",
+  },
   {
     key: "spread_heavy",
     name: "Vak drie keer of meer op een dag",

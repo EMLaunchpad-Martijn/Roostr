@@ -3,10 +3,11 @@
  * Een melding draagt nooit een reden of opmerking bij een afwezigheid en nooit gegevens van leerlingen.
  */
 
-export type NotificationKind = "vervanging" | "wensen" | "rooster" | "afwezig" | "goedkeuring";
+export type NotificationKind = "vervanging" | "ruil" | "wensen" | "rooster" | "afwezig" | "goedkeuring";
 
 export const notificationLabels: Record<NotificationKind, string> = {
   vervanging: "Vervanging",
+  ruil: "Lesuren ruilen",
   wensen: "Wensen",
   rooster: "Nieuw rooster",
   afwezig: "Afwezigheid",
@@ -18,6 +19,7 @@ export const notificationKinds = Object.keys(notificationLabels) as Notification
 /** Waarover een soort melding gaat, voor wie kiest welke pushberichten hij wil. */
 export const notificationHints: Record<NotificationKind, string> = {
   vervanging: "Je vervangt een collega, een vervanging valt weg of je les verschuift.",
+  ruil: "Een collega vraagt om een lesuur te ruilen, of antwoordt op je vraag.",
   wensen: "De roostermaker neemt je wensen over, of niet.",
   rooster: "Er is een nieuw rooster gepubliceerd.",
   afwezig: "Een collega meldt zich afwezig (alleen voor wie vervangingen regelt).",

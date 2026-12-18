@@ -17,6 +17,7 @@ from .feasibility import (
     loose_units,
     moment_of,
     morning_periods,
+    next_day_applies,
     open_slots,
     preferred_room,
     uses_campuses,
@@ -134,6 +135,13 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
 
     spread_heavy = sum(week_count(problem, lesson) * _spread_heavy(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
 
+    # Een les van 2 of 3 keer per week op twee dagen na elkaar (vrijdag en maandag tellen niet).
+    next_days = 0
+    for lesson in problem.lessons:
+        if next_day_applies(problem, lesson):
+            on = {p.day for p in by_lesson[lesson.id]}
+            next_days += week_count(problem, lesson) * sum(1 for d in on if d + 1 in on)
+
     room_misses = 0
     for lesson in problem.lessons:
         home = preferred_room(problem, lesson)
@@ -171,6 +179,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.stability * changes
             + w.lesson_moment * moment_misses
             + w.teacher_single_day * single_days
+            + w.lesson_next_day * next_days
         ),
         class_gaps=class_gaps,
         class_late_starts=class_late,
@@ -182,5 +191,6 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         campus_trips=campus_trips,
         moment_misses=moment_misses,
         single_days=single_days,
+        next_days=next_days,
         changes=changes,
     )

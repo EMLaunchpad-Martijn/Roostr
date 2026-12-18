@@ -81,7 +81,8 @@ export type SubstitutionDay = { absences: Absence[]; substitutions: Substitution
  * naar een uur dat wegvalt door een afwezige leerkracht, zodat de klas vroeger naar huis kan.
  * Met `roomId` in een ander lokaal (als het eigen lokaal dan bezet is).
  */
-export type LessonMove = { lessonId: string; from: number; to: number; roomId?: string | null };
+// `swap`: de les ruilt van uur met deze andere les (van dezelfde klas); de andere les heeft dan de omgekeerde verschuiving.
+export type LessonMove = { lessonId: string; from: number; to: number; roomId?: string | null; swap?: string };
 
 /**
  * De lesuren van het rooster met de verschoven lessen van deze dag op hun nieuwe plaats. Alleen de

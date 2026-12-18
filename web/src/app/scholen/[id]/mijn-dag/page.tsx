@@ -24,6 +24,13 @@ import { getFeedToken, getTeacherLink, listTeacherLinks } from "@/lib/server/tea
 import { FeedLink } from "@/components/FeedLink";
 import { canWithdrawOwnAbsence, dayIndexOf, nextSchoolDay, ownAffected, schoolOpen } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
+import { swapOptions } from "@/lib/lesson-moves";
+import { swapViews, type SwapView } from "@/lib/lesson-swaps";
+import { careOn } from "@/lib/substitutions";
+import { meetingBusy } from "@/lib/meetings";
+import { pruneCarePlan } from "@/lib/care";
+import { listSwapsOf } from "@/lib/server/swaps";
+import type { SwapChoice } from "@/components/SwapPanel";
 
 export const metadata: Metadata = { title: "Mijn dag · Roostr" };
 
@@ -60,6 +67,8 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   let result = null;
   let withdrawable = false;
   let taskLessons: { lessonId: string; period: number; label: string; task: string }[] = [];
+  let swapChoices: SwapChoice[] = [];
+  let swaps: SwapView[] = [];
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
@@ -84,6 +93,31 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       activities: stored.activities,
       meetings: pruneMeetingPlan(school, meetings),
     });
+    // Lesuren ruilen: alleen op de eigen dag, vandaag of later.
+    if (teacherId === own) {
+      const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+      const className = (ids: string[]) => ids.map((c) => school.classes.find((k) => k.id === c)?.name ?? "?").join(", ");
+      const teacherName = (id: string) => school.teachers.find((t) => t.id === id)?.name ?? "?";
+      if (date >= today) {
+        const busy = new Set([...careOn(school, pruneCarePlan(school, care), date, day.absences).busy, ...meetingBusy(school, meetings, date)]);
+        swapChoices = swapOptions(school, published.placements, date, day, teacherId, busy).map((o) => {
+          const a = school.lessons.find((l) => l.id === o.mine.lessonId)!;
+          const b = school.lessons.find((l) => l.id === o.theirs.lessonId)!;
+          return {
+            lessonId: a.id,
+            period: o.mine.period,
+            otherLessonId: b.id,
+            otherPeriod: o.theirs.period,
+            mine: `${a.subject} ${className(a.class_ids)}, ${ord(o.mine.period + 1)} lesuur`,
+            theirs: `${b.subject} van ${b.teacher_ids.map(teacherName).join(" en ")}, ${ord(o.theirs.period + 1)} lesuur`,
+          };
+        });
+      }
+      const all = await listSwapsOf(id, teacherId, today);
+      const days = new Map<string, Awaited<ReturnType<typeof getSubstitutionDay>>>([[date, day]]);
+      for (const d of new Set(all.filter((s) => s.status === "aanvaard").map((s) => s.date))) if (!days.has(d)) days.set(d, await getSubstitutionDay(id, d));
+      swaps = swapViews(school, all, teacherId, (d) => days.get(d)?.moves ?? []).filter((s) => s.status === "gevraagd" || s.status === "aanvaard" || s.date === date);
+    }
     withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
     // Afwezig, vandaag of later: de eigen lessen om een opdracht bij klaar te zetten.
     if (teacherId === own && date >= today && day.absences.some((a) => a.teacherId === teacherId)) {
@@ -120,6 +154,8 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
           choices={canPickAnyone ? school.teachers.map((t) => ({ id: t.id, name: t.name })) : null}
           day={result}
           taskLessons={taskLessons}
+          swapChoices={swapChoices}
+          swaps={swaps}
         />
         {feedToken !== undefined && <FeedLink organizationId={id} token={feedToken} />}
       </main>

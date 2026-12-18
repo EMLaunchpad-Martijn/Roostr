@@ -222,6 +222,11 @@ class Weights(BaseModel):
         ge=0,
         description="Per dag waarop een leerkracht maar één lesuur heeft (en dus voor één les naar school komt).",
     )
+    lesson_next_day: int = Field(
+        default=2,
+        ge=0,
+        description="Per keer dat een les van 2 of 3 lesuren per week op twee dagen na elkaar staat (bv. maandag en dinsdag).",
+    )
     lesson_moment: int = Field(
         default=3,
         ge=0,
@@ -303,6 +308,7 @@ class Score(BaseModel):
     campus_trips: int = 0
     moment_misses: int = 0
     single_days: int = 0
+    next_days: int = 0
     changes: int = 0
 
 

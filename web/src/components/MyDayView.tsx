@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { reportOwnAbsence, saveOwnTasks, withdrawOwnAbsence } from "@/app/scholen/substitution-actions";
 import { longDate } from "@/lib/holidays";
 import { daySummary, type DayEntry, type DayEntryKind, type MyDay } from "@/lib/my-day";
+import type { SwapView } from "@/lib/lesson-swaps";
+import { SwapPanel, type SwapChoice } from "./SwapPanel";
 
 type Props = {
   organizationId: string;
@@ -28,6 +30,9 @@ type Props = {
   day: MyDay | null;
   // Afwezig: de eigen lessen van die dag, om een opdracht voor de vervanger bij te zetten.
   taskLessons: { lessonId: string; period: number; label: string; task: string }[];
+  // Lesuren ruilen (alleen op de eigen dag): wat kan, en de vragen vanaf vandaag.
+  swapChoices: SwapChoice[];
+  swaps: SwapView[];
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -118,6 +123,7 @@ export function MyDayView(props: Props) {
         <>
           {props.canReport && <OwnAbsence organizationId={props.organizationId} date={date} absence={day.absence} withdrawable={props.withdrawable} />}
           {props.taskLessons.length > 0 && <OwnTasks organizationId={props.organizationId} date={date} lessons={props.taskLessons} />}
+          {props.own && <SwapPanel organizationId={props.organizationId} date={date} choices={props.swapChoices} swaps={props.swaps} />}
           <DayList day={day} own={props.own} name={teacher.name} />
         </>
       ) : null}

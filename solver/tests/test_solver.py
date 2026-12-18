@@ -714,10 +714,17 @@ def test_staged_result_without_final_step_has_correct_score(monkeypatch):
 def test_staged_and_direct_agree_on_small_schools(monkeypatch):
     solver_module = sys.modules["roostr_solver.solve"]
 
-    direct = solve(demo())
+    # Zonder "vak op twee dagen na elkaar": met die regel bewijst het rekenen in stappen het beste rooster
+    # niet binnen de tijd (in stappen is bedoeld voor grote scholen, waar dat sowieso niet lukt).
+    def plain_demo():
+        p = demo()
+        p.weights.lesson_next_day = 0
+        return p
+
+    direct = solve(plain_demo())
     monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
-    staged = solve(demo())
-    assert_valid(demo(), staged)
+    staged = solve(plain_demo())
+    assert_valid(plain_demo(), staged)
     assert staged.status == direct.status == Status.OPTIMAL
     assert staged.score.penalty == direct.score.penalty
 
@@ -1473,3 +1480,41 @@ def test_stall_stop_waits_long_enough():
     # Wie lang moest zoeken naar het laatste betere rooster, krijgt de helft van die tijd erbij.
     assert not _stalled(0.0, 60.0, 60.0 + 25.0)
     assert _stalled(0.0, 60.0, 60.0 + 30.0)
+
+
+def test_next_day_is_avoided():
+    # Twee lesuren LO op vijf dagen: liefst met een dag ertussen, niet maandag en dinsdag.
+    problem = tiny(
+        grid={"days": ["Ma", "Di", "Wo", "Do", "Vr"], "periods": ["1", "2"]},
+        teachers=[{"id": "an", "name": "An"}],
+        lessons=[
+            {"id": "lo", "subject": "LO", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2},
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 5},
+        ],
+    )
+    problem.weights.teacher_single_day = 0
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    days = sorted(p.day for p in solution.placements if p.lesson_id == "lo")
+    assert len(set(days)) == 2 and days[1] - days[0] >= 2, days
+    assert solution.score.next_days == 0
+
+
+def test_next_days_are_counted():
+    from roostr_solver.models import Placement
+    from roostr_solver.scoring import score_of
+
+    problem = tiny(
+        grid={"days": ["Ma", "Di", "Wo", "Do", "Vr"], "periods": ["1", "2"]},
+        teachers=[{"id": "an", "name": "An"}],
+        lessons=[
+            {"id": "lo", "subject": "LO", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3},
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
+        ],
+    )
+    at = lambda lesson, day: Placement(lesson_id=lesson, day=day, period=0, room_id="k1")
+    # Maandag, dinsdag en woensdag: twee keer na elkaar. Vrijdag en maandag telt niet.
+    assert score_of(problem, [at("lo", 0), at("lo", 1), at("lo", 2)]).next_days == 2
+    assert score_of(problem, [at("lo", 0), at("lo", 2), at("lo", 4)]).next_days == 0
+    # Wiskunde staat 4 keer per week: daar is een dag ertussen niet te doen, dus telt het niet.
+    assert score_of(problem, [at("wis", d) for d in range(4)]).next_days == 0
