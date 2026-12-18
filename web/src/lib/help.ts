@@ -247,7 +247,7 @@ export const helpTopics: HelpTopic[] = [
     path: "begeleiding",
     page: "Begeleiding",
     steps: [
-      "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week. Een lijst in Excel? Kopieer de rijen en gebruik Begeleiding plakken uit Excel.",
+      "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week. Een lijst in Excel? Kopieer de rijen en gebruik Begeleiding plakken uit Excel; Leeg Excel-blad voor begeleiding geeft de kolommen met uitleg.",
       "Duid aan welke vakken de leerling niet mag missen. Plan alles in zoekt uren waarop de klas les heeft en de begeleider vrij is.",
       "Bij elk bewaard item toont Weekrooster het rooster van de leerling met de begeleiding erin.",
       "Het weekoverzicht per begeleider toont hoeveel uren begeleiding ingepland zijn, de eigen lesuren en, als die bij Leerkrachten ingevuld is, de opdracht.",
@@ -261,7 +261,7 @@ export const helpTopics: HelpTopic[] = [
     path: "stages",
     page: "Stages",
     steps: [
-      "Bij Stages voeg je per leerling een stage toe: initialen of een code, de klas, de stageplaats en de gemeente, van wanneer tot wanneer, de stagedagen en de stagebegeleider. Een lijst in Excel? Kopieer de rijen en gebruik Stages plakken uit Excel.",
+      "Bij Stages voeg je per leerling een stage toe: initialen of een code, de klas, de stageplaats en de gemeente, van wanneer tot wanneer, de stagedagen en de stagebegeleider. Een lijst in Excel? Kopieer de rijen en gebruik Stages plakken uit Excel; Leeg Excel-blad voor stages geeft de kolommen met uitleg.",
       "Kies hoeveel bezoeken er nodig zijn en hoeveel lesuren één bezoek duurt (met de verplaatsing). Stel bezoeken voor zoekt momenten waarop de begeleider geen les heeft, verspreid over de stage, met bezoeken in dezelfde gemeente na elkaar.",
       "Een ander moment? Haal het bezoek weg en kies er een bij Bezoek toevoegen. Vergeet niet op Stages bewaren te klikken.",
       "De begeleider ziet de bezoeken bij Mijn dag en in het agenda-abonnement, en krijgt op dat moment geen vervanging voorgesteld. Bij Waar is wie? staat de begeleider dan op stagebezoek. Naar Excel geeft de stages en alle bezoeken. Wordt de begeleider afwezig gemeld, dan zeggen Vervangingen en Stages welk bezoek verzet moet worden.",

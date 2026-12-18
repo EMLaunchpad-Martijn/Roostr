@@ -49,3 +49,18 @@ test("begeleiding plakken zonder kopregel, met fouten per rij en zonder dubbels"
   assert.deepEqual(parseCareRows("", data, newId).errors, ["Plak eerst de rijen uit Excel."]);
   assert.deepEqual(parseCareRows("Klas\tBegeleider\n1A\tKim", data, newId).errors, ["Er is geen kolom Leerling."]);
 });
+
+test("het lege Excel-blad heeft de kolommen die het plakken herkent, en een uitleg per kolom", async () => {
+  const { pasteTemplate } = await import("./paste-template");
+  const { careColumns } = await import("./care-import");
+  const [sheet, guide] = pasteTemplate("Begeleiding", careColumns);
+  const header = sheet.rows[0].map((c) => (typeof c === "object" && c ? c.value : c));
+  assert.deepEqual(header, ["Leerling", "Klas", "Begeleider", "Keer per week", "Niet missen"]);
+  assert.equal(sheet.rows.length, 1, "geen voorbeeldrij die mee geplakt wordt");
+  assert.equal(guide.name, "Uitleg");
+  assert.equal(guide.rows.length, careColumns.length + 3);
+  // Ingevuld en geplakt (kolommen in de volgorde van het blad, met de kopregel): het plakken leest het.
+  const { items, errors } = parseCareRows(`${header.join("\t")}\nQ.R.\t1B\tLien Logo\t2\tPAV`, data, newId);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(items.map((i) => [i.label, i.sessions, i.avoid]), [["Q.R.", 2, ["PAV"]]]);
+});

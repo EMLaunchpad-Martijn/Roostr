@@ -18,6 +18,9 @@ import { archiveVersion, getDataVersion } from "@/lib/server/data-history";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { dataStatus, setEditing } from "@/lib/server/presence";
 import { demoSchoolData, emptySchoolData, getSchoolData, previousPublished } from "@/lib/server/schools";
+import { storeCarePlan } from "@/lib/server/care";
+import { storeStagePlan } from "@/lib/server/stages";
+import { demoBusoPlans } from "@/lib/demo";
 import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
 import { teacherChanges } from "@/lib/compare";
 import { publishedMail, wishDecisionMail } from "@/lib/mail-templates";
@@ -74,6 +77,12 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
     data: withDemo ? demoSchoolData(demoKind) : emptySchoolData(),
     updatedBy: session.user.id,
   });
+  // De BuSO-demo krijgt ook een paar begeleidingen en stages, zodat die pagina's iets tonen.
+  if (withDemo && demoKind === "buso") {
+    const plans = demoBusoPlans(dayOf(new Date()));
+    await storeCarePlan(organizationId, plans.care, session.user.id);
+    await storeStagePlan(organizationId, plans.stages, session.user.id);
+  }
   redirect(`/scholen/${organizationId}`);
 }
 

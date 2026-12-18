@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseStageRows } from "./stage-import";
+import { parseStageRows, stageColumns } from "./stage-import";
 import type { SchoolData } from "./school-schema";
 
 const data = {
@@ -57,4 +57,13 @@ test("wat niet klopt, wordt per rij gemeld; de rest komt binnen", () => {
   ]);
   assert.deepEqual(parseStageRows("", data, id).errors, ["Plak eerst de rijen uit Excel."]);
   assert.deepEqual(parseStageRows("Klas;Gemeente\n3VZ;Brugge", data, id).errors, ["Er is geen kolom Leerling."]);
+});
+
+test("het lege Excel-blad voor stages: kolommen die het plakken herkent, met een uitleg per kolom", async () => {
+  const { pasteTemplate } = await import("./paste-template");
+  const [sheet, guide] = pasteTemplate("Stages", stageColumns);
+  const header = sheet.rows[0].map((c) => (typeof c === "object" && c ? c.value : c));
+  assert.deepEqual(header, stageColumns.map((c) => c.name));
+  assert.ok(guide.rows.slice(1, stageColumns.length + 1).every((r) => typeof r[1] === "string" && (r[1] as string).length > 5));
+  assert.ok(stageColumns.every((c) => header.some((h) => String(h).toLowerCase() === c.synonyms[0] || c.synonyms.includes(String(h).toLowerCase()))), "elke kop is een herkende naam");
 });

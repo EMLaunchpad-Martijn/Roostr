@@ -13,7 +13,7 @@ import { dataChanges, sameValue } from "@/lib/data-history";
 import { mergeSchoolData, type MergeConflict } from "@/lib/merge";
 import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
 import { downloadBlob, downloadText, fetchLogo, fileSlug, rosterCsv } from "@/lib/export";
-import { currentStep, guideSteps, nextSteps } from "@/lib/guide";
+import { currentStep, guideSteps, nextSteps, stageHint } from "@/lib/guide";
 import { rosterSheets, sheetLogo } from "@/lib/workbook";
 import { untisZip } from "@/lib/untis-export";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
@@ -93,7 +93,7 @@ export type SavedContext = {
   /** Het logo van de school als data-URL, voor de afgedrukte roosters. */
   logo?: string | null;
   // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
-  next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
+  next?: { linkedTeachers: number; dutyAssignments: number; careItems: number; stagePlacements: number } | null;
   // Voor een leerkracht: wat er in het gepubliceerde rooster verandert tegenover het vorige gepubliceerde rooster.
   myChanges?: { publishedId: string; since: string; from?: string | null; items: string[] } | null;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
@@ -943,7 +943,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   const [nextHidden, setNextHidden] = useGuideHidden(saved?.organizationId ?? "demo", "volgende");
   const next =
     saved?.next && canGenerate && !guideOpen
-      ? nextSteps({ ...saved.next, hasCareStaff: school.teachers.some((t) => t.role === "therapeut" || t.role === "begeleider") })
+      ? nextSteps({ ...saved.next, hasCareStaff: school.teachers.some((t) => t.role === "therapeut" || t.role === "begeleider"), hasStageHint: stageHint(school) })
       : null;
   const tabs: Tab[] = canSeeQuality ? ["rooster", "kwaliteit", "gegevens", "plattegrond"] : ["rooster", "gegevens", "plattegrond"];
 

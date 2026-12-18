@@ -18,6 +18,7 @@ import { careOf, onlyStaff, pruneCarePlan } from "@/lib/care";
 import { pruneMeetingPlan } from "@/lib/meetings";
 import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
+import { getStagePlan } from "@/lib/server/stages";
 import { getCarePlan } from "@/lib/server/care";
 import { getSchoolLogo } from "@/lib/server/logo";
 import { getMeetingPlan } from "@/lib/server/meetings";
@@ -84,6 +85,7 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
           linkedTeachers: (await listTeacherLinks(id)).filter((l) => stored.data.teachers.some((t) => t.id === l.teacherId)).length,
           dutyAssignments: allDuties.assignments.filter((a) => a.teacherIds.length > 0).length,
           careItems: fullCare.items.length,
+          stagePlacements: (await getStagePlan(id)).placements.length,
         }
       : null;
   // Toezichten en begeleiding bij het rooster van een leerkracht; begeleiding van anderen alleen voor wie ze regelt.

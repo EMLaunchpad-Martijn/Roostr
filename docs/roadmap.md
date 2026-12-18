@@ -405,6 +405,16 @@ pull request.
    bij begeleiding zijn (en bij wie) of op stage, met initialen. Ook voor wie de les vervangt. Begeleiding die niet
    doorgaat (begeleider afwezig, leerling op stage) telt niet. Niet in het agenda-abonnement, dat bij Google of
    Microsoft terechtkomt.
+87. **Stages als volgende stap (klaar, na de MVP).** Na het publiceren toont "Wat nu?" ook Stages, als de school er een
+   teken van heeft: een vak met "stage" in de naam of een klas die een hele lesdag niet op school is (een vaste
+   stagedag), of als er al stages staan.
+88. **De BuSO-demo met begeleiding en stages (klaar, na de MVP).** Een nieuwe school met de demo voor het buitengewoon
+   secundair krijgt drie begeleidingen (kine en logo, verzonnen initialen) en twee stages van 3VZ op donderdag, die over
+   twee weken beginnen. Zo tonen Begeleiding en Stages meteen hoe ze werken; uren en bezoeken plant Roostr zodra er
+   een gepubliceerd rooster is.
+89. **Een leeg Excel-blad om in te vullen (klaar, na de MVP).** Bij Stages en Begeleiding geeft "Leeg Excel-blad" een
+   werkmap met de kolommen die het plakken herkent en een blad Uitleg per kolom. Invullen in Excel, kopiëren met de
+   kopregel en plakken in Roostr.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

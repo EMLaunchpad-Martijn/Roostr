@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { saveStagePlan } from "@/app/scholen/stage-actions";
 import type { ActivityPlan } from "@/lib/activities";
 import { stageSheets } from "@/lib/daily-sheets";
+import { pasteTemplate } from "@/lib/paste-template";
 import { parseStageRows, stageColumns } from "@/lib/stage-import";
 import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
 import { sheetLogo } from "@/lib/workbook";
@@ -143,6 +144,8 @@ export function StagePlanner(props: Props) {
       router.refresh();
     });
 
+  const downloadTemplate = () =>
+    downloadBlob("roostr-stages-invullen.xlsx", new Blob([writeWorkbook(pasteTemplate("Stages", stageColumns))], { type: xlsxMime }));
   const exportExcel = async () => {
     const logo = await fetchLogo();
     const bytes = writeWorkbook(stageSheets(school, plan, { title: `Stages ${school.name}`, logo: logo && sheetLogo(logo) }));
@@ -319,9 +322,14 @@ export function StagePlanner(props: Props) {
                     rows={5}
                     className={`${field} mt-2 w-full`}
                   />
-                  <button type="button" onClick={importPasted} disabled={!pasted.trim()} className={`${outline} mt-2 disabled:opacity-60`}>
-                    Stages toevoegen
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <button type="button" onClick={importPasted} disabled={!pasted.trim()} className={`${outline} disabled:opacity-60`}>
+                      Stages toevoegen
+                    </button>
+                    <button type="button" onClick={downloadTemplate} className="font-medium underline underline-offset-2">
+                      Leeg Excel-blad voor stages
+                    </button>
+                  </div>
                   {pasteErrors.length > 0 && (
                     <ul className="mt-2 flex flex-col gap-1 text-alarm" role="alert" data-stage-paste-errors={pasteErrors.length}>
                       {pasteErrors.map((e) => (

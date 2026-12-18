@@ -42,3 +42,22 @@ test("de BuSO-demo heeft ateliers in blokken van vier, een opvoeder, therapeuten
     assert.ok(demoBuso.lessons.some((l) => l.class_ids.includes(c.id) && l.teacher_ids.includes(c.titular_id!)), `${c.name}: de titularis geeft er les`);
   }
 });
+
+test("de BuSO-demo begint met begeleidingen en stages die kloppen met de demogegevens", async () => {
+  const { demoBuso, demoBusoPlans } = await import("./demo");
+  const { cleanCarePlan } = await import("./care");
+  const { cleanStagePlan, stageDates } = await import("./stages");
+  const school = demoBuso as unknown as import("./school-schema").SchoolData;
+  const plans = demoBusoPlans("2026-12-18");
+  const care = cleanCarePlan(school, plans.care);
+  assert.ok(care.ok && care.value.items.length === 3, JSON.stringify(care));
+  const stages = cleanStagePlan(school, plans.stages);
+  assert.ok(stages.ok && stages.value.placements.length === 2, JSON.stringify(stages));
+  // Op donderdag, over twee weken, acht weken lang (de kerstvakantie van de demo telt niet mee).
+  const [first] = plans.stages.placements;
+  assert.equal(first.start, "2026-12-31");
+  assert.equal(first.end, "2027-02-18");
+  assert.ok(stageDates(school, first).length > 0);
+  assert.equal(new Date(`${first.start}T00:00:00Z`).getUTCDay(), 4);
+  assert.equal(demoBusoPlans("2027-01-04").stages.placements[0].start, "2027-01-21", "vanaf een maandag");
+});

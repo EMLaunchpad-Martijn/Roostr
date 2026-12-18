@@ -1,4 +1,5 @@
 // "Aan de slag": de stappen van een lege school tot een gepubliceerd rooster, en waar deze school staat.
+import type { SchoolData } from "./school-schema";
 
 export type GuideKey = "gegevens" | "nakijken" | "rooster" | "bewaren" | "publiceren";
 
@@ -93,7 +94,7 @@ export function guideSteps(input: GuideInput): GuideStep[] {
 /** De stap waar de school nu staat; null als alles klaar is. */
 export const currentStep = (steps: GuideStep[]): GuideStep | null => steps.find((s) => !s.done) ?? null;
 
-export type NextStepKey = "team" | "toezichten" | "begeleiding";
+export type NextStepKey = "team" | "toezichten" | "begeleiding" | "stages";
 
 export type NextStep = {
   key: NextStepKey;
@@ -101,7 +102,7 @@ export type NextStep = {
   done: boolean;
   text: string;
   /** De pagina waar dat gebeurt, na /scholen/[id]. */
-  path: "/team" | "/toezichten" | "/begeleiding";
+  path: "/team" | "/toezichten" | "/begeleiding" | "/stages";
   link: string;
 };
 
@@ -114,7 +115,25 @@ export type NextInput = {
   careItems: number;
   /** Zijn er therapeuten of begeleiders in de gegevens? Alleen dan is begeleiding een stap. */
   hasCareStaff: boolean;
+  /** Stages bij Stages; zonder telt de stap alleen als de school er een teken van heeft (zie stageHint). */
+  stagePlacements?: number;
+  hasStageHint?: boolean;
 };
+
+/**
+ * Heeft de school stages? Een vak met "stage" in de naam, of een klas die een hele lesdag niet op school is
+ * (zo staat een vaste stagedag in de gegevens; een zwemuur is maar een deel van de dag).
+ */
+export function stageHint(data: Pick<SchoolData, "lessons" | "classes" | "grid">): boolean {
+  if (data.lessons.some((l) => /stage/i.test(l.subject))) return true;
+  const closed = new Set(data.grid.closed.map((s) => `${s.day}-${s.period}`));
+  return data.classes.some((c) =>
+    data.grid.days.some((_, day) => {
+      const open = data.grid.periods.map((_, p) => p).filter((p) => !closed.has(`${day}-${p}`));
+      return open.length > 0 && open.every((p) => (c.unavailable ?? []).some((u) => u.day === day && u.period === p));
+    }),
+  );
+}
 
 /** Na het publiceren: wat een school daarna meestal nog regelt. Leeg betekent: niets meer te doen. */
 export function nextSteps(input: NextInput): NextStep[] {
@@ -144,6 +163,16 @@ export function nextSteps(input: NextInput): NextStep[] {
       text: "Haalt een therapeut of begeleider leerlingen uit de klas (kine, logopedie, zorg)? Plan die uren in, zonder lessen die ze niet mogen missen.",
       path: "/begeleiding",
       link: "Naar Begeleiding",
+    });
+  }
+  if (input.hasStageHint || (input.stagePlacements ?? 0) > 0) {
+    steps.push({
+      key: "stages",
+      title: "Stages en stagebezoeken",
+      done: (input.stagePlacements ?? 0) > 0,
+      text: "Zet bij Stages wie waar stage loopt. Roostr stelt stagebezoeken voor op momenten dat de begeleider vrij is, en de begeleiding van die leerling valt op een stagedag weg.",
+      path: "/stages",
+      link: "Naar Stages",
     });
   }
   return steps;

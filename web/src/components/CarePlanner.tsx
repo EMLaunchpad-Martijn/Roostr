@@ -22,6 +22,7 @@ import {
   type CareSlot,
 } from "@/lib/care";
 import { careColumns, parseCareRows } from "@/lib/care-import";
+import { pasteTemplate } from "@/lib/paste-template";
 import { careSheets } from "@/lib/daily-sheets";
 import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
 import { sheetLogo } from "@/lib/workbook";
@@ -266,14 +267,25 @@ export function CarePlanner(props: Props) {
                     klassen: &ldquo;1A en 1B&rdquo;. Vakken die de leerling niet mag missen: &ldquo;Wiskunde en PAV&rdquo;.
                   </p>
                   <textarea aria-label="Geplakte begeleiding" value={pasted} onChange={(e) => setPasted(e.target.value)} rows={5} className={`${field} mt-2 w-full`} />
-                  <button
-                    type="button"
-                    onClick={importPasted}
-                    disabled={!pasted.trim()}
-                    className="mt-2 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-60"
-                  >
-                    Begeleidingen toevoegen
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={importPasted}
+                      disabled={!pasted.trim()}
+                      className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-60"
+                    >
+                      Begeleidingen toevoegen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadBlob("roostr-begeleiding-invullen.xlsx", new Blob([writeWorkbook(pasteTemplate("Begeleiding", careColumns))], { type: xlsxMime }))
+                      }
+                      className="font-medium underline underline-offset-2"
+                    >
+                      Leeg Excel-blad voor begeleiding
+                    </button>
+                  </div>
                   {pasteErrors.length > 0 && (
                     <ul className="mt-2 flex flex-col gap-1 text-alarm" role="alert" data-care-paste-errors={pasteErrors.length}>
                       {pasteErrors.map((e) => (

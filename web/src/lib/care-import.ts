@@ -9,12 +9,12 @@ import type { SchoolData } from "./school-schema";
 
 type Field = "label" | "klas" | "staff" | "sessions" | "avoid";
 
-export const careColumns: { field: Field; name: string; synonyms: string[] }[] = [
-  { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode", "groepje"] },
-  { field: "klas", name: "Klas", synonyms: ["klas", "klassen", "klasgroep", "groep"] },
-  { field: "staff", name: "Begeleider", synonyms: ["begeleider", "therapeut", "kine", "logo", "zorg", "personeelslid"] },
-  { field: "sessions", name: "Keer per week", synonyms: ["keer per week", "per week", "uren per week", "aantal", "keer", "uren"] },
-  { field: "avoid", name: "Niet missen", synonyms: ["niet missen", "mag niet missen", "vakken niet missen", "niet tijdens"] },
+export const careColumns: { field: Field; name: string; synonyms: string[]; help: string }[] = [
+  { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode", "groepje"], help: "Initialen of een code van de leerling (of een naam voor een groepje), geen naam en geen diagnose." },
+  { field: "klas", name: "Klas", synonyms: ["klas", "klassen", "klasgroep", "groep"], help: "De klas zoals in Roostr; een groepje uit meer klassen: 1A en 1B." },
+  { field: "staff", name: "Begeleider", synonyms: ["begeleider", "therapeut", "kine", "logo", "zorg", "personeelslid"], help: "Naam of code van de therapeut of begeleider." },
+  { field: "sessions", name: "Keer per week", synonyms: ["keer per week", "per week", "uren per week", "aantal", "keer", "uren"], help: "Hoeveel lesuren per week (1 tot 10); leeg is 1." },
+  { field: "avoid", name: "Niet missen", synonyms: ["niet missen", "mag niet missen", "vakken niet missen", "niet tijdens"], help: "Vakken die de leerling niet mag missen, bv. Wiskunde en PAV (mag leeg)." },
 ];
 
 const norm = (s: string) =>

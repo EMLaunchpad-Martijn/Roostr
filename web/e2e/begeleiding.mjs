@@ -103,6 +103,10 @@ await ria.emulateMedia({ media: "screen" });
 
 // Begeleiding plakken uit Excel: een goede rij komt erbij, een rij met een onbekende klas en een dubbel worden gemeld.
 await ria.locator("[data-care-paste] summary").click();
+const careTemplate = await downloadWorkbook(ria, ria.getByRole("button", { name: "Leeg Excel-blad voor begeleiding" }));
+assert.equal(careTemplate.name, "roostr-begeleiding-invullen.xlsx");
+assert.deepEqual(careTemplate.sheets, ["Begeleiding", "Uitleg"]);
+assert.match(careTemplate.text, /Keer per week/);
 await ria.getByLabel("Geplakte begeleiding").fill("Leerling\tKlas\tBegeleider\tKeer per week\nM.N.\t1A\tDhr. Janssens\t1\nO.P.\t9ZZ\tDhr. Janssens\t1\nK.L.\t1A\tDhr. Janssens\t1");
 await ria.getByRole("button", { name: "Begeleidingen toevoegen" }).click();
 await ria.locator('[data-care-item="M.N."]').waitFor();

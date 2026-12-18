@@ -8,17 +8,17 @@ import { LABEL_MAX, MAX_LENGTH, MAX_VISITS, PLACE_MAX, TOWN_MAX, type StagePlace
 
 type Field = "label" | "klas" | "place" | "town" | "start" | "end" | "days" | "mentor" | "visits" | "length";
 
-export const stageColumns: { field: Field; name: string; synonyms: string[] }[] = [
-  { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode"] },
-  { field: "klas", name: "Klas", synonyms: ["klas", "klasgroep", "groep"] },
-  { field: "place", name: "Stageplaats", synonyms: ["stageplaats", "stagebedrijf", "bedrijf", "werkplek", "organisatie", "stageplek"] },
-  { field: "town", name: "Gemeente", synonyms: ["gemeente", "stad", "locatie", "plaats"] },
-  { field: "start", name: "Van", synonyms: ["van", "vanaf", "start", "begin", "startdatum", "begindatum"] },
-  { field: "end", name: "Tot", synonyms: ["tot", "tot en met", "tem", "t.e.m.", "einde", "einddatum"] },
-  { field: "days", name: "Stagedagen", synonyms: ["stagedagen", "dagen", "weekdagen", "dag", "stagedag"] },
-  { field: "mentor", name: "Stagebegeleider", synonyms: ["stagebegeleider", "begeleider", "mentor", "leerkracht"] },
-  { field: "visits", name: "Bezoeken", synonyms: ["bezoeken", "aantal bezoeken", "stagebezoeken"] },
-  { field: "length", name: "Lesuren per bezoek", synonyms: ["lesuren per bezoek", "lesuren", "duur", "uren per bezoek"] },
+export const stageColumns: { field: Field; name: string; synonyms: string[]; help: string }[] = [
+  { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode"], help: "Initialen of een code van de leerling, geen naam." },
+  { field: "klas", name: "Klas", synonyms: ["klas", "klasgroep", "groep"], help: "De klas zoals in Roostr, bv. 3VZ." },
+  { field: "place", name: "Stageplaats", synonyms: ["stageplaats", "stagebedrijf", "bedrijf", "werkplek", "organisatie", "stageplek"], help: "De naam van het bedrijf of de organisatie." },
+  { field: "town", name: "Gemeente", synonyms: ["gemeente", "stad", "locatie", "plaats"], help: "De gemeente (bezoeken in dezelfde gemeente komen na elkaar)." },
+  { field: "start", name: "Van", synonyms: ["van", "vanaf", "start", "begin", "startdatum", "begindatum"], help: "Eerste dag van de stage, bv. 11/01/2027." },
+  { field: "end", name: "Tot", synonyms: ["tot", "tot en met", "tem", "t.e.m.", "einde", "einddatum"], help: "Laatste dag van de stage, bv. 26/03/2027." },
+  { field: "days", name: "Stagedagen", synonyms: ["stagedagen", "dagen", "weekdagen", "dag", "stagedag"], help: "Bv. di en do; leeg is elke lesdag." },
+  { field: "mentor", name: "Stagebegeleider", synonyms: ["stagebegeleider", "begeleider", "mentor", "leerkracht"], help: "Naam of code van de stagebegeleider (mag leeg)." },
+  { field: "visits", name: "Bezoeken", synonyms: ["bezoeken", "aantal bezoeken", "stagebezoeken"], help: "Hoeveel bezoeken (0 tot 10); leeg is 2." },
+  { field: "length", name: "Lesuren per bezoek", synonyms: ["lesuren per bezoek", "lesuren", "duur", "uren per bezoek"], help: "Lesuren per bezoek met de verplaatsing (1 tot 6); leeg is 2." },
 ];
 
 const norm = (s: string) =>

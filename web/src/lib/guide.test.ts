@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentStep, guideSteps, nextSteps, type GuideInput } from "./guide";
+import { currentStep, guideSteps, nextSteps, stageHint, type GuideInput } from "./guide";
+import type { SchoolData } from "./school-schema";
 
 const base: GuideInput = { lessons: 0, rooms: 0, dirty: false, issues: null, hasRoster: false, conflicts: 0, savedVersions: 0, published: false, requireApproval: false };
 const at = (over: Partial<GuideInput>) => {
@@ -42,4 +43,19 @@ test("na het publiceren: team en toezichten, begeleiding alleen met therapeuten 
   const done = nextSteps({ linkedTeachers: 3, dutyAssignments: 12, careItems: 2, hasCareStaff: true });
   assert.ok(done.every((s) => s.done));
   assert.deepEqual(nextSteps({ ...none, careItems: 1 }).map((s) => [s.key, s.done]), [["team", false], ["toezichten", false], ["begeleiding", true]]);
+});
+
+test("stages als stap na het publiceren: met een teken van stage of met stages", () => {
+  const none = { linkedTeachers: 0, dutyAssignments: 0, careItems: 0, hasCareStaff: false };
+  assert.ok(!nextSteps(none).some((s) => s.key === "stages"));
+  assert.deepEqual(nextSteps({ ...none, hasStageHint: true }).at(-1), { ...nextSteps({ ...none, hasStageHint: true }).at(-1)!, key: "stages", done: false, path: "/stages" });
+  assert.equal(nextSteps({ ...none, stagePlacements: 2 }).at(-1)?.done, true);
+  // Het teken: een vak "Stage", of een klas die een hele lesdag (zonder de gesloten uren) niet op school is.
+  const grid = { days: ["ma", "di"], periods: ["1", "2", "3"], closed: [{ day: 1, period: 2 }] };
+  const school = (extra: Partial<SchoolData>) => ({ grid, lessons: [], classes: [], ...extra }) as unknown as SchoolData;
+  assert.equal(stageHint(school({ lessons: [{ subject: "Stage", class_ids: [] }] as unknown as SchoolData["lessons"] })), true);
+  const klas = (unavailable: { day: number; period: number }[]) => [{ id: "k", name: "3VZ", size: 8, unavailable }];
+  assert.equal(stageHint(school({ classes: klas([{ day: 1, period: 0 }, { day: 1, period: 1 }]) })), true);
+  assert.equal(stageHint(school({ classes: klas([{ day: 0, period: 0 }, { day: 0, period: 1 }]) })), false, "een deel van de dag (zwemmen) telt niet");
+  assert.equal(stageHint(school({})), false);
 });

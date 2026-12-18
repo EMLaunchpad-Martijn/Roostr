@@ -49,6 +49,11 @@ assert.ok(overflow <= 0, `de navigatie schuift ${overflow} pixels`);
 await nav.getByRole("link", { name: "Stages", exact: true }).click();
 await page.waitForURL(/\/stages$/);
 await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
+// De BuSO-demo begint met twee stages (E.F. en G.H.); weg ermee, zodat de test met een lege lijst begint.
+await page.locator('[data-stage="E.F."]').waitFor();
+assert.equal(await page.locator("[data-stage]").count(), 2);
+for (const label of ["E.F.", "G.H."]) await page.getByRole("button", { name: `Stage van ${label} verwijderen` }).click();
+await page.locator("[data-stage]").first().waitFor({ state: "detached" });
 const start = inDays(21);
 const end = inDays(77);
 const addStage = async (label, place, visits, length) => {
@@ -179,6 +184,9 @@ await page.locator('[data-stage-open]:not([data-stage-open="0"])').waitFor();
 // 8. Stages plakken uit Excel: een goede rij komt erbij, een rij met een onbekende klas wordt gemeld.
 const be = (isoDay) => isoDay.split("-").reverse().join("/");
 await page.locator("[data-stage-paste] summary").click();
+const stageTemplate = await downloadWorkbook(page, page.getByRole("button", { name: "Leeg Excel-blad voor stages" }));
+assert.equal(stageTemplate.name, "roostr-stages-invullen.xlsx");
+assert.deepEqual(stageTemplate.sheets, ["Stages", "Uitleg"]);
 await page.getByLabel("Geplakte stages").fill(
   [
     "Leerling\tKlas\tStageplaats\tGemeente\tVan\tTot\tDagen\tBegeleider",
