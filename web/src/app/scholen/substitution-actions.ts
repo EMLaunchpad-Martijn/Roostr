@@ -12,7 +12,12 @@ import { authorize } from "@/lib/server/authorize";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
-import { getSubstitutionDay, storeSubstitutionDay } from "@/lib/server/substitutions";
+import { getSubstitutionDay, listSubstitutionDays, storeSubstitutionDay } from "@/lib/server/substitutions";
+import { pruneCarePlan } from "@/lib/care";
+import { getCarePlan } from "@/lib/server/care";
+import type { DutyPlan } from "@/lib/duties";
+import type { SchoolData } from "@/lib/school-schema";
+import type { Placement } from "@/lib/types";
 import { listLinkedTeachers } from "@/lib/server/teachers";
 import {
   affectedDuties,
@@ -28,7 +33,11 @@ import {
   withAbsence,
   relevantDutySubstitutions,
   relevantSubstitutions,
+  schoolYearStart,
   substituteItems,
+  suggestForDays,
+  type FilledDay,
+  type SubstitutionDay,
 } from "@/lib/substitutions";
 import type { ActionResult } from "./actions";
 
@@ -67,27 +76,87 @@ export async function saveSubstitutionDay(
   };
   const before = notify ? substituteItems(school, published.placements, date, await getSubstitutionDay(organizationId, date), plan) : null;
   await storeSubstitutionDay(organizationId, date, day, ok.session.user.id);
-  let mailed = 0;
-  if (before && mailEnabled()) {
-    const items = substituteItems(school, published.placements, date, day, plan);
-    const fresh = new Set(newSubstitutes(before, items));
-    const receivers = (await listLinkedTeachers(organizationId)).filter((t) => fresh.has(t.teacherId) && t.userId !== ok.session.user.id);
-    mailed = receivers.length;
-    const url = `${origin()}/scholen/${organizationId}/vervangingen?datum=${date}`;
-    const schoolName = ok.membership.schoolName;
-    after(async () => {
-      for (const r of receivers) {
-        try {
-          const list = (items.get(r.teacherId) ?? []).map((i) => i.text);
-          await sendMail(r.email, substitutionMail({ name: r.userName, schoolName, dateText: longDate(date), items: list, url }));
-        } catch (e) {
-          console.error("Een vervanger verwittigen lukte niet:", e);
-        }
-      }
-    });
-  }
+  const mailed = before ? await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date, before, day }) : 0;
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true, mailed };
+}
+
+/** Stuurt een mail aan wie op deze dag iets nieuws overneemt (niet aan wie zelf bewaart). Geeft terug hoeveel. */
+async function mailNewSubstitutes(input: {
+  organizationId: string;
+  schoolName: string;
+  userId: string;
+  school: SchoolData;
+  placements: Placement[];
+  plan: DutyPlan | null;
+  date: string;
+  before: ReturnType<typeof substituteItems>;
+  day: SubstitutionDay;
+}): Promise<number> {
+  if (!mailEnabled()) return 0;
+  const { organizationId, schoolName, date } = input;
+  const items = substituteItems(input.school, input.placements, date, input.day, input.plan);
+  const fresh = new Set(newSubstitutes(input.before, items));
+  const receivers = (await listLinkedTeachers(organizationId)).filter((t) => fresh.has(t.teacherId) && t.userId !== input.userId);
+  const url = `${origin()}/scholen/${organizationId}/vervangingen?datum=${date}`;
+  after(async () => {
+    for (const r of receivers) {
+      try {
+        const list = (items.get(r.teacherId) ?? []).map((i) => i.text);
+        await sendMail(r.email, substitutionMail({ name: r.userName, schoolName, dateText: longDate(date), items: list, url }));
+      } catch (e) {
+        console.error("Een vervanger verwittigen lukte niet:", e);
+      }
+    }
+  });
+  return receivers.length;
+}
+
+const MAX_FILL_DAYS = 10;
+
+/**
+ * Vult de open lessen en toezichten van enkele lesdagen in één keer met het beste voorstel (vandaag of
+ * later, alleen dagen met afwezigen). Wat al beslist is, blijft staan. Eerlijk gespreid over die dagen.
+ */
+export async function fillSubstitutionDays(
+  organizationId: string,
+  dates: string[],
+  notify = false,
+): Promise<ActionResult & { days?: FilledDay[]; mailed?: number }> {
+  const ok = await authorize(organizationId, "rooster", "publiceren");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
+  const today = dayOf(new Date());
+  const wanted = [...new Set(dates)].filter((d) => typeof d === "string" && parseIsoDate(d) && d >= today).sort().slice(0, MAX_FILL_DAYS);
+  if (wanted.length === 0) return { ok: false, error: "Kies lesdagen van vandaag of later." };
+  const stored = await getSchoolData(organizationId);
+  if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+  const school = stored.data;
+  const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
+  if (!published) return { ok: false, error: "Publiceer eerst een rooster: vervangingen gaan over het gepubliceerde rooster." };
+  const plan = await getDutyPlan(organizationId);
+  const carePlan = pruneCarePlan(school, await getCarePlan(organizationId));
+  const yearStart = schoolYearStart(wanted[0]);
+  const history = await listSubstitutionDays(organizationId, yearStart, wanted.at(-1)!);
+  const days = wanted
+    .filter((d) => dayIndexOf(school.grid, d) !== null)
+    .map((date): { date: string; day: SubstitutionDay | null } => {
+      const row = history.find((h) => h.date === date);
+      return { date, day: row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [] } : null };
+    })
+    .filter((d): d is { date: string; day: SubstitutionDay } => d.day !== null && d.day.absences.length > 0);
+  const result = suggestForDays(school, published.placements, days, history, plan, carePlan);
+  let mailed = 0;
+  for (const r of result) {
+    if (r.filled === 0) continue;
+    const old = days.find((d) => d.date === r.date)!.day;
+    await storeSubstitutionDay(organizationId, r.date, r.day, ok.session.user.id);
+    if (notify) {
+      const before = substituteItems(school, published.placements, r.date, old, plan);
+      mailed += await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date: r.date, before, day: r.day });
+    }
+  }
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true, days: result, mailed };
 }
 
 /**

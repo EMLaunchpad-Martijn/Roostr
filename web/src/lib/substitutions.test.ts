@@ -28,6 +28,8 @@ import {
   substitutionClashes,
   substitutionsFor,
   suggestSubstitutions,
+  suggestForDays,
+  openOnDay,
   weekDates,
   weekOn,
   weekSummary,
@@ -488,4 +490,33 @@ test("zelf gemeld: blijft bewaard, en intrekken kan zolang de roostermaker niets
   assert.match(canWithdrawOwnAbsence(data, placements, monday, byPlanner, "an", null) ?? "", /roostermaker meldde/);
   const arranged = { ...own, substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervalt" as const, substituteId: null, note: "" }] };
   assert.match(canWithdrawOwnAbsence(data, placements, monday, arranged, "an", null) ?? "", /al geregeld/);
+});
+
+test("meerdere dagen in één keer aanvullen: eerlijk over de dagen heen, wat beslist is blijft", () => {
+  const data = school();
+  const absences = [{ teacherId: "an", part: null, note: "" }];
+  const tuesday = "2027-03-02";
+  // Alleen dinsdag: Dirk is de beste. Samen met maandag nam Dirk al twee lessen over, dus nu Els.
+  assert.equal(suggestSubstitutions(data, placements, tuesday, { absences, substitutions: [] }).substitutions[0].substituteId, "dirk");
+  const result = suggestForDays(
+    data,
+    placements,
+    [
+      { date: tuesday, day: { absences, substitutions: [] } },
+      { date: monday, day: { absences, substitutions: [] } },
+    ],
+    [],
+    null,
+    null,
+  );
+  assert.deepEqual(result.map((r) => [r.date, r.filled, r.open]), [
+    [monday, 2, 0],
+    [tuesday, 1, 0],
+  ]);
+  assert.equal(result[1].day.substitutions[0].substituteId, "els");
+  // Een dag die al geregeld is, blijft zoals hij is; de geschiedenis telt mee.
+  const kept: Substitution = { lessonId: "wisk1a", period: 0, kind: "opvang", substituteId: null, note: "" };
+  const again = suggestForDays(data, placements, [{ date: tuesday, day: { absences, substitutions: [kept] } }], [{ date: monday, substitutions: result[0].day.substitutions }], null, null);
+  assert.deepEqual([again[0].filled, again[0].open, again[0].day.substitutions], [0, 0, [kept]]);
+  assert.equal(openOnDay(data, placements, monday, { absences, substitutions: [] }, null), 2);
 });

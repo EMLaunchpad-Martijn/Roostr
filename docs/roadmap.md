@@ -61,7 +61,9 @@ pull request.
    Een dagoverzicht om af te drukken, en een leerkracht ziet bij "Mijn vervangingen" wat er de komende twee weken
    aan de eigen lessen verandert. Vervangers met een account krijgen een mail. Een telling per schooljaar toont wie
    al hoeveel overnam (zonder afwezigheden), en bij het kiezen zakt wie de voorbije vier weken al vaak overnam. Bovenaan
-   staat de hele week: per lesdag hoeveel mensen afwezig zijn en wat nog geregeld moet worden. Een geheime link toont
+   staat de hele week: per lesdag hoeveel mensen afwezig zijn en wat nog geregeld moet worden, en "Deze week aanvullen"
+   vult in één keer alle open lessen en toezichten van vandaag en de rest van de week in, eerlijk gespreid over de
+   dagen (wie maandag overneemt, zakt dinsdag), en bewaart meteen. Een geheime link toont
    de vervangingen van vandaag en de volgende lesdag op een scherm in de leraarskamer (zonder aanmelden, zonder opmerkingen).
 10. **Toezichten (klaar, na de MVP).** De school kiest plaatsen (speelplaats, refter, poort) met het aantal
    mensen en op welke pauzes. Roostr verdeelt de toezichten eerlijk naar de lesuren in het gepubliceerde rooster,

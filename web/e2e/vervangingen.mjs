@@ -244,5 +244,17 @@ assert.equal(await strip.getByRole("link").count(), 5);
 await strip.locator(`[data-week-day="${day2}"][aria-current="date"]`).getByText("1 afwezig").waitFor();
 await shot(ria, "vervangingen-4-week");
 
+// 9. De hele week in één keer aanvullen: elke open les krijgt het beste voorstel en wordt meteen bewaard.
+const fill = ria.locator("[data-fill-week]");
+await fill.waitFor();
+await fill.getByRole("button").click();
+const filledText = await ria.getByRole("status").or(ria.getByRole("alert")).filter({ hasText: /ingevuld en bewaard op \d+ dag/ }).innerText();
+await ria.reload();
+await strip.waitFor();
+const stillOpen = (await strip.getByRole("link").evaluateAll((links) => links.map((l) => Number(l.getAttribute("data-week-open"))))).reduce((a, b) => a + b, 0);
+if (filledText.includes("Nog ")) assert.ok(stillOpen > 0, filledText);
+else assert.equal(stillOpen, 0, `${filledText} maar nog ${stillOpen} open in de week`);
+if (!filledText.includes("Nog ")) assert.equal(await ria.locator('[data-affected][data-decided=""]').count(), 0, "elke les van deze dag heeft een beslissing");
+
 await browser.close();
-console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}; met ${away} op uitstap nog ${left}.`);
+console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}; met ${away} op uitstap nog ${left}. Week aanvullen: ${filledText}`);

@@ -7,7 +7,7 @@ import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
-import { extendAbsence, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
+import { extendAbsence, fillSubstitutionDays, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
 import { createScreenLink, disableScreenLink } from "@/app/scholen/screen-actions";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
@@ -156,6 +156,42 @@ export function SubstitutionPlanner(props: Props) {
       router.refresh();
     });
 
+  // De lesdagen van deze week (vandaag of later) met nog iets open: die kan Roostr in één keer aanvullen.
+  const liveWeek = props.week.map((d) => (d.date === date ? { ...d, absent: day.absences.length, openLessons: open, openDuties: 0 } : d));
+  const fillable = liveWeek.filter((d) => d.school && d.date >= today && d.absent > 0 && d.openLessons + d.openDuties > 0);
+  const fillWeek = () =>
+    startTransition(async () => {
+      const result = await fillSubstitutionDays(
+        organizationId,
+        fillable.map((d) => d.date),
+        props.mailEnabled && notify,
+      );
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      const days = result.days ?? [];
+      const here = days.find((d) => d.date === date);
+      if (here) {
+        setDay(here.day);
+        setSaved(JSON.stringify(here.day));
+      }
+      const filled = days.reduce((n, d) => n + d.filled, 0);
+      const left = days.reduce((n, d) => n + d.open, 0);
+      const changed = days.filter((d) => d.filled > 0).length;
+      const mailed = result.mailed ?? 0;
+      setMessage({
+        ok: left === 0,
+        text:
+          filled === 0
+            ? "Er was niemand vrij om nog iets over te nemen."
+            : `${filled === 1 ? "1 les of toezicht" : `${filled} lessen en toezichten`} ingevuld en bewaard op ${changed === 1 ? "1 dag" : `${changed} dagen`}.${
+                left > 0 ? ` Nog ${left} open: daar is niemand vrij, kies opvang of laat de les vervallen.` : ""
+              }${mailed === 1 ? " 1 vervanger krijgt een mail." : mailed > 1 ? ` ${mailed} vervangers krijgen een mail.` : ""}`,
+      });
+      router.refresh();
+    });
+
   const save = () =>
     startTransition(async () => {
       const result = await saveSubstitutionDay(organizationId, date, day, props.mailEnabled && notify);
@@ -217,12 +253,24 @@ export function SubstitutionPlanner(props: Props) {
       </div>
 
       {published && props.week.length > 0 && (
-        <WeekStrip
-          week={props.week.map((d) => (d.date === date ? { ...d, absent: day.absences.length, openLessons: open, openDuties: 0 } : d))}
-          date={date}
-          today={today}
-          onLeave={leave}
-        />
+        <WeekStrip week={liveWeek} date={date} today={today} onLeave={leave} />
+      )}
+      {published && canEdit && fillable.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm print:hidden" data-fill-week={fillable.length}>
+          <button
+            type="button"
+            onClick={fillWeek}
+            disabled={pending || dirty}
+            className="rounded-md border border-ink px-3 py-1.5 font-medium disabled:opacity-50"
+          >
+            {fillable.length === 1 ? "Die dag aanvullen" : `Deze week aanvullen (${fillable.length} dagen)`}
+          </button>
+          <span className="text-ink-soft">
+            {dirty
+              ? "Bewaar eerst deze dag."
+              : "Roostr kiest voor elke open les en elk open toezicht de best passende collega, eerlijk gespreid over de dagen, en bewaart meteen. Wat al geregeld is, blijft."}
+          </span>
+        </div>
       )}
 
       {props.myTeacherId && <Mine items={props.mine} name={name} classesOf={classesOf} lessonById={lessonById} periodName={periodName} organizationId={organizationId} />}

@@ -704,3 +704,44 @@ export function canWithdrawOwnAbsence(data: SchoolData, placements: Placement[],
   if (decided.length > 0 || dutyDecided.length > 0) return "De roostermaker heeft je lessen al geregeld. Vraag het aan de roostermaker om dat terug te draaien.";
   return null;
 }
+
+/** Hoeveel lessen en toezichten op een dag nog geen beslissing hebben. */
+export function openOnDay(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, plan: DutyPlan | null): number {
+  const affected = affectedLessons(data, placements, date, day.absences);
+  const decided = relevantSubstitutions(affected, day.substitutions);
+  const duties = plan ? affectedDuties(data, plan, date, day.absences) : [];
+  const dutyDecided = relevantDutySubstitutions(duties, day.duties);
+  return affected.length - decided.length + duties.length - dutyDecided.length;
+}
+
+export type FilledDay = { date: string; day: SubstitutionDay; filled: number; open: number };
+
+/**
+ * Vult de open lessen en toezichten van meerdere dagen na elkaar met het beste voorstel, zoals de knop
+ * "Voorstellen" op één dag. Wat al beslist is, blijft. Eerlijk over de dagen heen: wie maandag een les
+ * overneemt, telt dinsdag mee bij "nam de voorbije weken al over". `history` zijn de bewaarde dagen
+ * van het schooljaar (de dagen zelf mogen erbij zitten: die tellen dan met hun nieuwe stand).
+ */
+export function suggestForDays(
+  data: SchoolData,
+  placements: Placement[],
+  days: { date: string; day: SubstitutionDay }[],
+  history: StoredDay[],
+  plan: DutyPlan | null,
+  carePlan: CarePlan | null,
+): FilledDay[] {
+  const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  const touched = new Set(ordered.map((d) => d.date));
+  const done: StoredDay[] = history.filter((d) => !touched.has(d.date));
+  const out: FilledDay[] = [];
+  for (const { date, day } of ordered) {
+    const before = openOnDay(data, placements, date, day, plan);
+    const earlier = recentCounts(done, date);
+    const busy = careOn(data, carePlan, date, day.absences).busy;
+    const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy);
+    const open = openOnDay(data, placements, date, next, plan);
+    out.push({ date, day: next, filled: before - open, open });
+    done.push({ date, substitutions: next.substitutions, duties: next.duties ?? [] });
+  }
+  return out;
+}
