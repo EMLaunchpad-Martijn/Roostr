@@ -39,6 +39,8 @@ const servers = [
       SMTP_HOST: "127.0.0.1",
       SMTP_PORT: "2525",
       SMTP_FROM: "Roostr <roostr@example.com>",
+      // Pushberichten naar een nagebootste pushdienst op 127.0.0.1 (e2e/push-stub.mjs).
+      ROOSTR_PUSH_ALLOW_LOCAL: "1",
       // Deze webapp heeft geen assistent nodig.
       ANTHROPIC_API_KEY: "",
     },

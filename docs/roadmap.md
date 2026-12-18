@@ -256,6 +256,10 @@ pull request.
    collega of interim neemt over, of de afwezige is er toch), krijgt een melding en een mail met wat en wanneer, zodat
    niemand voor niets komt. Over meerdere dagen (een interim, "Terug vanaf deze dag") is dat één bericht per persoon.
    Meldingen voor vervangers gaan nu ook zonder mailserver en zonder het vinkje voor de mail.
+49. **Meldingen als pushbericht (klaar, na de MVP).** Bij Meldingen zet een leerkracht met "Aanzetten op dit
+   toestel" pushberichten aan: een nieuwe vervanging, een vervanging die wegvalt of een nieuw rooster verschijnt dan
+   op de telefoon of computer, ook als Roostr niet open staat. Een tik opent de juiste pagina. Werkt zonder extra
+   instellingen (Roostr maakt zelf de sleutels). Getest met een nagebootste pushdienst, nog niet op echte toestellen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

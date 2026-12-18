@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { MarkNotificationsRead } from "@/components/MarkNotificationsRead";
+import { PushSetting } from "@/components/PushSetting";
 import { TopBar } from "@/components/TopBar";
 import { ago, notificationLabels, type NotificationKind } from "@/lib/notifications";
 import { listNotifications } from "@/lib/server/notifications";
@@ -37,6 +38,7 @@ async function Notifications({ params }: { params: Promise<{ id: string }> }) {
           Wat er voor jou veranderde in {membership.schoolName}: een vervanging, een beslissing over je wensen, een nieuw rooster.
           Ook als de school geen mail verstuurt. Roostr bewaart meldingen 60 dagen.
         </p>
+        <PushSetting />
         {unread > 0 && <MarkNotificationsRead organizationId={id} />}
         {list.length === 0 ? (
           <p className="mt-6 rounded-xl bg-paper p-5 text-ink-soft" data-notifications-empty>

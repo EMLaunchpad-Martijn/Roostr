@@ -23,6 +23,11 @@ database door. `web/start.sh` zet `BETTER_AUTH_URL` op het adres van de webapp (
 migraties uit en start Next.js. (Met een betaalde private service voor de rekendienst gebruik je `SOLVER_HOSTPORT`
 in plaats van `SOLVER_URL`; `start.sh` maakt daar dan `http://host:poort` van.)
 
+Pushberichten (meldingen op de telefoon) werken zonder extra instellingen: Roostr maakt de sleutels bij het eerste
+gebruik en bewaart ze in de database. Wil je vaste sleutels, zet dan `ROOSTR_VAPID_PUBLIC_KEY` en
+`ROOSTR_VAPID_PRIVATE_KEY` (te maken met `npx web-push generate-vapid-keys`); `ROOSTR_PUSH_CONTACT` is een
+mailadres voor de pushdiensten (anders het adres van de site).
+
 Gratis web services delen 750 uur per maand; ze tellen alleen mee als ze wakker zijn. Komt de webapp een rekendienst
 wekken die sliep, dan duurt de eerste berekening ongeveer een minuut langer.
 

@@ -8,6 +8,7 @@
 //   BASE_URL=http://localhost:3001 node e2e/email.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { startPushStub } from "./push-stub.mjs";
 import { startSmtpStub } from "./smtp-stub.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -19,6 +20,7 @@ const ria = { name: "Ria Roostermaker", email: `ria-mail-${stamp}@example.com`, 
 const tom = { name: "Tom Leerkracht", email: `tom-mail-${stamp}@example.com`, password: "geheim-wachtwoord-2" };
 
 const mailbox = await startSmtpStub(2525);
+const pushes = await startPushStub(2626);
 const browser = await chromium.launch();
 const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const newPage = async () => (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -245,6 +247,18 @@ assert.match(substitution.text, /neem je dit over in Sint-Jozefscollege:\r?\n- \
 assert.equal(mailbox.linkIn(substitution, `${base}/scholen/`).split("?")[0], `${schoolUrl}/vervangingen`);
 await shot(page, "2c-vervanging");
 
+// Tom zet pushberichten aan op zijn toestel (de pushdienst is nagebootst; de browser zelf kan in de test
+// geen echte pushdienst bereiken). Een andere site kan dat niet in zijn plaats.
+await tp.goto(`${schoolUrl}/meldingen`);
+// Headless Chromium weigert meldingen altijd (ook met toestemming): dan zegt Roostr hoe je ze toelaat.
+await tp.locator("[data-push='geblokkeerd']").getByText("Je browser blokkeert meldingen van Roostr.").waitFor();
+const subscribed = await tp.evaluate(async (sub) => (await fetch("/api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) })).status, pushes.subscription("tom"));
+assert.equal(subscribed, 200);
+const foreign = await tp.evaluate(async (sub) => (await fetch("/api/push", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(sub) })).status, pushes.subscription("aanval"));
+assert.equal(foreign, 403, "zonder JSON geen abonnement");
+const elsewhere = await tp.evaluate(async (sub) => (await fetch("/api/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) })).status, { ...pushes.subscription("x"), endpoint: "https://evil.example/push" });
+assert.equal(elsewhere, 400, "alleen de pushdiensten van de browsers");
+
 // Ria laat die les toch wegvallen: Tom hoort dat hij niet meer moet komen.
 const tomRow = page.locator("[data-affected]", { has: page.locator("[data-substitute] option:checked", { hasText: /^Dhr\. Janssens/ }) });
 await tomRow.getByLabel(/^Wat gebeurt er met /).selectOption("vervalt");
@@ -253,6 +267,14 @@ await page.getByRole("status").getByText("De vervangingen zijn bewaard.", { exac
 const cancelled = await mailbox.waitFor(tom.email);
 assert.match(cancelled.subject, /^Vervanging valt weg op \S+ \d+ \S+ \d{4}$/);
 assert.match(cancelled.text, /Dit neem je op .+ niet meer over in Sint-Jozefscollege:\r?\n- \d+(ste|de) lesuur \([\d.]+\): .+/);
+// Dezelfde melding komt als pushbericht op het toestel van Tom: versleuteld, met de school en de link.
+const push = await pushes.waitFor((m) => m.path === "/push/tom" && /valt weg/.test(m.payload?.body ?? ""));
+assert.equal(push.payload.title, "Roostr · Sint-Jozefscollege");
+assert.match(push.payload.body, /^Je vervanging op .+ valt weg: \d+(ste|de) lesuur/);
+assert.match(push.payload.url, /^\/scholen\/[^/]+\/mijn-dag\?datum=\d{4}-\d{2}-\d{2}$/);
+assert.match(push.headers.authorization, /^vapid t=.+, k=.+/);
+assert.equal(push.headers["content-encoding"], "aes128gcm");
+assert.equal(pushes.received.filter((m) => m.path === "/push/aanval").length, 0);
 
 // Tom meldt zich zelf afwezig op "Mijn dag": Ria (roostermaker) krijgt een mail met wie, wanneer en de opmerking.
 await tp.goto(`${schoolUrl}/mijn-dag`);
@@ -383,4 +405,5 @@ assert.ok(!mailbox.mails.some((m) => m.to.includes(unknown)), "er vertrok een ma
 
 await browser.close();
 await mailbox.close();
+await pushes.close();
 console.log("Alle controles geslaagd.");
