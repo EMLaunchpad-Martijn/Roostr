@@ -178,3 +178,23 @@ export const carePlan = pgTable("care_plan", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });
+
+// Een lokaal gereserveerd voor één lesuur op één dag. Een lokaal kan per lesuur maar één keer gereserveerd zijn.
+export const roomBooking = pgTable(
+  "room_booking",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    roomId: text("room_id").notNull(),
+    period: integer("period").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("room_booking_slot").on(t.organizationId, t.date, t.roomId, t.period), index("room_booking_user").on(t.organizationId, t.userId)],
+);

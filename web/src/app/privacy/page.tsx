@@ -54,6 +54,7 @@ export default function PrivacyPage() {
               uur ziet, en welke vakken de leerling niet mag missen. De leerling staat daar alleen met initialen of een
               code. Een naam of een diagnose hoort daar niet in;
             </li>
+            <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
             <li>opmerkingen bij een rooster, en uitnodigingen met het e-mailadres en de rol van de collega.</li>
           </ul>
           <p>
@@ -77,6 +78,7 @@ export default function PrivacyPage() {
             <li>een beheerder en een roostermaker bewerken de gegevens en maken roosters;</li>
             <li>de directie bekijkt alles, schrijft opmerkingen en keurt een rooster goed of af;</li>
             <li>beheerder, roostermaker en directie plannen de vervangingen, die elk lid van de school kan bekijken;</li>
+            <li>elk lid reserveert een vrij lokaal en haalt de eigen reservaties weg;</li>
             <li>een leerkracht ziet het gepubliceerde rooster en geeft eigen wensen door.</li>
           </ul>
           <p>

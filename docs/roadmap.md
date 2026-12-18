@@ -72,6 +72,9 @@ pull request.
    om af te drukken; een begeleider ziet alleen de eigen leerlingen. Bij de vervangingen staat welke begeleiding vervalt
    (de begeleider is afwezig of de klas is op uitstap), en wie op dat uur begeleidt, wordt niet als vervanger
    voorgesteld. Een groepje leerlingen uit meerdere klassen kan ook: dan zoekt Roostr een uur waarop al die klassen les hebben.
+12. **Lokalen reserveren (klaar, na de MVP).** Per dag een overzicht van alle lokalen en lesuren: waar les is volgens
+   het gepubliceerde rooster, wat al gereserveerd is en wat vrij is (te filteren op soort, zoals labo of computerklas).
+   Elk lid reserveert een vrij lokaal voor een lesuur met een korte reden en ziet de eigen reservaties.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

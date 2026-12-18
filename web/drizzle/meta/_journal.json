@@ -50,6 +50,13 @@
       "when": 1797551314550,
       "tag": "0006_begeleiding",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797553177870,
+      "tag": "0007_lokalen_reserveren",
+      "breakpoints": true
     }
   ]
 }
