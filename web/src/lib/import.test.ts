@@ -86,6 +86,13 @@ test("niet op dag: dagen worden herkend, een onbekende dag of alle dagen geeft e
   assert.ok(result.warnings.some((w) => /alle dagen/.test(w.reason)));
 });
 
+test("aparte dag: de groepsnaam wordt ingelezen, geen of een streepje laat hem leeg", () => {
+  const rows = parseTable("Vak\tLeerkracht\tKlas\tUren\tAparte dag\nLO\tWillems\t1A\t2\tsport\nZwemmen\tWillems\t1A\t1\t Sport \nFrans\tMaes\t1A\t2\tgeen\nEngels\tMaes\t1A\t2\t-\n");
+  const { mapping, hasHeader } = guessMapping(rows, "lesopdrachten");
+  const result = applyImport(empty(), "lesopdrachten", rows, mapping, hasHeader);
+  assert.deepEqual(result.data.lessons.map((l) => l.day_group ?? null), ["sport", "Sport", null, null]);
+});
+
 test("bestaande namen worden overgeslagen bij leerkrachten, klassen en lokalen", () => {
   let data = applyImport(empty(), "lokalen", parseTable("Naam;Type;Capaciteit\nA101;;28\nLabo 1;Laboratorium;24"), { naam: 0, soort: 1, plaatsen: 2 }, true).data;
   assert.deepEqual(data.rooms.map((r) => [r.name, r.type, r.capacity]), [["A101", "klas", 28], ["Labo 1", "labo", 24]]);

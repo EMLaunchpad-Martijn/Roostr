@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { bannedText, checkAllMoves, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
+import { bannedText, checkAllMoves, dayGroups, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -453,4 +453,30 @@ test("een les die nooit op een dag mag: daar staan geeft een botsing, verplaatse
     assert.equal(check.kind, "kan_niet");
     assert.ok(check.reasons.some((r) => r.includes(`mag niet op ${school.grid.days[other].toLowerCase()}`)), check.reasons.join(" | "));
   }
+});
+
+test("lessen op een aparte dag: samen op één dag geeft een botsing, op andere dagen niet", () => {
+  const school = structuredClone(demoSchool);
+  const lessonOf = (id: string) => school.lessons.find((l) => l.id === id)!;
+  // Twee verschillende lessen van dezelfde klas op dezelfde dag, en een derde op een andere dag.
+  const first = demoRoster[0];
+  const cls = lessonOf(first.lesson_id).class_ids[0];
+  const ofClass = demoRoster.filter((p) => lessonOf(p.lesson_id).class_ids.includes(cls) && p.lesson_id !== first.lesson_id && !lessonOf(p.lesson_id).cluster);
+  const sameDay = ofClass.find((p) => p.day === first.day)!;
+  const daysOf = (id: string) => new Set(demoRoster.filter((p) => p.lesson_id === id).map((p) => p.day));
+  lessonOf(first.lesson_id).day_group = "Sport";
+  lessonOf(sameDay.lesson_id).day_group = "sport ";
+  const name = school.classes.find((c) => c.id === cls)!.name;
+  const day = school.grid.days[first.day].toLowerCase();
+  assert.ok(
+    findConflicts(school, demoRoster).some((c) => c.code === "aparte_dag" && c.message.includes(`van ${name} staan allebei op ${day}`) && c.message.endsWith('("sport").')),
+    findConflicts(school, demoRoster).map((c) => c.message).join(" | "),
+  );
+  lessonOf(sameDay.lesson_id).day_group = null;
+  const apart = ofClass.find((p) => [...daysOf(p.lesson_id)].every((d) => !daysOf(first.lesson_id).has(d)));
+  if (apart) {
+    lessonOf(apart.lesson_id).day_group = "sport";
+    assert.equal(findConflicts(school, demoRoster).filter((c) => c.code === "aparte_dag").length, 0);
+  }
+  assert.equal(dayGroups(school, cls).size, apart ? 1 : 0);
 });

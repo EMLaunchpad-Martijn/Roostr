@@ -128,6 +128,16 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
             clusters[lesson.cluster].append(lesson.id)
     for members in clusters.values():
         assert len({frozenset(by_lesson_slot[m]) for m in members}) == 1
+    # Aparte dag: lessen van een klas in dezelfde groep nooit op dezelfde dag (per week).
+    for cls in problem.classes:
+        groups: dict[tuple, set] = defaultdict(set)
+        for p in solution.placements:
+            lesson = lessons[p.lesson_id]
+            if cls.id in lesson.class_ids and lesson.day_group:
+                for week in (("A", "B") if lesson.week is None else (lesson.week,)):
+                    groups[(lesson.day_group.strip().lower(), week, p.day)].add(lesson.cluster or lesson.id)
+        for key, members in groups.items():
+            assert len(members) <= 1, f"{cls.id}: {sorted(members)} staan op dezelfde dag ({key})"
 
 
 def test_tiny_school_gets_valid_timetable():
@@ -1735,3 +1745,60 @@ def test_lesson_never_on_given_days_is_checked_and_explained():
     problem = tiny(pins=[{"lesson_id": "nw", "slot": {"day": 0, "period": 0}}])
     problem.lessons[1].not_days = [0]
     assert "vast_niet_op" in {i.code for i in check_feasibility(problem)}
+
+
+def test_lessons_in_a_day_group_never_share_a_day():
+    # LO en zwemmen ("sport") nooit op dezelfde dag: drie dagen, LO twee keer en zwemmen één keer.
+    problem = tiny(grid={"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3"]})
+    problem.lessons[0].hours = 2
+    problem.lessons[1].hours = 1
+    problem.lessons.append(problem.lessons[1].model_copy(update={"id": "zw", "subject": "Zwemmen", "room_type": "klas", "teacher_ids": ["an"]}))
+    for lesson in problem.lessons[1:]:
+        lesson.day_group = "Sport"
+    problem.lessons[0].day_group = None
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    days = {p.lesson_id: p.day for p in solution.placements if p.lesson_id in ("nw", "zw")}
+    assert days["nw"] != days["zw"]
+
+
+def test_day_group_is_checked_and_explained():
+    from roostr_solver.feasibility import check_feasibility
+
+    # Drie lessen in dezelfde groep op twee dagen: kan niet, en de voorcontrole zegt het.
+    problem = tiny()
+    problem.lessons[0].hours = 1
+    problem.lessons[1].hours = 1
+    problem.lessons.append(problem.lessons[1].model_copy(update={"id": "zw", "subject": "Zwemmen", "room_type": "klas"}))
+    for lesson in problem.lessons:
+        lesson.day_group = "apart"
+    issues = check_feasibility(problem)
+    assert "aparte_dag_te_veel" in {i.code for i in issues}, issues
+    # Twee lessen in een groep, maar beide moeten op maandag: elk apart past, samen niet.
+    problem = tiny()
+    problem.lessons[0].hours = 1
+    problem.lessons[1].hours = 1
+    for lesson in problem.lessons:
+        lesson.day_group = "apart"
+        lesson.not_days = [1]
+    assert check_feasibility(problem) == []
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    rules = [r for i in solution.issues for r in i.rules]
+    assert any(r.code == "regel_aparte_dag" for r in rules), solution.issues
+    # Twee lessen van de groep vast op dezelfde dag.
+    problem = tiny(pins=[{"lesson_id": "wis", "slot": {"day": 0, "period": 0}}, {"lesson_id": "nw", "slot": {"day": 0, "period": 2}}])
+    for lesson in problem.lessons:
+        lesson.day_group = "apart"
+    assert "vast_aparte_dag" in {i.code for i in check_feasibility(problem)}
+    # A- en B-week: in een andere week mag het wel op dezelfde dag.
+    problem = tiny()
+    problem.lessons[0].hours = 1
+    problem.lessons[1].hours = 1
+    problem.lessons[0].week = "A"
+    problem.lessons[1].week = "B"
+    for lesson in problem.lessons:
+        lesson.day_group = "apart"
+        lesson.not_days = [1]
+    solution = solve(problem)
+    assert_valid(problem, solution)

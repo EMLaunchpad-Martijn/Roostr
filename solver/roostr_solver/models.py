@@ -207,6 +207,13 @@ class Lesson(BaseModel):
             "maandag omdat het zwembad dan niet vrij is."
         ),
     )
+    day_group: str | None = Field(
+        default=None,
+        description=(
+            "Harde regel: lessen van dezelfde klas met dezelfde naam hier (bv. 'sport' bij LO en "
+            "zwemmen) staan nooit op dezelfde dag. Hoofdletters tellen niet."
+        ),
+    )
     week: Literal["A", "B"] | None = Field(
         default=None,
         description=(

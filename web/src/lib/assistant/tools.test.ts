@@ -143,6 +143,20 @@ test("voorstel: een les nooit op bepaalde dagen", () => {
   assert.match(propose(ctx, { soort: "les_niet_op_dag", uitleg: "", vak: "Wiskunde", klas: "1A" }, "d4").text, /ontbreekt: de dagen/);
 });
 
+test("voorstel: een les op een aparte dag", () => {
+  const p = propose(ctx, { soort: "les_aparte_dag", uitleg: "", vak: "Wiskunde", klas: "1A", groep: " sport " }, "g1").proposal;
+  assert.ok(p && p.kind === "les_aparte_dag");
+  assert.equal(p.group, "sport");
+  assert.match(describeProposal(ctx.school, p), /aparte dag \(groep "sport"\)/);
+  const next = applyDataProposal(ctx.school, p);
+  assert.equal(next.lessons.find((l) => l.id === p.lessonId)!.day_group, "sport");
+  assert.equal(parseSchoolData(next).ok, true);
+  const off = propose({ ...ctx, school: next }, { soort: "les_aparte_dag", uitleg: "", vak: "Wiskunde", klas: "1A", groep: null }, "g2").proposal!;
+  assert.equal(applyDataProposal(next, off).lessons.find((l) => l.id === p.lessonId)!.day_group, null);
+  assert.match(propose({ ...ctx, school: next }, { soort: "les_aparte_dag", uitleg: "", vak: "Wiskunde", klas: "1A", groep: "sport" }, "g3").text, /staat al in de groep/);
+  assert.match(propose(ctx, { soort: "les_aparte_dag", uitleg: "", vak: "Wiskunde", klas: "1A" }, "g4").text, /ontbreekt: de naam van de groep/);
+});
+
 test("voorstellen voor maxima en blokuren", () => {
   const max = propose(ctx, { soort: "leerkracht_max_per_dag", uitleg: "", leerkracht: "Janssens", aantal: 5 }, "v1").proposal;
   assert.ok(max);

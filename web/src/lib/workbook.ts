@@ -117,9 +117,9 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Lesopdrachten",
       frozenRows: 1,
-      widths: [22, 26, 16, 8, 16, 10, 12, 14, 18, 12, 8, 18, 14, 18],
+      widths: [22, 26, 16, 8, 16, 10, 12, 14, 18, 12, 8, 18, 14, 18, 14],
       rows: [
-        kop(["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week", "Moment", "Niet op lesuur", "Niet op dag"]),
+        kop(["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week", "Moment", "Niet op lesuur", "Niet op dag", "Aparte dag"]),
         ...data.lessons.map((l): SheetCell[] => [
           l.subject,
           l.teacher_ids.map((id) => teachers.get(id) ?? "").join(" + "),
@@ -136,6 +136,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
           momentText(l.moment) || null,
           l.not_periods?.length ? periodRanges(l.not_periods) : null,
           l.not_days?.length ? l.not_days.map((d) => data.grid.days[d] ?? "").filter(Boolean).join(", ") : null,
+          l.day_group || null,
         ]),
       ],
     },

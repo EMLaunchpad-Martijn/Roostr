@@ -283,6 +283,7 @@ export function listLessons(ctx: AssistantContext, input: { klas?: string; leerk
       momentLabel(l) || null,
       l.not_periods?.length ? `nooit op ${notPeriodsText(l.not_periods)}` : null,
       l.not_days?.length ? `nooit op ${notDaysText(school.grid, l.not_days)}` : null,
+      l.day_group ? `aparte dag "${l.day_group}" (nooit op dezelfde dag als andere lessen van de klas met die naam)` : null,
     ].filter(Boolean);
     return `${lessonLabel(school, l)}: ${l.hours} u per week, ${teachers}, lokaal van soort ${l.room_type}${rules.length ? `, ${rules.join(", ")}` : ""}`;
   });
@@ -396,6 +397,7 @@ export type ProposalInput = {
     | "les_moment"
     | "les_niet_op"
     | "les_niet_op_dag"
+    | "les_aparte_dag"
     | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
@@ -408,6 +410,7 @@ export type ProposalInput = {
   lokaal?: string | null;
   dag?: string;
   dagen?: string[];
+  groep?: string | null;
   lesuren?: number[];
   gewicht?: number;
   aantal?: number | null;
@@ -579,6 +582,15 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       const open = school.grid.days.length - days.length;
       if (open * school.grid.periods.length < l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur nodig; zonder die dagen past ze niet meer in de week.` };
       return done({ ...base, kind: "les_niet_op_dag", lessonId: l.id, days });
+    }
+    case "les_aparte_dag": {
+      if (!input.vak || !input.klas) return need("het vak en de klas");
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      if (isError(l)) return { text: l.error };
+      if (input.groep === undefined) return need("de naam van de groep (null haalt de les uit de groep)");
+      const group = input.groep?.trim().slice(0, 40) || null;
+      if ((l.day_group ?? null) === group) return { text: `${lessonLabel(school, l)} staat al ${group ? `in de groep "${group}"` : "in geen enkele groep"}.` };
+      return done({ ...base, kind: "les_aparte_dag", lessonId: l.id, group });
     }
     case "les_moment": {
       if (!input.vak || !input.klas) return need("het vak en de klas");

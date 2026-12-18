@@ -33,6 +33,7 @@ from .feasibility import (
     can_switch_campus_after,
     check_feasibility,
     consecutive_windows,
+    day_groups,
     free_half_days_wanted,
     half_days,
     heavy_spread_limit,
@@ -48,6 +49,7 @@ from .feasibility import (
     open_slots,
     preferred_room,
     room_closed,
+    subjects_text,
     suitable_rooms,
     uses_campuses,
     validate_references,
@@ -500,6 +502,27 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             if cls.max_periods_per_day is not None:
                 for d in range(n_days):
                     add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)
+
+    # Aparte dag: lessen van een klas in dezelfde groep (bv. LO en zwemmen) nooit op dezelfde dag.
+    day_on: dict[tuple[str, int], cp_model.IntVar] = {}
+    for cls in problem.classes:
+        for members in day_groups(problem, cls).values():
+            lit = switch(Issue(code="regel_aparte_dag", message=f"Klas {cls.name}: {subjects_text(members)} op een aparte dag", refs=[m.id for m in members]))
+            for m in members:
+                for d in range(n_days):
+                    day_x = [x[(m.id, s)] for s in slots if s[0] == d]
+                    if day_x and (m.id, d) not in day_on:
+                        on = model.NewBoolVar(f"ad_{m.id}_{d}")
+                        for v in day_x:
+                            model.AddImplication(v, on)
+                        day_on[(m.id, d)] = on
+            group_weeks, _ = own_weeks(members)
+            for week in group_weeks:
+                active = [m for m in members if in_week(m, week)]
+                for d in range(n_days):
+                    terms = [day_on[(m.id, d)] for m in active if (m.id, d) in day_on]
+                    if len(terms) > 1:
+                        add(sum(terms) <= 1, lit)
 
     # Lokalen: nooit twee lessen tegelijk (in dezelfde week).
     by_room_slot: dict[tuple[str, SlotKey], list] = defaultdict(list)

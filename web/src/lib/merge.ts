@@ -235,6 +235,7 @@ const fieldNames: Record<string, string> = {
   moment: "moment van de dag",
   not_periods: "lesuren waarop de les niet mag",
   not_days: "dagen waarop de les niet mag",
+  day_group: "aparte dag",
   campus: "campus",
 };
 

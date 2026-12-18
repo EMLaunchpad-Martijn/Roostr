@@ -113,6 +113,8 @@ export type Lesson = {
   not_periods?: number[];
   // Dagen (index) waarop de les nooit staat, bv. zwemmen niet op maandag. Harde regel.
   not_days?: number[];
+  // Lessen van dezelfde klas met dezelfde naam hier (bv. "sport" bij LO en zwemmen) staan nooit op dezelfde dag. Harde regel.
+  day_group?: string | null;
 };
 
 export type LessonMoment = "voormiddag" | "namiddag" | "enkel_voormiddag" | "enkel_namiddag";

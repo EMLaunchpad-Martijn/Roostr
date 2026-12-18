@@ -120,6 +120,8 @@ export const schoolDataSchema = z.object({
         not_periods: z.array(z.number().int().min(0).max(15)).max(16).optional(),
         // Dagen waarop de les nooit staat.
         not_days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+        // Lessen van een klas met dezelfde naam staan nooit op dezelfde dag.
+        day_group: z.string().trim().max(40).nullish(),
       }),
     )
     .max(6000),

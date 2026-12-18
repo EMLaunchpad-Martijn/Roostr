@@ -312,6 +312,10 @@ pull request.
    zwemmen niet op maandag). Harde regel in de solver, met uitleg bij botsende regels en in de voorcontrole; zelf
    plannen meldt een botsing; kolom "Niet op dag" in Excel; voorstel van de assistent. De dagindeling aanpassen laat
    ook wensen van klassen, dichte lokalen en "niet op" meeschuiven.
+65. **Lessen op een aparte dag (klaar, na de MVP).** Lesopdrachten van een klas met dezelfde naam in de kolom "Aparte
+   dag" (bv. sport voor LO en zwemmen) staan nooit op dezelfde dag. Harde regel in de solver, met voorcontrole (te veel
+   lessen voor het aantal dagen, vastgezet op dezelfde dag) en uitleg bij botsende regels; zelf plannen meldt een
+   botsing; kolom in Excel en plakken; voorstel van de assistent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

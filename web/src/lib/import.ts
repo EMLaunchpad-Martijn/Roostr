@@ -27,6 +27,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "week", label: "Week (A of B)", synonyms: ["week", "weken", "a b", "ab", "a of b", "a b week", "week a b", "week a of b", "a week of b week"] },
     { key: "moment", label: "Moment (voormiddag of namiddag)", synonyms: ["moment", "deel van de dag", "dagdeel", "voormiddag of namiddag", "vm nm", "tijdstip"] },
     { key: "nietop", label: "Niet op lesuur", synonyms: ["niet op lesuur", "niet op", "niet op lesuren", "nooit op lesuur", "nooit op"] },
+    { key: "apartedag", label: "Aparte dag", synonyms: ["aparte dag", "andere dag", "niet samen op een dag", "niet op dezelfde dag", "spreidgroep"] },
     { key: "nietopdag", label: "Niet op dag", synonyms: ["niet op dag", "niet op dagen", "nooit op dag", "nooit op dagen", "niet op weekdag"] },
   ],
   leerkrachten: [
@@ -416,6 +417,7 @@ export function applyImport(
         double_periods: blockCount,
         ...(blockCount > 0 && blockLength !== 2 ? { block_size: blockLength } : {}),
         cluster: get(row, "cluster").slice(0, 40) || null,
+        ...(get(row, "apartedag").trim() && !/^(geen|-)$/i.test(get(row, "apartedag").trim()) ? { day_group: get(row, "apartedag").trim().slice(0, 40) } : {}),
         ...(week ? { week } : {}),
         ...(moment ? { moment } : {}),
         ...(notPeriods && notPeriods.length > 0 && notPeriods.length < next.grid.periods.length ? { not_periods: notPeriods } : {}),

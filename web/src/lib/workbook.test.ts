@@ -72,6 +72,7 @@ function shape(data: SchoolData) {
       moment: l.moment ?? null,
       not: (l.not_periods ?? []).join(","),
       notDays: (l.not_days ?? []).join(","),
+      group: l.day_group ?? null,
     })),
   };
 }
@@ -217,7 +218,7 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }], wishes: [{ slot: { day: 0, period: 7 }, weight: 3 }, { slot: { day: 1, period: 7 }, weight: 3 }] };
   data.rooms[2] = { ...data.rooms[2], unavailable: [{ day: 4, period: 0 }, { day: 4, period: 1 }] };
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
-  data.lessons[1] = { ...data.lessons[1], moment: "voormiddag" };
+  data.lessons[1] = { ...data.lessons[1], moment: "voormiddag", day_group: "sport" };
   data.lessons[2] = { ...data.lessons[2], moment: "enkel_namiddag" };
   data.lessons[3] = { ...data.lessons[3], not_periods: [0, 4, 5], not_days: [0, 2] };
 

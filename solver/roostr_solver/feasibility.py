@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .models import Issue, Lesson, Problem, Room, Teacher
+from .models import Issue, Lesson, Problem, Room, SchoolClass, Teacher
 
 WEEKS: tuple[str, str] = ("A", "B")
 
@@ -138,6 +138,27 @@ def banned_text(problem: Problem, lesson: Lesson) -> str:
     if lesson.not_periods:
         parts.append(periods_text(lesson.not_periods))
     return " en niet op ".join(parts)
+
+
+def day_groups(problem: Problem, cls: SchoolClass) -> dict[str, list[Lesson]]:
+    """Per naam bij "aparte dag" de lessen van deze klas (een cluster telt één keer)."""
+    groups: dict[str, list[Lesson]] = defaultdict(list)
+    seen: set[tuple[str, str]] = set()
+    for lesson in problem.lessons:
+        name = (lesson.day_group or "").strip().lower()
+        if not name or cls.id not in lesson.class_ids:
+            continue
+        if lesson.cluster:
+            if (name, lesson.cluster) in seen:
+                continue
+            seen.add((name, lesson.cluster))
+        groups[name].append(lesson)
+    return {name: members for name, members in groups.items() if len(members) > 1}
+
+
+def subjects_text(lessons: list[Lesson]) -> str:
+    names = list(dict.fromkeys(lesson.subject for lesson in lessons))
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " en " + names[-1]
 
 
 def moment_label(lesson: Lesson) -> str:
@@ -471,6 +492,21 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                     refs=[teacher.id],
                 ))
 
+    # Aparte dag: niet meer lessen in een groep dan de klas dagen op school is.
+    for cls in problem.classes:
+        away = {s.key() for s in cls.unavailable}
+        days_open = len({d for d, p in slots if (d, p) not in away})
+        for name, members in day_groups(problem, cls).items():
+            for week in weeks:
+                active = [m for m in members if in_week(m, week)]
+                if len(active) > days_open:
+                    issues.append(Issue(
+                        code="aparte_dag_te_veel",
+                        message=f"Klas {cls.name}: {subjects_text(active)} moeten elk op een aparte dag ('{name}'){week_label(week)}, maar de klas is maar {days_open} {'dag' if days_open == 1 else 'dagen'} op school.",
+                        refs=[cls.id, *(m.id for m in active)],
+                    ))
+                    break
+
     # Lesopdrachten: lokaal nodig, en genoeg gemeenschappelijke vrije slots.
     for lesson in problem.lessons:
         names = ", ".join(classes[c].name for c in lesson.class_ids if c in classes)
@@ -602,6 +638,22 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                 issues.append(Issue(code="vast_leerkracht_afwezig", message=f"{lesson.subject} staat vast op {where}, maar {t.name} is dan niet beschikbaar.", refs=[lesson.id, tid]))
         if lesson_banned(lesson, pin.slot.key()):
             issues.append(Issue(code="vast_niet_op", message=f"{lesson.subject} staat vast op {where}, maar mag niet op {banned_text(problem, lesson)}.", refs=[lesson.id]))
+        group = (lesson.day_group or "").strip().lower()
+        if group:
+            for other in problem.pins:
+                o = lessons.get(other.lesson_id)
+                if (
+                    o is not None
+                    and o.id < lesson.id
+                    and other.slot.day == pin.slot.day
+                    and (o.day_group or "").strip().lower() == group
+                    and set(o.class_ids) & set(lesson.class_ids)
+                    and not (o.cluster and o.cluster == lesson.cluster)
+                    and (o.week is None or lesson.week is None or o.week == lesson.week)
+                ):
+                    day = grid.days[pin.slot.day] if pin.slot.day < len(grid.days) else "dezelfde dag"
+                    issues.append(Issue(code="vast_aparte_dag", message=f"{o.subject} en {lesson.subject} staan allebei vast op {day.lower()}, maar horen op een aparte dag ('{group}').", refs=[o.id, lesson.id]))
+                    break
         room = next((r for r in problem.rooms if r.id == pin.room_id), None)
         if room is not None and room_closed(room, pin.slot.key()):
             issues.append(Issue(code="vast_lokaal_dicht", message=f"{lesson.subject} staat vast op {where} in {room.name}, maar dat lokaal is dan niet beschikbaar.", refs=[lesson.id, room.id]))

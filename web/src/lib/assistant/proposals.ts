@@ -24,6 +24,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "les_moment"; lessonId: string; moment: LessonMoment | null }
   | { kind: "les_niet_op"; lessonId: string; periods: number[] }
   | { kind: "les_niet_op_dag"; lessonId: string; days: number[] }
+  | { kind: "les_aparte_dag"; lessonId: string; group: string | null }
   | { kind: "gewicht"; rule: WeightKey; value: number }
   | { kind: "verplaats"; source: Placement; to: Slot }
   | { kind: "zet_vast"; placement: Placement }
@@ -95,6 +96,8 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
       return `${lesson(p.lessonId)}: ${p.periods.length ? `nooit op ${notPeriodsText(p.periods)}` : "weer op elk lesuur"}.`;
     case "les_niet_op_dag":
       return `${lesson(p.lessonId)}: ${p.days.length ? `nooit op ${notDaysText(school.grid, p.days)}` : "weer op elke dag"}.`;
+    case "les_aparte_dag":
+      return `${lesson(p.lessonId)}: ${p.group ? `op een aparte dag (groep "${p.group}")` : "niet meer in een groep voor een aparte dag"}.`;
     case "gewicht": {
       const name = weightRules.find((r) => r.key === p.rule)?.name ?? "Deze regel";
       const now = weightsOf(school)[p.rule];
@@ -174,6 +177,8 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return lesson(p.lessonId, { not_periods: p.periods.length ? p.periods : undefined });
     case "les_niet_op_dag":
       return lesson(p.lessonId, { not_days: p.days.length ? p.days : undefined });
+    case "les_aparte_dag":
+      return lesson(p.lessonId, { day_group: p.group });
     case "gewicht":
       return withWeight(data, p.rule, p.value);
     case "verplaats":

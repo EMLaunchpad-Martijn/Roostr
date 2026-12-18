@@ -1,6 +1,6 @@
 // End-to-end controle van blokken van drie en vier lesuren: inlezen ("2x4"), met de hand
 // instellen, een rooster waarin de blokken na elkaar in één lokaal staan en niet over de
-// middag lopen, de uitleg bij zelf plannen, de werkmap die de bloklengte bewaart, lessen die alleen of liefst in de voormiddag of namiddag staan, en lessen die nooit op bepaalde lesuren of dagen staan.
+// middag lopen, de uitleg bij zelf plannen, de werkmap die de bloklengte bewaart, lessen die alleen of liefst in de voormiddag of namiddag staan, lessen die nooit op bepaalde lesuren of dagen staan, en lessen op een aparte dag.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/blokken.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -47,10 +47,10 @@ await paste("Lokaal\tSoort\tPlaatsen\nK1\tKlas\t28\nWerkplaats\tTechniek\t20\nSp
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
 await paste(
   [
-    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren\tMoment\tNiet op dag",
+    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren\tMoment\tNiet op dag\tAparte dag",
     "Praktijk\tAerts\t3A\t8\tTechniek\t2x4",
     "Technologie\tBogaert\t3A\t3\t\t",
-    "LO\tWillems\t3A\t2\tSport\t1",
+    "LO\tWillems\t3A\t2\tSport\t1\t\t\tsport",
     "Nederlands\tJanssens\t3A\t4\t\t",
     "Wiskunde\tPeeters\t3A\t4\t\t",
     "Engels\tMaes\t3A\t2\t\t\tliefst nm\tmaandag",
@@ -81,6 +81,9 @@ await techNotOn.locator("summary").click();
 await techNotOn.getByLabel("Dinsdag", { exact: true }).check();
 await techNotOn.locator("summary").click();
 assert.equal((await techNotOn.locator("summary").innerText()).trim(), "di");
+// LO (uit het plakken) en Technologie (met de hand) nooit op dezelfde dag.
+assert.equal(await lessonRow("LO").getByLabel("Aparte dag voor LO").inputValue(), "sport");
+await lessonRow("Technologie").getByLabel("Aparte dag voor Technologie").fill("Sport");
 
 // 2. Technologie met de hand: één blok van drie lesuren. Vier lesuren passen niet in drie uur.
 await lessonRow("Technologie").getByLabel("Aantal blokken").fill("1");
@@ -99,6 +102,7 @@ assert.equal(await lessonRow("Technologie").getByLabel("Lesuren per blok").input
 assert.equal(await lessonRow("Nederlands").getByLabel("Moment van Nederlands").inputValue(), "enkel_voormiddag");
 assert.equal(await lessonRow("Wiskunde").locator("details[name=niet-op-kiezer]").getAttribute("data-not-periods"), "5,6");
 assert.equal(await lessonRow("Technologie").locator("details[name=niet-op-kiezer]").getAttribute("data-not-days"), "1");
+assert.equal(await lessonRow("Technologie").getByLabel("Aparte dag voor Technologie").inputValue(), "Sport");
 await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 assert.equal(await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").inputValue(), "2");
 assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
@@ -142,6 +146,7 @@ assert.ok(wiskunde.every((x) => x.period !== 4 && x.period !== 5), "Wiskunde sta
 const [lo] = await where("LO");
 assert.equal(lo.length, 2);
 assert.equal(lo[1].period - lo[0].period, 1);
+assert.notEqual(lo[0].day, technologie[0].day, "LO en technologie staan op een aparte dag");
 await shot("2-rooster");
 
 // 4. Zelf plannen: een blok verhuist in zijn geheel, het lesuur dat je kiest komt op het doel.
@@ -215,6 +220,9 @@ assert.equal(rows.find((row) => row[0] === "Wiskunde")[notOnColumn], "5-6");
 const notDayColumn = rows[0].indexOf("Niet op dag");
 assert.equal(rows.find((row) => row[0] === "Engels")[notDayColumn], "Maandag");
 assert.equal(rows.find((row) => row[0] === "Technologie")[notDayColumn], "Dinsdag");
+const groupColumn = rows[0].indexOf("Aparte dag");
+assert.equal(rows.find((row) => row[0] === "LO")[groupColumn], "sport");
+assert.equal(rows.find((row) => row[0] === "Technologie")[groupColumn], "Sport");
 assert.deepEqual(
   rows.slice(1).map((row) => [row[0], row[column], row[moment]]),
   [

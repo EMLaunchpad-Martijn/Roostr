@@ -428,7 +428,7 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
         </Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[72rem] text-sm">
+          <table className="w-full min-w-[78rem] text-sm">
             <thead>
               <tr>
                 <Th>Vak</Th>
@@ -447,7 +447,12 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
                 <Th className="w-28">
                   <span title="Dagen of lesuren waarop deze les nooit staat (bv. zwemmen niet op maandag, LO niet meteen na de middag).">Niet op</span>
                 </Th>
-                <Th className="w-32">Cluster</Th>
+                <Th className="w-32">
+                  <span title="Lessen van dezelfde klas die tegelijk staan (bv. keuzevakken Latijn en Grieks).">Cluster</span>
+                </Th>
+                <Th className="w-32">
+                  <span title="Geef lessen van een klas dezelfde naam (bv. sport bij LO en zwemmen): ze staan dan nooit op dezelfde dag.">Aparte dag</span>
+                </Th>
                 <Th className="w-8" />
               </tr>
             </thead>
@@ -692,6 +697,15 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, da
       </td>
       <td>
         <input aria-label="Cluster" value={lesson.cluster ?? ""} onChange={(e) => patch({ cluster: e.target.value || null })} className={cell} />
+      </td>
+      <td>
+        <input
+          aria-label={`Aparte dag voor ${lesson.subject || "deze les"}`}
+          value={lesson.day_group ?? ""}
+          onChange={(e) => patch({ day_group: e.target.value || null })}
+          placeholder="geen"
+          className={cell}
+        />
       </td>
       <td>
         <RemoveButton

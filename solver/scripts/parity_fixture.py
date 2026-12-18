@@ -265,7 +265,8 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
     # A- en B-weken: vakken die om de twee weken staan, een leerkracht met wensen en een
-    # eigen lokaal, en te weinig plaats om alle springuren en late starts te vermijden.
+    # eigen lokaal, geschiedenis en natuurwetenschappen van 1A op een aparte dag, en te weinig plaats om alle
+    # springuren en late starts te vermijden.
     out.append((
         "A- en B-weken",
         Problem.model_validate({
@@ -288,8 +289,8 @@ def scenarios() -> list[tuple[str, Problem]]:
                 {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 4},
                 {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 3},
                 {"id": "aard-a", "subject": "Aardrijkskunde", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2, "week": "A"},
-                {"id": "gesch-a", "subject": "Geschiedenis", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 1, "week": "B"},
-                {"id": "nw-a", "subject": "Natuurwetenschappen", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "week": "B", "double_periods": 1},
+                {"id": "gesch-a", "subject": "Geschiedenis", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 1, "week": "B", "day_group": "zaakvakken"},
+                {"id": "nw-a", "subject": "Natuurwetenschappen", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "room_type": "labo", "week": "B", "double_periods": 1, "day_group": "Zaakvakken"},
                 {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1b"], "hours": 3},
                 {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 4, "max_per_day": 2},
                 {"id": "aard-b", "subject": "Aardrijkskunde", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 1, "week": "B"},

@@ -24,6 +24,7 @@ export function ruleTarget(rule: RuleCheck, school: Data): RuleTarget | null {
     case "regel_max_per_dag":
     case "regel_blokuur":
     case "regel_niet_op":
+    case "regel_aparte_dag":
       return lesson ? { section: "lesopdrachten", id } : null;
     case "regel_lokaal_dicht":
       return school.rooms?.some((r) => r.id === id) ? { section: "lokalen", id } : null;
@@ -58,6 +59,8 @@ export function ruleAdvice(rule: RuleCheck): string {
       return "Maak deze les los, dan mag ze op een ander lesuur staan.";
     case "regel_niet_op":
       return "Laat deze lesopdracht op meer dagen of lesuren toe (kolom Niet op).";
+    case "regel_aparte_dag":
+      return "Haal een van deze lessen uit de groep bij Aparte dag, of laat ze op meer dagen toe.";
     case "regel_lokaal_dicht":
       return "Maak dit lokaal op meer lesuren beschikbaar, of laat de les ook in een ander lokaal toe.";
     default:

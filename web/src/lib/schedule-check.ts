@@ -46,6 +46,23 @@ export function bannedText(grid: TimeGrid, lesson: Pick<Lesson, "not_days" | "no
   return parts.join(" en niet op ");
 }
 
+/** Per naam bij "aparte dag" de lessen van een klas, alleen groepen met minstens twee lessen. Een cluster telt één keer. */
+export function dayGroups(school: Pick<SchoolData, "lessons">, classId: string): Map<string, Lesson[]> {
+  const groups = new Map<string, Lesson[]>();
+  const seen = new Set<string>();
+  for (const lesson of school.lessons) {
+    const name = (lesson.day_group ?? "").trim().toLowerCase();
+    if (!name || !lesson.class_ids.includes(classId)) continue;
+    if (lesson.cluster) {
+      if (seen.has(`${name}\u0000${lesson.cluster}`)) continue;
+      seen.add(`${name}\u0000${lesson.cluster}`);
+    }
+    groups.set(name, [...(groups.get(name) ?? []), lesson]);
+  }
+  for (const [name, members] of groups) if (members.length < 2) groups.delete(name);
+  return groups;
+}
+
 export function slotName(grid: TimeGrid, day: number, period: number): string {
   return `${(grid.days[day] ?? `dag ${day + 1}`).toLowerCase()} het ${ordinal(period + 1)} uur`;
 }
@@ -644,6 +661,28 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
         return n > c.max_periods_per_day! ? `Klas ${c.name} heeft op ${dayName.toLowerCase()} ${n} lesuren, maar maximaal ${c.max_periods_per_day} per dag.` : null;
       }),
     );
+  }
+  // Aparte dag: lessen van een klas in dezelfde groep (bv. LO en zwemmen) nooit op dezelfde dag.
+  for (const c of school.classes) {
+    const groups = dayGroups(school, c.id);
+    if (groups.size === 0) continue;
+    for (const [name, members] of groups) {
+      const ids = new Set(members.map((l) => l.id));
+      grid.days.forEach((dayName, d) =>
+        addPerWeek("aparte_dag", (week) => {
+          const here = new Map<string, Lesson>();
+          for (const p of index.known) {
+            const lesson = index.lessons.get(p.lesson_id)!;
+            if (p.day !== d || !ids.has(lesson.id) || !inWeek(lesson, week)) continue;
+            here.set(lesson.cluster || lesson.id, lesson);
+          }
+          if (here.size < 2) return null;
+          const subjects = [...new Set([...here.values()].map((l) => l.subject))];
+          const text = subjects.length === 1 ? subjects[0] : `${subjects.slice(0, -1).join(", ")} en ${subjects[subjects.length - 1]}`;
+          return `${text} van ${c.name} staan allebei op ${dayName.toLowerCase()}, maar horen op een aparte dag ("${name}").`;
+        }),
+      );
+    }
   }
   // Campussen: geen twee lesuren na elkaar op een andere campus, tenzij er tijd is om te wisselen.
   if (usesCampuses(school)) {
