@@ -114,6 +114,7 @@ async function Substitutions({
           activities={activitiesOn(stored.activities, date)}
           companions={companionsOn(stored.activities, date)}
           later={later}
+          canAddTeacher={can(membership.role, "gegevens", "bewerken")}
         />
       </main>
       <div className="print:hidden">

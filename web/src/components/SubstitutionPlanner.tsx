@@ -7,6 +7,7 @@ import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { addTeacher } from "@/app/scholen/actions";
 import { endAbsence, extendAbsence, fillSubstitutionDays, saveSubstitutionDay, startInterim } from "@/app/scholen/substitution-actions";
 import type { Activity } from "@/lib/activities";
 import { createScreenLink, disableScreenLink } from "@/app/scholen/screen-actions";
@@ -81,9 +82,13 @@ type Props = {
   companions: { teacherId: string; part: DayPart | null; note: string }[];
   // Wie ook op latere (bewaarde) lesdagen afwezig staat, met de laatste van die dagen.
   later?: Record<string, string>;
+  // Mag deze gebruiker een nieuwe leerkracht (een interim) aan de gegevens toevoegen?
+  canAddTeacher?: boolean;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
+// De keuze "Een nieuwe leerkracht…" in de lijst voor de interim.
+const NEW_TEACHER = "__nieuw";
 const keyOf = (s: { lessonId: string; period: number } | AffectedLesson) =>
   "lesson" in s ? `${s.lesson.id}@${s.period}` : `${s.lessonId}@${s.period}`;
 
@@ -100,6 +105,7 @@ export function SubstitutionPlanner(props: Props) {
   const [extending, setExtending] = useState<string | null>(null);
   const [until, setUntil] = useState("");
   const [interim, setInterim] = useState("");
+  const [interimName, setInterimName] = useState("");
 
   const teacherName = useMemo(() => new Map(school.teachers.map((t) => [t.id, t.name])), [school.teachers]);
   const className = useMemo(() => new Map(school.classes.map((c) => [c.id, c.name])), [school.classes]);
@@ -193,22 +199,37 @@ export function SubstitutionPlanner(props: Props) {
 
   const planInterim = (teacherId: string, note: string) =>
     startTransition(async () => {
-      const result = await startInterim(organizationId, date, { teacherId, note, interimId: interim }, until);
+      // Een nieuwe interim komt eerst bij de leerkrachten in de gegevens.
+      let interimId = interim;
+      let local = school;
+      let who = name(interim);
+      if (interim === NEW_TEACHER) {
+        const added = await addTeacher(organizationId, interimName);
+        if (!added.ok || !added.id) {
+          setMessage({ ok: false, text: added.ok ? "Die leerkracht kon niet toegevoegd worden." : added.error });
+          return;
+        }
+        interimId = added.id;
+        who = interimName.trim().replace(/\s+/g, " ");
+        if (!school.teachers.some((t) => t.id === interimId)) local = { ...school, teachers: [...school.teachers, { id: interimId, name: who, unavailable: [], wishes: [] }] };
+        else who = name(interimId);
+      }
+      const result = await startInterim(organizationId, date, { teacherId, note, interimId }, until);
       if (!result.ok) {
         setMessage({ ok: false, text: result.error });
         return;
       }
       // Vandaag regelt het scherm zelf (nog niet bewaard); de volgende dagen staan al klaar.
-      const here = withInterim(school, props.placements, date, day, { teacherId, note }, interim, props.dutyPlan, care.busy);
+      const here = withInterim(local, props.placements, date, day, { teacherId, note }, interimId, props.dutyPlan, care.busy);
       setDay(here.day);
       const days = result.days ?? [];
       const open = here.open + (result.open ?? 0);
       setExtending(null);
       setMessage({
         ok: true,
-        text: `${name(interim)} is interim voor ${name(teacherId)}${days.length > 0 ? ` tot en met ${longDate(days.at(-1)!)} (nog ${days.length === 1 ? "1 lesdag" : `${days.length} lesdagen`})` : ""}.${
+        text: `${who} is interim voor ${name(teacherId)}${days.length > 0 ? ` tot en met ${longDate(days.at(-1)!)} (nog ${days.length === 1 ? "1 lesdag" : `${days.length} lesdagen`})` : ""}.${
           result.limited ? " Meer dagen in één keer kan niet: plan de rest later." : ""
-        }${open > 0 ? ` ${open === 1 ? "1 les of toezicht kan" : `${open} lessen of toezichten kunnen`} ${name(interim)} niet overnemen: die staan nog open.` : ""} Bewaar deze dag nog.`,
+        }${open > 0 ? ` ${open === 1 ? "1 les of toezicht kan" : `${open} lessen of toezichten kunnen`} ${who} niet overnemen: die staan nog open.` : ""} Bewaar deze dag nog.`,
       });
       router.refresh();
     });
@@ -484,11 +505,22 @@ export function SubstitutionPlanner(props: Props) {
                                   {t.name}
                                 </option>
                               ))}
+                              {props.canAddTeacher && <option value={NEW_TEACHER}>Een nieuwe leerkracht…</option>}
                             </select>
                           </label>
+                          {interim === NEW_TEACHER && (
+                            <input
+                              value={interimName}
+                              maxLength={80}
+                              onChange={(e) => setInterimName(e.target.value)}
+                              placeholder="Naam van de interim"
+                              className={field}
+                              aria-label="Naam van de interim"
+                            />
+                          )}
                           <button
                             type="button"
-                            disabled={!until || pending}
+                            disabled={!until || pending || (interim === NEW_TEACHER && !interimName.trim())}
                             onClick={() => (interim ? planInterim(a.teacherId, a.note) : extend(a.teacherId, a.note))}
                             className="rounded-lg bg-ink px-3 py-1.5 font-medium text-paper disabled:opacity-60"
                           >
@@ -502,6 +534,7 @@ export function SubstitutionPlanner(props: Props) {
                             setExtending(a.teacherId);
                             setUntil("");
                             setInterim("");
+                            setInterimName("");
                           }}
                           className="text-sm font-medium underline underline-offset-2 print:hidden"
                         >

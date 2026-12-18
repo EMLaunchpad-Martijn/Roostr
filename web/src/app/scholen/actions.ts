@@ -27,6 +27,7 @@ import { notify } from "@/lib/server/notifications";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { longDate, parseIsoDate } from "@/lib/holidays";
+import { blankTeacher } from "@/lib/school-edit";
 import { nextSchoolYear, nextYearData } from "@/lib/next-year";
 import type { Pin, Placement, Score } from "@/lib/types";
 
@@ -191,6 +192,32 @@ async function writeSchoolData(organizationId: string, data: SchoolData, expecte
     if (e instanceof StaleVersion) return null;
     throw e;
   }
+}
+
+/**
+ * Voegt een leerkracht toe aan de gegevens (bv. een interim die nog niet in de lijst staat) en geeft
+ * haar of zijn id terug. Staat er al iemand met die naam, dan is het die. Bewaart een collega
+ * tegelijk, dan probeert het opnieuw op de nieuwe versie: er gaat niets van de collega verloren.
+ */
+export async function addTeacher(organizationId: string, name: string): Promise<ActionResult & { id?: string }> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
+  const clean = typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
+  if (!clean || clean.length > 80) return { ok: false, error: "Geef de naam van de leerkracht (hoogstens 80 tekens)." };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await getSchoolData(organizationId);
+    if (!row) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+    const data = row.data;
+    const same = data.teachers.find((t) => t.name.trim().toLocaleLowerCase("nl") === clean.toLocaleLowerCase("nl"));
+    if (same) return { ok: true, id: same.id };
+    const fresh = blankTeacher(clean);
+    const version = await writeSchoolData(organizationId, { ...data, teachers: [...data.teachers, fresh] }, row.version, ok.session.user.id);
+    if (version !== null) {
+      revalidatePath(`/scholen/${organizationId}`, "layout");
+      return { ok: true, id: fresh.id };
+    }
+  }
+  return { ok: false, error: "Een collega wijzigde de gegevens net. Probeer opnieuw." };
 }
 
 /** Zet een vorige versie van de gegevens terug. Dat is zelf een nieuwe versie: ook terugzetten kan ongedaan. */

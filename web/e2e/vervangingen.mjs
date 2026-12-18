@@ -325,13 +325,12 @@ await ria.goto(`${schoolUrl}/vervangingen?datum=${day1}`);
 const jan1 = ria.locator('[data-absent="Dhr. Janssens"]');
 await jan1.getByRole("button", { name: "Meerdere dagen of interim" }).click();
 await jan1.getByLabel("Dhr. Janssens afwezig tot en met").fill(day2);
-// Kies als interim iemand die op elk lesuur van Dhr. Janssens vrij is (die staat bij elke les als kandidaat).
+// Een nieuwe interim die nog niet bij de leerkrachten staat: Roostr voegt die toe aan de gegevens.
 const janRows = ria.locator("[data-affected]");
-const perRow = await janRows.evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll("option")].map((o) => o.textContent)));
-const choices = await jan1.getByLabel("Interim voor Dhr. Janssens").evaluate((s) => [...s.options].slice(1).map((o) => o.textContent));
-const everywhere = choices.filter((c) => perRow.every((opts) => opts.includes(c)));
-await jan1.getByLabel("Interim voor Dhr. Janssens").selectOption(everywhere.length > 0 ? { label: everywhere[0] } : { index: 1 });
-const interimName = await jan1.getByLabel("Interim voor Dhr. Janssens").evaluate((s) => s.selectedOptions[0].textContent);
+const perRow = await janRows.count();
+const interimName = "Mevr. Nieuwe Interim";
+await jan1.getByLabel("Interim voor Dhr. Janssens").selectOption({ label: "Een nieuwe leerkracht…" });
+await jan1.getByLabel("Naam van de interim").fill(interimName);
 await jan1.getByRole("button", { name: "Interim inplannen" }).click();
 await ria.getByRole("status").getByText(`${interimName} is interim voor Dhr. Janssens tot en met`, { exact: false }).waitFor();
 await jan1.locator(`[data-interim="${interimName}"]`).waitFor();
@@ -339,8 +338,7 @@ await jan1.locator(`[data-interim="${interimName}"]`).waitFor();
 const byInterim = await ria
   .locator("[data-affected] select")
   .evaluateAll((els, n) => els.filter((e) => e.selectedOptions[0]?.textContent === n).length, interimName);
-if (everywhere.length > 0) assert.equal(byInterim, perRow.length, `${interimName} neemt ${byInterim} van de ${perRow.length} lessen over`);
-else assert.ok(byInterim >= 1, `${interimName} neemt ${byInterim} lessen over`);
+assert.equal(byInterim, perRow, `${interimName} neemt ${byInterim} van de ${perRow} lessen over`);
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
 await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
 await shot(ria, "vervangingen-5-interim");

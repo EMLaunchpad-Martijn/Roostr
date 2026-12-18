@@ -249,7 +249,7 @@ pull request.
    vorige leerkracht uit de lijst. De lessen blijven op hun plaats in het rooster.
 47. **Interim voor een langere afwezigheid (klaar, na de MVP).** Bij Vervangingen meld je een leerkracht afwezig tot
    een datum (tot ongeveer een half schooljaar) en kies je een interim: die neemt elke lesdag alle lessen en toezichten
-   van die collega over op de uren dat het kan, ook waar al een andere vervanger stond (opvang of een les die wegvalt
+   van die collega over op de uren dat het kan (een nieuwe interim komt er meteen bij de leerkrachten bij), ook waar al een andere vervanger stond (opvang of een les die wegvalt
    blijft). Wat de interim niet kan, blijft open. De interim krijgt één bericht voor de hele periode en telt niet mee
    bij wie het meest overnam. "Terug vanaf deze dag" haalt een afwezigheid in één keer weg op alle dagen erna.
 48. **Bericht als een vervanging wegvalt (klaar, na de MVP).** Wie een vervanging verliest (de les valt weg, een
