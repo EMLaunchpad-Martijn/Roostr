@@ -308,6 +308,10 @@ pull request.
    enkele dag mag staan (bv. LO niet meteen na de middag). Harde regel in de solver, met uitleg bij botsende regels en
    in de voorcontrole; zelf plannen, lessen verschuiven en ruilen houden er rekening mee; kolom "Niet op lesuur" in
    Excel; voorstel van de assistent.
+64. **Een vak nooit op bepaalde dagen (klaar, na de MVP).** In dezelfde kolom "Niet op" vink je ook dagen aan (bv.
+   zwemmen niet op maandag). Harde regel in de solver, met uitleg bij botsende regels en in de voorcontrole; zelf
+   plannen meldt een botsing; kolom "Niet op dag" in Excel; voorstel van de assistent. De dagindeling aanpassen laat
+   ook wensen van klassen, dichte lokalen en "niet op" meeschuiven.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

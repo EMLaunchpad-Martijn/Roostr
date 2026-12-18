@@ -69,6 +69,23 @@ test("lesopdrachten importeren maakt leerkrachten en klassen aan en verdubbelt z
   assert.ok(parseSchoolData(result.data).ok, "geïmporteerde gegevens zijn geldig");
 });
 
+test("niet op dag: dagen worden herkend, een onbekende dag of alle dagen geeft een waarschuwing", () => {
+  const rows = parseTable(
+    "Vak\tLeerkracht\tKlas\tUren\tNiet op dag\n" +
+      "LO\tWillems\t1A\t2\tma, woensdag\n" +
+      "Zwemmen\tWillems\t1A\t1\tzondag\n" +
+      "Frans\tMaes\t1A\t2\tma en di en wo\n" +
+      "Engels\tMaes\t1A\t2\tgeen\n",
+  );
+  const { mapping, hasHeader } = guessMapping(rows, "lesopdrachten");
+  const result = applyImport(empty(), "lesopdrachten", rows, mapping, hasHeader);
+  assert.equal(result.added, 4);
+  assert.deepEqual(result.data.lessons.map((l) => l.not_days ?? null), [[0, 2], null, null, null]);
+  assert.equal(result.warnings.length, 2, result.warnings.map((w) => w.reason).join(" | "));
+  assert.ok(result.warnings.some((w) => /zondag.*geen lesdag/.test(w.reason)));
+  assert.ok(result.warnings.some((w) => /alle dagen/.test(w.reason)));
+});
+
 test("bestaande namen worden overgeslagen bij leerkrachten, klassen en lokalen", () => {
   let data = applyImport(empty(), "lokalen", parseTable("Naam;Type;Capaciteit\nA101;;28\nLabo 1;Laboratorium;24"), { naam: 0, soort: 1, plaatsen: 2 }, true).data;
   assert.deepEqual(data.rooms.map((r) => [r.name, r.type, r.capacity]), [["A101", "klas", 28], ["Labo 1", "labo", 24]]);
@@ -101,13 +118,22 @@ test("een klas verwijderen ruimt haar lesopdrachten mee op, een leerkracht verwi
 test("dagen en lesuren aanpassen verhuist of schrapt de slots", () => {
   let data = empty();
   data.teachers.push({ id: "t", name: "An", unavailable: [{ day: 0, period: 0 }, { day: 1, period: 3 }], wishes: [{ slot: { day: 2, period: 1 }, weight: 3 }] });
+  data.classes.push({ id: "k", name: "1A", size: 20, unavailable: [{ day: 0, period: 1 }], wishes: [{ slot: { day: 2, period: 3 }, weight: 3 }] });
+  data.rooms.push({ id: "r", name: "Sporthal", type: "sport", capacity: 30, unavailable: [{ day: 1, period: 0 }, { day: 0, period: 2 }] });
+  data.lessons.push({ id: "l", subject: "LO", teacher_ids: ["t"], class_ids: ["k"], hours: 2, room_type: "sport", not_days: [0, 2], not_periods: [0, 3] });
   data = setDays(data, ["Dinsdag", "Woensdag", "Donderdag"]);
   assert.deepEqual(data.teachers[0].unavailable, [{ day: 0, period: 3 }]);
   assert.deepEqual(data.teachers[0].wishes[0].slot, { day: 1, period: 1 });
   assert.deepEqual(data.grid.closed, [{ day: 1, period: 3 }]);
+  assert.deepEqual(data.classes[0].unavailable, []);
+  assert.deepEqual(data.classes[0].wishes?.map((w) => w.slot), [{ day: 1, period: 3 }]);
+  assert.deepEqual(data.rooms[0].unavailable, [{ day: 0, period: 0 }]);
+  assert.deepEqual(data.lessons[0].not_days, [1], "maandag valt weg, woensdag is nu de tweede dag");
   data = setPeriods(data, ["1", "2", "3"]);
   assert.deepEqual(data.teachers[0].unavailable, []);
   assert.deepEqual(data.grid.closed, []);
+  assert.deepEqual(data.classes[0].wishes, []);
+  assert.deepEqual(data.lessons[0].not_periods, [0]);
   assert.ok(parseSchoolData(data).ok);
 });
 

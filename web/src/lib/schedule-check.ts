@@ -26,6 +26,26 @@ export function notPeriodsText(periods: number[]): string {
   return `lesuur ${nums.slice(0, -1).join(", ")} en ${nums[nums.length - 1]}`;
 }
 
+/** [0, 2] -> "maandag en woensdag". */
+export function notDaysText(grid: TimeGrid, days: number[]): string {
+  const names = [...new Set(days)].sort((a, b) => a - b).map((d) => (grid.days[d] ?? `dag ${d + 1}`).toLowerCase());
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
+}
+
+/** Mag de les nooit op deze dag of dit lesuur staan? */
+export function lessonBanned(lesson: Pick<Lesson, "not_days" | "not_periods">, day: number, period: number): boolean {
+  return (lesson.not_days?.includes(day) ?? false) || (lesson.not_periods?.includes(period) ?? false);
+}
+
+/** Wat na "niet op" komt: "woensdag", "lesuur 5 en 6" of "woensdag en niet op lesuur 1". */
+export function bannedText(grid: TimeGrid, lesson: Pick<Lesson, "not_days" | "not_periods">): string {
+  const parts: string[] = [];
+  if (lesson.not_days?.length) parts.push(notDaysText(grid, lesson.not_days));
+  if (lesson.not_periods?.length) parts.push(notPeriodsText(lesson.not_periods));
+  return parts.join(" en niet op ");
+}
+
 export function slotName(grid: TimeGrid, day: number, period: number): string {
   return `${(grid.days[day] ?? `dag ${day + 1}`).toLowerCase()} het ${ordinal(period + 1)} uur`;
 }
@@ -476,8 +496,8 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
     if (p.day >= grid.days.length || p.period >= grid.periods.length || index.closed.has(k)) {
       add("gesloten", `${label(lesson)} staat op ${where}, maar dan is er geen les.`);
     }
-    if (lesson.not_periods?.includes(p.period)) {
-      add("niet_op", `${label(lesson)} staat op ${where}, maar mag niet op ${notPeriodsText(lesson.not_periods)}.`);
+    if (lessonBanned(lesson, p.day, p.period)) {
+      add("niet_op", `${label(lesson)} staat op ${where}, maar mag niet op ${bannedText(grid, lesson)}.`);
     }
     const moment = momentOf(lesson);
     if (moment.strict && !inMoment(grid, lesson, p.period)) {

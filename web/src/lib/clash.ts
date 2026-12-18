@@ -57,7 +57,7 @@ export function ruleAdvice(rule: RuleCheck): string {
     case "regel_vastgezet":
       return "Maak deze les los, dan mag ze op een ander lesuur staan.";
     case "regel_niet_op":
-      return "Laat deze lesopdracht op meer lesuren toe (kolom Niet op).";
+      return "Laat deze lesopdracht op meer dagen of lesuren toe (kolom Niet op).";
     case "regel_lokaal_dicht":
       return "Maak dit lokaal op meer lesuren beschikbaar, of laat de les ook in een ander lokaal toe.";
     default:

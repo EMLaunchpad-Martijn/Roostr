@@ -83,6 +83,7 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         for tid in lesson.teacher_ids:
             busy_at[(tid, p.day)].add(p.period)
         assert p.period not in lesson.not_periods, f"{lesson.id} staat op lesuur {p.period + 1}, dat niet mag"
+        assert p.day not in lesson.not_days, f"{lesson.id} staat op dag {p.day + 1}, dat niet mag"
         if lesson.moment and lesson.moment.startswith("enkel_"):
             assert in_moment(problem, lesson, p.period), f"{lesson.id} staat buiten de {lesson.moment} op {slot}"
 
@@ -1698,3 +1699,39 @@ def test_lesson_never_on_given_periods_is_checked_and_explained():
     assert solution.status == Status.INFEASIBLE
     rules = [r for i in solution.issues for r in i.rules]
     assert any(r.code == "regel_niet_op" for r in rules), solution.issues
+
+
+def test_lesson_never_on_given_days():
+    # NW nooit op maandag (bv. het labo is dan van een andere school): beide uren op dinsdag.
+    problem = tiny()
+    problem.lessons[1].not_days = [0]
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    assert {p.day for p in solution.placements if p.lesson_id == "nw"} == {1}
+
+
+def test_lesson_never_on_given_days_is_checked_and_explained():
+    from roostr_solver.feasibility import banned_text, check_feasibility, validate_references
+
+    problem = tiny()
+    problem.lessons[0].not_days = [0]
+    problem.lessons[0].not_periods = [2]  # dan blijven er maar twee lesuren over voor drie uur wiskunde
+    issues = check_feasibility(problem)
+    assert "niet_op_te_streng" in {i.code for i in issues}
+    assert banned_text(problem, problem.lessons[0]) == "ma en niet op lesuur 3"
+    problem = tiny()
+    problem.lessons[0].not_days = [5]
+    assert "ongeldig_slot" in {i.code for i in validate_references(problem)}
+    # Wiskunde en NW allebei niet op dinsdag: elk apart past op maandag, samen niet.
+    problem = tiny()
+    problem.lessons[0].not_days = [1]
+    problem.lessons[1].not_days = [1]
+    assert check_feasibility(problem) == []
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    rules = [r for i in solution.issues for r in i.rules]
+    assert any(r.code == "regel_niet_op" and "di" in r.message for r in rules), solution.issues
+    # Vastgezet op een verboden dag.
+    problem = tiny(pins=[{"lesson_id": "nw", "slot": {"day": 0, "period": 0}}])
+    problem.lessons[1].not_days = [0]
+    assert "vast_niet_op" in {i.code for i in check_feasibility(problem)}

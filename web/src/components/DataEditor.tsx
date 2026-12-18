@@ -445,7 +445,7 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
                   <span title="Liefst of alleen in de voormiddag of de namiddag, bv. praktijk alleen in de namiddag. De voormiddag loopt tot de middagpauze.">Moment</span>
                 </Th>
                 <Th className="w-28">
-                  <span title="Lesuren waarop deze les nooit staat, op geen enkele dag (bv. LO niet meteen na de middag).">Niet op</span>
+                  <span title="Dagen of lesuren waarop deze les nooit staat (bv. zwemmen niet op maandag, LO niet meteen na de middag).">Niet op</span>
                 </Th>
                 <Th className="w-32">Cluster</Th>
                 <Th className="w-8" />
@@ -453,7 +453,7 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
             </thead>
             <tbody>
               {shown.map((l) => (
-                <LessonRow key={l.id} lesson={l} teachers={data.teachers} classes={data.classes} types={types} periods={data.grid.periods} update={update} />
+                <LessonRow key={l.id} lesson={l} teachers={data.teachers} classes={data.classes} types={types} days={data.grid.days} periods={data.grid.periods} update={update} />
               ))}
             </tbody>
           </table>
@@ -472,14 +472,21 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
   );
 }
 
-/** "geen" of "5, 6". */
-const notPeriodsLabel = (periods: number[] | undefined) => (periods?.length ? periods.map((p) => p + 1).join(", ") : "geen");
+/** "geen", "5, 6", "wo" of "ma, wo; 5, 6". */
+const notOnLabel = (lesson: Lesson, days: string[]) => {
+  const parts = [
+    (lesson.not_days ?? []).map((d) => (days[d] ?? `dag ${d + 1}`).slice(0, 2).toLowerCase()).join(", "),
+    (lesson.not_periods ?? []).map((p) => p + 1).join(", "),
+  ].filter(Boolean);
+  return parts.length ? parts.join("; ") : "geen";
+};
 
-const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, periods, update }: {
+const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, days, periods, update }: {
   lesson: Lesson;
   teachers: Teacher[];
   classes: SchoolClass[];
   types: string[];
+  days: string[];
   periods: string[];
   update: Update;
 }) {
@@ -637,15 +644,35 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, pe
         </select>
       </td>
       <td>
-        <details name="niet-op-kiezer" className="relative" data-not-periods={(lesson.not_periods ?? []).map((p) => p + 1).join(",")}>
+        <details
+          name="niet-op-kiezer"
+          className="relative"
+          data-not-periods={(lesson.not_periods ?? []).map((p) => p + 1).join(",")}
+          data-not-days={(lesson.not_days ?? []).join(",")}
+        >
           <summary
             className={`${cell} cursor-pointer list-none`}
-            aria-label={`Lesuren waarop ${lesson.subject || "deze les"} niet mag: ${notPeriodsLabel(lesson.not_periods)}`}
+            aria-label={`Dagen en lesuren waarop ${lesson.subject || "deze les"} niet mag: ${notOnLabel(lesson, days)}`}
           >
-            {notPeriodsLabel(lesson.not_periods)}
+            {notOnLabel(lesson, days)}
           </summary>
-          <div className="absolute right-0 z-10 mt-1 grid max-h-72 w-52 gap-1 overflow-y-auto rounded-lg bg-paper p-3 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
-            <p className="mb-1 text-xs text-ink-soft">Nooit op deze lesuren, op geen enkele dag:</p>
+          <div className="absolute right-0 z-10 mt-1 grid max-h-80 w-56 gap-1 overflow-y-auto rounded-lg bg-paper p-3 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
+            <p className="mb-1 text-xs text-ink-soft">Nooit op deze dagen:</p>
+            {days.map((name, d) => (
+              <label key={`d${d}`} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={lesson.not_days?.includes(d) ?? false}
+                  onChange={(e) => {
+                    const rest = (lesson.not_days ?? []).filter((x) => x !== d);
+                    const next = e.target.checked ? [...rest, d].sort((a, b) => a - b) : rest;
+                    patch({ not_days: next.length > 0 ? next : undefined });
+                  }}
+                />
+                {name}
+              </label>
+            ))}
+            <p className="mt-2 mb-1 text-xs text-ink-soft">Nooit op deze lesuren, op geen enkele dag:</p>
             {periods.map((time, p) => (
               <label key={p} className="flex items-center gap-2 text-sm">
                 <input

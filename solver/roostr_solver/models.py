@@ -200,6 +200,13 @@ class Lesson(BaseModel):
             "bv. LO niet meteen na de middagpauze."
         ),
     )
+    not_days: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Harde regel: op deze dagen (index) staat de les nooit, bv. zwemmen niet op "
+            "maandag omdat het zwembad dan niet vrij is."
+        ),
+    )
     week: Literal["A", "B"] | None = Field(
         default=None,
         description=(

@@ -71,6 +71,7 @@ function shape(data: SchoolData) {
       cluster: l.cluster ?? null,
       moment: l.moment ?? null,
       not: (l.not_periods ?? []).join(","),
+      notDays: (l.not_days ?? []).join(","),
     })),
   };
 }
@@ -218,7 +219,7 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
   data.lessons[1] = { ...data.lessons[1], moment: "voormiddag" };
   data.lessons[2] = { ...data.lessons[2], moment: "enkel_namiddag" };
-  data.lessons[3] = { ...data.lessons[3], not_periods: [0, 4, 5] };
+  data.lessons[3] = { ...data.lessons[3], not_periods: [0, 4, 5], not_days: [0, 2] };
 
   const sheets = await readWorkbook(toBuffer(writeWorkbook(schoolSheets(data))));
   assert.deepEqual(sheets.map((s) => s.name), ["Lesopdrachten", "Leerkrachten", "Klassen", "Lokalen", "Beschikbaarheid", "Vrije dagen"]);

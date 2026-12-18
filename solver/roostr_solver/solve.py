@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 
 from .feasibility import (
+    banned_text,
     block_starts,
     block_word,
     can_switch_campus_after,
@@ -37,6 +38,7 @@ from .feasibility import (
     heavy_spread_limit,
     in_moment,
     in_week,
+    lesson_banned,
     lesson_campus,
     loose_units,
     moment_label,
@@ -44,7 +46,6 @@ from .feasibility import (
     morning_periods,
     next_day_applies,
     open_slots,
-    periods_text,
     preferred_room,
     room_closed,
     suitable_rooms,
@@ -287,11 +288,10 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         # Alle uren van de lesopdracht worden geplaatst.
         model.Add(sum(x[(lesson.id, s)] for s in slots) == lesson.hours)
 
-        # Nooit op deze lesuren (op elke dag), bv. LO niet meteen na de middag.
-        if lesson.not_periods:
-            banned = set(lesson.not_periods)
-            lit = switch(Issue(code="regel_niet_op", message=f"{_label(problem, lesson)}: niet op {periods_text(lesson.not_periods)}", refs=[lesson.id]))
-            inside = [x[(lesson.id, s)] for s in slots if s[1] in banned]
+        # Nooit op deze lesuren (op elke dag) of deze dagen, bv. LO niet meteen na de middag.
+        if lesson.not_periods or lesson.not_days:
+            lit = switch(Issue(code="regel_niet_op", message=f"{_label(problem, lesson)}: niet op {banned_text(problem, lesson)}", refs=[lesson.id]))
+            inside = [x[(lesson.id, s)] for s in slots if lesson_banned(lesson, s)]
             if inside:
                 add(sum(inside) == 0, lit)
 

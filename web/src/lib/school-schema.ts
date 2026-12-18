@@ -118,6 +118,8 @@ export const schoolDataSchema = z.object({
         moment: z.enum(["voormiddag", "namiddag", "enkel_voormiddag", "enkel_namiddag"]).nullish(),
         // Lesuren (op elke dag) waarop de les nooit staat.
         not_periods: z.array(z.number().int().min(0).max(15)).max(16).optional(),
+        // Dagen waarop de les nooit staat.
+        not_days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
       }),
     )
     .max(6000),
@@ -214,6 +216,9 @@ export function parseSchoolData(input: unknown): ParseResult {
   if (!slots.every(inGrid)) return { ok: false, error: "Een lesuur valt buiten de dagindeling." };
   if (data.lessons.some((l) => (l.not_periods ?? []).some((p) => p >= nPeriods))) {
     return { ok: false, error: "Een lesuur bij \"Niet op\" valt buiten de dagindeling." };
+  }
+  if (data.lessons.some((l) => (l.not_days ?? []).some((d) => d >= nDays))) {
+    return { ok: false, error: "Een dag bij \"Niet op\" valt buiten de dagindeling." };
   }
   return { ok: true, data };
 }

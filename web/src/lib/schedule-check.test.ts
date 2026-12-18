@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { checkAllMoves, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
+import { bannedText, checkAllMoves, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -434,5 +434,23 @@ test("een les die nooit op een lesuur mag: daar staan geeft een botsing, verplaa
     const check = checkMove(school, demoRoster, source, target);
     assert.equal(check.kind, "kan_niet");
     assert.ok(check.reasons.some((r) => /mag niet op lesuur 8/.test(r)), check.reasons.join(" | "));
+  }
+});
+
+test("een les die nooit op een dag mag: daar staan geeft een botsing, verplaatsen naar die dag kan niet", () => {
+  const source = demoRoster[0];
+  const school = structuredClone(demoSchool);
+  const lesson = school.lessons.find((l) => l.id === source.lesson_id)!;
+  lesson.not_days = [source.day];
+  const day = school.grid.days[source.day].toLowerCase();
+  assert.ok(findConflicts(school, demoRoster).some((c) => c.code === "niet_op" && c.message.endsWith(`mag niet op ${day}.`)));
+  assert.equal(bannedText(school.grid, { not_days: [2, 0], not_periods: [4] }), `${school.grid.days[0].toLowerCase()} en ${school.grid.days[2].toLowerCase()} en niet op lesuur 5`);
+  const other = source.day === 0 ? 1 : 0;
+  lesson.not_days = [other];
+  const target = { day: other, period: source.period };
+  if (!school.grid.closed.some((c) => c.day === target.day && c.period === target.period)) {
+    const check = checkMove(school, demoRoster, source, target);
+    assert.equal(check.kind, "kan_niet");
+    assert.ok(check.reasons.some((r) => r.includes(`mag niet op ${school.grid.days[other].toLowerCase()}`)), check.reasons.join(" | "));
   }
 });

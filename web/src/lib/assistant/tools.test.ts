@@ -129,6 +129,20 @@ test("voorstel: een les nooit op bepaalde lesuren", () => {
   assert.match(propose(ctx, { soort: "les_niet_op", uitleg: "", vak: "Wiskunde", klas: "1A", lesuren: [1, 2, 3, 4, 5, 6, 7, 8] }, "n3").text, /geen enkel lesuur/);
 });
 
+test("voorstel: een les nooit op bepaalde dagen", () => {
+  const p = propose(ctx, { soort: "les_niet_op_dag", uitleg: "", vak: "Wiskunde", klas: "1A", dagen: ["woensdag", "maandag"] }, "d1").proposal;
+  assert.ok(p && p.kind === "les_niet_op_dag");
+  assert.deepEqual(p.days, [0, 2]);
+  assert.match(describeProposal(ctx.school, p), /nooit op maandag en woensdag/);
+  const next = applyDataProposal(ctx.school, p);
+  assert.deepEqual(next.lessons.find((l) => l.id === p.lessonId)!.not_days, [0, 2]);
+  assert.equal(parseSchoolData(next).ok, true);
+  const off = propose(ctx, { soort: "les_niet_op_dag", uitleg: "", vak: "Wiskunde", klas: "1A", dagen: [] }, "d2").proposal!;
+  assert.equal(applyDataProposal(next, off).lessons.find((l) => l.id === p.lessonId)!.not_days, undefined);
+  assert.match(propose(ctx, { soort: "les_niet_op_dag", uitleg: "", vak: "Wiskunde", klas: "1A", dagen: ctx.school.grid.days }, "d3").text, /geen enkele dag/);
+  assert.match(propose(ctx, { soort: "les_niet_op_dag", uitleg: "", vak: "Wiskunde", klas: "1A" }, "d4").text, /ontbreekt: de dagen/);
+});
+
 test("voorstellen voor maxima en blokuren", () => {
   const max = propose(ctx, { soort: "leerkracht_max_per_dag", uitleg: "", leerkracht: "Janssens", aantal: 5 }, "v1").proposal;
   assert.ok(max);

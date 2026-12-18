@@ -27,6 +27,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "week", label: "Week (A of B)", synonyms: ["week", "weken", "a b", "ab", "a of b", "a b week", "week a b", "week a of b", "a week of b week"] },
     { key: "moment", label: "Moment (voormiddag of namiddag)", synonyms: ["moment", "deel van de dag", "dagdeel", "voormiddag of namiddag", "vm nm", "tijdstip"] },
     { key: "nietop", label: "Niet op lesuur", synonyms: ["niet op lesuur", "niet op", "niet op lesuren", "nooit op lesuur", "nooit op"] },
+    { key: "nietopdag", label: "Niet op dag", synonyms: ["niet op dag", "niet op dagen", "nooit op dag", "nooit op dagen", "niet op weekdag"] },
   ],
   leerkrachten: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name"] },
@@ -364,6 +365,11 @@ export function applyImport(
       const notPeriods = notCell && !/^(geen|-)$/i.test(notCell.trim()) ? parsePeriods(notCell, next.grid.periods) : [];
       if (notPeriods === null) warn(`"niet op" "${notCell}" is geen lesuur (bv. 5 of 5-6), dus zonder ingelezen`);
       else if (notPeriods.length >= next.grid.periods.length) warn(`"niet op" "${notCell}" sluit alle lesuren uit, dus zonder ingelezen`);
+      const notDayCell = get(row, "nietopdag");
+      const parsedDays = notDayCell && !/^(geen|-)$/i.test(notDayCell.trim()) ? parseWeekdays(notDayCell, next.grid.days) : null;
+      const notDays = parsedDays === undefined ? null : (parsedDays ?? []);
+      if (parsedDays === undefined) warn(`"niet op dag" "${notDayCell}" is geen lesdag (bv. maandag of ma, wo), dus zonder ingelezen`);
+      else if (notDays && notDays.length >= next.grid.days.length) warn(`"niet op dag" "${notDayCell}" sluit alle dagen uit, dus zonder ingelezen`);
       const knownTeachers = teacherNames.map((n) => teacherByName.get(normalize(n))?.id);
       const knownClasses = classNames.map((n) => classByName.get(normalize(n))?.id);
       if (
@@ -413,6 +419,7 @@ export function applyImport(
         ...(week ? { week } : {}),
         ...(moment ? { moment } : {}),
         ...(notPeriods && notPeriods.length > 0 && notPeriods.length < next.grid.periods.length ? { not_periods: notPeriods } : {}),
+        ...(notDays && notDays.length > 0 && notDays.length < next.grid.days.length ? { not_days: notDays } : {}),
       });
       result.added++;
       return;

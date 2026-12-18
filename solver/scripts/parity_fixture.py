@@ -299,7 +299,8 @@ def scenarios() -> list[tuple[str, Problem]]:
     ))
 
     # Voormiddag en namiddag: LO alleen in de namiddag en nooit meteen na de middag, wiskunde en Nederlands liefst in de
-    # voormiddag, maar daar is niet genoeg plaats voor allebei. Bert geeft nooit twee lesuren na elkaar.
+    # voormiddag, maar daar is niet genoeg plaats voor allebei. Bert geeft nooit twee lesuren na elkaar. Nederlands
+    # staat nooit op dinsdag.
     out.append((
         "voormiddag en namiddag",
         Problem.model_validate({
@@ -310,7 +311,7 @@ def scenarios() -> list[tuple[str, Problem]]:
             "lessons": [
                 {"id": "lo", "subject": "LO", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 2, "room_type": "sport", "moment": "enkel_namiddag", "not_periods": [2]},
                 {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 3, "moment": "voormiddag"},
-                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2, "moment": "voormiddag"},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 2, "moment": "voormiddag", "not_days": [1]},
             ],
         }),
     ))

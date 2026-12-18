@@ -1,6 +1,6 @@
 // End-to-end controle van blokken van drie en vier lesuren: inlezen ("2x4"), met de hand
 // instellen, een rooster waarin de blokken na elkaar in één lokaal staan en niet over de
-// middag lopen, de uitleg bij zelf plannen, de werkmap die de bloklengte bewaart, en lessen die alleen of liefst in de voormiddag of namiddag staan.
+// middag lopen, de uitleg bij zelf plannen, de werkmap die de bloklengte bewaart, lessen die alleen of liefst in de voormiddag of namiddag staan, en lessen die nooit op bepaalde lesuren of dagen staan.
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/blokken.mjs [map voor screenshots]
 import assert from "node:assert/strict";
@@ -47,13 +47,13 @@ await paste("Lokaal\tSoort\tPlaatsen\nK1\tKlas\t28\nWerkplaats\tTechniek\t20\nSp
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
 await paste(
   [
-    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren\tMoment",
+    "Vak\tLeerkracht\tKlas\tUren\tLokaal\tBlokuren\tMoment\tNiet op dag",
     "Praktijk\tAerts\t3A\t8\tTechniek\t2x4",
     "Technologie\tBogaert\t3A\t3\t\t",
     "LO\tWillems\t3A\t2\tSport\t1",
     "Nederlands\tJanssens\t3A\t4\t\t",
     "Wiskunde\tPeeters\t3A\t4\t\t",
-    "Engels\tMaes\t3A\t2\t\t\tliefst nm",
+    "Engels\tMaes\t3A\t2\t\t\tliefst nm\tmaandag",
   ].join("\n"),
   "6 rijen importeren",
   "6 lesopdrachten toegevoegd",
@@ -73,6 +73,14 @@ await notOn.getByLabel(/^5de lesuur/).check();
 await notOn.getByLabel(/^6de lesuur/).check();
 await notOn.locator("summary").click();
 assert.equal((await notOn.locator("summary").innerText()).trim(), "5, 6");
+// Engels nooit op maandag (uit het plakken), Technologie met de hand nooit op dinsdag.
+assert.equal(await lessonRow("Engels").locator("details[name=niet-op-kiezer]").getAttribute("data-not-days"), "0");
+assert.equal((await lessonRow("Engels").locator("details[name=niet-op-kiezer] summary").innerText()).trim(), "ma");
+const techNotOn = lessonRow("Technologie").locator("details[name=niet-op-kiezer]");
+await techNotOn.locator("summary").click();
+await techNotOn.getByLabel("Dinsdag", { exact: true }).check();
+await techNotOn.locator("summary").click();
+assert.equal((await techNotOn.locator("summary").innerText()).trim(), "di");
 
 // 2. Technologie met de hand: één blok van drie lesuren. Vier lesuren passen niet in drie uur.
 await lessonRow("Technologie").getByLabel("Aantal blokken").fill("1");
@@ -90,6 +98,7 @@ await openData(page);
 assert.equal(await lessonRow("Technologie").getByLabel("Lesuren per blok").inputValue(), "3");
 assert.equal(await lessonRow("Nederlands").getByLabel("Moment van Nederlands").inputValue(), "enkel_voormiddag");
 assert.equal(await lessonRow("Wiskunde").locator("details[name=niet-op-kiezer]").getAttribute("data-not-periods"), "5,6");
+assert.equal(await lessonRow("Technologie").locator("details[name=niet-op-kiezer]").getAttribute("data-not-days"), "1");
 await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 assert.equal(await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").inputValue(), "2");
 assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
@@ -108,7 +117,7 @@ const where = async (subject) => {
   const days = new Map();
   for (const [slot, text] of cells) {
     const [day, period] = slot.split("-").map(Number);
-    days.set(day, [...(days.get(day) ?? []), { period, text }]);
+    days.set(day, [...(days.get(day) ?? []), { day, period, text }]);
   }
   return [...days.values()].map((list) => list.sort((a, b) => a.period - b.period));
 };
@@ -122,6 +131,8 @@ for (const day of praktijk) {
 const [technologie, ...rest] = await where("Technologie");
 assert.equal(rest.length, 0, "technologie staat op één dag");
 assert.ok(["0,1,2", "1,2,3", "4,5,6", "5,6,7"].includes(technologie.map((x) => x.period).join(",")), "technologie staat drie lesuren na elkaar, niet over de middag");
+assert.notEqual(technologie[0].day, 1, "technologie staat nooit op dinsdag");
+assert.ok((await where("Engels")).flat().every((x) => x.day !== 0), "Engels staat nooit op maandag");
 const nederlands = (await where("Nederlands")).flat();
 assert.equal(nederlands.length, 4);
 assert.ok(nederlands.every((x) => x.period <= 3), "Nederlands staat alleen in de voormiddag");
@@ -201,6 +212,9 @@ const column = rows[0].indexOf("Blokuren");
 const moment = rows[0].indexOf("Moment");
 const notOnColumn = rows[0].indexOf("Niet op lesuur");
 assert.equal(rows.find((row) => row[0] === "Wiskunde")[notOnColumn], "5-6");
+const notDayColumn = rows[0].indexOf("Niet op dag");
+assert.equal(rows.find((row) => row[0] === "Engels")[notDayColumn], "Maandag");
+assert.equal(rows.find((row) => row[0] === "Technologie")[notDayColumn], "Dinsdag");
 assert.deepEqual(
   rows.slice(1).map((row) => [row[0], row[column], row[moment]]),
   [

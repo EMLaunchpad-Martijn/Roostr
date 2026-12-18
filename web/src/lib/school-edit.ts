@@ -133,21 +133,33 @@ export function removeRoom(data: SchoolData, id: string): SchoolData {
   };
 }
 
-function mapSlots(data: SchoolData, map: (s: Slot) => Slot | null): SchoolData {
+function mapSlots(data: SchoolData, map: (s: Slot) => Slot | null, mapLesson: (l: Lesson) => Lesson): SchoolData {
   const many = (slots: Slot[]) => slots.map(map).filter((s): s is Slot => s !== null);
+  const wishes = (list: { slot: Slot; weight: number }[]) =>
+    list.map((w) => ({ ...w, slot: map(w.slot) })).filter((w): w is { slot: Slot; weight: number } => w.slot !== null);
   return {
     ...data,
     grid: { ...data.grid, closed: many(data.grid.closed) },
     teachers: data.teachers.map((t) => ({
       ...t,
       unavailable: many(t.unavailable),
-      wishes: t.wishes
-        .map((w) => ({ ...w, slot: map(w.slot) }))
-        .filter((w): w is { slot: Slot; weight: number } => w.slot !== null),
+      wishes: wishes(t.wishes),
     })),
-    classes: data.classes.map((c) => (c.unavailable ? { ...c, unavailable: many(c.unavailable) } : c)),
+    classes: data.classes.map((c) => ({
+      ...c,
+      ...(c.unavailable ? { unavailable: many(c.unavailable) } : {}),
+      ...(c.wishes ? { wishes: wishes(c.wishes) } : {}),
+    })),
+    rooms: data.rooms.map((r) => (r.unavailable ? { ...r, unavailable: many(r.unavailable) } : r)),
+    lessons: data.lessons.map((l) => (l.not_days?.length || l.not_periods?.length ? mapLesson(l) : l)),
   };
 }
+
+/** Een lijst met dag- of lesuurnummers na het aanpassen van de dagindeling; leeg wordt weggelaten. */
+const remap = (list: number[] | undefined, map: (n: number) => number | undefined) => {
+  const out = [...new Set((list ?? []).map(map).filter((n): n is number => n !== undefined))].sort((a, b) => a - b);
+  return out.length > 0 ? out : undefined;
+};
 
 /**
  * Zet de lesdagen. Slots (gesloten uren, beschikbaarheid, wensen) verhuizen mee
@@ -156,17 +168,25 @@ function mapSlots(data: SchoolData, map: (s: Slot) => Slot | null): SchoolData {
 export function setDays(data: SchoolData, days: string[]): SchoolData {
   const newIndex = new Map(days.map((d, i) => [d, i]));
   const old = data.grid.days;
-  const moved = mapSlots(data, (s) => {
-    const idx = newIndex.get(old[s.day]);
-    return idx === undefined ? null : { day: idx, period: s.period };
-  });
+  const moved = mapSlots(
+    data,
+    (s) => {
+      const idx = newIndex.get(old[s.day]);
+      return idx === undefined ? null : { day: idx, period: s.period };
+    },
+    (l) => ({ ...l, not_days: remap(l.not_days, (d) => newIndex.get(old[d])) }),
+  );
   return { ...moved, grid: { ...moved.grid, days } };
 }
 
 /** Zet de lesuren. Bij minder lesuren verdwijnen de slots die buiten de dag vallen. */
 export function setPeriods(data: SchoolData, periods: string[]): SchoolData {
   const n = periods.length;
-  const clipped = mapSlots(data, (s) => (s.period < n ? s : null));
+  const clipped = mapSlots(
+    data,
+    (s) => (s.period < n ? s : null),
+    (l) => ({ ...l, not_periods: remap(l.not_periods, (p) => (p < n ? p : undefined)) }),
+  );
   const { lunch_after, breaks_after } = clipped.grid;
   return {
     ...clipped,

@@ -14,6 +14,7 @@ import {
   qualityReport,
   slotName,
   type MoveCheck,
+  notDaysText,
   notPeriodsText,
 } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
@@ -281,6 +282,7 @@ export function listLessons(ctx: AssistantContext, input: { klas?: string; leerk
       l.week ? `alleen in week ${l.week} (om de twee weken)` : null,
       momentLabel(l) || null,
       l.not_periods?.length ? `nooit op ${notPeriodsText(l.not_periods)}` : null,
+      l.not_days?.length ? `nooit op ${notDaysText(school.grid, l.not_days)}` : null,
     ].filter(Boolean);
     return `${lessonLabel(school, l)}: ${l.hours} u per week, ${teachers}, lokaal van soort ${l.room_type}${rules.length ? `, ${rules.join(", ")}` : ""}`;
   });
@@ -393,6 +395,7 @@ export type ProposalInput = {
     | "les_week"
     | "les_moment"
     | "les_niet_op"
+    | "les_niet_op_dag"
     | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
@@ -404,6 +407,7 @@ export type ProposalInput = {
   vak?: string;
   lokaal?: string | null;
   dag?: string;
+  dagen?: string[];
   lesuren?: number[];
   gewicht?: number;
   aantal?: number | null;
@@ -558,6 +562,23 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       const free = school.grid.periods.length - periods.length;
       if (free * school.grid.days.length < l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur nodig; zonder die lesuren past ze niet meer in de week.` };
       return done({ ...base, kind: "les_niet_op", lessonId: l.id, periods });
+    }
+    case "les_niet_op_dag": {
+      if (!input.vak || !input.klas) return need("het vak en de klas");
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      if (isError(l)) return { text: l.error };
+      if (input.dagen === undefined) return need("de dagen (een lege lijst haalt de regel weg)");
+      const days: number[] = [];
+      for (const name of input.dagen) {
+        const day = findDay(school, name);
+        if (isError(day)) return { text: day.error };
+        if (!days.includes(day)) days.push(day);
+      }
+      days.sort((a, b) => a - b);
+      if (days.length >= school.grid.days.length) return { text: "Dan blijft er geen enkele dag over voor deze les." };
+      const open = school.grid.days.length - days.length;
+      if (open * school.grid.periods.length < l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur nodig; zonder die dagen past ze niet meer in de week.` };
+      return done({ ...base, kind: "les_niet_op_dag", lessonId: l.id, days });
     }
     case "les_moment": {
       if (!input.vak || !input.klas) return need("het vak en de klas");

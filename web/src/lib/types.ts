@@ -111,6 +111,8 @@ export type Lesson = {
   moment?: LessonMoment | null;
   // Lesuren (index, op elke dag) waarop de les nooit staat, bv. LO niet meteen na de middag. Harde regel.
   not_periods?: number[];
+  // Dagen (index) waarop de les nooit staat, bv. zwemmen niet op maandag. Harde regel.
+  not_days?: number[];
 };
 
 export type LessonMoment = "voormiddag" | "namiddag" | "enkel_voormiddag" | "enkel_namiddag";
