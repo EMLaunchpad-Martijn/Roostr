@@ -5,7 +5,7 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "team" | "account";
+  active?: "rooster" | "mijn-dag" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "examens" | "team" | "account";
   children?: React.ReactNode;
 };
 
@@ -18,7 +18,7 @@ export function TopBar({ userName, school, active, children }: Props) {
       {school && (
         <>
           <span className="text-sm font-medium">{school.name}</span>
-          <nav className="flex flex-wrap gap-1 text-sm" aria-label="School">
+          <nav className="order-last -mx-3 flex basis-full gap-1 overflow-x-auto whitespace-nowrap text-sm" aria-label="School">
             <NavLink href={`/scholen/${school.id}`} current={active === "rooster"}>
               Rooster
             </NavLink>
@@ -42,6 +42,9 @@ export function TopBar({ userName, school, active, children }: Props) {
             </NavLink>
             <NavLink href={`/scholen/${school.id}/oudercontact`} current={active === "oudercontact"}>
               Oudercontact
+            </NavLink>
+            <NavLink href={`/scholen/${school.id}/examens`} current={active === "examens"}>
+              Examens
             </NavLink>
             <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>
               Team

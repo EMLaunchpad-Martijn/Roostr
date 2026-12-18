@@ -5,6 +5,7 @@ import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
+import { teacherExams, type ExamPlan } from "./exams";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
 import {
@@ -25,7 +26,7 @@ import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
 
-export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "reservatie" | "klassenraad" | "oudercontact";
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "reservatie" | "klassenraad" | "oudercontact" | "examen";
 
 /** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
 export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
@@ -59,6 +60,8 @@ export type MyDayInput = {
   councils?: CouncilPlan | null;
   // Het oudercontact: de gesprekken van deze leerkracht als het op deze dag valt.
   parentEvening?: ParentEvening | null;
+  // Het examenrooster: examens van de eigen vakken op deze dag.
+  exams?: ExamPlan | null;
 };
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
@@ -250,7 +253,25 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     }
   }
 
-  const order: Record<DayEntryKind, number> = { les: 0, overname: 1, begeleiding: 2, reservatie: 3, toezicht: 4, klassenraad: 5, oudercontact: 6 };
+  // Examens van de eigen vakken: in de voormiddag voor het eerste lesuur, in de namiddag na de middag.
+  if (input.exams) {
+    for (const { moment, exam } of teacherExams(data, input.exams, teacherId)) {
+      if (moment.date !== date) continue;
+      const afterLunch = (data.grid.lunch_after ?? Math.ceil(data.grid.periods.length / 2) - 1) + 1;
+      entries.push({
+        key: `examen:${exam.id}`,
+        at: moment.part === "voormiddag" ? -2 : afterLunch * 2 - 1,
+        when: moment.part,
+        kind: "examen",
+        title: `Examen ${exam.subject} ${classNames(exam.classIds)}`,
+        place: "",
+        status: "gewoon",
+        note: "",
+      });
+    }
+  }
+
+  const order: Record<DayEntryKind, number> = { les: 0, overname: 1, begeleiding: 2, reservatie: 3, toezicht: 4, klassenraad: 5, oudercontact: 6, examen: 7 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
 }

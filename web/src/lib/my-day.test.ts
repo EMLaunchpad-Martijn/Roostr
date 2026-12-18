@@ -1,4 +1,5 @@
 import { emptyCouncilPlan } from "./councils";
+import { emptyExamPlan } from "./exams";
 import { emptyParentEvening } from "./parent-evening";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -189,4 +190,16 @@ test("oudercontact staat na de lessen, met het aantal gesprekken", () => {
   const entry = myDay(data, placements, "an", monday, plain({ parentEvening })).entries.at(-1)!;
   assert.deepEqual([entry.kind, entry.title, entry.when, entry.note], ["oudercontact", "Oudercontact maart", "17.00 tot 17.30", "2 gesprekken."]);
   assert.equal(myDay(data, placements, "an", "2027-03-02", plain({ parentEvening })).entries.some((e) => e.kind === "oudercontact"), false);
+});
+
+test("een examen van het eigen vak staat in de voormiddag, voor de lessen", () => {
+  const exams = {
+    ...emptyExamPlan(),
+    moments: [{ id: "m", date: monday, part: "voormiddag" as const }],
+    exams: [{ id: "e", subject: "Wiskunde", classIds: ["1a"], hours: 4 }],
+    slots: [{ examId: "e", momentId: "m" }],
+  };
+  const entries = myDay(data, placements, "an", monday, plain({ exams })).entries;
+  assert.deepEqual([entries[0].kind, entries[0].title, entries[0].when], ["examen", "Examen Wiskunde 1A", "voormiddag"]);
+  assert.equal(myDay(data, placements, "bert", monday, plain({ exams })).entries.some((e) => e.kind === "examen"), false, "Bert geeft geen wiskunde in 1A");
 });

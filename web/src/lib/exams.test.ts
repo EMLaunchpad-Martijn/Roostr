@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  classExams,
+  cleanExamPlan,
+  emptyExamPlan,
+  examIssues,
+  examStreaks,
+  examsFromLessons,
+  momentLabel,
+  momentsBetween,
+  planExams,
+  pruneExamPlan,
+  sortedMoments,
+  teacherExams,
+  type ExamPlan,
+} from "./exams";
+import type { SchoolData } from "./school-schema";
+import type { Teacher } from "./types";
+
+const teacher = (id: string, name: string): Teacher => ({ id, name, unavailable: [], wishes: [] });
+const lesson = (id: string, subject: string, teachers: string[], classes: string[], hours: number) => ({ id, subject, teacher_ids: teachers, class_ids: classes, hours, room_type: "klas" });
+
+function school(): SchoolData {
+  return {
+    grid: {
+      days: ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag"],
+      periods: ["8.25"],
+      closed: [],
+      holidays: [{ name: "Pinkstermaandag", start: "2027-05-17", end: "2027-05-17" }],
+    },
+    teachers: [teacher("an", "An"), teacher("bert", "Bert")],
+    classes: [
+      { id: "1a", name: "1A", size: 10 },
+      { id: "1b", name: "1B", size: 10 },
+      { id: "2a", name: "2A", size: 10 },
+    ],
+    rooms: [],
+    lessons: [
+      lesson("w1a", "Wiskunde", ["an"], ["1a"], 5),
+      lesson("w1b", "Wiskunde", ["an"], ["1b"], 5),
+      lesson("n1a", "Nederlands", ["bert"], ["1a"], 4),
+      lesson("n1b", "nederlands ", ["bert"], ["1b"], 4),
+      lesson("lo", "LO", ["bert"], ["1a", "1b"], 2),
+      lesson("w2a", "Wiskunde", ["an"], ["2a"], 4),
+      lesson("f2a", "Frans", ["bert"], ["2a"], 3),
+      lesson("g2a", "Geschiedenis", ["bert"], ["2a"], 1),
+    ],
+  } as SchoolData;
+}
+
+let n = 0;
+const id = () => `x${++n}`;
+
+test("momenten: elke lesdag een voormiddag, zonder weekend en vakantie", () => {
+  const moments = momentsBetween(school(), "2027-05-14", "2027-05-19", false, id);
+  assert.deepEqual(moments.map((m) => m.date), ["2027-05-14", "2027-05-18", "2027-05-19"], "vrijdag, (weekend, pinkstermaandag), dinsdag, woensdag");
+  const both = momentsBetween(school(), "2027-05-18", "2027-05-18", true, id);
+  assert.deepEqual(both.map((m) => m.part), ["voormiddag", "namiddag"]);
+  assert.equal(momentLabel(both[1]), "dinsdag 18 mei 2027, namiddag");
+  assert.deepEqual(momentsBetween(school(), "2027-05-20", "2027-05-18", false, id), []);
+});
+
+test("examens uit de lessentabel: genoeg lesuren, parallelle klassen samen", () => {
+  const together = examsFromLessons(school(), { minHours: 3, together: true }, id);
+  assert.deepEqual(
+    together.map((e) => [e.subject, e.classIds, e.hours]).sort(),
+    [
+      ["Frans", ["2a"], 3],
+      ["Nederlands", ["1a", "1b"], 4],
+      ["Wiskunde", ["1a", "1b"], 5],
+      ["Wiskunde", ["2a"], 4],
+    ],
+    "LO (2 uur) en geschiedenis (1 uur) krijgen geen examen; 'nederlands ' is hetzelfde vak",
+  );
+  const apart = examsFromLessons(school(), { minHours: 3, together: false }, id);
+  assert.equal(apart.length, 6);
+  assert.equal(examsFromLessons(school(), { minHours: 1, together: true, classIds: ["2a"] }, id).length, 3);
+});
+
+const plan = (over: Partial<ExamPlan> = {}): ExamPlan => {
+  const s = school();
+  return {
+    ...emptyExamPlan(),
+    moments: momentsBetween(s, "2027-06-14", "2027-06-23", false, id),
+    exams: examsFromLessons(s, { minHours: 3, together: true }, id),
+    ...over,
+  };
+};
+
+test("verdelen: nooit twee tegelijk, niet na elkaar als het kan", () => {
+  const s = school();
+  const p = plan();
+  const result = planExams(s, p);
+  assert.deepEqual(result.unplaced, []);
+  const done = { ...p, slots: result.slots };
+  assert.deepEqual(examIssues(s, done), []);
+  assert.equal(examStreaks(s, done), 0, "acht lesdagen voor twee examens per klas: nooit twee dagen na elkaar");
+  assert.equal(classExams(done, "1a").length, 2);
+  assert.deepEqual(classExams(done, "1a").map((x) => x.exam.subject).sort(), ["Nederlands", "Wiskunde"]);
+  assert.deepEqual(teacherExams(s, done, "an").map((x) => x.exam.subject), ["Wiskunde", "Wiskunde"].slice(0, teacherExams(s, done, "an").length));
+  assert.equal(teacherExams(s, done, "an").length, 2);
+});
+
+test("te weinig momenten: wat niet past, wordt genoemd; twee per dag kan als de school het toelaat", () => {
+  const s = school();
+  const short = plan({ moments: momentsBetween(s, "2027-06-14", "2027-06-14", false, id) });
+  const result = planExams(s, short);
+  assert.ok(result.unplaced.length > 0);
+  assert.match(examIssues(s, { ...short, slots: result.slots }).at(-1)!.text, /^Nog geen moment voor /);
+  const twice = plan({ perDay: 2, moments: momentsBetween(s, "2027-06-14", "2027-06-14", true, id) });
+  const both = planExams(s, twice);
+  assert.deepEqual(both.unplaced, []);
+  assert.deepEqual(examIssues(s, { ...twice, slots: both.slots }), []);
+});
+
+test("problemen: twee examens tegelijk en te veel op een dag", () => {
+  const s = school();
+  const moments = momentsBetween(s, "2027-06-14", "2027-06-14", true, id);
+  const p = plan({ moments });
+  const [wis, ned] = [p.exams.find((e) => e.subject === "Wiskunde" && e.classIds.includes("1a"))!, p.exams.find((e) => e.subject === "Nederlands")!];
+  const texts = examIssues(s, {
+    ...p,
+    slots: [
+      { examId: wis.id, momentId: moments[0].id },
+      { examId: ned.id, momentId: moments[0].id },
+    ],
+  }).map((i) => i.text);
+  assert.ok(texts.includes("1A heeft maandag 14 juni 2027, voormiddag twee examens: Wiskunde en Nederlands."), texts.join("\n"));
+  assert.ok(texts.includes("1A heeft op maandag 14 juni 2027 2 examens, er mogen er 1."));
+});
+
+test("bewaren: geldige momenten, klassen en examens", () => {
+  const s = school();
+  const p = plan();
+  const ok = cleanExamPlan(s, { ...p, name: "", exams: [...p.exams, { id: "weg", subject: "Latijn", classIds: ["9z"], hours: 4 }], slots: [{ examId: "weg", momentId: p.moments[0].id }] });
+  assert.ok(ok.ok);
+  assert.equal(ok.value.name, "Examens");
+  assert.equal(ok.value.exams.length, p.exams.length, "een examen zonder bestaande klas valt weg");
+  assert.deepEqual(ok.value.slots, []);
+  assert.equal(cleanExamPlan(s, { ...p, moments: [p.moments[0], { ...p.moments[0], id: "ander" }] }).ok, false, "hetzelfde moment twee keer");
+  assert.equal(cleanExamPlan(s, { ...p, perDay: 3 }).ok, false);
+  assert.equal(pruneExamPlan({ ...s, classes: s.classes.filter((c) => c.id !== "2a") }, p).exams.some((e) => e.classIds.includes("2a")), false);
+  assert.deepEqual(sortedMoments({ moments: [{ id: "b", date: "2027-06-14", part: "namiddag" }, { id: "a", date: "2027-06-14", part: "voormiddag" }] }).map((m) => m.id), ["a", "b"]);
+});
+
+test("een grote school: 24 klassen met elk 8 examens in twee weken", () => {
+  const classes = Array.from({ length: 24 }, (_, i) => ({ id: `k${i}`, name: `${Math.floor(i / 4) + 1}${"ABCD"[i % 4]}`, size: 20 }));
+  const subjects = ["Wiskunde", "Nederlands", "Frans", "Engels", "Geschiedenis", "Aardrijkskunde", "Biologie", "Fysica"];
+  const lessons = classes.flatMap((c) => subjects.map((sub, j) => lesson(`${c.id}-${j}`, sub, ["an"], [c.id], j < 4 ? 4 : 2)));
+  const s = { ...school(), classes, lessons, grid: { ...school().grid, holidays: [] } } as SchoolData;
+  const p: ExamPlan = { ...emptyExamPlan(), moments: momentsBetween(s, "2027-06-07", "2027-06-18", false, id), exams: examsFromLessons(s, { minHours: 2, together: true }, id) };
+  assert.equal(p.exams.length, 6 * 8, "per leerjaar één examen per vak");
+  const result = planExams(s, p);
+  assert.deepEqual(result.unplaced, []);
+  const done = { ...p, slots: result.slots };
+  assert.deepEqual(examIssues(s, done), []);
+  // Acht examens op tien lesdagen: vier op vijf dagen na elkaar geeft per week minstens twee keer twee
+  // dagen na elkaar. 24 klassen x 2 weken x 2 = 96 is het minimum.
+  assert.ok(examStreaks(s, done) <= 24 * 4, `${examStreaks(s, done)} keer twee dagen na elkaar`);
+});
+
+test("de demoschool: zes examens op negen dagen geeft maar één keer twee dagen na elkaar", async () => {
+  const demo = (await import("../data/demo-school.json")).default as unknown as SchoolData;
+  const p: ExamPlan = {
+    ...emptyExamPlan(),
+    moments: momentsBetween(demo, "2027-06-14", "2027-06-24", false, id),
+    exams: [...examsFromLessons(demo, { minHours: 3, together: true }, id), { id: "p", subject: "Projectwerk", classIds: [demo.classes[0].id], hours: 0 }],
+  };
+  const result = planExams(demo, p);
+  assert.deepEqual(result.unplaced, []);
+  assert.equal(examStreaks(demo, { ...p, slots: result.slots }), 1, "alleen de klas met zes examens kan het niet vermijden");
+});

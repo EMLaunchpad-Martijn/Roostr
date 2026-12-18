@@ -5,6 +5,7 @@ import type { CarePlan } from "./care";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
 import { longDate } from "./holidays";
+import { sortedMoments, type ExamPlan } from "./exams";
 import { familySchedule, meetingTime, type ParentEvening } from "./parent-evening";
 import type { SchoolData } from "./school-schema";
 import {
@@ -275,6 +276,57 @@ export function parentEveningSheets(data: SchoolData, e: ParentEvening, brand?: 
               room(m.teacherId),
             ]),
           ),
+        ],
+      },
+    ],
+    brand,
+  );
+}
+
+/** Het examenrooster: een raster met de momenten onder elkaar en de klassen naast elkaar, en een lijst. */
+export function examSheets(data: SchoolData, plan: ExamPlan, brand?: SheetBrand): SheetSpec[] {
+  const name = namesOf(data);
+  const moments = sortedMoments(plan);
+  const classes = data.classes.filter((c) => plan.exams.some((e) => e.classIds.includes(c.id)));
+  const slotOf = new Map(plan.slots.map((s) => [s.examId, s.momentId]));
+  const order = new Map(moments.map((m, i) => [m.id, i]));
+  const placed = plan.exams
+    .filter((e) => order.has(slotOf.get(e.id) ?? ""))
+    .sort((a, b) => order.get(slotOf.get(a.id)!)! - order.get(slotOf.get(b.id)!)! || name.classes(a.classIds).localeCompare(name.classes(b.classIds), "nl"));
+  const missing = plan.exams.filter((e) => !order.has(slotOf.get(e.id) ?? ""));
+  const momentOf = new Map(moments.map((m) => [m.id, m]));
+  return withBrand(
+    [
+      {
+        name: "Examenrooster",
+        frozenRows: 1,
+        landscape: true,
+        widths: [28, 12, ...classes.map(() => 16)],
+        rows: [
+          kop(["Datum", "Dagdeel", ...classes.map((c) => c.name)]),
+          ...moments.map((m): SheetCell[] => [
+            longDate(m.date),
+            m.part,
+            ...classes.map((c) =>
+              plan.exams
+                .filter((e) => slotOf.get(e.id) === m.id && e.classIds.includes(c.id))
+                .map((e) => e.subject)
+                .join(", "),
+            ),
+          ]),
+        ],
+      },
+      {
+        name: "Lijst",
+        frozenRows: 1,
+        widths: [28, 12, 22, 30],
+        rows: [
+          kop(["Datum", "Dagdeel", "Vak", "Klassen"]),
+          ...placed.map((e): SheetCell[] => {
+            const m = momentOf.get(slotOf.get(e.id)!)!;
+            return [longDate(m.date), m.part, e.subject, name.classes(e.classIds)];
+          }),
+          ...missing.map((e): SheetCell[] => ["nog geen moment", "", e.subject, name.classes(e.classIds)]),
         ],
       },
     ],

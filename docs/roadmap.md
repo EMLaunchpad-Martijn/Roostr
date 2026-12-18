@@ -100,5 +100,12 @@ pull request.
    de ouders om af te drukken en Excel; een leerkracht ziet alleen de eigen gesprekken, ook bij "Mijn dag", en zet ze
    in de eigen agenda (één afspraak met de lijst van gesprekken).
 
+16. **Examenrooster (klaar, na de MVP).** De school kiest de examenperiode (voormiddagen, en eventueel ook
+   namiddagen; vakanties en weekends vallen weg) en hoeveel examens een klas per dag mag hebben. De examens komen uit
+   de lessentabel (vakken met genoeg lesuren), parallelle klassen van hetzelfde leerjaar samen; met de hand toevoegen
+   of weglaten kan. Roostr geeft geen klas twee examens tegelijk en spreidt ze zodat een klas zo weinig mogelijk dagen
+   na elkaar examen heeft. Met de hand verplaatsen met waarschuwing, afdrukken en Excel; een leerkracht ziet de
+   examens van de eigen vakken, ook bij "Mijn dag". Nog niet: toezichten tijdens de examens en lokalen.
+
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
-examenroosters en een leerlingen-app.
+en een leerlingen-app.

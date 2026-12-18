@@ -11,6 +11,7 @@ import { listBookings } from "@/lib/server/bookings";
 import { getCarePlan } from "@/lib/server/care";
 import { getCouncilPlan } from "@/lib/server/councils";
 import { getDutyPlan } from "@/lib/server/duties";
+import { getExamPlan } from "@/lib/server/exams";
 import { getParentEvening } from "@/lib/server/parent-evening";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -56,13 +57,14 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
-    const [day, duties, care, bookings, councils, parentEvening] = await Promise.all([
+    const [day, duties, care, bookings, councils, parentEvening, exams] = await Promise.all([
       getSubstitutionDay(id, date),
       getDutyPlan(id),
       getCarePlan(id),
       listBookings(id, date),
       getCouncilPlan(id),
       getParentEvening(id),
+      getExamPlan(id),
     ]);
     result = myDay(school, published.placements, teacherId, date, {
       day,
@@ -71,6 +73,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       bookings: bookings.filter((b) => userIds.has(b.userId)),
       councils,
       parentEvening,
+      exams,
     });
     withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
   }

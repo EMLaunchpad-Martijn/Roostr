@@ -6,6 +6,7 @@ import type { CareItem, CareSlot } from "@/lib/care";
 import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
 import type { ParentEvening } from "@/lib/parent-evening";
+import type { ExamPlan } from "@/lib/exams";
 import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
@@ -219,6 +220,16 @@ export const parentEvening = pgTable("parent_evening", {
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
   plan: jsonb("plan").$type<ParentEvening>().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+// Examenrooster: de momenten, de examens en welk examen wanneer. Eén per school.
+export const examPlan = pgTable("exam_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  plan: jsonb("plan").$type<ExamPlan>().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

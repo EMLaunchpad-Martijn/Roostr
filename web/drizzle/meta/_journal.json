@@ -78,6 +78,13 @@
       "when": 1797557086758,
       "tag": "0010_parent_evening",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797557884071,
+      "tag": "0011_exam_plan",
+      "breakpoints": true
     }
   ]
 }
