@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Oude Excel-bestanden",
+    text: "Bij Gegevens kan je nu ook een oud Excel-bestand (.xls) kiezen, niet alleen .xlsx. Je hoeft het dus niet eerst om te zetten.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Toezicht na de laatste les",
     text: "Bij Toezichten kan een plaats nu ook toezicht na de laatste les krijgen, bv. aan de bus. Roostr kiest dan liefst wie het laatste lesuur geeft.",
     path: "/toezichten",

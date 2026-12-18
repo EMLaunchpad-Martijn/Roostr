@@ -135,7 +135,7 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
               </div>
             ) : (
               <p className="text-sm leading-relaxed text-ink-soft">
-                Kies één Excel-bestand (.xlsx) met een tabblad per soort gegevens: lesopdrachten, leerkrachten, klassen,
+                Kies één Excel-bestand (.xlsx, of het oudere .xls) met een tabblad per soort gegevens: lesopdrachten, leerkrachten, klassen,
                 lokalen en beschikbaarheid. Niet elk tabblad hoeft erin te staan. Roostr herkent de tabbladen aan hun
                 kopregel. Wat al in Roostr staat, blijft staan.
               </p>
@@ -144,7 +144,7 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
               <input
                 ref={fileInput}
                 type="file"
-                accept={other ? ".txt,.xml,text/plain,text/xml,application/xml" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+                accept={other ? ".txt,.xml,text/plain,text/xml,application/xml" : ".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"}
                 multiple={other}
                 className="sr-only"
                 aria-label={other ? "Exportbestanden" : "Excel-werkmap"}

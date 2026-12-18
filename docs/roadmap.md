@@ -20,7 +20,7 @@ pull request.
    leerkracht per vak), ook met lesopdrachten waarvoor de leerkracht nog niet gekozen is.
    Overstappen van een ander programma: de DIF-bestanden van Untis en het XML-bestand van aSc
    Timetables inlezen, en het rooster dat daar gemaakt was overnemen als nieuw rooster (gemaakt volgens de
-   documentatie, nog niet getest met het bestand van een echte school). Nog niet: oude .xls-bestanden.
+   documentatie, nog niet getest met het bestand van een echte school). Oude .xls-bestanden (Excel 97-2003) lezen ook, zonder extra bibliotheek (stap 123).
 4. **Solver uitbreiden (deels klaar).** Klaar: blokuren, max. lesuren per dag voor klassen, opnieuw berekenen
    met zo weinig mogelijk wijzigingen, max. dagen per week voor deeltijdse leerkrachten, een eigen lokaal per
    leerkracht en een vast lokaal per klas, berekenen op de achtergrond met voortgang en een stopknop, en rekenen
@@ -340,6 +340,9 @@ pull request.
    elke dag krijgen (bv. aan de bus, ook op woensdag na de middag): "Alleen na de laatste les" of een vinkje per dag, en
    een nieuwe plaats "Bus" staat er meteen zo. Verdeel eerlijk kiest liefst wie het laatste lesuur geeft; vervangingen,
    Mijn dag, Excel en de agenda houden er rekening mee.
+72. **Oude Excel-bestanden (klaar, na de MVP).** Bij Gegevens kan je naast een .xlsx ook een oud .xls-bestand (Excel 97
+   tot 2003) kiezen, voor één tabel of de hele school. Roostr leest het in de browser, zonder extra bibliotheek. Getest
+   met bestanden uit LibreOffice, nog niet met een bestand uit Microsoft Excel zelf.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

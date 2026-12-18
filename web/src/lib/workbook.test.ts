@@ -8,6 +8,7 @@ import type { Placement } from "./types";
 import { unzipSync, strFromU8 } from "fflate";
 import { aboutSheet, aboutSheetName, applyWorkbook, exampleSheets, planWorkbook, rosterSheets, schoolSheets, sheetLogo } from "./workbook";
 import { cellText, cleanRows, fileKind, readWorkbook, WorkbookError } from "./xlsx-read";
+import { excelDate, isDateFormat, readXls, rkValue, XlsError } from "./xls-read";
 import { columnLetter, sheetNames, writeWorkbook } from "./xlsx-write";
 
 const days = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag"];
@@ -116,7 +117,7 @@ test("cellen worden leesbare tekst", () => {
 test("andere bestanden krijgen een duidelijke melding", async () => {
   const xls = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0]);
   assert.equal(fileKind(xls), "oud-excel");
-  await assert.rejects(readWorkbook(toBuffer(xls)), (e: unknown) => e instanceof WorkbookError && /\.xls\)/.test(e.message));
+  await assert.rejects(readWorkbook(toBuffer(xls)), (e: unknown) => e instanceof WorkbookError && /oude Excel-bestand niet lezen \(Het bestand is te kort\)/.test(e.message));
   assert.equal(fileKind(new TextEncoder().encode("Vak;Uren")), "tekst");
   const brokenZip = new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3, 4, 5, 6]);
   await assert.rejects(readWorkbook(toBuffer(brokenZip)), (e: unknown) => e instanceof WorkbookError && /kon dit bestand niet lezen/.test(e.message));
@@ -445,4 +446,37 @@ test("de kolom Week: A, B of elke week, en een onbekende waarde geeft een waarsc
   // Heen en terug via een werkmap: de week blijft bewaard, en opnieuw inlezen verdubbelt niets.
   const again = applyWorkbook(result.data, planWorkbook(schoolSheets(result.data).map((s) => ({ name: s.name, rows: cleanRows(s.rows.map((r) => r.map((c) => (c && typeof c === "object" ? c.value : c)))) }))));
   assert.deepEqual(again.data.lessons, result.data.lessons);
+});
+
+test("een oud Excel-bestand (.xls) leest hetzelfde als de .xlsx-versie", async () => {
+  const xlsx = await readWorkbook(toBuffer(await readFile(new URL("./fixtures/school.xlsx", import.meta.url))));
+  const xls = await readWorkbook(toBuffer(await readFile(new URL("./fixtures/school.xls", import.meta.url))));
+  assert.deepEqual(xls, xlsx);
+  assert.deepEqual(planWorkbook(xls).parts.map((p) => p.kind), ["lokalen", "leerkrachten", "klassen", "lesopdrachten", "beschikbaarheid"]);
+});
+
+test(".xls: veel teksten over meerdere records, datums, uren, ja/nee, formules en de ministroom", async () => {
+  const sheets = await readWorkbook(toBuffer(await readFile(new URL("./fixtures/extra.xls", import.meta.url))));
+  assert.deepEqual(sheets.map((s) => [s.name, s.rows.length]), [["Véél tekst", 401], ["Klein", 3]], "een leeg blad valt weg");
+  const [big, small] = sheets;
+  assert.deepEqual(big.rows[0], ["Naam", "Datum", "Uur", "Getal", "Waar", "Formule"]);
+  assert.deepEqual(big.rows[1], ["Leerkracht 0 – Zoë Ńowak", "01/09/2026", "8:25", "0", "ja", "Leerkracht 0 – Zoë Ńowak !"]);
+  assert.deepEqual(big.rows[400], [`Leerkracht 399 – Zoë Ńowak ${"x".repeat(399 % 17)}`, "10/09/2026", "8:25", "598.5", "nee", "399"]);
+  assert.deepEqual(small.rows, [["Klas", "Leerlingen", "", ""], ["1A", "12", "", ""], ["", "", "-3.25", "1234567"]]);
+  const tiny = await readWorkbook(toBuffer(await readFile(new URL("./fixtures/tiny.xls", import.meta.url))));
+  assert.deepEqual(tiny[0].rows, [["Klas", "Uren"], ["1A", "3"]]);
+});
+
+test(".xls: getallen in RK-vorm, datumformaten en kapotte bestanden", () => {
+  assert.equal(rkValue((12 << 2) | 2), 12);
+  assert.equal(rkValue((1234 << 2) | 3), 12.34);
+  assert.equal(rkValue((-5 << 2) | 2), -5);
+  assert.equal(rkValue(0x3ff00000), 1, "1.0 als de hoge 30 bits van een double");
+  assert.ok(isDateFormat("dd/mm/yyyy"));
+  assert.ok(isDateFormat("[$-813]h:mm"));
+  assert.ok(!isDateFormat("0.00"));
+  assert.ok(!isDateFormat('"dag "0'));
+  assert.ok(!isDateFormat("General"));
+  assert.equal(excelDate(46266, false).toISOString().slice(0, 10), "2026-09-01");
+  assert.throws(() => readXls(new Uint8Array(600).fill(0xd0)), XlsError);
 });

@@ -1,5 +1,6 @@
-// Een Excel-werkmap (.xlsx) lezen: elk tabblad wordt een tabel met tekstcellen,
+// Een Excel-werkmap (.xlsx, of een oud .xls-bestand) lezen: elk tabblad wordt een tabel met tekstcellen,
 // in dezelfde vorm als geplakte gegevens.
+import { readXls, XlsError } from "./xls-read";
 
 // rowNames: hoe een rij heet in een melding (bv. "les 12" bij een bestand uit Untis); zonder is dat "rij 12".
 export type WorkbookSheet = { name: string; rows: string[][]; rowNames?: string[] };
@@ -49,16 +50,23 @@ export async function readWorkbook(input: Blob | ArrayBuffer): Promise<WorkbookS
   const buffer = input instanceof ArrayBuffer ? input : await input.arrayBuffer();
   if (buffer.byteLength > maxBytes) throw new WorkbookError("Dit bestand is groter dan 10 MB. Bewaar alleen de tabbladen die je nodig hebt.");
   const kind = fileKind(new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength)));
-  if (kind === "oud-excel")
-    throw new WorkbookError("Dit is een oud Excel-bestand (.xls). Open het in Excel en bewaar het als Excel-werkmap (.xlsx).");
-  if (kind !== "xlsx") throw new WorkbookError("Dit is geen Excel-werkmap (.xlsx).");
+  if (kind === "tekst") throw new WorkbookError("Dit is geen Excel-werkmap (.xlsx of .xls).");
 
   let sheets: { sheet: string; data: unknown[][] }[];
-  try {
-    const { default: readExcelFile } = await import("read-excel-file/universal-single-thread");
-    sheets = await readExcelFile(buffer);
-  } catch {
-    throw new WorkbookError("Roostr kon dit bestand niet lezen. Bewaar het als Excel-werkmap (.xlsx) of als CSV en probeer opnieuw.");
+  if (kind === "oud-excel") {
+    try {
+      sheets = readXls(buffer);
+    } catch (e) {
+      const why = e instanceof XlsError ? ` (${e.message.replace(/\.$/, "")})` : "";
+      throw new WorkbookError(`Roostr kon dit oude Excel-bestand niet lezen${why}. Open het in Excel en bewaar het als Excel-werkmap (.xlsx).`);
+    }
+  } else {
+    try {
+      const { default: readExcelFile } = await import("read-excel-file/universal-single-thread");
+      sheets = await readExcelFile(buffer);
+    } catch {
+      throw new WorkbookError("Roostr kon dit bestand niet lezen. Bewaar het als Excel-werkmap (.xlsx) of als CSV en probeer opnieuw.");
+    }
   }
   const filled = sheets.map((s) => ({ name: s.sheet, rows: cleanRows(s.data) })).filter((s) => s.rows.length > 0);
   if (filled.length === 0) throw new WorkbookError("In dit bestand staan geen gegevens.");

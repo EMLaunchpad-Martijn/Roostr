@@ -143,7 +143,7 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
         ) : (
           <>
             <p className="text-sm leading-relaxed text-ink-soft">
-              Kies een Excel-bestand (.xlsx) of een CSV-bestand, of kopieer de cellen in Excel en plak ze hieronder. Een
+              Kies een Excel-bestand (.xlsx of het oudere .xls) of een CSV-bestand, of kopieer de cellen in Excel en plak ze hieronder. Een
               kopregel mag, maar hoeft niet. {hints[kind]}
             </p>
             {book ? (
@@ -196,7 +196,7 @@ export function ImportDialog({ kind, data, onImport, onClose }: Props) {
               <input
                 ref={fileInput}
                 type="file"
-                accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                 className="sr-only"
                 aria-label="Excel- of CSV-bestand"
                 onChange={(e) => {

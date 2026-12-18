@@ -42,6 +42,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Bij Gegevens kan je bij elk onderdeel een lijst plakken met \"Plakken uit Excel\": kopieer de kolommen in Excel en plak ze.",
       "Met \"Importeren uit Excel of CSV\" lees je een hele werkmap in: leerkrachten, klassen, lokalen en lesopdrachten in één keer.",
+      "Dat kan met een .xlsx-bestand en ook met een oud Excel-bestand (.xls). Is een .xls beveiligd met een wachtwoord, bewaar het dan eerst zonder.",
       "Roostr toont eerst wat het las en wat het overslaat. Pas na \"importeren\" verandert er iets.",
     ],
   },

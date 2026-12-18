@@ -13,6 +13,7 @@ const base = process.env.BASE_URL ?? "http://localhost:3000";
 const shots = process.argv[2];
 const stamp = Date.now();
 const fixture = new URL("../src/lib/fixtures/school.xlsx", import.meta.url).pathname;
+const xlsFixture = new URL("../src/lib/fixtures/school.xls", import.meta.url).pathname;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1 });
 const page = await context.newPage();
@@ -95,14 +96,21 @@ await dialog.getByText("0 lokalen toegevoegd").waitFor();
 await dialog.getByText("Rij 2: A101 bestaat al").waitFor();
 await dialog.getByRole("button", { name: "Sluiten" }).click();
 
-// Een oud .xls-bestand krijgt een duidelijke melding in plaats van onzin in de tabel.
+// Een oud .xls-bestand leest ook: hetzelfde tabblad staat klaar. Een kapot .xls krijgt een duidelijke melding.
+await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
+await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles(xlsFixture);
+await dialog.locator("[data-workbook]").waitFor();
+assert.equal(await dialog.getByLabel("Tabblad").evaluate((el) => el.selectedOptions[0].text), "Lokalen");
+await dialog.getByRole("button", { name: "4 rijen importeren" }).click();
+await dialog.getByText("Rij 2: A101 bestaat al").waitFor();
+await dialog.getByRole("button", { name: "Sluiten" }).click();
 await page.getByRole("button", { name: "Importeren uit Excel of CSV" }).click();
 await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles({
   name: "oud.xls",
   mimeType: "application/vnd.ms-excel",
   buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]),
 });
-await dialog.getByText("Dit is een oud Excel-bestand (.xls)").waitFor();
+await dialog.getByText(/Roostr kon dit oude Excel-bestand niet lezen/).waitFor();
 // En een CSV-bestand werkt nog zoals voorheen.
 await dialog.getByLabel("Excel- of CSV-bestand").setInputFiles({
   name: "lokalen.csv",
