@@ -6,6 +6,7 @@ import type { CareItem, CareSlot } from "@/lib/care";
 import type { Meeting } from "@/lib/meetings";
 import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
+import type { GapCover } from "@/lib/gap-cover";
 import type { ParentEvening } from "@/lib/parent-evening";
 import type { ExamPlan } from "@/lib/exams";
 import type { ActivityPlan } from "@/lib/activities";
@@ -181,6 +182,8 @@ export const dutyPlan = pgTable("duty_plan", {
     .references(() => organization.id, { onDelete: "cascade" }),
   posts: jsonb("posts").$type<DutyPost[]>().notNull().default([]),
   assignments: jsonb("assignments").$type<DutyAssignment[]>().notNull().default([]),
+  // Opvang bij springuren van klassen (gap-cover.ts).
+  covers: jsonb("covers").$type<GapCover[]>().notNull().default([]),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

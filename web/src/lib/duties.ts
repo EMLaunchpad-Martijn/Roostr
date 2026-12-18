@@ -2,6 +2,7 @@
 // de pauzes en voor de eerste les? Roostr verdeelt ze eerlijk over wie die dag op school is,
 // liefst over wie vlak voor of na de pauze lesgeeft.
 import type { SchoolData } from "./school-schema";
+import { cleanCovers, type GapCover } from "./gap-cover";
 import type { Placement, Teacher } from "./types";
 
 /** Een pauze op een dag: na lesuur `after` (0 = na het eerste lesuur), of -1 voor de eerste les. */
@@ -19,7 +20,8 @@ export type DutyPost = {
 /** Wie op een pauze op een plaats toezicht houdt. */
 export type DutyAssignment = BreakRef & { postId: string; teacherIds: string[] };
 
-export type DutyPlan = { posts: DutyPost[]; assignments: DutyAssignment[] };
+// covers: wie een klas opvangt op een springuur (zie gap-cover.ts).
+export type DutyPlan = { posts: DutyPost[]; assignments: DutyAssignment[]; covers?: GapCover[] };
 
 export const emptyPlan = (): DutyPlan => ({ posts: [], assignments: [] });
 
@@ -256,5 +258,7 @@ export function cleanDutyPlan(data: SchoolData, input: unknown): Clean<DutyPlan>
     if (!breaksOfPost(data.grid, post).some((b) => sameBreak(b, brk))) continue;
     plan = setAssignment(plan, post.id, brk, ids.slice(0, post.needed));
   }
-  return { ok: true, value: plan };
+  const covers = cleanCovers(data, raw.covers);
+  if ("error" in covers) return { ok: false, error: covers.error };
+  return { ok: true, value: covers.length ? { ...plan, covers } : plan };
 }

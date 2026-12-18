@@ -197,6 +197,13 @@
       "when": 1797600458115,
       "tag": "0027_toetsvrije_periodes",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797611618909,
+      "tag": "0028_opvang_springuren",
+      "breakpoints": true
     }
   ]
 }

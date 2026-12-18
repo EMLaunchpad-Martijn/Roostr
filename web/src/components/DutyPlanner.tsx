@@ -25,6 +25,8 @@ import {
   type DutyPost,
 } from "@/lib/duties";
 import { dutySheets } from "@/lib/daily-sheets";
+import { classGaps, coverCandidates, coverIssue, coversOf, currentCovers, distributeCovers, gapKey, sameGap, setCover, type ClassGap } from "@/lib/gap-cover";
+import { ordinal } from "@/lib/schedule-check";
 import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
 import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
@@ -66,6 +68,12 @@ export function DutyPlanner(props: Props) {
   const totalHours = [...hours.values()].reduce((a, b) => a + b, 0) || 1;
   const dirty = JSON.stringify(plan) !== saved;
   const open = issues.filter((i) => i.text.startsWith("Nog ")).length;
+  const gaps = useMemo(() => classGaps(school, placements), [school, placements]);
+  const covers = useMemo(() => currentCovers(school, placements, plan.covers ?? []), [school, placements, plan.covers]);
+  const openGaps = gaps.filter((g) => !covers.some((c) => sameGap(c, g))).length;
+  const className = (id: string) => school.classes.find((c) => c.id === id)?.name ?? "?";
+  const gapLabel = (g: ClassGap) => `${className(g.classId)}, ${school.grid.days[g.day]}, ${ordinal(g.period + 1)} lesuur${g.week ? `, week ${g.week}` : ""}`;
+  const changeCovers = (next: typeof covers) => update({ ...plan, covers: next });
 
   const update = (next: DutyPlan) => {
     setPlan(next);
@@ -79,7 +87,7 @@ export function DutyPlanner(props: Props) {
   };
   const changePost = (id: string, change: Partial<DutyPost>) =>
     update({ ...plan, posts: plan.posts.map((p) => (p.id === id ? { ...p, ...change } : p)) });
-  const removePost = (id: string) => update({ posts: plan.posts.filter((p) => p.id !== id), assignments: plan.assignments.filter((a) => a.postId !== id) });
+  const removePost = (id: string) => update({ ...plan, posts: plan.posts.filter((p) => p.id !== id), assignments: plan.assignments.filter((a) => a.postId !== id) });
   const toggleBreak = (post: DutyPost, brk: BreakRef) => {
     const current = post.breaks.length === 0 ? allBreaks : post.breaks;
     const has = current.some((b) => sameBreak(b, brk));
@@ -91,7 +99,7 @@ export function DutyPlanner(props: Props) {
 
   const save = () =>
     startTransition(async () => {
-      const result = await saveDutyPlan(organizationId, plan);
+      const result = await saveDutyPlan(organizationId, { ...plan, covers });
       if (!result.ok) {
         setMessage({ ok: false, text: result.error });
         return;
@@ -102,6 +110,7 @@ export function DutyPlanner(props: Props) {
     });
 
   const mine = props.myTeacherId ? dutiesOf(plan, props.myTeacherId) : [];
+  const myCovers = props.myTeacherId ? coversOf(covers, props.myTeacherId) : [];
   const toCalendar = (teacherId: string) => {
     const result = dutyIcs(school, plan, teacherId);
     if (!result.ok) setMessage({ ok: false, text: result.error });
@@ -120,16 +129,25 @@ export function DutyPlanner(props: Props) {
       <h1 className="text-3xl font-semibold tracking-tight">Toezichten</h1>
       <p className="mt-2 max-w-prose text-ink-soft print:hidden">
         Wie houdt toezicht tijdens de pauzes en voor de eerste les? Kies de plaatsen en hoeveel mensen er nodig zijn. Roostr
-        verdeelt de toezichten over wie die dag op school is, naar verhouding van de lesuren in het gepubliceerde rooster.
+        verdeelt de toezichten over wie die dag op school is, naar verhouding van de lesuren in het gepubliceerde rooster. Onderaan kies je wie een klas opvangt op een springuur.
       </p>
 
       {props.myTeacherId && (
-        <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="my-duties" data-my-duties={mine.length}>
+        <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="my-duties" data-my-duties={mine.length} data-my-covers={myCovers.length}>
           <h2 id="my-duties" className="text-lg font-semibold">
             Jouw toezichten
           </h2>
+          {myCovers.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1 text-sm">
+              {myCovers.map((c) => (
+                <li key={gapKey(c)}>
+                  <span className="font-medium">{school.grid.days[c.day]}</span>, {ordinal(c.period + 1)} lesuur{c.week ? ` (week ${c.week})` : ""}: opvang {className(c.classId)}
+                </li>
+              ))}
+            </ul>
+          )}
           {mine.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-soft">Je hebt geen toezichten.</p>
+            myCovers.length === 0 && <p className="mt-2 text-sm text-ink-soft">Je hebt geen toezichten.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-1 text-sm">
               {mine.map((a) => (
@@ -385,7 +403,96 @@ export function DutyPlanner(props: Props) {
         </section>
       )}
 
-      {(canEdit || plan.posts.length > 0) && (
+      {published && (gaps.length > 0 || canEdit) && (
+        <section className="mt-6 rounded-xl bg-paper p-6 print:mt-4 print:p-0" aria-labelledby="gap-covers" data-gap-covers={gaps.length} data-gap-open={openGaps}>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="gap-covers" className="text-lg font-semibold">
+              Opvang bij springuren
+            </h2>
+            {gaps.length > 0 && (
+              <p className="text-sm text-ink-soft print:hidden">
+                {openGaps === 0 ? "Elk springuur heeft opvang." : openGaps === 1 ? "Nog 1 springuur zonder opvang." : `Nog ${openGaps} springuren zonder opvang.`}
+              </p>
+            )}
+          </div>
+          {gaps.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-soft">Geen enkele klas heeft een springuur in het gepubliceerde rooster.</p>
+          ) : (
+            <>
+              <p className="mt-2 max-w-prose text-sm text-ink-soft print:hidden">
+                Een klas met een leeg lesuur tussen twee lessen blijft niet alleen. Roostr stelt eerst collega&apos;s voor die de klas les geven of net ervoor of erna lesgeven, en verdeelt de opvang eerlijk.
+              </p>
+              {canEdit && (
+                <div className="mt-3 flex flex-wrap gap-3 print:hidden">
+                  <button type="button" onClick={() => changeCovers(distributeCovers(school, placements, covers))} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+                    Verdeel de opvang
+                  </button>
+                  {covers.length > 0 && (
+                    <button type="button" onClick={() => changeCovers([])} className="px-1 text-sm font-medium underline underline-offset-2">
+                      Opvang leegmaken
+                    </button>
+                  )}
+                </div>
+              )}
+              <table className="mt-4 text-left text-sm">
+                <thead>
+                  <tr className="border-b border-rule text-ink-soft">
+                    <th className="py-2 pr-4 font-medium">Dag</th>
+                    <th className="py-2 pr-4 font-medium">Lesuur</th>
+                    <th className="py-2 pr-4 font-medium">Klas</th>
+                    <th className="py-2 font-medium">Opvang</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {gaps.map((g) => {
+                    const cover = covers.find((c) => sameGap(c, g));
+                    const issue = cover ? coverIssue(school, placements, covers, cover) : null;
+                    const options = canEdit ? coverCandidates(school, placements, covers, g) : [];
+                    return (
+                      <tr key={gapKey(g)} className="border-b border-rule align-top" data-gap={gapKey(g)}>
+                        <td className="py-2 pr-4">{school.grid.days[g.day]}</td>
+                        <td className="py-2 pr-4">
+                          {ordinal(g.period + 1)}
+                          {g.week ? ` (week ${g.week})` : ""}
+                        </td>
+                        <td className="py-2 pr-4 font-medium">{className(g.classId)}</td>
+                        <td className="py-2">
+                          {canEdit ? (
+                            <select
+                              value={cover?.teacherId ?? ""}
+                              onChange={(e) => changeCovers(setCover(covers, g, e.target.value || null))}
+                              className={`${field} w-full max-w-[20rem] print:hidden`}
+                              aria-label={`Opvang ${gapLabel(g)}`}
+                            >
+                              <option value="">Kies…</option>
+                              {cover && !options.some((o) => o.teacher.id === cover.teacherId) && <option value={cover.teacherId}>{name(cover.teacherId)}</option>}
+                              {options.map((o) => (
+                                <option key={o.teacher.id} value={o.teacher.id}>
+                                  {o.teacher.id === cover?.teacherId ? o.teacher.name : `${o.teacher.name}: ${o.reasons.join(", ")}`}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                          <span className={canEdit ? "hidden print:inline" : ""} data-cover-name>
+                            {cover ? name(cover.teacherId) : <span className="text-ink-soft">niemand</span>}
+                          </span>
+                          {canEdit && issue && (
+                            <p className="mt-1 text-xs font-medium text-alarm print:hidden" role="alert">
+                              {issue}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </>
+          )}
+        </section>
+      )}
+
+      {(canEdit || plan.posts.length > 0 || covers.length > 0) && (
         <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
           {canEdit && (
             <button type="button" onClick={save} disabled={pending || !dirty} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
@@ -397,7 +504,7 @@ export function DutyPlanner(props: Props) {
               Afdrukken
             </button>
           )}
-          {plan.posts.length > 0 && published && (
+          {(plan.posts.length > 0 || covers.length > 0) && published && (
             <button type="button" onClick={exportExcel} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
               Naar Excel
             </button>

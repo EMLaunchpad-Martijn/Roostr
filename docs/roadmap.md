@@ -329,6 +329,9 @@ pull request.
    plakken, en als voorstel van de assistent): elke dag les op het eerste en het laatste lesuur waarop de klas op school
    is, omdat de bus op een vast uur komt. Harde regel in de solver met voorcontrole (te weinig lesuren) en uitleg bij
    botsende regels; zelf plannen meldt een botsing.
+69. **Opvang bij springuren (klaar, na de MVP).** Bij Toezichten staat elk springuur van een klas in het gepubliceerde
+   rooster. "Verdeel de opvang" kiest eerlijk een collega die dan vrij is, liefst iemand die de klas les geeft of net
+   ervoor of erna lesgeeft. De opvang staat op Mijn dag, bij "Jouw toezichten" en in Excel.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -202,6 +202,24 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     }
   }
 
+  // Opvang van een klas op een springuur (bij Toezichten), als de klas dan nog altijd geen les heeft.
+  for (const c of input.duties?.covers ?? []) {
+    if (c.teacherId !== teacherId || c.day !== index || (c.week && c.week !== week) || !schoolOpen(data, date, c.period)) continue;
+    const hasLesson = placements.some((p) => p.day === index && p.period === c.period && inWeek(lessons.get(p.lesson_id) ?? {}, week) && lessons.get(p.lesson_id)?.class_ids.includes(c.classId));
+    if (hasLesson || freeFor(holidays, d, partOfPeriod(data.grid, c.period), [c.classId])) continue;
+    const away = absentAt(data.grid, absences, teacherId, c.period);
+    entries.push({
+      key: `opvang:${c.classId}@${c.period}`,
+      at: c.period * 2,
+      when: periodWhen(c.period),
+      kind: "toezicht",
+      title: `Opvang ${classNames([c.classId])}`,
+      place: "",
+      status: away ? "vervalt" : "gewoon",
+      note: away ? "Je bent afwezig gemeld: de klas heeft dan iemand anders nodig." : "Springuur van de klas.",
+    });
+  }
+
   // Begeleiding van leerlingen door deze leerkracht.
   if (input.care) {
     const { cancelled } = careOn(data, input.care, date, absences);

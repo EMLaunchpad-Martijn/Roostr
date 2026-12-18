@@ -63,6 +63,21 @@ export function dutySheets(data: SchoolData, plan: DutyPlan, brand?: SheetBrand)
   return withBrand(
     [
       { name: "Toezichten", frozenRows: 1, landscape: true, widths: [12, 26, 20, 40, 16], rows: [kop(["Dag", "Pauze", "Plaats", "Toezicht", "Nog open"]), ...lines.map((x) => x.row)] },
+      ...((plan.covers ?? []).length
+        ? [
+            {
+              name: "Opvang",
+              frozenRows: 1,
+              widths: [12, 14, 12, 10, 26],
+              rows: [
+                kop(["Dag", "Lesuur", "Klas", "Week", "Opvang"]),
+                ...[...(plan.covers ?? [])]
+                  .sort((a, b) => a.day - b.day || a.period - b.period)
+                  .map((c): SheetCell[] => [data.grid.days[c.day] ?? "", `${c.period + 1}`, data.classes.find((k) => k.id === c.classId)?.name ?? "", c.week ?? "elke week", name.teachers([c.teacherId])]),
+              ],
+            },
+          ]
+        : []),
       {
         name: "Per leerkracht",
         frozenRows: 1,

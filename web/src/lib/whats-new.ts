@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Opvang bij springuren",
+    text: "Bij Toezichten staat nu elk springuur van een klas. Roostr kiest eerlijk een collega die de klas dan opvangt, en die ziet het op Mijn dag.",
+    path: "/toezichten",
+  },
+  {
+    date: "2026-12-18",
     title: "Klassen met busvervoer",
     text: "Vink bij Gegevens, Klassen \"Busvervoer\" aan: die klas heeft dan elke dag les van het eerste tot het laatste lesuur waarop ze op school is.",
     path: "",

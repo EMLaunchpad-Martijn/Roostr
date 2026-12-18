@@ -218,6 +218,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Voeg de plaatsen toe (speelplaats, refter, poort) met hoeveel toezichters er nodig zijn.",
       "Toezichten verdelen verdeelt ze over wie dan vrij is. Pas aan waar nodig en klik op Toezichten bewaren.",
+      "Heeft een klas een springuur? Bij Opvang bij springuren staat elk leeg lesuur tussen twee lessen. Verdeel de opvang kiest een collega die dan vrij is, liefst iemand die de klas les geeft. Die ziet het op Mijn dag.",
     ],
   },
   {
