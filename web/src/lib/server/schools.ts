@@ -4,7 +4,7 @@ import { and, desc, eq, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { member, organization, schedule, scheduleComment, schoolData, schoolLogo } from "@/db/schema";
 import { logoUrl } from "@/lib/logo";
-import { demoSchool } from "@/lib/demo";
+import { demoBuso, demoSchool, type DemoKind } from "@/lib/demo";
 import type { ScheduleStatus } from "@/lib/approval";
 import type { School } from "@/lib/types";
 import { dayOf } from "@/lib/wish-period";
@@ -27,8 +27,8 @@ export function emptySchoolData(): Omit<School, "name"> {
   return { grid: structuredClone(demoSchool.grid), teachers: [], classes: [], rooms: [], lessons: [] };
 }
 
-export function demoSchoolData(): Omit<School, "name"> {
-  const { grid, teachers, classes, rooms, lessons } = structuredClone(demoSchool);
+export function demoSchoolData(kind: DemoKind = "secundair"): Omit<School, "name"> {
+  const { grid, teachers, classes, rooms, lessons } = structuredClone(kind === "buso" ? demoBuso : demoSchool);
   return { grid, teachers, classes, rooms, lessons };
 }
 

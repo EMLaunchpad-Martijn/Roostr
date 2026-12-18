@@ -51,6 +51,7 @@ const tests = [
   { name: "gegevens", base: MAIN },
   { name: "gids", base: MAIN },
   { name: "vanafnul", base: MAIN },
+  { name: "buso", base: MAIN },
   { name: "plannen", base: MAIN },
   { name: "abweken", base: MAIN },
   { name: "vakanties", base: MAIN },

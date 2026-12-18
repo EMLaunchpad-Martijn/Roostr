@@ -24,7 +24,7 @@ export const helpTopics: HelpTopic[] = [
     path: "",
     page: "Rooster",
     steps: [
-      "Maak bij Mijn scholen een school aan. Laat het vinkje voor de demoschool uit als je met je eigen gegevens begint.",
+      "Maak bij Mijn scholen een school aan. Laat het vinkje voor de demoschool uit als je met je eigen gegevens begint. Wil je eerst rondkijken, kies dan een demoschool: secundair (1ste graad) of buitengewoon secundair (OV3, met ateliers en stage).",
       "Open het tabblad Gegevens. Een lege school opent in de Lessentabel: typ je klassen en je vakken, en vul per klas de lesuren in.",
       "Kies per vak wie het geeft. Weet je dat nog niet, laat het dan open: Roostr plant de les toch, met \"geen leerkracht\".",
       "Met \"Ook voor\" kopieer je de lesuren van een klas naar de andere klassen van hetzelfde leerjaar.",

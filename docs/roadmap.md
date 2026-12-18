@@ -209,6 +209,10 @@ pull request.
    school voor het volgende schooljaar: gegevens, logo, pictogrammen en (naar keuze) het team met dezelfde rollen en
    koppelingen. De vrije dagen van dit jaar gaan niet mee; de Vlaamse schoolvakanties van het nieuwe jaar wel, naar
    keuze. Roosters en de dagelijkse werking blijven bij de oude school, die gewoon blijft gelden.
+38. **Demoschool voor het buitengewoon secundair (klaar, na de MVP).** Bij een nieuwe school kan je naast de demo van
+   de 1ste graad een verzonnen BuSO-school kiezen (OV3, 4 klassen): PAV bij de klastitularis, ateliers en verzorging
+   in blokken van vier lesuren, een opvoeder bij sociale vaardigheden, een kinesist en een logopedist zonder lessen
+   (voor de begeleiding), een deeltijdse leerkracht en een klas die op donderdag op stage is.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

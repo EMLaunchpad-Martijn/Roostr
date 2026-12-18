@@ -51,6 +51,7 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
   const name = String(form.get("name") ?? "").trim();
   if (name.length < 2) return { ok: false, error: "Geef de school een naam van minstens 2 tekens." };
   const withDemo = form.get("demo") === "on";
+  const demoKind = form.get("demoKind") === "buso" ? "buso" : "secundair";
 
   let organizationId: string;
   try {
@@ -66,7 +67,7 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
 
   await db.insert(schoolData).values({
     organizationId,
-    data: withDemo ? demoSchoolData() : emptySchoolData(),
+    data: withDemo ? demoSchoolData(demoKind) : emptySchoolData(),
     updatedBy: session.user.id,
   });
   redirect(`/scholen/${organizationId}`);

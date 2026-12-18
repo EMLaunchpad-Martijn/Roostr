@@ -27,6 +27,13 @@ export function CreateSchoolForm() {
           </span>
         </span>
       </label>
+      <label className="-mt-2 ml-6 flex flex-col gap-1 text-sm">
+        <span className="text-ink-soft">Welke demoschool</span>
+        <select name="demoKind" defaultValue="secundair" className="rounded-lg border border-rule bg-paper px-3 py-2 outline-none focus:border-ink">
+          <option value="secundair">Secundair, 1ste graad (4 klassen)</option>
+          <option value="buso">Buitengewoon secundair, OV3 (4 klassen, ateliers en stage)</option>
+        </select>
+      </label>
       {state && !state.ok && (
         <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
           {state.error}
