@@ -219,14 +219,14 @@ export function substitutionMail(input: { name?: string | null; schoolName: stri
 
 export function lessonMovedMail(input: { name?: string | null; schoolName: string; dateText: string; items: string[]; url: string }): Mail {
   return layout({
-    subject: `Je les verschuift op ${input.dateText}`,
+    subject: `Je les verandert op ${input.dateText}`,
     greeting: hello(input.name),
     lines: [
       input.items.length === 1
-        ? `Op ${input.dateText} staat deze les van je in ${input.schoolName} op een ander lesuur:`
-        : `Op ${input.dateText} staan deze ${input.items.length} lessen van je in ${input.schoolName} op een ander lesuur:`,
+        ? `Op ${input.dateText} staat deze les van je in ${input.schoolName} op een ander lesuur of in een ander lokaal:`
+        : `Op ${input.dateText} staan deze ${input.items.length} lessen van je in ${input.schoolName} op een ander lesuur of in een ander lokaal:`,
       ...input.items.map((item) => `- ${item}`),
-      "Dat is alleen voor die dag, omdat een collega afwezig is.",
+      "Dat is alleen voor die dag.",
     ],
     button: "Mijn dag bekijken",
     url: input.url,

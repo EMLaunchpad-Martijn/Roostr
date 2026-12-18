@@ -11,7 +11,7 @@ import type { SchoolData } from "./school-schema";
 import { absentAt, affectedLessons, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay, withMoves } from "./substitutions";
 import type { DayPart, Placement } from "./types";
 
-export type ClassLessonStatus = "gewoon" | "vervanger" | "opvang" | "vervalt" | "open" | "verschoven";
+export type ClassLessonStatus = "gewoon" | "vervanger" | "opvang" | "vervalt" | "open" | "verschoven" | "lokaal";
 
 export type ClassDayLesson = {
   lessonId: string;
@@ -115,8 +115,9 @@ export function classDay(
       const away = lesson.teacher_ids.filter((t) => absentAt(data.grid, day.absences, t, p));
       const present = lesson.teacher_ids.filter((t) => !away.includes(t)).map(teacher);
       const s = away.length > 0 ? decided.find((x) => x.lessonId === lesson.id && x.period === p) : undefined;
-      const moved = (day.moves ?? []).some((m) => m.lessonId === lesson.id && m.to === p);
-      const status: ClassLessonStatus = away.length === 0 ? (moved ? "verschoven" : "gewoon") : !s ? (present.length > 0 ? "gewoon" : "open") : s.kind;
+      const move = (day.moves ?? []).find((m) => m.lessonId === lesson.id && m.to === p);
+      const status: ClassLessonStatus =
+        away.length === 0 ? (move ? (move.from === move.to ? "lokaal" : "verschoven") : "gewoon") : !s ? (present.length > 0 ? "gewoon" : "open") : s.kind;
       const picto = pictoFor(lesson.subject, plans.pictos);
       const extra = s && s.kind !== "vervalt" ? teacher(s.substituteId) : "";
       const entry: ClassDayLesson = {

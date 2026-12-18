@@ -16,7 +16,7 @@ import type { SchoolData } from "@/lib/school-schema";
 import type { CarePlan } from "@/lib/care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "@/lib/meetings";
 import { breakName, type DutyPlan } from "@/lib/duties";
-import { moveOptions, moveText, type MoveOption } from "@/lib/lesson-moves";
+import { moveOptions, moveText, roomChanges, roomOnly, type MoveOption } from "@/lib/lesson-moves";
 import {
   absencePartLabels,
   affectedDuties,
@@ -30,6 +30,7 @@ import {
   substitutionKindLabels,
   taskFor,
   suggestSubstitutions,
+  lessonsOn,
   withMoves,
   RECENT_WEEKS,
   type AffectedLesson,
@@ -165,6 +166,26 @@ export function SubstitutionPlanner(props: Props) {
     update({ ...day, substitutions: [...rest, ...dropped], moves: [...moves, o.move] });
   };
   const removeMove = (index: number) => update({ ...day, moves: moves.filter((_, i) => i !== index) });
+
+  // Een lokaal dat vandaag niet beschikbaar is: per les een ander, vrij lokaal.
+  const [closedRoom, setClosedRoom] = useState("");
+  const usedRooms = useMemo(() => {
+    const ids = new Set(lessonsOn(school, props.placements, date).map((x) => x.placement.room_id));
+    return school.rooms.filter((r) => ids.has(r.id)).sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }));
+  }, [school, props.placements, date]);
+  const changes = useMemo(() => (closedRoom ? roomChanges(school, props.placements, date, day, closedRoom) : []), [closedRoom, school, props.placements, date, day]);
+  const setRoomFor = (lessonId: string, period: number, roomId: string) => {
+    const rest = moves.filter((m) => !(roomOnly(m) && m.lessonId === lessonId && m.from === period));
+    update({ ...day, moves: roomId ? [...rest, { lessonId, from: period, to: period, roomId }] : rest });
+  };
+  const fillRooms = () => {
+    let next = moves;
+    for (const c of changes) {
+      if (c.chosen || c.rooms.length === 0) continue;
+      next = [...next, { lessonId: c.lessonId, from: c.period, to: c.period, roomId: c.rooms[0] }];
+    }
+    update({ ...day, moves: next });
+  };
 
   const extend = (teacherId: string, note: string) =>
     startTransition(async () => {
@@ -561,6 +582,58 @@ export function SubstitutionPlanner(props: Props) {
             </section>
           )}
 
+          {canEdit && usedRooms.length > 0 && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="room-closed-title" data-room-closed={closedRoom || undefined}>
+              <h2 id="room-closed-title" className="text-lg font-semibold">
+                Lokaal niet beschikbaar
+              </h2>
+              <p className="mt-1 text-sm text-ink-soft">Is een lokaal vandaag bezet of buiten gebruik? Kies het, en geef elke les die er staat een ander, vrij lokaal.</p>
+              <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span>Welk lokaal is vandaag niet beschikbaar?</span>
+                <select value={closedRoom} onChange={(e) => setClosedRoom(e.target.value)} className={field}>
+                  <option value="">Kies een lokaal…</option>
+                  {usedRooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {closedRoom && changes.length === 0 && <p className="mt-3 text-sm text-ink-soft">Er staan vandaag geen lessen meer in dit lokaal.</p>}
+              {changes.length > 0 && (
+                <>
+                  <ul className="mt-3 flex flex-col gap-2 text-sm">
+                    {changes.map((c) => {
+                      const label = `${c.subject} ${classesOf(c.classIds)}, ${periodName(c.period)}`;
+                      return (
+                        <li key={`${c.lessonId}@${c.period}`} className="flex flex-wrap items-center gap-3" data-room-change={label}>
+                          <span className="min-w-[16rem] font-medium">{label}</span>
+                          {c.rooms.length === 0 && !c.chosen ? (
+                            <span className="text-alarm">Geen lokaal vrij op dat uur.</span>
+                          ) : (
+                            <select value={c.chosen ?? ""} onChange={(e) => setRoomFor(c.lessonId, c.period, e.target.value)} className={field} aria-label={`Lokaal voor ${label}`}>
+                              <option value="">Nog niet gekozen</option>
+                              {[...(c.chosen && !c.rooms.includes(c.chosen) ? [c.chosen] : []), ...c.rooms].map((id) => (
+                                <option key={id} value={id}>
+                                  {roomName.get(id) ?? id}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {changes.some((c) => !c.chosen && c.rooms.length > 0) && (
+                    <button type="button" onClick={fillRooms} className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]" data-room-fill>
+                      Kies overal het best passende vrije lokaal
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
           {duties.length > 0 && (
             <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="duties-title" data-affected-duties={duties.length}>
               <h2 id="duties-title" className="text-lg font-semibold">
@@ -653,7 +726,7 @@ export function SubstitutionPlanner(props: Props) {
               </button>
             )}
             {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}
-            {canEdit && props.mailEnabled && day.absences.length > 0 && (
+            {canEdit && props.mailEnabled && (day.absences.length > 0 || moves.length > 0) && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="size-4 accent-ink" />
                 Vervangers met een account een mail sturen

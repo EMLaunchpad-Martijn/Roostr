@@ -13,6 +13,8 @@ function lessonLine(l: ClassDayLesson): { text: string; changed: boolean } {
       return { text: "Deze les valt vandaag weg", changed: true };
     case "open":
       return { text: `Vandaag een andere leerkracht${where}`, changed: true };
+    case "lokaal":
+      return { text: `${l.teacher}, vandaag in ${l.room || "een ander lokaal"}`, changed: true };
     case "verschoven":
       return { text: `Vandaag op dit uur, bij ${l.teacher}${where}`, changed: true };
     default:
@@ -40,7 +42,7 @@ export function ClassDayList({ items, big = false }: { items: ClassDayItem[]; bi
             data-start={item.start ?? undefined}
             data-end={item.end ?? undefined}
             data-changed={changed || undefined}
-            className={`group relative flex items-center rounded-2xl transition-opacity data-[past]:opacity-45 data-[now]:shadow-[0_0_0_3px_var(--color-ink)] print:break-inside-avoid print:data-[past]:opacity-100 ${
+            className={`group relative flex items-center rounded-2xl transition-opacity data-[past]:opacity-80 data-[now]:shadow-[0_0_0_3px_var(--color-ink)] print:break-inside-avoid print:data-[past]:opacity-100 ${
               small ? (big ? "gap-5 px-5 py-2" : "gap-4 px-4 py-1.5") : big ? "gap-6 bg-paper px-5 py-4" : "gap-4 bg-paper px-4 py-3"
             } ${changed ? "shadow-[inset_6px_0_0_var(--color-marker)] data-[now]:shadow-[inset_6px_0_0_var(--color-marker),0_0_0_3px_var(--color-ink)]" : ""}`}
           >

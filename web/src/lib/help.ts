@@ -129,6 +129,7 @@ export const helpTopics: HelpTopic[] = [
       "Klik op Vervangingen bewaren. Wie een vervanging krijgt, ziet ze bij Mijn dag en krijgt een mail als de school mail gebruikt.",
       "Een leerkracht kan zelf afwezig melden bij Mijn dag en opdrachten voor de vervanger achterlaten.",
       "Valt een les midden op de dag weg, dan stelt Roostr bij Lessen verschuiven voor om het eerste of laatste lesuur van die klas naar dat uur te zetten. Klik op Verschuiven: de klas begint later of is vroeger klaar, alleen die dag.",
+      "Is een lokaal een dag niet beschikbaar, kies het dan bij Lokaal niet beschikbaar. Roostr toont per les de vrije lokalen; \"Kies overal het best passende vrije lokaal\" vult ze in één keer in.",
     ],
   },
   {

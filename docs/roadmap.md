@@ -227,6 +227,10 @@ pull request.
    (met een leerkracht die dan vrij is en een vrij lokaal): de klas begint later of is vroeger klaar in plaats van een
    uur studie. Alleen voor die dag; Mijn dag, het digibord, het scherm in de leraarskamer, Waar is wie?, de lokalen,
    het agenda-abonnement en de lesuitval tonen de les op haar nieuwe uur, en de leerkracht krijgt bericht.
+42. **Lokaal niet beschikbaar op een dag (klaar, na de MVP).** Bij Vervangingen kies je een lokaal dat vandaag bezet of
+   buiten gebruik is; Roostr toont per les die er staat de vrije lokalen (eerst dezelfde soort, groot genoeg) en vult
+   ze in één klik in. Alleen voor die dag, ook zonder afwezige leerkracht; Mijn dag, het digibord, het deurbordje, het
+   scherm in de leraarskamer en Waar is wie? tonen het andere lokaal, en de leerkracht krijgt bericht.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

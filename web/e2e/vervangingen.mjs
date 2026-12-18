@@ -232,6 +232,29 @@ await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor
 await kp.reload();
 await kp.locator("[data-mine]").getByText("Er verandert niets aan jouw lessen.").waitFor();
 
+// 6b. Een lokaal is die dag niet beschikbaar (zonder afwezigen): elke les die er staat, krijgt een vrij lokaal.
+const closed = ria.locator("[data-room-closed]").or(ria.getByRole("heading", { name: "Lokaal niet beschikbaar" }));
+await closed.first().waitFor();
+const roomSelect = ria.getByLabel("Welk lokaal is vandaag niet beschikbaar?");
+const roomChoice = (await roomSelect.locator("option").allInnerTexts()).find((t) => t !== "Kies een lokaal…");
+await roomSelect.selectOption({ label: roomChoice });
+const changeRows = ria.locator("[data-room-change]");
+await changeRows.first().waitFor();
+const changeCount = await changeRows.count();
+await ria.locator("[data-room-fill]").click();
+await ria.locator("[data-move]").first().waitFor();
+const movedRooms = await ria.locator("[data-move]").evaluateAll((items) => items.map((i) => i.getAttribute("data-move")));
+assert.ok(movedRooms.length > 0 && movedRooms.length <= changeCount, `lokaalwissels: ${movedRooms.join(" | ")}`);
+assert.ok(movedRooms.every((t) => /, \d+(ste|de) lesuur \([^)]*\): in /.test(t)), movedRooms.join(" | "));
+await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+await ria.reload();
+assert.equal(await ria.locator("[data-move]").count(), movedRooms.length, "bewaard, ook zonder afwezigen");
+// Terugzetten: de dag is weer leeg.
+while ((await ria.locator("[data-move]").count()) > 0) await ria.locator("[data-move]").first().getByRole("button", { name: "Terugzetten" }).click();
+await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+
 // 7. De klas van het eerste lesuur gaat die dag op uitstap (Gegevens, Dagindeling, alleen voor die klas):
 // haar les valt dan weg en hoeft niet vervangen te worden.
 const away = affectedClasses[0];

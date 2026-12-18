@@ -27,9 +27,9 @@ export async function listSubstitutionDays(organizationId: string, from: string,
     .orderBy(asc(substitutionDay.date));
 }
 
-/** Bewaart een dag; een dag zonder afwezigen wordt weggehaald. */
+/** Bewaart een dag; een dag zonder afwezigen en zonder verschoven lessen of lokaalwissels wordt weggehaald. */
 export async function storeSubstitutionDay(organizationId: string, date: string, day: SubstitutionDay, userId: string) {
-  if (day.absences.length === 0) {
+  if (day.absences.length === 0 && (day.moves ?? []).length === 0) {
     await db.delete(substitutionDay).where(and(eq(substitutionDay.organizationId, organizationId), eq(substitutionDay.date, date)));
     return;
   }

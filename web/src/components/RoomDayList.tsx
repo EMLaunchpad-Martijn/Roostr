@@ -41,7 +41,7 @@ export function RoomDayList({ items }: { items: RoomDayItem[] }) {
             data-end={item.end ?? undefined}
             data-changed={line.changed || undefined}
             data-busy={occupied(item) || undefined}
-            className={`group relative flex items-center rounded-2xl transition-opacity data-[past]:opacity-45 data-[now]:shadow-[0_0_0_3px_var(--color-ink)] print:break-inside-avoid ${
+            className={`group relative flex items-center rounded-2xl transition-opacity data-[past]:opacity-80 data-[now]:shadow-[0_0_0_3px_var(--color-ink)] print:break-inside-avoid ${
               pause ? "gap-5 px-5 py-1.5 text-ink-soft" : free ? "gap-6 border-2 border-dashed border-rule px-5 py-3" : "gap-6 bg-paper px-5 py-4"
             } ${line.changed ? "shadow-[inset_6px_0_0_var(--color-marker)] data-[now]:shadow-[inset_6px_0_0_var(--color-marker),0_0_0_3px_var(--color-ink)]" : ""}`}
           >

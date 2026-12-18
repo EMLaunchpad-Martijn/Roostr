@@ -22,7 +22,7 @@ export type ScreenRow = {
   room: string;
   absent: string;
   // "vervanger", "opvang", "vervalt", "toezicht" of "open" (nog niets beslist).
-  status: "vervanger" | "opvang" | "vervalt" | "toezicht" | "open" | "verschoven";
+  status: "vervanger" | "opvang" | "vervalt" | "toezicht" | "open" | "verschoven" | "lokaal";
   who: string;
 };
 
@@ -37,10 +37,12 @@ export const screenStatusLabels: Record<ScreenRow["status"], string> = {
   toezicht: "Toezicht door",
   open: "Nog te regelen",
   verschoven: "Verschoven, bij",
+  lokaal: "Ander lokaal, bij",
 };
 
 /** Wat er op het scherm staat voor deze dag, in de volgorde van de dag. */
 export function screenBoard(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, plan: DutyPlan | null): ScreenBoard {
+  const planned = placements;
   placements = withMoves(data, placements, date, day.moves);
   const teacher = (id: string | null) => data.teachers.find((t) => t.id === id)?.name ?? "";
   const classes = (ids: string[]) => ids.map((id) => data.classes.find((c) => c.id === id)?.name ?? "?").join(", ");
@@ -67,13 +69,16 @@ export function screenBoard(data: SchoolData, placements: Placement[], date: str
     const placed = placements.find((p) => p.lesson_id === m.lessonId && p.period === m.to);
     if (!lesson || !placed) continue;
     rows.push({
-      key: `verschoven:${m.lessonId}@${m.to}`,
+      key: `verschoven:${m.lessonId}@${m.from}>${m.to}`,
       at: m.to * 2,
       when: `${ord(m.to + 1)} lesuur${data.grid.periods[m.to] ? ` (${data.grid.periods[m.to]})` : ""}`,
       what: `${classes(lesson.class_ids)} ${lesson.subject}`,
       room: room(placed.room_id),
-      absent: `in plaats van het ${ord(m.from + 1)} lesuur`,
-      status: "verschoven",
+      absent:
+        m.from === m.to
+          ? `in plaats van ${room(planned.find((p) => p.day === placed.day && p.lesson_id === m.lessonId && p.period === m.from)?.room_id ?? "") || "het gewone lokaal"}`
+          : `in plaats van het ${ord(m.from + 1)} lesuur`,
+      status: m.from === m.to ? "lokaal" : "verschoven",
       who: lesson.teacher_ids.map(teacher).filter(Boolean).join(", "),
     });
   }

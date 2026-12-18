@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanMoves, moveItems, moveOptions, moveText } from "./lesson-moves";
+import { cleanMoves, moveItems, moveOptions, moveText, roomChanges } from "./lesson-moves";
 import { myDay } from "./my-day";
 import { screenBoard } from "./screen";
 import type { SchoolData } from "./school-schema";
@@ -104,4 +104,28 @@ test("met de verschuiving staat de les op het nieuwe uur, overal", () => {
   const items = moveItems(data, day);
   assert.deepEqual([...items.keys()], ["cas"]);
   assert.match(items.get("cas")![0].text, /Nederlands 1A van het 4de naar het 2de lesuur/);
+});
+
+test("een lokaal dat vandaag niet beschikbaar is: per les een vrij lokaal", () => {
+  const none: SubstitutionDay = { absences: [], substitutions: [] };
+  const busy = [...placements, { lesson_id: "gs", day: 0, period: 0, room_id: "r2" }];
+  const changes = roomChanges(data, busy, date, none, "r1");
+  assert.deepEqual(changes.map((c) => [c.lessonId, c.period, c.rooms]), [
+    ["wi", 0, []], // A102 is dan bezet door 1B
+    ["fr", 1, ["r2"]],
+    ["ne", 3, ["r2"]],
+  ]);
+  const move = { lessonId: "fr", from: 1, to: 1, roomId: "r2" };
+  assert.deepEqual(cleanMoves(data, busy, date, none, [move, { lessonId: "wi", from: 0, to: 0, roomId: "r2" }]), [move], "A102 is bezet op het 1ste lesuur");
+  assert.equal(moveText(data, move), "Frans 1A, 2de lesuur (9.20): in A102");
+  const day = { ...none, moves: [move] };
+  assert.equal(withMoves(data, busy, date, day.moves).find((p) => p.lesson_id === "fr")!.room_id, "r2");
+  assert.equal(roomChanges(data, busy, date, day, "r1").find((c) => c.lessonId === "fr")!.chosen, "r2");
+  const an = myDay(data, busy, "an", date, { day, duties: null, care: null, bookings: [] } as never);
+  const fr = an.entries.find((e) => e.key.startsWith("les:fr"))!;
+  assert.equal(fr.place, "A102");
+  assert.match(fr.note, /ander lokaal/);
+  const row = screenBoard(data, busy, date, day, null).rows.find((r) => r.status === "lokaal")!;
+  assert.equal(row.room, "A102");
+  assert.equal(row.absent, "in plaats van A101");
 });

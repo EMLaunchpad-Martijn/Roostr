@@ -166,10 +166,21 @@ export function cleanMoves(data: SchoolData, placements: Placement[], date: stri
     const to = typeof r.to === "number" && Number.isInteger(r.to) ? r.to : -1;
     const roomId = typeof r.roomId === "string" && data.rooms.some((x) => x.id === r.roomId) ? r.roomId : null;
     const lesson = data.lessons.find((l) => l.id === lessonId);
-    if (!lesson || from === to || to < 0 || to >= data.grid.periods.length) continue;
-    if (!placements.some((p) => p.day === index && p.lesson_id === lessonId && p.period === from)) continue;
-    if (placements.some((p) => p.day === index && p.lesson_id === lessonId && p.period === to)) continue;
+    if (!lesson || to < 0 || to >= data.grid.periods.length) continue;
+    const original = placements.find((p) => p.day === index && p.lesson_id === lessonId && p.period === from);
+    if (!original) continue;
     if (kept.some((m) => m.lessonId === lessonId && (m.from === from || m.from === to || m.to === from || m.to === to))) continue;
+    if (from === to) {
+      // Alleen een ander lokaal (het eigen lokaal is die dag niet beschikbaar).
+      if (!roomId || roomId === original.room_id) continue;
+      const s = state(data, placements, date, { ...day, moves: kept });
+      if (!s) continue;
+      const taken = s.today.some(({ lesson: l, placement: p }) => p.period === from && l.id !== lessonId && p.room_id === roomId && !s.dropped.has(`${l.id}@${from}`));
+      if (taken) continue;
+      kept.push({ lessonId, from, to, roomId });
+      continue;
+    }
+    if (placements.some((p) => p.day === index && p.lesson_id === lessonId && p.period === to)) continue;
     if (!schoolOpen(data, date, to)) continue;
     const move: LessonMove = { lessonId, from, to, ...(roomId ? { roomId } : {}) };
     // Het nieuwe uur moet vrij zijn, met de verschuivingen die al bleven (zonder deze).
@@ -185,12 +196,19 @@ export function cleanMoves(data: SchoolData, placements: Placement[], date: stri
   return kept;
 }
 
-/** Een verschuiving in gewone taal: "Wiskunde 1A van het 8ste naar het 3de lesuur (10.25)". */
+/** Alleen een ander lokaal, op hetzelfde lesuur? */
+export const roomOnly = (move: LessonMove) => move.from === move.to;
+
+/**
+ * Een verschuiving in gewone taal: "Wiskunde 1A van het 8ste naar het 3de lesuur (10.25)", of bij
+ * alleen een ander lokaal "Wiskunde 1A, 3de lesuur (10.25): in A102".
+ */
 export function moveText(data: SchoolData, move: LessonMove): string {
   const lesson = data.lessons.find((l) => l.id === move.lessonId);
   const classes = (lesson?.class_ids ?? []).map((c) => data.classes.find((k) => k.id === c)?.name ?? "?").join(", ");
   const room = move.roomId ? data.rooms.find((r) => r.id === move.roomId)?.name : null;
   const at = data.grid.periods[move.to];
+  if (roomOnly(move)) return `${lesson?.subject ?? "Les"} ${classes}, ${ord(move.from + 1)} lesuur${at ? ` (${at})` : ""}: in ${room ?? "een ander lokaal"}`;
   return `${lesson?.subject ?? "Les"} ${classes} van het ${ord(move.from + 1)} naar het ${ord(move.to + 1)} lesuur${at ? ` (${at})` : ""}${room ? `, in ${room}` : ""}`;
 }
 
@@ -203,4 +221,41 @@ export function moveItems(data: SchoolData, day: SubstitutionDay): Map<string, {
     for (const t of lesson.teacher_ids) out.set(t, [...(out.get(t) ?? []), { key: `verschoven:${m.lessonId}@${m.from}>${m.to}:${m.roomId ?? ""}`, text: moveText(data, m) }]);
   }
   return out;
+}
+
+export type RoomChange = {
+  lessonId: string;
+  period: number;
+  subject: string;
+  classIds: string[];
+  // De vrije lokalen op dat uur, het best passende eerst (zelfde soort, groot genoeg).
+  rooms: string[];
+  // Al een ander lokaal gekozen voor deze les op dit uur.
+  chosen: string | null;
+};
+
+/**
+ * Een lokaal is op deze dag niet beschikbaar: elke les die er staat, met de lokalen die dan vrij zijn.
+ * Eerst lokalen van dezelfde soort die groot genoeg zijn, daarna de andere die groot genoeg zijn.
+ */
+export function roomChanges(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, roomId: string): RoomChange[] {
+  const moves = day.moves ?? [];
+  const others = moves.filter((m) => !(roomOnly(m) && placements.some((p) => p.lesson_id === m.lessonId && p.period === m.from && p.room_id === roomId)));
+  const s = state(data, placements, date, { ...day, moves: others });
+  if (!s) return [];
+  const out: RoomChange[] = [];
+  for (const { lesson, placement } of s.today) {
+    if (placement.room_id !== roomId || s.dropped.has(`${lesson.id}@${placement.period}`)) continue;
+    const p = placement.period;
+    const used = new Set(
+      s.today.filter(({ lesson: l, placement: q }) => q.period === p && l.id !== lesson.id && !s.dropped.has(`${l.id}@${p}`)).map(({ placement: q }) => q.room_id),
+    );
+    for (const m of others) if (m.to === p && m.roomId) used.add(m.roomId);
+    const size = lesson.size ?? lesson.class_ids.reduce((n, c) => n + (data.classes.find((k) => k.id === c)?.size ?? 0), 0);
+    const free = data.rooms.filter((r) => r.id !== roomId && !used.has(r.id) && r.capacity >= size);
+    free.sort((a, b) => Number(b.type === lesson.room_type) - Number(a.type === lesson.room_type) || a.capacity - b.capacity || a.name.localeCompare(b.name, "nl", { numeric: true }));
+    const chosen = moves.find((m) => roomOnly(m) && m.lessonId === lesson.id && m.from === p)?.roomId ?? null;
+    out.push({ lessonId: lesson.id, period: p, subject: lesson.subject, classIds: lesson.class_ids, rooms: free.map((r) => r.id), chosen });
+  }
+  return out.sort((a, b) => a.period - b.period);
 }
