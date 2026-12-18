@@ -5,8 +5,14 @@ import type { SchoolData } from "./school-schema";
 import { cleanCovers, type GapCover } from "./gap-cover";
 import type { Placement, Teacher } from "./types";
 
-/** Een pauze op een dag: na lesuur `after` (0 = na het eerste lesuur), of -1 voor de eerste les. */
+/**
+ * Een pauze op een dag: na lesuur `after` (0 = na het eerste lesuur), -1 voor de eerste les, of END_OF_DAY na de
+ * laatste les van die dag (bv. aan de bus).
+ */
 export type BreakRef = { day: number; after: number };
+
+/** `after` van het toezicht na de laatste les van de dag; het echte lesuur geeft `lastOpenPeriod`. */
+export const END_OF_DAY = 99;
 
 /** Een plaats waar toezicht nodig is, met het aantal volwassenen per pauze. */
 export type DutyPost = {
@@ -35,6 +41,7 @@ const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`
 /** "Voor de eerste les", "Middagpauze" of "Pauze na het 2de lesuur". */
 export function breakName(grid: Pick<Grid, "lunch_after">, after: number): string {
   if (after < 0) return "Voor de eerste les";
+  if (after === END_OF_DAY) return "Na de laatste les";
   if (after === grid.lunch_after) return "Middagpauze";
   return `Pauze na het ${ord(after + 1)} lesuur`;
 }
@@ -42,11 +49,31 @@ export function breakName(grid: Pick<Grid, "lunch_after">, after: number): strin
 const open = (grid: Grid, day: number, period: number) =>
   period >= 0 && period < grid.periods.length && !grid.closed.some((s) => s.day === day && s.period === period);
 
+/** Het laatste lesuur van een dag dat niet dicht is (-1 als de school die dag dicht is). */
+export function lastOpenPeriod(grid: Pick<Grid, "periods" | "closed">, day: number): number {
+  for (let p = grid.periods.length - 1; p >= 0; p--) if (!grid.closed.some((s) => s.day === day && s.period === p)) return p;
+  return -1;
+}
+
+/** Na welk lesuur de pauze echt valt: voor het toezicht na de laatste les is dat het laatste lesuur van die dag. */
+export const breakAfter = (grid: Pick<Grid, "periods" | "closed">, brk: BreakRef): number => (brk.after === END_OF_DAY ? lastOpenPeriod(grid, brk.day) : brk.after);
+
+/** Het lesuur dat op een datum les moet hebben, wil het toezicht nodig zijn: het lesuur erna, of het laatste lesuur. */
+export const breakNeedsPeriod = (grid: Pick<Grid, "periods" | "closed">, brk: BreakRef): number =>
+  brk.after === END_OF_DAY ? Math.max(0, lastOpenPeriod(grid, brk.day)) : Math.max(0, brk.after + 1);
+
 /**
- * Alle pauzes van de school, dag per dag: voor de eerste les, de korte pauzes en de middagpauze.
+ * Alle pauzes van de school, dag per dag: voor de eerste les, de korte pauzes, de middagpauze en na de laatste les.
  * Een pauze telt alleen als er erna nog les is (op woensdag na de middag is er geen middagpauze).
  */
 export function breaksOf(grid: Grid): BreakRef[] {
+  return [...regularBreaks(grid), ...grid.days.flatMap((_, day) => (lastOpenPeriod(grid, day) >= 0 ? [{ day, after: END_OF_DAY }] : []))].sort(
+    (a, b) => a.day - b.day || a.after - b.after,
+  );
+}
+
+/** De pauzes zonder het toezicht na de laatste les: dat zijn "alle pauzes" van een plaats zonder keuze. */
+export function regularBreaks(grid: Grid): BreakRef[] {
   const afters = [-1, ...new Set([...(grid.breaks_after ?? []), ...(grid.lunch_after !== undefined ? [grid.lunch_after] : [])])].sort((a, b) => a - b);
   const out: BreakRef[] = [];
   grid.days.forEach((_, day) => {
@@ -64,8 +91,19 @@ export const sameBreak = (a: BreakRef, b: BreakRef) => a.day === b.day && a.afte
 
 /** De pauzes waarop deze plaats toezicht nodig heeft. */
 export function breaksOfPost(grid: Grid, post: DutyPost): BreakRef[] {
-  const all = breaksOf(grid);
-  return post.breaks.length === 0 ? all : all.filter((b) => post.breaks.some((x) => sameBreak(x, b)));
+  if (post.breaks.length === 0) return regularBreaks(grid);
+  return breaksOf(grid).filter((b) => post.breaks.some((x) => sameBreak(x, b)));
+}
+
+/** De pauzes van een plaats na een vinkje aan of uit: precies de gewone pauzes is weer "alle pauzes" (leeg). */
+export function toggledBreaks(grid: Grid, post: DutyPost, brk: BreakRef): BreakRef[] | null {
+  const current = breaksOfPost(grid, post);
+  const has = current.some((b) => sameBreak(b, brk));
+  const next = has ? current.filter((b) => !sameBreak(b, brk)) : [...current, brk];
+  if (next.length === 0) return null;
+  const regular = regularBreaks(grid);
+  const same = next.length === regular.length && regular.every((r) => next.some((b) => sameBreak(b, r)));
+  return same ? [] : next;
 }
 
 /** De lesuren die elke leerkracht op een dag geeft (over week A en B samen). */
@@ -111,11 +149,13 @@ export function dutyCandidates(data: SchoolData, placements: Placement[], plan: 
   for (const teacher of data.teachers) {
     const mine = periods.get(teacher.id) ?? [];
     if (mine.length === 0 || elsewhere.has(teacher.id)) continue;
-    const around = [brk.after, brk.after + 1].filter((p) => p >= 0);
+    const end = brk.after === END_OF_DAY;
+    const at = breakAfter(data.grid, brk);
+    const around = (end ? [at] : [at, at + 1]).filter((p) => p >= 0);
     if (around.length > 0 && around.every((p) => teacher.unavailable.some((s) => s.day === brk.day && s.period === p))) continue;
-    const before = mine.some((p) => p === brk.after);
-    const after = mine.some((p) => p === brk.after + 1);
-    const insideDay = mine.some((p) => p <= brk.after) && mine.some((p) => p > brk.after);
+    const before = mine.some((p) => p === at);
+    const after = !end && mine.some((p) => p === at + 1);
+    const insideDay = mine.some((p) => p <= at) && mine.some((p) => p > at);
     const reasons: string[] = [];
     let score = 0;
     if (before && after) {
@@ -123,13 +163,13 @@ export function dutyCandidates(data: SchoolData, placements: Placement[], plan: 
       reasons.push("geeft les voor en na de pauze");
     } else if (before || after) {
       score += 3;
-      reasons.push(before ? "geeft les voor de pauze" : "geeft les na de pauze");
+      reasons.push(end ? "geeft het laatste lesuur" : before ? "geeft les voor de pauze" : "geeft les na de pauze");
     } else if (insideDay) {
       score += 1;
       reasons.push("is dan op school");
     } else {
       score -= 3;
-      reasons.push(brk.after < mine[0] ? "begint later" : "is al klaar");
+      reasons.push(at < mine[0] ? "begint later" : "is al klaar");
     }
     const count = counts.get(teacher.id) ?? 0;
     const share = ((hours.get(teacher.id) ?? 0) / totalHours) * totalDuties;

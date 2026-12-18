@@ -4,7 +4,18 @@
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import type { CareItem, CarePlan, CareSlot } from "./care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "./meetings";
-import { breakName, breaksOf, dutyCandidates, type DutyCandidate, type DutyPlan, type DutyPost } from "./duties";
+import {
+  breakAfter,
+  breakName,
+  breakNeedsPeriod,
+  breaksOf,
+  dutyCandidates,
+  END_OF_DAY,
+  type BreakRef,
+  type DutyCandidate,
+  type DutyPlan,
+  type DutyPost,
+} from "./duties";
 import { coverCandidates, type CoverCandidate, type GapCover } from "./gap-cover";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
@@ -578,9 +589,11 @@ export function mineFrom(
 /** Een toezicht op deze dag waarvan (een van) de toezichthouders afwezig is. */
 export type AffectedDuty = { post: DutyPost; after: number; absent: string[]; present: string[] };
 
-/** Is iemand rond deze pauze afwezig (het lesuur ervoor of erna)? */
-const awayAroundBreak = (grid: SchoolData["grid"], absences: Absence[], teacherId: string, after: number) =>
-  [after, after + 1].filter((p) => p >= 0 && p < grid.periods.length).some((p) => absentAt(grid, absences, teacherId, p));
+/** Is iemand rond deze pauze afwezig (het lesuur ervoor of erna; na de laatste les: het laatste lesuur)? */
+const awayAroundBreak = (grid: SchoolData["grid"], absences: Absence[], teacherId: string, brk: BreakRef) => {
+  const at = breakAfter(grid, brk);
+  return (brk.after === END_OF_DAY ? [at] : [at, at + 1]).filter((p) => p >= 0 && p < grid.periods.length).some((p) => absentAt(grid, absences, teacherId, p));
+};
 
 /** De toezichten die door afwezigheden zonder (genoeg) toezichthouders vallen, in de volgorde van de dag. */
 export function affectedDuties(data: SchoolData, plan: DutyPlan, date: string, absences: Absence[]): AffectedDuty[] {
@@ -591,10 +604,10 @@ export function affectedDuties(data: SchoolData, plan: DutyPlan, date: string, a
   for (const a of plan.assignments) {
     if (a.day !== day || !breaks.some((b) => b.after === a.after)) continue;
     // Een pauze waarna er geen les is (vrije namiddag, vakantie), heeft geen toezicht nodig.
-    if (!schoolOpen(data, date, Math.max(0, a.after + 1))) continue;
+    if (!schoolOpen(data, date, breakNeedsPeriod(data.grid, a))) continue;
     const post = plan.posts.find((p) => p.id === a.postId);
     if (!post) continue;
-    const absent = a.teacherIds.filter((t) => awayAroundBreak(data.grid, absences, t, a.after));
+    const absent = a.teacherIds.filter((t) => awayAroundBreak(data.grid, absences, t, a));
     if (absent.length === 0) continue;
     out.push({ post, after: a.after, absent, present: a.teacherIds.filter((t) => !absent.includes(t)) });
   }
@@ -621,7 +634,7 @@ export function dutySubstituteCandidates(
   );
   return dutyCandidates(data, placements, plan, { day: index, after: duty.after }, duty.post.id).filter(
     (c) =>
-      !awayAroundBreak(data.grid, day.absences, c.teacher.id, duty.after) &&
+      !awayAroundBreak(data.grid, day.absences, c.teacher.id, { day: index, after: duty.after }) &&
       !duty.absent.includes(c.teacher.id) &&
       !duty.present.includes(c.teacher.id) &&
       !taken.has(c.teacher.id),

@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Toezicht na de laatste les",
+    text: "Bij Toezichten kan een plaats nu ook toezicht na de laatste les krijgen, bv. aan de bus. Roostr kiest dan liefst wie het laatste lesuur geeft.",
+    path: "/toezichten",
+  },
+  {
+    date: "2026-12-18",
     title: "Opvang bij afwezigheid",
     text: "Is wie een klas opvangt tijdens een springuur afwezig, dan staat dat bij Vervangingen. Vul de beste vervangers in kiest ook daar een collega.",
     path: "/vervangingen",

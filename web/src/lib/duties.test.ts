@@ -11,12 +11,18 @@ import {
   dutyCandidates,
   dutyCounts,
   dutyIssues,
+  END_OF_DAY,
+  lastOpenPeriod,
+  breakNeedsPeriod,
+  regularBreaks,
   setAssignment,
+  toggledBreaks,
   teachingHours,
   totalNeeded,
   type DutyPlan,
 } from "./duties";
 import type { SchoolData } from "./school-schema";
+import { affectedDuties } from "./substitutions";
 import type { Placement, Teacher } from "./types";
 
 const teacher = (id: string, name: string, extra: Partial<Teacher> = {}): Teacher => ({ id, name, unavailable: [], wishes: [], ...extra });
@@ -54,13 +60,22 @@ const placements: Placement[] = [
 
 test("de pauzes van de school, zonder middagpauze als er na de middag geen les is", () => {
   const grid = school().grid;
-  assert.deepEqual(breaksOf(grid), [
+  assert.deepEqual(regularBreaks(grid), [
     { day: 0, after: -1 },
     { day: 0, after: 0 },
     { day: 0, after: 1 },
     { day: 1, after: -1 },
     { day: 1, after: 0 },
   ]);
+  // Elke dag ook na de laatste les (de bus, de schoolpoort).
+  assert.deepEqual(
+    breaksOf(grid).filter((b) => b.after === END_OF_DAY),
+    [
+      { day: 0, after: END_OF_DAY },
+      { day: 1, after: END_OF_DAY },
+    ],
+  );
+  assert.equal(breakName(grid, END_OF_DAY), "Na de laatste les");
   assert.equal(breakName(grid, -1), "Voor de eerste les");
   assert.equal(breakName(grid, 0), "Pauze na het 1ste lesuur");
   assert.equal(breakName(grid, 1), "Middagpauze");
@@ -125,7 +140,7 @@ test("eerlijk verdelen: elke plek gevuld, niemand twee keer op dezelfde pauze, w
   const kept = setAssignment(plan, "p", { day: 1, after: -1 }, ["bert"]);
   const done = distributeDuties(data, placements, kept);
   assert.deepEqual(assignmentAt(done, "p", { day: 1, after: -1 }).teacherIds, ["bert"], "wat al ingevuld was, blijft");
-  for (const brk of breaksOf(data.grid)) {
+  for (const brk of regularBreaks(data.grid)) {
     const p = assignmentAt(done, "p", brk).teacherIds;
     const q = assignmentAt(done, "q", brk).teacherIds;
     assert.equal(p.length, 1, `speelplaats op ${JSON.stringify(brk)}`);
@@ -180,4 +195,39 @@ test("wat de browser stuurt, wordt nagekeken", () => {
     bad({ posts: [{ id: "p", name: "Poort", needed: 1 }], assignments: [{ postId: "p", day: 0, after: 0, teacherIds: ["zoe"] }] }),
     "Een toezicht verwijst naar een leerkracht die niet meer bestaat.",
   );
+});
+
+test("toezicht na de laatste les: alleen als je het kiest, met wie het laatste lesuur geeft bovenaan", () => {
+  const data = school();
+  const grid = data.grid;
+  assert.equal(lastOpenPeriod(grid, 0), 3);
+  assert.equal(lastOpenPeriod(grid, 1), 1, "op dinsdag zijn de laatste twee uren dicht");
+  assert.equal(breakNeedsPeriod(grid, { day: 1, after: END_OF_DAY }), 1);
+  // Een plaats zonder keuze heeft geen toezicht na de laatste les; een vinkje zet het aan, weer uit is weer "alle pauzes".
+  const post = { id: "bus", name: "Bus", needed: 1, breaks: [] };
+  assert.ok(!breaksOfPost(grid, post).some((b) => b.after === END_OF_DAY));
+  const on = toggledBreaks(grid, post, { day: 1, after: END_OF_DAY })!;
+  assert.equal(on.length, regularBreaks(grid).length + 1);
+  assert.deepEqual(toggledBreaks(grid, { ...post, breaks: on }, { day: 1, after: END_OF_DAY }), []);
+  // Alleen na de laatste les op dinsdag: Bert en An geven dan het laatste lesuur, Chris en Dirk niet.
+  const plan: DutyPlan = { posts: [{ ...post, breaks: [{ day: 1, after: END_OF_DAY }] }], assignments: [] };
+  assert.equal(totalNeeded(data, plan), 1);
+  const candidates = dutyCandidates(data, placements, plan, { day: 1, after: END_OF_DAY }, "bus");
+  assert.deepEqual(candidates.map((c) => c.teacher.id).slice(0, 2).sort(), ["an", "bert"]);
+  assert.ok(candidates.slice(0, 2).every((c) => c.reasons.includes("geeft het laatste lesuur")));
+  const saved = cleanDutyPlan(data, setAssignment(plan, "bus", { day: 1, after: END_OF_DAY }, ["bert"]));
+  assert.ok(saved.ok);
+  assert.deepEqual(saved.ok && saved.value.assignments, [{ postId: "bus", day: 1, after: END_OF_DAY, teacherIds: ["bert"] }]);
+});
+
+test("na de laatste les bij een afwezigheid: wie het laatste lesuur afwezig is, mist het toezicht", () => {
+  const data = school();
+  const plan: DutyPlan = {
+    posts: [{ id: "bus", name: "Bus", needed: 1, breaks: [{ day: 1, after: END_OF_DAY }] }],
+    assignments: [{ postId: "bus", day: 1, after: END_OF_DAY, teacherIds: ["bert"] }],
+  };
+  // Dinsdag 2 maart 2027: in de voormiddag afwezig is ook het laatste lesuur (dinsdag stopt na het 2de lesuur).
+  const hit = affectedDuties(data, plan, "2027-03-02", [{ teacherId: "bert", part: "voormiddag", note: "" }]);
+  assert.deepEqual(hit.map((h) => [h.post.id, h.after, h.absent]), [["bus", END_OF_DAY, ["bert"]]]);
+  assert.equal(affectedDuties(data, plan, "2027-03-02", [{ teacherId: "an", part: null, note: "" }]).length, 0);
 });

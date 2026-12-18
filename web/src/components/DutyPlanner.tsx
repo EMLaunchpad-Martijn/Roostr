@@ -9,6 +9,8 @@ import {
   breakName,
   breaksOf,
   breaksOfPost,
+  END_OF_DAY,
+  toggledBreaks,
   distributeDuties,
   dutiesOf,
   dutyCandidates,
@@ -45,7 +47,7 @@ type Props = {
 };
 
 const field = "rounded-md border border-rule bg-paper px-2 py-1 text-sm";
-const suggestions = ["Speelplaats", "Refter", "Schoolpoort", "Gang"];
+const suggestions = ["Speelplaats", "Refter", "Schoolpoort", "Gang", "Bus"];
 const newId = () => `p${Math.random().toString(36).slice(2, 10)}`;
 
 export function DutyPlanner(props: Props) {
@@ -79,22 +81,34 @@ export function DutyPlanner(props: Props) {
     setPlan(next);
     setMessage(null);
   };
+  // Toezicht na de laatste les van elke dag (bv. aan de bus).
+  const endBreaks = allBreaks.filter((b) => b.after === END_OF_DAY);
+  const onlyAtEnd = (post: DutyPost) => post.breaks.length > 0 && post.breaks.every((b) => b.after === END_OF_DAY) && post.breaks.length === endBreaks.length;
   const addPost = (label: string) => {
     const clean = label.trim();
     if (!clean || plan.posts.length >= MAX_POSTS) return;
-    update({ ...plan, posts: [...plan.posts, { id: newId(), name: clean.slice(0, 60), needed: 1, breaks: [] }] });
+    // "Bus" is er na de laatste les; de andere plaatsen op alle pauzes.
+    const breaks = clean === "Bus" ? endBreaks : [];
+    update({ ...plan, posts: [...plan.posts, { id: newId(), name: clean.slice(0, 60), needed: 1, breaks }] });
     setNewName("");
+  };
+  const breaksText = (post: DutyPost) => {
+    const on = breaksOfPost(school.grid, post);
+    const end = on.filter((b) => b.after === END_OF_DAY).length;
+    const regular = on.length - end;
+    const total = allBreaks.length - endBreaks.length;
+    const head = post.breaks.length === 0 ? "op alle pauzes" : regular === 0 ? "alleen" : `op ${regular} van de ${total} pauzes`;
+    if (end === 0) return head;
+    const tail = end === endBreaks.length ? "elke dag na de laatste les" : `${end} ${end === 1 ? "dag" : "dagen"} na de laatste les`;
+    return regular === 0 ? `${head} ${tail}` : `${head}, en ${tail}`;
   };
   const changePost = (id: string, change: Partial<DutyPost>) =>
     update({ ...plan, posts: plan.posts.map((p) => (p.id === id ? { ...p, ...change } : p)) });
   const removePost = (id: string) => update({ ...plan, posts: plan.posts.filter((p) => p.id !== id), assignments: plan.assignments.filter((a) => a.postId !== id) });
   const toggleBreak = (post: DutyPost, brk: BreakRef) => {
-    const current = post.breaks.length === 0 ? allBreaks : post.breaks;
-    const has = current.some((b) => sameBreak(b, brk));
-    const next = has ? current.filter((b) => !sameBreak(b, brk)) : [...current, brk];
-    // Alle pauzes aangevinkt is hetzelfde als "alle pauzes"; geen enkele laten we niet toe.
-    if (next.length === 0) return;
-    changePost(post.id, { breaks: next.length === allBreaks.length ? [] : next });
+    // Precies de gewone pauzes is hetzelfde als "alle pauzes"; geen enkele laten we niet toe.
+    const next = toggledBreaks(school.grid, post, brk);
+    if (next) changePost(post.id, { breaks: next });
   };
 
   const save = () =>
@@ -128,7 +142,7 @@ export function DutyPlanner(props: Props) {
     <div data-duties>
       <h1 className="text-3xl font-semibold tracking-tight">Toezichten</h1>
       <p className="mt-2 max-w-prose text-ink-soft print:hidden">
-        Wie houdt toezicht tijdens de pauzes en voor de eerste les? Kies de plaatsen en hoeveel mensen er nodig zijn. Roostr
+        Wie houdt toezicht tijdens de pauzes, voor de eerste les en na de laatste les? Kies de plaatsen en hoeveel mensen er nodig zijn. Roostr
         verdeelt de toezichten over wie die dag op school is, naar verhouding van de lesuren in het gepubliceerde rooster. Onderaan kies je wie een klas opvangt op een springuur.
       </p>
 
@@ -206,9 +220,14 @@ export function DutyPlanner(props: Props) {
                     </select>
                     {post.needed === 1 ? "persoon" : "personen"}
                   </label>
-                  <span className="text-ink-soft">
-                    {post.breaks.length === 0 ? "op alle pauzes" : `op ${breaksOfPost(school.grid, post).length} van de ${allBreaks.length} pauzes`}
+                  <span className="text-ink-soft" data-post-breaks>
+                    {breaksText(post)}
                   </span>
+                  {!onlyAtEnd(post) && (
+                    <button type="button" onClick={() => changePost(post.id, { breaks: endBreaks })} className="font-medium underline underline-offset-2">
+                      Alleen na de laatste les
+                    </button>
+                  )}
                   <button type="button" onClick={() => removePost(post.id)} className="ml-auto font-medium text-alarm underline underline-offset-2">
                     Verwijderen
                   </button>
@@ -231,7 +250,7 @@ export function DutyPlanner(props: Props) {
                         {school.grid.days.map((d, day) => {
                           const brk = { day, after };
                           const exists = allBreaks.some((b) => sameBreak(b, brk));
-                          const on = post.breaks.length === 0 || post.breaks.some((b) => sameBreak(b, brk));
+                          const on = breaksOfPost(school.grid, post).some((b) => sameBreak(b, brk));
                           return (
                             <td key={d} className="px-1.5 text-center">
                               {exists ? (

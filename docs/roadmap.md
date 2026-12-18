@@ -336,6 +336,10 @@ pull request.
    die opvang bij Vervangingen. "Vul de beste vervangers in" kiest een collega die dan vrij is (ook over meerdere
    dagen), en wie een klas opvangt wordt op dat uur niet als vervanger voorgesteld. De opvang staat op Mijn dag van wie
    overneemt, in de mail, op het scherm in de leraarskamer, in Excel en in de telling over het schooljaar.
+71. **Toezicht na de laatste les (klaar, na de MVP).** Een plaats bij Toezichten kan ook toezicht na de laatste les van
+   elke dag krijgen (bv. aan de bus, ook op woensdag na de middag): "Alleen na de laatste les" of een vinkje per dag, en
+   een nieuwe plaats "Bus" staat er meteen zo. Verdeel eerlijk kiest liefst wie het laatste lesuur geeft; vervangingen,
+   Mijn dag, Excel en de agenda houden er rekening mee.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

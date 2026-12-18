@@ -4,7 +4,7 @@ import type { Lesson, Placement } from "./types";
 import { usesCampuses } from "./campuses";
 import { addDays, freeFor, hasHalfDays, holidaysOf, lastMorningPeriod, parseIsoDate, partOfPeriod } from "./holidays";
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
-import { breakName, type DutyPlan } from "./duties";
+import { breakName, END_OF_DAY, lastOpenPeriod, type DutyPlan } from "./duties";
 import type { CarePlan } from "./care";
 import { councilMembers, teacherCouncils, type CouncilPlan } from "./councils";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
@@ -300,17 +300,20 @@ export function dutyIcs(school: SchoolData, plan: DutyPlan, teacherId: string, t
   for (const a of plan.assignments) {
     if (!a.teacherIds.includes(teacherId)) continue;
     const post = plan.posts.find((p) => p.id === a.postId)?.name ?? "";
-    const next = times[a.after + 1];
-    if (!next) return { ok: false, error: NO_TIMES };
-    const before = a.after >= 0 ? times[a.after] : null;
-    if (a.after >= 0 && !before) return { ok: false, error: NO_TIMES };
-    const start = before ? before.end : next.start - BEFORE_FIRST;
+    // Na de laatste les: een blok van een kwartier na het laatste lesuur van die dag.
+    const last = a.after === END_OF_DAY ? times[lastOpenPeriod(school.grid, a.day)] : null;
+    if (a.after === END_OF_DAY && !last) return { ok: false, error: NO_TIMES };
+    const next = last ? null : times[a.after + 1];
+    if (!last && !next) return { ok: false, error: NO_TIMES };
+    const before = !last && a.after >= 0 ? times[a.after] : null;
+    if (!last && a.after >= 0 && !before) return { ok: false, error: NO_TIMES };
+    const start = last ? last.end : before ? before.end : next!.start - BEFORE_FIRST;
     // Volgen twee lesuren elkaar zonder pauze op, dan toch een kort blok.
-    const end = Math.max(next.start, start + 10);
+    const end = last ? start + BEFORE_FIRST : Math.max(next!.start, start + 10);
     events.push({
       uid: `toezicht-${a.postId}-${a.day}-${a.after}-${teacherId}`,
       day: a.day,
-      period: a.after + 1,
+      period: a.after === END_OF_DAY ? lastOpenPeriod(school.grid, a.day) : a.after + 1,
       start,
       end,
       summary: `Toezicht ${post}`,

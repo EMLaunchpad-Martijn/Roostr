@@ -6,7 +6,7 @@ import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
-import { breakName, breaksOf, type DutyPlan } from "./duties";
+import { breakName, breakNeedsPeriod, breaksOf, type DutyPlan } from "./duties";
 import { activitiesOn, type ActivityPlan } from "./activities";
 import { examRoomOf, teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
@@ -174,7 +174,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     const postName = (id: string) => plan.posts.find((p) => p.id === id)?.name ?? "";
     for (const a of plan.assignments) {
       if (a.day !== index || !a.teacherIds.includes(teacherId) || !breaks.some((b) => b.after === a.after)) continue;
-      if (!schoolOpen(data, date, Math.max(0, a.after + 1))) continue;
+      if (!schoolOpen(data, date, breakNeedsPeriod(data.grid, a))) continue;
       const mineHit = hit.find((h) => h.post.id === a.postId && h.after === a.after && h.absent.includes(teacherId));
       const decision = mineHit ? dutyDecided.find((x) => x.postId === a.postId && x.after === a.after) : null;
       entries.push({

@@ -56,13 +56,27 @@ await refter.getByText("op alle pauzes").waitFor();
 await refter.getByLabel("Refter: Woensdag, voor de eerste les").uncheck();
 await refter.getByText("op 17 van de 18 pauzes").waitFor();
 assert.equal(await refter.getByLabel("Refter: Woensdag, middagpauze").count(), 0, "op woensdag is er na de middag geen les");
+// De bus: alleen na de laatste les, elke dag (op woensdag na de middag). Een vinkje voor de eerste les erbij en weer weg.
+await ria.getByLabel("Nieuwe plaats").fill("Bus");
+await ria.getByRole("button", { name: "Plaats toevoegen" }).click();
+const bus = ria.locator('[data-post="Bus"]');
+await bus.getByText("alleen elke dag na de laatste les").waitFor();
+assert.ok(await bus.getByLabel("Bus: Woensdag, na de laatste les").isChecked());
+assert.equal(await bus.getByRole("button", { name: "Alleen na de laatste les" }).count(), 0);
+await bus.getByLabel("Bus: Maandag, voor de eerste les").check();
+await bus.getByText("op 1 van de 18 pauzes, en elke dag na de laatste les").waitFor();
+await bus.getByRole("button", { name: "Alleen na de laatste les" }).click();
+await bus.getByText("alleen elke dag na de laatste les").waitFor();
+await refter.getByText("op 17 van de 18 pauzes").waitFor();
 
 // 3. Eerlijk verdelen: elke plek bezet, zonder botsingen.
 await ria.getByRole("button", { name: "Verdeel eerlijk" }).click();
 await ria.locator('[data-duty-open="0"]').getByText("Elke plaats is bezet.").waitFor();
 assert.equal(await ria.locator('[data-duties] [role="alert"]').count(), 0);
 const filled = await ria.locator("[data-duty] select").evaluateAll((els) => els.filter((e) => e.value).length);
-assert.equal(filled, 18 + 17 * 2);
+assert.equal(filled, 18 + 17 * 2 + 5);
+const busOptions = await ria.getByLabel("Bus, Maandag, na de laatste les").locator("option").allInnerTexts();
+assert.ok(busOptions.some((o) => /geeft het laatste lesuur/.test(o)), busOptions.join(" | "));
 // Bij een keuzelijst staat waarom iemand past.
 const options = await ria.getByLabel("Speelplaats, Maandag, voor de eerste les").locator("option").allInnerTexts();
 assert.ok(options.some((o) => /les na de pauze|voor en na de pauze/.test(o)), options.join(" | "));
