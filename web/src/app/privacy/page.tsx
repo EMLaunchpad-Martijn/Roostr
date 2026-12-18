@@ -135,6 +135,11 @@ export default function PrivacyPage() {
               de oude link meteen niet meer.
             </li>
             <li>
+              De dagplanning van een klas kan op het digibord staan via een geheime link zonder aanmelden. Daarop staan
+              alleen vakken, leerkrachten en lokalen, en of een les vandaag anders is; geen notities en geen reden van een
+              afwezigheid. Een nieuwe link maken zet de oude meteen uit.
+            </li>
+            <li>
               Een beheerder verwijdert op de teampagina een collega uit de school, of de hele school met al haar
               gegevens en roosters.
             </li>

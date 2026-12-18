@@ -70,6 +70,7 @@ const tests = [
   { name: "begeleiding", base: MAIN },
   { name: "lokalen", base: MAIN },
   { name: "mijndag", base: MAIN },
+  { name: "dagplanning", base: MAIN },
   { name: "klassenraden", base: MAIN },
   { name: "oudercontact", base: MAIN },
   { name: "examens", base: MAIN },

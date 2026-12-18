@@ -141,6 +141,12 @@ pull request.
    toezichten, begeleiding, klassenraden, oudercontact, examens, toezichten tijdens examens, uitstappen en eigen
    lokaalreservaties. De agenda haalt dat zelf opnieuw op. Een nieuwe link maken of het abonnement uitzetten maakt de
    oude link meteen ongeldig.
+21. **Dagplanning met pictogrammen (klaar, na de MVP).** Voor het buitengewoon onderwijs: de dag van een klas zoals de
+   leerlingen hem zien, met een pictogram per vak, de speeltijden, de middagpauze en "naar huis". Wat vandaag anders is
+   (een vervanger, studie, een les die wegvalt, een uitstap, stage, een examen) staat er duidelijk bij, zonder notities.
+   Op een geheime link voor het digibord in de klas (groot, met wat nu bezig is, elke minuut bijgewerkt) en als
+   weekrooster met pictogrammen om af te drukken. Roostr kiest het pictogram uit de naam van het vak; de school kan
+   per vak een ander kiezen. De pictogrammen zijn eigen tekeningen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

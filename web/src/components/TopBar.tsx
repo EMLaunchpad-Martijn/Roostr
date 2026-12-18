@@ -5,7 +5,7 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
+  active?: "rooster" | "mijn-dag" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
   children?: React.ReactNode;
 };
 
@@ -18,12 +18,15 @@ export function TopBar({ userName, school, active, children }: Props) {
       {school && (
         <>
           <span className="text-sm font-medium">{school.name}</span>
-          <nav className="order-last -mx-3 flex basis-full gap-1 overflow-x-auto whitespace-nowrap text-sm" aria-label="School">
+          <nav className="order-last -mx-2 flex basis-full gap-0.5 overflow-x-auto whitespace-nowrap text-sm" aria-label="School">
             <NavLink href={`/scholen/${school.id}`} current={active === "rooster"}>
               Rooster
             </NavLink>
             <NavLink href={`/scholen/${school.id}/mijn-dag`} current={active === "mijn-dag"}>
               Mijn dag
+            </NavLink>
+            <NavLink href={`/scholen/${school.id}/dagplanning`} current={active === "dagplanning"}>
+              Dagplanning
             </NavLink>
             <NavLink href={`/scholen/${school.id}/vervangingen`} current={active === "vervangingen"}>
               Vervangingen
@@ -92,7 +95,7 @@ function NavLink({ href, current, children }: { href: string; current: boolean; 
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className={`rounded-md px-3 py-1.5 font-medium ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
+      className={`rounded-md px-2 py-1.5 font-medium whitespace-nowrap 2xl:px-3 ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
     >
       {children}
     </Link>

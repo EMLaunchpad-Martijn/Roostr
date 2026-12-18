@@ -8,6 +8,7 @@ import type { DutyAssignment, DutyPost } from "@/lib/duties";
 import type { ParentEvening } from "@/lib/parent-evening";
 import type { ExamPlan } from "@/lib/exams";
 import type { ActivityPlan } from "@/lib/activities";
+import type { PictoChoices } from "@/lib/pictos";
 import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
@@ -248,3 +249,19 @@ export const activityPlan = pgTable("activity_plan", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });
+
+// De dagplanning per klas: de pictogrammen die de school per vak koos, en de geheime link voor het
+// digibord in de klas (zonder aanmelden).
+export const classDisplay = pgTable(
+  "class_display",
+  {
+    organizationId: text("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    pictos: jsonb("pictos").$type<PictoChoices>().notNull().default({}),
+    screenToken: text("screen_token"),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("class_display_screen_token_idx").on(t.screenToken)],
+);
