@@ -3,7 +3,7 @@
 // Een afwezige leerkracht staat er als "afwezig", zonder reden of notitie.
 import { activitiesOn, withActivities, type ActivityPlan } from "./activities";
 import type { CarePlan } from "./care";
-import { meetingsOn, type MeetingPlan } from "./meetings";
+import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { classDay } from "./class-day";
 import { examRoomOf, type ExamPlan } from "./exams";
 import { partOfPeriod } from "./holidays";
@@ -12,7 +12,7 @@ import type { SchoolData } from "./school-schema";
 import { absentAt, affectedLessons, careOn, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay } from "./substitutions";
 import type { Placement } from "./types";
 
-export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "begeleiding" | "overleg" | "activiteit" | "vrij" | "geen-les" | "afwezig";
+export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "activiteit" | "vrij" | "geen-les" | "afwezig";
 
 export type WhereRow = {
   id: string;
@@ -137,7 +137,7 @@ export function whereAt(
       return { id: t.id, name: t.name, kind: "begeleiding", what: "Begeleiding van leerlingen", where: "", who: classList(sessions.flatMap((i) => i.classIds)), changed: false };
     // Wie op dat uur niet beschikbaar is (bv. deeltijds), is er niet bij.
     const meeting = t.unavailable.some((u) => u.day === dayIndex && u.period === period) ? undefined : meetingNow.find((m) => m.meeting.staffIds.includes(t.id));
-    if (meeting) return { id: t.id, name: t.name, kind: "overleg", what: meeting.meeting.name, where: "", who: "", changed: false };
+    if (meeting) return { id: t.id, name: t.name, kind: isStandby(meeting.meeting) ? "permanentie" : "overleg", what: meeting.meeting.name, where: "", who: "", changed: false };
     const own = held.filter((x) => x.lesson.teacher_ids.includes(t.id) && !x.lesson.class_ids.every((c) => examClasses.has(c)));
     if (own.length > 0)
       return {

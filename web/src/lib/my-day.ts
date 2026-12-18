@@ -3,7 +3,7 @@
 // toezichten, begeleiding van leerlingen en reservaties van lokalen.
 import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
-import { meetingsOn, type MeetingPlan } from "./meetings";
+import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
 import { activitiesOn, type ActivityPlan } from "./activities";
@@ -29,7 +29,7 @@ import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
 
-export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit";
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit";
 
 /** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
 export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
@@ -218,11 +218,11 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       key: `overleg:${meeting.id}@${period}`,
       at: period * 2,
       when: periodWhen(period),
-      kind: "overleg",
+      kind: isStandby(meeting) ? "permanentie" : "overleg",
       title: meeting.name,
       place: "",
       status: off ? "vervalt" : "gewoon",
-      note: off ? "Je bent afwezig gemeld." : `Met ${meeting.staffIds.filter((id) => id !== teacherId).map(name).join(", ")}.`,
+      note: off ? "Je bent afwezig gemeld." : isStandby(meeting) ? "Je staat klaar om te vervangen." : `Met ${meeting.staffIds.filter((id) => id !== teacherId).map(name).join(", ")}.`,
     });
   }
 
@@ -337,7 +337,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     });
   }
 
-  const order: Record<DayEntryKind, number> = { activiteit: -1, les: 0, overname: 1, begeleiding: 2, overleg: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8 };
+  const order: Record<DayEntryKind, number> = { activiteit: -1, les: 0, overname: 1, begeleiding: 2, overleg: 3, permanentie: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
 }

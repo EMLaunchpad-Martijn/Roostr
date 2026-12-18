@@ -3,7 +3,7 @@
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import type { CareItem, CarePlan, CareSlot } from "./care";
-import { meetingBusy, type MeetingPlan } from "./meetings";
+import { meetingBusy, standbyOn, type MeetingPlan } from "./meetings";
 import { breakName, breaksOf, dutyCandidates, type DutyCandidate, type DutyPlan, type DutyPost } from "./duties";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
@@ -183,6 +183,8 @@ export function candidatesFor(
   decided: Substitution[],
   earlier: ReadonlyMap<string, number> = new Map(),
   careBusy: ReadonlySet<string> = new Set(),
+  // Wie op dat uur permanentie heeft ("personeelslid@lesuur"): die staat klaar en komt eerst.
+  standby: ReadonlySet<string> = new Set(),
 ): Candidate[] {
   const day = dayIndexOf(data.grid, date);
   if (day === null) return [];
@@ -220,6 +222,9 @@ export function candidatesFor(
     const periods = periodsOf.get(teacher.id) ?? [];
     if (alreadyThere) {
       // Geen springuur of aanwezigheid meer nodig: die volwassene is er al.
+    } else if (standby.has(`${teacher.id}@${affected.period}`)) {
+      score += 8;
+      reasons.push("heeft permanentie");
     } else if (periods.length > 0) {
       const gap = periods.some((p) => p < affected.period) && periods.some((p) => p > affected.period);
       if (gap) {
@@ -415,13 +420,14 @@ export function suggestSubstitutions(
   earlier: ReadonlyMap<string, number> = new Map(),
   plan: DutyPlan | null = null,
   careBusy: ReadonlySet<string> = new Set(),
+  standby: ReadonlySet<string> = new Set(),
 ): SubstitutionDay {
   const affected = affectedLessons(data, placements, date, day.absences);
   const decided = relevantSubstitutions(affected, day.substitutions);
   const out = [...decided];
   for (const a of affected) {
     if (out.some((s) => s.lessonId === a.lesson.id && s.period === a.period)) continue;
-    const [best] = candidatesFor(data, placements, date, a, day.absences, out, earlier, careBusy);
+    const [best] = candidatesFor(data, placements, date, a, day.absences, out, earlier, careBusy, standby);
     if (best) out.push({ lessonId: a.lesson.id, period: a.period, kind: "vervanger", substituteId: best.teacher.id, note: "" });
   }
   // Ook de toezichten van wie afwezig is, met wie het best past en op die pauze nog vrij is.
@@ -777,7 +783,7 @@ export function suggestForDays(
     const before = openOnDay(data, placements, date, day, plan);
     const earlier = recentCounts(done, date);
     const busy = new Set([...careOn(data, carePlan, date, day.absences).busy, ...meetingBusy(data, meetingPlan, date)]);
-    const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy);
+    const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy, standbyOn(data, meetingPlan, date));
     const open = openOnDay(data, placements, date, next, plan);
     out.push({ date, day: next, filled: before - open, open });
     done.push({ date, substitutions: next.substitutions, duties: next.duties ?? [] });

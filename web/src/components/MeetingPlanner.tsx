@@ -8,8 +8,12 @@ import type { CarePlan } from "@/lib/care";
 import { ordinal } from "@/lib/lesson-table";
 import {
   classTeam,
+  isStandby,
   MAX_MEETINGS,
   MAX_SESSIONS,
+  MAX_STANDBY_SESSIONS,
+  maxSessions,
+  planStandby,
   meetingConflicts,
   meetingOptions,
   meetingsOf,
@@ -43,6 +47,7 @@ export function MeetingPlanner(props: Props) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [draft, setDraft] = useState<{ name: string; sessions: number; staffIds: string[] }>({ name: "", sessions: 1, staffIds: [] });
+  const [standbyDraft, setStandbyDraft] = useState<{ staffId: string; sessions: number }>({ staffId: "", sessions: 2 });
 
   const staff = useMemo(() => [...school.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")), [school.teachers]);
   const staffName = (id: string) => school.teachers.find((t) => t.id === id)?.name ?? "?";
@@ -61,6 +66,14 @@ export function MeetingPlanner(props: Props) {
     update({ meetings: [...plan.meetings, { id: newId(), name, staffIds: draft.staffIds, sessions: draft.sessions, slots: [] }] });
     setDraft({ name: "", sessions: 1, staffIds: [] });
   };
+  const addStandby = () => {
+    if (!standbyDraft.staffId || plan.meetings.length >= MAX_MEETINGS) return;
+    update({ meetings: [...plan.meetings, { id: newId(), kind: "permanentie", name: "Permanentie", staffIds: [standbyDraft.staffId], sessions: standbyDraft.sessions, slots: [] }] });
+    setStandbyDraft({ ...standbyDraft, staffId: "" });
+  };
+  const meetings = plan.meetings.filter((m) => !isStandby(m));
+  const standbys = plan.meetings.filter(isStandby);
+  const standbyShort = standbys.reduce((n, m) => n + Math.max(0, m.sessions - m.slots.length), 0);
   const fillTeam = (classId: string) => {
     const klas = school.classes.find((c) => c.id === classId);
     if (!klas) return;
@@ -95,7 +108,7 @@ export function MeetingPlanner(props: Props) {
             Jouw overleg
           </h2>
           {mine.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-soft">Je hebt geen vast overleg.</p>
+            <p className="mt-2 text-sm text-ink-soft">Je hebt geen vast overleg en geen permanentie.</p>
           ) : (
             <ul className="mt-2 flex flex-col gap-1 text-sm">
               {mine.map(({ meeting, slot }) => (
@@ -181,18 +194,20 @@ export function MeetingPlanner(props: Props) {
         </section>
       )}
 
-      {plan.meetings.length > 0 && (
+      {meetings.length > 0 && (
         <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="meeting-list">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="meeting-list" className="text-lg font-semibold">
               Overlegmomenten
             </h2>
-            <p className="text-sm text-ink-soft" data-meeting-conflicts={conflicts.length}>
-              {conflicts.length === 0 ? "Iedereen kan op de gekozen uren." : conflicts.length === 1 ? "Op 1 gekozen uur kan niet iedereen." : `Op ${conflicts.length} gekozen uren kan niet iedereen.`}
+            <p className="text-sm text-ink-soft" data-meeting-conflicts={conflicts.filter((c) => !isStandby(c.meeting)).length}>
+              {conflicts.filter((c) => !isStandby(c.meeting)).length === 0 ? "Iedereen kan op de gekozen uren." : conflicts.filter((c) => !isStandby(c.meeting)).length === 1
+                  ? "Op 1 gekozen uur kan niet iedereen."
+                  : `Op ${conflicts.filter((c) => !isStandby(c.meeting)).length} gekozen uren kan niet iedereen.`}
             </p>
           </div>
           <ul className="mt-4 flex flex-col divide-y divide-rule">
-            {plan.meetings.map((m) => (
+            {meetings.map((m) => (
               <MeetingRow
                 key={m.id}
                 meeting={m}
@@ -212,6 +227,90 @@ export function MeetingPlanner(props: Props) {
           </ul>
         </section>
       )}
+
+      <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="standby" data-standby-list={standbys.length}>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="standby" className="text-lg font-semibold">
+            Permanentie
+          </h2>
+          {standbys.length > 0 && (
+            <p className="text-sm text-ink-soft" data-standby-short={standbyShort}>
+              {standbyShort === 0 ? "Alle uren zijn gekozen." : standbyShort === 1 ? "Nog 1 uur te kiezen." : `Nog ${standbyShort} uren te kiezen.`}
+            </p>
+          )}
+        </div>
+        <p className="mt-1 max-w-prose text-sm text-ink-soft">
+          Collega&apos;s die op een vast uur klaarstaan om te vervangen. Bij een afwezigheid stelt Roostr hen eerst voor, en een nieuw rooster houdt die uren vrij.
+        </p>
+        {canEdit && (
+          <form
+            className="mt-3 flex flex-wrap items-end gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addStandby();
+            }}
+          >
+            <label className="flex flex-col gap-1 text-sm">
+              Collega
+              <select aria-label="Collega voor permanentie" value={standbyDraft.staffId} onChange={(e) => setStandbyDraft({ ...standbyDraft, staffId: e.target.value })} className={field}>
+                <option value="">Kies…</option>
+                {staff.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Uren per week
+              <input
+                type="number"
+                min={1}
+                max={MAX_STANDBY_SESSIONS}
+                aria-label="Uren per week permanentie"
+                value={standbyDraft.sessions}
+                onChange={(e) => setStandbyDraft({ ...standbyDraft, sessions: Math.max(1, Math.min(MAX_STANDBY_SESSIONS, Number(e.target.value) || 1)) })}
+                className={`${field} w-20`}
+              />
+            </label>
+            <button type="submit" disabled={!standbyDraft.staffId} className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper disabled:opacity-60">
+              Permanentie toevoegen
+            </button>
+            {standbyShort > 0 && (
+              <button
+                type="button"
+                onClick={() => update(planStandby(school, placements, care, plan))}
+                className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]"
+              >
+                Verdeel de permanenties
+              </button>
+            )}
+          </form>
+        )}
+        {standbys.length > 0 ? (
+          <ul className="mt-4 flex flex-col divide-y divide-rule">
+            {standbys.map((m) => (
+              <MeetingRow
+                key={m.id}
+                meeting={m}
+                plan={plan}
+                school={school}
+                placements={placements}
+                care={care}
+                staff={staff}
+                canEdit={canEdit}
+                staffName={staffName}
+                slotName={slotName}
+                conflicts={conflicts.filter((c) => c.meeting.id === m.id)}
+                onChange={(patch) => change(m.id, patch)}
+                onRemove={() => update({ meetings: plan.meetings.filter((x) => x.id !== m.id) })}
+              />
+            ))}
+          </ul>
+        ) : (
+          !canEdit && <p className="mt-3 text-sm">Er is nog geen permanentie gepland.</p>
+        )}
+      </section>
 
       {plan.meetings.some((m) => m.slots.length > 0) && (
         <section className="mt-6 rounded-xl bg-paper p-6 print:mt-0 print:p-0" aria-labelledby="meeting-week">
@@ -236,14 +335,19 @@ export function MeetingPlanner(props: Props) {
                     <th scope="row" className="py-1.5 pr-3 font-medium">
                       {ordinal(String(period + 1))} <span className="font-normal text-ink-soft">({time})</span>
                     </th>
-                    {school.grid.days.map((d, day) => (
-                      <td key={d} className="py-1.5 pr-3">
-                        {plan.meetings
-                          .filter((m) => m.slots.some((s) => s.day === day && s.period === period))
-                          .map((m) => m.name)
-                          .join(", ")}
-                      </td>
-                    ))}
+                    {school.grid.days.map((d, day) => {
+                      const here = plan.meetings.filter((m) => m.slots.some((s) => s.day === day && s.period === period));
+                      const standbyHere = here.filter(isStandby).flatMap((m) => m.staffIds.map(staffName));
+                      return (
+                        <td key={d} className="py-1.5 pr-3">
+                          {here
+                            .filter((m) => !isStandby(m))
+                            .map((m) => m.name)
+                            .join(", ")}
+                          {standbyHere.length > 0 && <span className="block text-ink-soft">Permanentie: {standbyHere.join(", ")}</span>}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -253,7 +357,7 @@ export function MeetingPlanner(props: Props) {
         </section>
       )}
 
-      {!canEdit && plan.meetings.length === 0 && <p className="mt-6 rounded-xl bg-paper p-6">Er is nog geen overleg gepland.</p>}
+      {!canEdit && meetings.length === 0 && <p className="mt-6 rounded-xl bg-paper p-6">Er is nog geen overleg gepland.</p>}
 
       <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
         {canEdit && (
@@ -315,6 +419,10 @@ function MeetingRow(props: {
   onRemove: () => void;
 }) {
   const { meeting, canEdit, staffName, slotName } = props;
+  const standby = isStandby(meeting);
+  // Bij permanentie heet de rij naar de collega.
+  const title = standby ? staffName(meeting.staffIds[0] ?? "") : meeting.name;
+  const label = standby ? `de permanentie van ${title}` : title;
   const [editing, setEditing] = useState(false);
   const short = meeting.sessions - meeting.slots.length;
   const options = useMemo(
@@ -327,12 +435,12 @@ function MeetingRow(props: {
   const names = meeting.staffIds.map(staffName);
 
   return (
-    <li className="py-4" data-meeting={meeting.name}>
+    <li className="py-4" data-meeting={standby ? undefined : meeting.name} data-standby={standby ? title : undefined}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h3 className="font-medium">{meeting.name}</h3>
+          <h3 className="font-medium">{title}</h3>
           <p className="text-sm text-ink-soft">
-            {names.length} collega&apos;s: {names.join(", ")}
+            {standby ? "Permanentie" : `${names.length} collega's: ${names.join(", ")}`}
           </p>
         </div>
         {canEdit && (
@@ -342,20 +450,22 @@ function MeetingRow(props: {
               <input
                 type="number"
                 min={1}
-                max={MAX_SESSIONS}
+                max={maxSessions(meeting)}
                 value={meeting.sessions}
                 onChange={(e) => {
-                  const sessions = Math.max(1, Math.min(MAX_SESSIONS, Number(e.target.value) || 1));
+                  const sessions = Math.max(1, Math.min(maxSessions(meeting), Number(e.target.value) || 1));
                   props.onChange({ sessions, slots: meeting.slots.slice(0, sessions) });
                 }}
                 className={`${field} w-16`}
-                aria-label={`Lesuren per week voor ${meeting.name}`}
+                aria-label={`Lesuren per week voor ${standby ? `de permanentie van ${title}` : title}`}
               />
             </label>
-            <button type="button" onClick={() => setEditing(!editing)} className="font-medium underline underline-offset-2" aria-expanded={editing}>
-              Collega&apos;s
-            </button>
-            <button type="button" onClick={props.onRemove} className="font-medium text-alarm underline underline-offset-2" aria-label={`${meeting.name} verwijderen`}>
+            {!standby && (
+              <button type="button" onClick={() => setEditing(!editing)} className="font-medium underline underline-offset-2" aria-expanded={editing}>
+                Collega&apos;s
+              </button>
+            )}
+            <button type="button" onClick={props.onRemove} className="font-medium text-alarm underline underline-offset-2" aria-label={`${standby ? `Permanentie van ${title}` : title} verwijderen`}>
               Verwijderen
             </button>
           </div>
@@ -382,14 +492,14 @@ function MeetingRow(props: {
                 {conflict ? (
                   <span className="font-medium text-alarm">{conflict.blockers.map((b) => `${staffName(b.staffId)} ${b.reason}`).join("; ")}</span>
                 ) : (
-                  <span className="text-ink-soft">iedereen kan</span>
+                  <span className="text-ink-soft">{standby ? "vrij" : "iedereen kan"}</span>
                 )}
                 {canEdit && (
                   <button
                     type="button"
                     onClick={() => props.onChange({ slots: meeting.slots.filter((x) => x !== s) })}
                     className="underline underline-offset-2"
-                    aria-label={`${slotName(s)} weghalen bij ${meeting.name}`}
+                    aria-label={`${slotName(s)} weghalen bij ${label}`}
                   >
                     weghalen
                   </button>
@@ -404,12 +514,20 @@ function MeetingRow(props: {
         <div className="mt-3 text-sm">
           <p className="font-medium" data-meeting-short={short}>
             {short === 1 ? "Nog 1 lesuur kiezen." : `Nog ${short} lesuren kiezen.`}
-            {free.length > 0 ? " Iedereen kan op:" : props.placements.length > 0 ? " Er is geen lesuur waarop iedereen vrij is." : ""}
+            {free.length > 0
+              ? standby
+                ? ` ${title} is vrij op:`
+                : " Iedereen kan op:"
+              : props.placements.length > 0
+                ? standby
+                  ? ` ${title} heeft geen vrij lesuur meer.`
+                  : " Er is geen lesuur waarop iedereen vrij is."
+                : ""}
           </p>
           {free.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-2">
               {free.map((o) => (
-                <OptionButton key={`${o.day}-${o.period}`} option={o} label={slotName(o)} meeting={meeting.name} onChoose={() => choose(o)} />
+                <OptionButton key={`${o.day}-${o.period}`} option={o} label={slotName(o)} meeting={label} onChoose={() => choose(o)} />
               ))}
             </ul>
           )}
@@ -419,7 +537,7 @@ function MeetingRow(props: {
               <ul className="mt-2 flex flex-col gap-1.5">
                 {almost.map((o) => (
                   <li key={`${o.day}-${o.period}`} className="flex flex-wrap items-baseline gap-x-3" data-meeting-almost={`${o.day}-${o.period}`}>
-                    <button type="button" onClick={() => choose(o)} className="rounded-md px-2.5 py-1 font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]" aria-label={`${slotName(o)} kiezen voor ${meeting.name}`}>
+                    <button type="button" onClick={() => choose(o)} className="rounded-md px-2.5 py-1 font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]" aria-label={`${slotName(o)} kiezen voor ${label}`}>
                       {slotName(o)}
                     </button>
                     <span className="text-ink-soft">{o.blockers.map((b) => `${staffName(b.staffId)} ${b.reason}`).join("; ")}</span>
@@ -437,7 +555,7 @@ function MeetingRow(props: {
                 if (!Number.isNaN(day) && !Number.isNaN(period)) choose({ day, period });
               }}
               className={field}
-              aria-label={`Zelf een uur kiezen voor ${meeting.name}`}
+              aria-label={`Zelf een uur kiezen voor ${label}`}
             >
               <option value="">Kies…</option>
               {props.school.grid.days.map((d, day) =>

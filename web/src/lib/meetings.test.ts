@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanMeetingPlan, classTeam, meetingBusy, meetingConflicts, meetingOptions, meetingsOn, pruneMeetingPlan, withMeetingTimes, type MeetingPlan } from "./meetings";
+import { cleanMeetingPlan, classTeam, meetingBusy, meetingConflicts, meetingOptions, meetingsOn, planStandby, pruneMeetingPlan, standbyCoverage, standbyOn, withMeetingTimes, type MeetingPlan } from "./meetings";
+import { candidatesFor } from "./substitutions";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 
@@ -92,4 +93,36 @@ test("bewaren: naam, minstens twee collega's, uren binnen de dagindeling en niet
   assert.ok(!ghost.ok && ghost.error.includes("bestaat niet meer"));
   const noName = cleanMeetingPlan(data, { meetings: [{ ...mdo, name: " " }] });
   assert.ok(!noName.ok);
+});
+
+test("permanentie: verspreid over vrije uren, niet als bezet maar eerst voorgesteld als vervanger", () => {
+  const standby = (id: string, staffId: string, sessions: number) => ({ id, kind: "permanentie" as const, name: "Permanentie", staffIds: [staffId], sessions, slots: [] });
+  const planned = planStandby(data, placements, care, { meetings: [mdo, standby("p1", "carl", 2), standby("p2", "bert", 1)] });
+  const carl = planned.meetings.find((m) => m.id === "p1")!;
+  const bert = planned.meetings.find((m) => m.id === "p2")!;
+  assert.equal(carl.slots.length, 2);
+  assert.equal(bert.slots.length, 1);
+  assert.equal(planned.meetings.find((m) => m.id === "m1")!.slots.length, 0, "een overleg wordt niet mee verdeeld");
+  // Nooit op een uur waarop die collega lesgeeft, begeleidt of niet beschikbaar is; niet twee keer hetzelfde uur.
+  assert.ok(!carl.slots.some((s) => s.day === 1 && s.period === 1));
+  assert.ok(!bert.slots.some((s) => (s.day === 0 && s.period >= 2) || (s.day === 1 && s.period === 0)));
+  const coverage = standbyCoverage(planned);
+  assert.ok([...coverage.values()].every((ids) => ids.length === 1), "elk uur hoogstens één collega met permanentie");
+  // Op een dinsdag met Carl op permanentie: niet bezet, en eerst voorgesteld.
+  const tuesday = { meetings: [{ ...standby("p1", "carl", 1), slots: [{ day: 1, period: 0 }] }] };
+  assert.deepEqual([...standbyOn(data, tuesday, "2027-03-02")], ["carl@0"]);
+  assert.equal(meetingBusy(data, tuesday, "2027-03-02").size, 0);
+  const lesson = data.lessons[0];
+  const ranked = candidatesFor(data, placements, "2027-03-02", { lesson, period: 0 }, [{ teacherId: "an", part: null, note: "" }], [], new Map(), new Set(), standbyOn(data, tuesday, "2027-03-02"));
+  assert.equal(ranked[0].teacher.id, "carl");
+  assert.ok(ranked[0].reasons.includes("heeft permanentie"));
+});
+
+test("permanentie bewaren: precies één collega, hoogstens tien uren", () => {
+  const one = cleanMeetingPlan(data, { meetings: [{ id: "p", kind: "permanentie", name: "Permanentie", staffIds: ["carl"], sessions: 8, slots: [] }] });
+  assert.ok(one.ok && one.value.meetings[0].kind === "permanentie");
+  const two = cleanMeetingPlan(data, { meetings: [{ id: "p", kind: "permanentie", name: "Permanentie", staffIds: ["carl", "an"], sessions: 1, slots: [] }] });
+  assert.ok(!two.ok);
+  const many = cleanMeetingPlan(data, { meetings: [{ id: "p", kind: "permanentie", name: "Permanentie", staffIds: ["carl"], sessions: 11, slots: [] }] });
+  assert.ok(!many.ok);
 });

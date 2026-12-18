@@ -54,7 +54,7 @@ export default function PrivacyPage() {
               uur ziet, en welke vakken de leerling niet mag missen. De leerling staat daar alleen met initialen of een
               code. Een naam of een diagnose hoort daar niet in;
             </li>
-            <li>overleg (zoals het MDO van een klasteam): een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
+            <li>overleg (zoals het MDO van een klasteam) en permanentie: een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
             <li>
               het oudercontact: per leerling een korte naam of code (bv. de voornaam en de eerste letter van de

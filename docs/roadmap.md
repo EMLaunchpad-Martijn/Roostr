@@ -183,6 +183,9 @@ pull request.
    uren voor waarop iedereen vrij is (liefst in een springuur of aansluitend bij de lessen), zegt bij de andere uren wie
    niet kan, en houdt de gekozen uren vrij in elk nieuw rooster. Het overleg staat in het rooster van de leerkracht,
    Mijn dag, het agenda-abonnement en Waar is wie?, en wie vergadert krijgt geen vervanging voorgesteld.
+31. **Permanentie (klaar, na de MVP).** Op dezelfde pagina: collega's die een aantal uren per week klaarstaan om te
+   vervangen. Roostr verdeelt die uren over hun vrije lesuren, liefst verspreid zodat zo veel mogelijk uren gedekt zijn,
+   en houdt ze vrij in een nieuw rooster. Bij een afwezigheid komt wie permanentie heeft bovenaan de voorstellen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
