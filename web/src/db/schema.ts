@@ -288,6 +288,21 @@ export const classDisplay = pgTable(
   (t) => [uniqueIndex("class_display_screen_token_idx").on(t.screenToken)],
 );
 
+// Het weekrooster per klas voor ouders en leerlingen, achter een geheime link (zonder aanmelden). Eén rij per school.
+export const publicTimetable = pgTable(
+  "public_timetable",
+  {
+    organizationId: text("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    token: text("token").notNull(),
+    showTeachers: boolean("show_teachers").notNull().default(true),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("public_timetable_token_idx").on(t.token)],
+);
+
 // Vorige versies van de schoolgegevens: bij elke keer bewaren komt de versie die er stond hierin,
 // zodat de school een vergissing kan terugdraaien. Roostr houdt de laatste versies (zie data-history).
 export const schoolDataHistory = pgTable(

@@ -134,6 +134,13 @@
       "when": 1797574726839,
       "tag": "0018_schoollogo",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797575518535,
+      "tag": "0019_rooster_delen",
+      "breakpoints": true
     }
   ]
 }

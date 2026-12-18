@@ -56,6 +56,7 @@ export default function PrivacyPage() {
             </li>
             <li>overleg (zoals het MDO van een klasteam) en permanentie: een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
             <li>het logo van de school, als de beheerder er een kiest;</li>
+            <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
             <li>
               het oudercontact: per leerling een korte naam of code (bv. de voornaam en de eerste letter van de
@@ -142,6 +143,12 @@ export default function PrivacyPage() {
               afwezigheid. Een nieuwe link maken zet de oude meteen uit. Dezelfde link toont ook het deurbordje van een
               lokaal: welke klassen er les hebben bij wie, examens met de toezichter, en reservaties met de naam van de
               collega en wat die erbij schreef.
+            </li>
+            <li>
+              Het rooster voor ouders en leerlingen staat achter een geheime link zonder aanmelden: het weekrooster van
+              elke klas met vakken, lokalen en (als de school dat wil) leerkrachten, en de vrije dagen. Er staan geen
+              afwezigheden, vervangingen, opmerkingen of leerlingen op, en zoekmachines nemen de pagina niet op. Een nieuwe
+              link maken of de link uitzetten maakt de oude meteen onbruikbaar.
             </li>
             <li>
               “Waar is wie?” toont elk lid van de school per lesuur waar elke klas en leerkracht is. Een afwezige leerkracht

@@ -8,6 +8,7 @@ import { canLeave } from "@/lib/account";
 import { auth } from "@/lib/auth";
 import { can, invitableRoles, isAdmin } from "@/lib/permissions";
 import { getSchoolLogo } from "@/lib/server/logo";
+import { getPublicTimetable } from "@/lib/server/public-timetable";
 import { getSchoolData } from "@/lib/server/schools";
 import { mailEnabled } from "@/lib/server/mail";
 import { listTeacherLinks, listWishRequestDates } from "@/lib/server/teachers";
@@ -15,6 +16,7 @@ import { dayOf, wishProgress } from "@/lib/wish-period";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { ApprovalSetting } from "./ApprovalSetting";
 import { LogoSetting } from "./LogoSetting";
+import { PublicTimetableLink } from "./PublicTimetableLink";
 import { SchoolSettings } from "./SchoolSettings";
 import { TeamManager } from "./TeamManager";
 import { WishPeriodSetting } from "./WishPeriodSetting";
@@ -98,6 +100,13 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             approvers={org.members.filter((m) => can(m.role, "rooster", "goedkeuren")).map((m) => m.user.name)}
           />
         ) : null}
+        {can(membership.role, "rooster", "publiceren") && (
+          <PublicTimetableLink
+            organizationId={id}
+            initial={await getPublicTimetable(id)}
+            classes={[...(stored?.data.classes ?? [])].sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true })).map((c) => ({ id: c.id, name: c.name }))}
+          />
+        )}
         {isAdmin(membership.role) && <LogoSetting organizationId={id} schoolName={membership.schoolName} logo={await getSchoolLogo(id)} />}
         <SchoolSettings
           organizationId={id}

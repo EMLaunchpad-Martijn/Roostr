@@ -134,6 +134,24 @@ for (const [label, url] of [
   problems.push(...found.map((v) => ({ page: label, ...v })));
 }
 
+// Het rooster voor ouders en leerlingen, zonder aanmelden: kiezen en het weekrooster van een klas.
+await page.goto(`${school}/team`);
+await page.locator("[data-public-timetable]").getByRole("button", { name: "Link maken" }).click();
+const publicUrl = await page.getByLabel("Link voor ouders en leerlingen").inputValue();
+for (const [label, klas] of [["ouders: kiezen", false], ["ouders: weekrooster", true]]) {
+  await board.goto(publicUrl);
+  if (klas) {
+    await board.locator("[data-public-picker] a").first().click();
+    await board.locator("[data-public-week]").waitFor();
+  }
+  await board.addScriptTag({ content: axeSource });
+  const found = await board.evaluate(async () => {
+    const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 4).map((n) => n.target.join(" ")) }));
+  });
+  problems.push(...found.map((v) => ({ page: label, ...v })));
+}
+
 // Op een telefoon: het rooster met één dag en een keuzelijst, Mijn dag en Waar is wie.
 const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await context.storageState() })).newPage();
 for (const [label, url] of [

@@ -4,7 +4,20 @@ import { clock } from "@/lib/class-day";
 import { PictoIcon } from "./Picto";
 
 /** Het vaste weekrooster van een klas met een pictogram per vak, om af te drukken en op te hangen. */
-export function ClassWeekGrid({ days, periods, cells, closed }: { days: string[]; periods: string[]; cells: ClassWeekCell[][][]; closed: { day: number; period: number }[] }) {
+export function ClassWeekGrid({
+  days,
+  periods,
+  cells,
+  closed,
+  notes,
+}: {
+  days: string[];
+  periods: string[];
+  cells: ClassWeekCell[][][];
+  closed: { day: number; period: number }[];
+  /** Per dag een korte nota onder de naam van de dag, bv. een vrije dag. */
+  notes?: (string | null)[];
+}) {
   const times = periodTimes(periods);
   return (
     <div className="overflow-x-auto">
@@ -12,9 +25,14 @@ export function ClassWeekGrid({ days, periods, cells, closed }: { days: string[]
         <thead>
           <tr>
             <th className="w-16" />
-            {days.map((d) => (
-              <th key={d} scope="col" className="pb-1 text-left text-lg font-semibold capitalize">
-                {d}
+            {days.map((d, i) => (
+              <th key={d} scope="col" className="pb-1 text-left align-bottom text-lg font-semibold">
+                <span className="block first-letter:uppercase">{d}</span>
+                {notes?.[i] && (
+                  <span className="block text-sm font-normal text-ink-soft" data-day-note>
+                    {notes[i]}
+                  </span>
+                )}
               </th>
             ))}
           </tr>

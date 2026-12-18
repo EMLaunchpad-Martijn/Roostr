@@ -197,6 +197,11 @@ pull request.
    WebP). De browser verkleint het tot hoogstens 480 bij 160 pixels; de server bewaart alleen PNG of JPEG. Het logo
    staat bovenaan de afgedrukte roosters, op het scherm in de leraarskamer, het digibord, het deurbordje en bij Mijn
    scholen.
+35. **Rooster voor ouders en leerlingen (klaar, na de MVP).** Bij Team maakt wie het rooster publiceert een geheime
+   link met het weekrooster van elke klas, zonder aanmelden: voor de website van de school of een bericht aan de
+   ouders. Vorige en volgende week, de vrije dagen erbij, een roosterwissel telt vanaf zijn datum; op een telefoon
+   staan de dagen onder elkaar. De school kiest of de namen van de leerkrachten erop staan. Er staan geen
+   afwezigheden, vervangingen, opmerkingen of leerlingen op.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
