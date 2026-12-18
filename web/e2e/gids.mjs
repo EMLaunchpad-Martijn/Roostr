@@ -116,8 +116,11 @@ await page.getByRole("banner").getByRole("link", { name: "Hulp", exact: true }).
 await page.waitForURL(/\/hulp\?school=/);
 // Bovenaan wat er nieuw is, met een link naar de pagina van deze school.
 const news = page.locator("[data-whats-new]");
-await news.getByRole("link", { name: "Mijn week" }).waitFor();
-assert.match(await news.getByRole("link", { name: "Mijn week" }).getAttribute("href"), /^\/scholen\/[^/]+\/mijn-dag\/week$/);
+// Welke nieuwtjes er staan, verandert met elke nieuwe functie: kijk dus naar elke link in plaats van één titel.
+await news.getByRole("link").first().waitFor();
+const newsLinks = await news.getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+assert.ok(newsLinks.length > 0, "minstens één nieuwtje met een link");
+for (const href of newsLinks) assert.match(href, /^\/scholen\/[^/?#]+(\/[a-z-/]+)?$/, `link naar een pagina van deze school: ${href}`);
 await page.getByLabel("Zoeken in de hulp").fill("vervanger");
 const topic = page.locator('[data-help-topic="vervangingen"]');
 await topic.waitFor();
