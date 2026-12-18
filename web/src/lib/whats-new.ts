@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Personeelslijst inlezen",
+    text: "Bij Gegevens, Leerkrachten: staan voornaam en naam in aparte kolommen, dan voegt Roostr ze samen. Leerlingen en ouders in de lijst slaat het over.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Mijn dag zonder internet",
     text: "Geen wifi in het lokaal? Mijn dag en Mijn week tonen dan wat je het laatst opende, met erbij wanneer dat was.",
     path: "mijn-dag",

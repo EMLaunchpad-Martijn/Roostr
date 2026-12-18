@@ -24,7 +24,8 @@ const examples: Record<ImportKind, string> = {
 
 const hints: Record<ImportKind, string> = {
   lesopdrachten: "Leerkrachten en klassen die nog niet bestaan, maakt Roostr zelf aan. Meerdere klassen of leerkrachten in één cel scheid je met een plusteken. Een blok van drie of vier lesuren schrijf je bij Blokuren als 1x3 of 2x4.",
-  leerkrachten: "",
+  leerkrachten:
+    "Staan voornaam en naam in aparte kolommen (bv. een lijst gebruikers uit het schoolplatform), dan voegt Roostr ze samen. Rijen met de rol leerling of ouder slaat Roostr over.",
   klassen: "Heeft de school meer dan één campus? Zet dan een kolom Campus erbij.",
   lokalen: "Heeft de school meer dan één campus? Zet dan een kolom Campus erbij.",
   beschikbaarheid:

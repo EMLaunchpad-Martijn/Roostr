@@ -48,6 +48,7 @@ export const fieldHelp: Record<ImportKind, Record<string, string>> = {
     opdracht: "Hoeveel lesuren per week de opdracht telt, bv. 22. Roostr vergelijkt dat met de lessen bij Lesverdeling.",
     functie: "Leerkracht, Begeleider (bv. opvoeder) of Therapeut (bv. kine of logo). Leeg is leerkracht.",
     code: "Een korte code of afkorting, bv. PEE. Voor het verzamelrooster en de export naar Untis. Leeg: Roostr maakt er een.",
+    voornaam: "Alleen als de voornaam in een aparte kolom staat: dan wordt de naam Voornaam + Naam, bv. An Peeters.",
   },
   klassen: {
     naam: "De naam van de klas of groep, bv. 1A of 3VZ.",

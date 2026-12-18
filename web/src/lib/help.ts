@@ -44,6 +44,7 @@ export const helpTopics: HelpTopic[] = [
       "Met \"Importeren uit Excel of CSV\" lees je een hele werkmap in: leerkrachten, klassen, lokalen en lesopdrachten in één keer.",
       "Nog niets in Excel? Kies \"Hele school inlezen uit Excel\" en dan \"Leeg sjabloon downloaden\" (of een voorbeeld, ook voor het buitengewoon secundair). Het tabblad Uitleg en elke kolom zeggen wat je invult; bij sommige kolommen kies je uit een lijst.",
       "Dat kan met een .xlsx-bestand en ook met een oud Excel-bestand (.xls). Is een .xls beveiligd met een wachtwoord, bewaar het dan eerst zonder.",
+      "Een lijst van het personeel uit het schoolplatform kan ook bij Leerkrachten: staan voornaam en naam apart, dan voegt Roostr ze samen, en leerlingen en ouders in de lijst slaat het over.",
       "Roostr toont eerst wat het las en wat het overslaat. Pas na \"importeren\" verandert er iets.",
     ],
   },

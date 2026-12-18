@@ -31,15 +31,17 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "nietopdag", label: "Niet op dag", synonyms: ["niet op dag", "niet op dagen", "nooit op dag", "nooit op dagen", "niet op weekdag"] },
   ],
   leerkrachten: [
-    { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name"] },
+    { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name", "volledige naam", "familienaam", "achternaam", "last name"] },
     { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
     { key: "dagen", label: "Max. dagen per week", synonyms: ["dagen", "dagen per week", "max dagen", "max dagen per week", "lesdagen"] },
     { key: "naelkaar", label: "Max. lesuren na elkaar", synonyms: ["na elkaar", "max na elkaar", "max lesuren na elkaar", "lesuren na elkaar", "aaneensluitend", "max aaneensluitend"] },
     { key: "halvedagen", label: "Vrije halve dagen per week", synonyms: ["vrije halve dagen", "halve dagen", "vrije halve dagen per week", "halve dagen vrij", "vrije namiddagen", "vrije voormiddagen"] },
     { key: "lokaal", label: "Eigen lokaal", synonyms: ["eigen lokaal", "lokaal", "vaklokaal", "vast lokaal"] },
     { key: "opdracht", label: "Opdracht (lesuren per week)", synonyms: ["opdracht", "opdracht lesuren", "opdracht lesuren per week", "lesopdracht", "lesuren", "uren", "aantal uren", "uren per week", "aanstelling"] },
-    { key: "functie", label: "Functie", synonyms: ["functie", "rol", "ambt", "taak"] },
+    { key: "functie", label: "Functie", synonyms: ["functie", "rol", "ambt", "taak", "basisrol", "rollen"] },
     { key: "code", label: "Code", synonyms: ["code", "afkorting", "roostercode", "kort", "korte naam", "initialen"] },
+    // Achteraan, zodat een lijst zonder kopregel dezelfde kolomvolgorde houdt.
+    { key: "voornaam", label: "Voornaam", synonyms: ["voornaam", "voornamen", "roepnaam", "first name"] },
   ],
   klassen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "klas", "klasnaam", "groep", "name"] },
@@ -47,7 +49,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
     { key: "lokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "eigen lokaal", "lokaal", "klaslokaal"] },
     { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
-    { key: "titularis", label: "Klastitularis", synonyms: ["klastitularis", "titularis", "klasleerkracht", "klasleraar", "klasverantwoordelijke"] },
+    { key: "titularis", label: "Klastitularis", synonyms: ["klastitularis", "titularis", "titularissen", "klasleerkracht", "klasleraar", "klasverantwoordelijke"] },
     { key: "bus", label: "Busvervoer", synonyms: ["busvervoer", "bus", "schoolbus", "hele dag", "volledige dag"] },
   ],
   lokalen: [
@@ -329,6 +331,10 @@ export function applyImport(
     return c;
   };
 
+  // Een gebruikerslijst uit het schoolplatform bevat ook leerlingen en ouders: die horen niet bij de leerkrachten.
+  let notStaff = 0;
+  let firstNotStaff = 0;
+
   body.forEach((row, i) => {
     const skip = (reason: string) => result.skipped.push({ row: i + offset, reason });
     const skipKnown = (reason: string) => result.skipped.push({ row: i + offset, reason, known: true });
@@ -512,7 +518,12 @@ export function applyImport(
       return;
     }
 
-    const name = get(row, "naam");
+    if (kind === "leerkrachten" && isNotStaff(get(row, "functie"))) {
+      if (notStaff++ === 0) firstNotStaff = i + offset;
+      return;
+    }
+    // Voornaam en naam in aparte kolommen (zoals in veel gebruikerslijsten): samen "An Peeters".
+    const name = kind === "leerkrachten" && get(row, "voornaam") ? `${get(row, "voornaam")} ${get(row, "naam")}`.trim() : get(row, "naam");
     if (!name) return skip("geen naam");
     if (name.length > 80) return skip("de naam is langer dan 80 tekens");
     if (kind === "leerkrachten") {
@@ -559,7 +570,18 @@ export function applyImport(
     result.added++;
   });
 
+  if (notStaff > 0) {
+    result.warnings.push({
+      row: firstNotStaff,
+      reason: notStaff === 1 ? "1 rij met de rol leerling of ouder niet ingelezen (alleen personeel)" : `${notStaff} rijen met de rol leerling of ouder niet ingelezen (alleen personeel)`,
+    });
+  }
   return result;
+}
+
+/** De rol van een leerling of ouder (bv. de basisrol in een gebruikerslijst): geen personeel. */
+export function isNotStaff(role: string): boolean {
+  return /^(leerling(en)?|ouders?|leerling\s*\(.*\)|ouder\s*\(.*\)|student|pupil|parent)$/i.test(role.trim());
 }
 
 /**

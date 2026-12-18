@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyImport, guessMapping, normalizeRoomType, parseTable, parseYes } from "./import";
+import { applyImport, guessMapping, isNotStaff, normalizeRoomType, parseTable, parseYes } from "./import";
 import { parseSchoolData, type SchoolData } from "./school-schema";
 import type { SchoolClass, Teacher } from "./types";
 import { cycleAvailability, cycleClassSlot, availabilityOf, removeClass, removeTeacher, setDays, setPeriods } from "./school-edit";
@@ -217,4 +217,47 @@ test("klassen importeren met busvervoer", () => {
   const result = applyImport(data, "klassen", table, mapping, hasHeader);
   assert.deepEqual(result.data.classes.map((c) => c.full_days ?? false), [true, false, false]);
   assert.ok(parseSchoolData(result.data).ok);
+});
+
+test("een gebruikerslijst met voornaam en naam apart: alleen het personeel, met de volledige naam", () => {
+  // Zoals een export van gebruikers uit een schoolplatform: ook leerlingen en ouders, en kolommen die Roostr niet kent.
+  const rows = parseTable(
+    [
+      "Gebruikersnaam;Naam;Voornaam;Basisrol;Internnummer",
+      "an.peeters;Peeters;An;Leerkracht;101",
+      "jan.claes;Claes;Jan;Leerling;102",
+      "mia.claes;Claes;Mia;Ouder;103",
+      "els.wouters;Wouters;Els;Opvoeder;104",
+      "tom.maes;Maes;Tom;leerling;105",
+    ].join("\n"),
+  );
+  const { mapping, hasHeader } = guessMapping(rows, "leerkrachten");
+  assert.equal(hasHeader, true);
+  assert.equal(mapping.naam, 1);
+  assert.equal(mapping.voornaam, 2);
+  assert.equal(mapping.functie, 3);
+  const result = applyImport(empty(), "leerkrachten", rows, mapping, hasHeader);
+  assert.deepEqual(
+    result.data.teachers.map((t) => [t.name, t.role ?? null]),
+    [
+      ["An Peeters", null],
+      ["Els Wouters", "begeleider"],
+    ],
+  );
+  assert.deepEqual(result.warnings, [{ row: 3, reason: "3 rijen met de rol leerling of ouder niet ingelezen (alleen personeel)" }]);
+  assert.equal(result.skipped.length, 0);
+});
+
+test("zonder kopregel blijft de volgorde van de kolommen bij leerkrachten dezelfde", () => {
+  const { mapping, hasHeader } = guessMapping([["Mevr. Peeters", "6", "4"]], "leerkrachten");
+  assert.equal(hasHeader, false);
+  assert.equal(mapping.naam, 0);
+  assert.equal(mapping.max, 1);
+  assert.equal(mapping.dagen, 2);
+  assert.equal(mapping.voornaam, null);
+});
+
+test("wie geen personeel is", () => {
+  for (const role of ["Leerling", "leerlingen", "Ouder", "ouders", "Leerling (secundair)"]) assert.ok(isNotStaff(role), role);
+  for (const role of ["", "Leerkracht", "Opvoeder", "Directie", "Kinesitherapeut", "Leerlingenbegeleider"]) assert.ok(!isNotStaff(role), role);
 });

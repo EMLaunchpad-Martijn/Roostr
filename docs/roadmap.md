@@ -361,6 +361,9 @@ pull request.
    ook zonder verbinding (een lokaal zonder wifi, de bus), met bovenaan dat het een bewaarde versie is en van wanneer.
    Een andere datum toont de laatst bewaarde dag; een pagina die nooit geopend werd, zegt dat eerlijk. Alleen die twee
    pagina's worden op het toestel bewaard (de laatste twintig), en afmelden wist ze.
+77. **Personeelslijst uit het schoolplatform (klaar, na de MVP).** Bij Leerkrachten mag je een lijst gebruikers plakken
+   of inlezen waarin voornaam en naam in aparte kolommen staan: Roostr maakt er "An Peeters" van. Rijen met de rol
+   leerling of ouder slaat het over, met één melding. Nog niet getest met een echte export uit Smartschool.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
