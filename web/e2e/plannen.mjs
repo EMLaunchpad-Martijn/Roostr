@@ -65,7 +65,12 @@ const cell = page.locator(`[role=gridcell][data-slot="${to}"]`);
 await cell.hover();
 await page.locator("[data-target]").first().waitFor();
 // Een echte muis blijft bewegen: pas na het kleuren van de lesuren weet de browser dat loslaten hier mag.
-await cell.hover({ position: { x: 12, y: 12 } });
+// Even wachten tot React de lesuren opnieuw getekend heeft, en dan nog een paar keer bewegen (in CI soms traag).
+await page.waitForTimeout(250);
+for (const position of [{ x: 12, y: 12 }, { x: 20, y: 16 }, { x: 28, y: 20 }]) {
+  await cell.hover({ position });
+  await page.waitForTimeout(50);
+}
 await cell.hover();
 await shot("slepen");
 await page.mouse.up();
