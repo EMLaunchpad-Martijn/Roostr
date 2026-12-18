@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { absenceReportedMail, interimMail, invitationMail, resetPasswordMail, substitutionMail, verificationMail, wishDecisionMail } from "./mail-templates";
+import { absenceReportedMail, interimMail, invitationMail, substitutionCancelledMail, resetPasswordMail, substitutionMail, verificationMail, wishDecisionMail } from "./mail-templates";
 
 test("uitnodiging noemt de school, de collega en de rol", () => {
   const mail = invitationMail({ schoolName: "Sint-Jozefscollege", inviterName: "Ria Roostermaker", roleLabel: "Leerkracht", url: "https://roostr.example/uitnodiging/abc" });
@@ -114,4 +114,12 @@ test("de interim hoort voor welke collega en tot wanneer", () => {
   assert.match(mail.text, /interim voor Dhr\. Peeters in De Linde, van maandag 8 maart tot en met vrijdag 26 maart\./);
   const one = interimMail({ schoolName: "De Linde", teacherName: "X", fromText: "maandag 8 maart", untilText: "maandag 8 maart", url: "https://roostr.example" });
   assert.match(one.text, /op maandag 8 maart\./);
+});
+
+test("wie een vervanging verliest, hoort wat en wanneer", () => {
+  const mail = substitutionCancelledMail({ name: "Tom", schoolName: "De Linde", whenText: "op maandag 8 maart", items: ["2de lesuur (9.15): Frans 1A in A101"], url: "https://roostr.example/mijn-dag" });
+  assert.equal(mail.subject, "Vervanging valt weg op maandag 8 maart");
+  assert.match(mail.text, /Dit neem je op maandag 8 maart niet meer over in De Linde:\r?\n- 2de lesuur \(9\.15\): Frans 1A in A101/);
+  const two = substitutionCancelledMail({ schoolName: "De Linde", whenText: "van maandag 8 maart tot en met dinsdag 9 maart", items: ["a", "b"], url: "https://roostr.example" });
+  assert.match(two.text, /Deze 2 dingen neem je van maandag 8 maart tot en met dinsdag 9 maart niet meer over/);
 });

@@ -252,6 +252,10 @@ pull request.
    van die collega over op de uren dat het kan, ook waar al een andere vervanger stond (opvang of een les die wegvalt
    blijft). Wat de interim niet kan, blijft open. De interim krijgt één bericht voor de hele periode en telt niet mee
    bij wie het meest overnam. "Terug vanaf deze dag" haalt een afwezigheid in één keer weg op alle dagen erna.
+48. **Bericht als een vervanging wegvalt (klaar, na de MVP).** Wie een vervanging verliest (de les valt weg, een
+   collega of interim neemt over, of de afwezige is er toch), krijgt een melding en een mail met wat en wanneer, zodat
+   niemand voor niets komt. Over meerdere dagen (een interim, "Terug vanaf deze dag") is dat één bericht per persoon.
+   Meldingen voor vervangers gaan nu ook zonder mailserver en zonder het vinkje voor de mail.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -245,6 +245,15 @@ assert.match(substitution.text, /neem je dit over in Sint-Jozefscollege:\r?\n- \
 assert.equal(mailbox.linkIn(substitution, `${base}/scholen/`).split("?")[0], `${schoolUrl}/vervangingen`);
 await shot(page, "2c-vervanging");
 
+// Ria laat die les toch wegvallen: Tom hoort dat hij niet meer moet komen.
+const tomRow = page.locator("[data-affected]", { has: page.locator("[data-substitute] option:checked", { hasText: /^Dhr\. Janssens/ }) });
+await tomRow.getByLabel(/^Wat gebeurt er met /).selectOption("vervalt");
+await page.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await page.getByRole("status").getByText("De vervangingen zijn bewaard.", { exact: false }).waitFor();
+const cancelled = await mailbox.waitFor(tom.email);
+assert.match(cancelled.subject, /^Vervanging valt weg op \S+ \d+ \S+ \d{4}$/);
+assert.match(cancelled.text, /Dit neem je op .+ niet meer over in Sint-Jozefscollege:\r?\n- \d+(ste|de) lesuur \([\d.]+\): .+/);
+
 // Tom meldt zich zelf afwezig op "Mijn dag": Ria (roostermaker) krijgt een mail met wie, wanneer en de opmerking.
 await tp.goto(`${schoolUrl}/mijn-dag`);
 const ownDate = await tp.locator("[data-my-day]").getAttribute("data-date");
@@ -302,6 +311,7 @@ const notificationsOf = async (p) => {
 const tomSees = await notificationsOf(tp);
 for (const kind of ["vervanging", "rooster", "wensen", "goedkeuring"]) assert.ok(tomSees.some((t) => t.startsWith(`${kind}:`)), `Tom: ${kind} in ${tomSees.join(" | ")}`);
 assert.ok(tomSees.some((t) => /Je vervangt op .+: \d+(ste|de) lesuur/.test(t)), "de vervanging met wat en wanneer");
+assert.ok(tomSees.some((t) => /Je vervanging op .+ valt weg: \d+(ste|de) lesuur/.test(t)), "en dat ze wegviel");
 // Het belletje gaat na het openen meteen naar nul.
 await tp.waitForFunction(() => document.querySelector("[data-notifications]")?.getAttribute("data-notifications") === "0");
 await shot(tp, "2d-meldingen");

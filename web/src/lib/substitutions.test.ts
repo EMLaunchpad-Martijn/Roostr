@@ -31,6 +31,7 @@ import {
   suggestSubstitutions,
   suggestForDays,
   withInterim,
+  lostSubstitutes,
   openOnDay,
   taskFor,
   ownAffected,
@@ -607,4 +608,20 @@ test("een interim telt niet mee bij wie het meest overnam", () => {
     substitutionTally([{ date: monday, absences, substitutions, duties }]).map((r) => r.teacherId),
     ["bert"],
   );
+});
+
+test("wie iets niet meer overneemt: weg, naar iemand anders, maar niet van vervanging naar opvang", () => {
+  const before = new Map([
+    ["bert", [{ key: "les:wisk1a@0:vervanger", text: "1ste lesuur: Wiskunde 1A" }, { key: "toezicht:poort@-1", text: "voor de eerste les: toezicht" }]],
+    ["els", [{ key: "les:frans1a@1:vervanger", text: "2de lesuur: Frans 1A" }]],
+  ]);
+  const after = new Map([
+    ["bert", [{ key: "les:wisk1a@0:opvang" }]],
+    ["chris", [{ key: "les:frans1a@1:vervanger" }]],
+  ]);
+  const lost = lostSubstitutes(before, after);
+  assert.deepEqual([...lost].map(([id, items]) => [id, items.map((i) => i.text)]), [
+    ["bert", ["voor de eerste les: toezicht"]],
+    ["els", ["2de lesuur: Frans 1A"]],
+  ]);
 });

@@ -217,6 +217,24 @@ export function substitutionMail(input: { name?: string | null; schoolName: stri
   });
 }
 
+/** `whenText` met het voorzetsel: "op maandag 4 januari" of "van maandag 4 tot en met vrijdag 8 januari". */
+export function substitutionCancelledMail(input: { name?: string | null; schoolName: string; whenText: string; items: string[]; url: string }): Mail {
+  return layout({
+    subject: `Vervanging valt weg ${input.whenText}`,
+    greeting: hello(input.name),
+    lines: [
+      input.items.length === 1
+        ? `Dit neem je ${input.whenText} niet meer over in ${input.schoolName}:`
+        : `Deze ${input.items.length} dingen neem je ${input.whenText} niet meer over in ${input.schoolName}:`,
+      ...input.items.map((item) => `- ${item}`),
+      "Je hoeft er niets voor te doen.",
+    ],
+    button: "Mijn dag bekijken",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat de roostermaker van ${input.schoolName} de vervangingen wijzigde.`,
+  });
+}
+
 export function lessonMovedMail(input: { name?: string | null; schoolName: string; dateText: string; items: string[]; url: string }): Mail {
   return layout({
     subject: `Je les verandert op ${input.dateText}`,

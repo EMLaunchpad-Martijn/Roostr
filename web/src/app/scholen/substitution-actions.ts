@@ -4,7 +4,7 @@ import { scheduleOn } from "@/lib/approval";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { addDays, isoDate, longDate, parseIsoDate } from "@/lib/holidays";
-import { absenceReportedMail, interimMail, lessonMovedMail, substitutionMail } from "@/lib/mail-templates";
+import { absenceReportedMail, interimMail, lessonMovedMail, substitutionCancelledMail, substitutionMail } from "@/lib/mail-templates";
 import { can } from "@/lib/permissions";
 import { membersWho } from "@/lib/server/approval";
 import { getTeacherLink } from "@/lib/server/teachers";
@@ -13,7 +13,7 @@ import { authorize } from "@/lib/server/authorize";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { notify } from "@/lib/server/notifications";
-import { interimText, movedText, substitutionText } from "@/lib/notifications";
+import { cancelledText, interimText, movedText, substitutionText } from "@/lib/notifications";
 import { cleanMoves, moveItems } from "@/lib/lesson-moves";
 import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
@@ -39,6 +39,7 @@ import {
   MAX_INTERIM_DAYS,
   withInterim,
   newSubstitutes,
+  lostSubstitutes,
   schoolDaysAfter,
   withAbsence,
   relevantDutySubstitutions,
@@ -98,11 +99,22 @@ export async function saveSubstitutionDay(
     duties: relevantDutySubstitutions(duties, clean.value.duties),
     moves,
   };
-  const before = notify ? substituteItems(school, published.placements, date, current, plan) : null;
+  const before = substituteItems(school, published.placements, date, current, plan);
   await storeSubstitutionDay(organizationId, date, day, ok.session.user.id);
-  const mailed = before
-    ? await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date, before, beforeMoves: moveItems(school, current), day })
-    : 0;
+  // Een melding in Roostr gaat altijd; een mail alleen als de roostermaker dat aanvinkte.
+  const mailed = await mailNewSubstitutes({
+    organizationId,
+    schoolName: ok.membership.schoolName,
+    userId: ok.session.user.id,
+    school,
+    placements: published.placements,
+    plan,
+    date,
+    before,
+    beforeMoves: moveItems(school, current),
+    day,
+    mail: notify,
+  });
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true, mailed, moves };
 }
@@ -119,14 +131,18 @@ async function mailNewSubstitutes(input: {
   before: ReturnType<typeof substituteItems>;
   beforeMoves?: ReturnType<typeof moveItems>;
   day: SubstitutionDay;
+  // Ook een mail sturen (als de school een mailserver heeft)? Een melding in Roostr komt er altijd.
+  mail: boolean;
 }): Promise<number> {
   const { organizationId, schoolName, date } = input;
+  const mail = input.mail && mailEnabled();
   const items = substituteItems(input.school, input.placements, date, input.day, input.plan);
   const fresh = new Set(newSubstitutes(input.before, items));
+  const linked = await listLinkedTeachers(organizationId);
   // Wie een eigen les ziet verschuiven, krijgt daar apart bericht van.
   const moved = moveItems(input.school, input.day);
   const freshMoves = new Set(newSubstitutes(input.beforeMoves ?? new Map(), moved));
-  const movers = (await listLinkedTeachers(organizationId)).filter((t) => freshMoves.has(t.teacherId) && t.userId !== input.userId);
+  const movers = linked.filter((t) => freshMoves.has(t.teacherId) && t.userId !== input.userId);
   for (const r of movers) {
     await notify(organizationId, [r.userId], {
       kind: "vervanging",
@@ -134,7 +150,7 @@ async function mailNewSubstitutes(input: {
       href: `/scholen/${organizationId}/mijn-dag?datum=${date}`,
     });
   }
-  if (mailEnabled() && movers.length > 0) {
+  if (mail && movers.length > 0) {
     const url = `${origin()}/scholen/${organizationId}/mijn-dag?datum=${date}`;
     after(async () => {
       for (const r of movers) {
@@ -146,7 +162,18 @@ async function mailNewSubstitutes(input: {
       }
     });
   }
-  const receivers = (await listLinkedTeachers(organizationId)).filter((t) => fresh.has(t.teacherId) && t.userId !== input.userId);
+  // Wie iets niet meer overneemt, hoort dat ook (en komt niet voor niets).
+  const lost = lostSubstitutes(input.before, items);
+  await tellLost({
+    organizationId,
+    schoolName,
+    userId: input.userId,
+    lost: new Map([...lost].map(([id, list]) => [id, list.map((i) => i.text)])),
+    whenText: `op ${longDate(date)}`,
+    date,
+    mail,
+  });
+  const receivers = linked.filter((t) => fresh.has(t.teacherId) && t.userId !== input.userId);
   // Een melding in Roostr voor elke nieuwe vervanger, ook zonder mailserver.
   for (const r of receivers) {
     await notify(organizationId, [r.userId], {
@@ -155,7 +182,7 @@ async function mailNewSubstitutes(input: {
       href: `/scholen/${organizationId}/mijn-dag?datum=${date}`,
     });
   }
-  if (!mailEnabled()) return 0;
+  if (!mail) return 0;
   const url = `${origin()}/scholen/${organizationId}/vervangingen?datum=${date}`;
   after(async () => {
     for (const r of receivers) {
@@ -169,6 +196,71 @@ async function mailNewSubstitutes(input: {
   });
   return receivers.length;
 }
+
+/** Een melding (en met `mail` een mail) voor elke collega met een account die iets niet meer overneemt. */
+async function tellLost(input: {
+  organizationId: string;
+  schoolName: string;
+  userId: string;
+  lost: Map<string, string[]>;
+  // "op maandag 4 januari", of per collega als het over meerdere dagen gaat.
+  whenText: string | ((teacherId: string) => string);
+  date: string;
+  mail: boolean;
+}): Promise<void> {
+  const { organizationId, schoolName, date, lost } = input;
+  const whenText = (id: string) => (typeof input.whenText === "string" ? input.whenText : input.whenText(id));
+  if (lost.size === 0) return;
+  const receivers = (await listLinkedTeachers(organizationId)).filter((t) => lost.has(t.teacherId) && t.userId !== input.userId);
+  for (const r of receivers) {
+    await notify(organizationId, [r.userId], {
+      kind: "vervanging",
+      text: cancelledText(whenText(r.teacherId), lost.get(r.teacherId)!),
+      href: `/scholen/${organizationId}/mijn-dag?datum=${date}`,
+    });
+  }
+  if (!input.mail || !mailEnabled() || receivers.length === 0) return;
+  const url = `${origin()}/scholen/${organizationId}/mijn-dag?datum=${date}`;
+  after(async () => {
+    for (const r of receivers) {
+      try {
+        await sendMail(r.email, substitutionCancelledMail({ name: r.userName, schoolName, whenText: whenText(r.teacherId), items: lost.get(r.teacherId)!, url }));
+      } catch (e) {
+        console.error("Een collega verwittigen over een vervanging die wegvalt lukte niet:", e);
+      }
+    }
+  });
+}
+
+/** Wat iemand over meerdere dagen niet meer overneemt, met de dag ervoor. */
+type LostDays = Map<string, { dates: string[]; items: string[] }>;
+function addLost(into: LostDays, date: string, before: ReturnType<typeof substituteItems>, after: ReturnType<typeof substituteItems>) {
+  for (const [id, items] of lostSubstitutes(before, after)) {
+    const entry = into.get(id) ?? { dates: [], items: [] };
+    into.set(id, { dates: [...entry.dates, date], items: [...entry.items, ...items.map((i) => `${longDate(date)}, ${i.text}`)] });
+  }
+}
+
+/** Meldt in één keer aan iedereen wat over meerdere dagen wegviel. */
+async function tellLostDays(organizationId: string, schoolName: string, userId: string, lost: LostDays) {
+  if (lost.size === 0) return;
+  const first = [...lost.values()].flatMap((l) => l.dates).sort()[0];
+  await tellLost({
+    organizationId,
+    schoolName,
+    userId,
+    lost: new Map([...lost].map(([id, l]) => [id, l.items])),
+    whenText: (id) => periodText(lost.get(id)!.dates),
+    date: first,
+    mail: true,
+  });
+}
+
+/** "op maandag 4 januari" of "van maandag 4 januari tot en met vrijdag 8 januari". */
+const periodText = (dates: string[]) => {
+  const sorted = [...dates].sort();
+  return sorted.length <= 1 || sorted[0] === sorted.at(-1) ? `op ${longDate(sorted[0])}` : `van ${longDate(sorted[0])} tot en met ${longDate(sorted.at(-1)!)}`;
+};
 
 const MAX_FILL_DAYS = 10;
 
@@ -208,10 +300,8 @@ export async function fillSubstitutionDays(
     if (r.filled === 0) continue;
     const old = days.find((d) => d.date === r.date)!.day;
     await storeSubstitutionDay(organizationId, r.date, r.day, ok.session.user.id);
-    if (notify) {
-      const before = substituteItems(school, published.placements, r.date, old, plan);
-      mailed += await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date: r.date, before, day: r.day });
-    }
+    const before = substituteItems(school, published.placements, r.date, old, plan);
+    mailed += await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date: r.date, before, day: r.day, mail: notify });
   }
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true, days: result, mailed };
@@ -274,6 +364,7 @@ export async function startInterim(
   const carePlan = pruneCarePlan(school, await getCarePlan(organizationId));
   let filled = 0;
   let open = 0;
+  const lost: LostDays = new Map();
   for (const d of days) {
     const published = scheduleOn(schedules, d);
     const day = await getSubstitutionDay(organizationId, d);
@@ -287,7 +378,10 @@ export async function startInterim(
     filled += r.filled;
     open += r.open;
     await storeSubstitutionDay(organizationId, d, r.day, ok.session.user.id);
+    addLost(lost, d, substituteItems(school, published.placements, d, day, plan), substituteItems(school, published.placements, d, r.day, plan));
   }
+  // Collega's die al als vervanger stonden en nu plaats maken voor de interim, horen het.
+  await tellLostDays(organizationId, ok.membership.schoolName, ok.session.user.id, lost);
   const last = days.at(-1) ?? date;
   // Eén bericht voor de hele periode, niet één per dag.
   const linked = (await listLinkedTeachers(organizationId)).filter((t) => t.teacherId === interim.id && t.userId !== ok.session.user.id);
@@ -329,6 +423,7 @@ export async function endAbsence(organizationId: string, date: string, teacherId
   const later = (await listSubstitutionDays(organizationId, start, `${Number(date.slice(0, 4)) + 2}-08-31`)).filter((d) =>
     (d.absences as SubstitutionDay["absences"]).some((a) => a.teacherId === teacherId),
   );
+  const lost: LostDays = new Map();
   for (const d of later) {
     const day: SubstitutionDay = { absences: d.absences, substitutions: d.substitutions, duties: d.duties ?? [], moves: d.moves ?? [] };
     const absences = day.absences.filter((a) => a.teacherId !== teacherId);
@@ -336,9 +431,13 @@ export async function endAbsence(organizationId: string, date: string, teacherId
     const substitutions = relevantSubstitutions(affectedLessons(school, placements, d.date, absences), day.substitutions);
     const duties = plan ? relevantDutySubstitutions(affectedDuties(school, plan, d.date, absences), day.duties) : day.duties;
     const without = { ...day, absences, substitutions, duties };
-    const moves = cleanMoves(school, scheduleOn(schedules, d.date)?.placements ?? [], d.date, without, day.moves ?? []);
+    const published = scheduleOn(schedules, d.date)?.placements ?? [];
+    const moves = cleanMoves(school, published, d.date, without, day.moves ?? []);
     await storeSubstitutionDay(organizationId, d.date, { ...without, moves }, ok.session.user.id);
+    addLost(lost, d.date, substituteItems(school, published, d.date, day, plan), substituteItems(school, published, d.date, { ...without, moves }, plan));
   }
+  // Wie die dagen iets zou overnemen (ook een interim), hoeft niet meer te komen.
+  await tellLostDays(organizationId, ok.membership.schoolName, ok.session.user.id, lost);
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true, days: later.map((d) => d.date) };
 }

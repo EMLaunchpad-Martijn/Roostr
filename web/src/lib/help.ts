@@ -129,7 +129,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Kies bij Afwezige leerkracht toevoegen wie afwezig is (de hele dag of een halve dag). Roostr vraagt nooit naar een reden.",
       "Vul de beste vervangers in stelt per les een collega voor die dan vrij is, eerlijk gespreid over het schooljaar. Je kan ook kiezen voor opvang of de les laten vervallen.",
-      "Klik op Vervangingen bewaren. Wie een vervanging krijgt, ziet ze bij Mijn dag en krijgt een mail als de school mail gebruikt.",
+      "Klik op Vervangingen bewaren. Wie een vervanging krijgt, ziet ze bij Mijn dag, krijgt een melding en een mail als de school mail gebruikt. Wie een vervanging verliest (de les valt weg, iemand anders neemt over of de collega is er toch), krijgt ook bericht.",
       "Een leerkracht kan zelf afwezig melden bij Mijn dag en opdrachten voor de vervanger achterlaten.",
       "Is iemand langer afwezig, klik dan bij die persoon op Meerdere dagen of interim. Kies tot wanneer, en eventueel een interim: die neemt elke dag alle lessen en toezichten over op de uren dat het kan, en krijgt één bericht voor de hele periode. Terug vanaf deze dag haalt de afwezigheid weg op deze dag en alle dagen erna.",
       "Valt een les midden op de dag weg, dan stelt Roostr bij Lessen verschuiven voor om het eerste of laatste lesuur van die klas naar dat uur te zetten. Klik op Verschuiven: de klas begint later of is vroeger klaar, alleen die dag.",

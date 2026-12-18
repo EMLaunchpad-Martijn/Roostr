@@ -38,6 +38,13 @@ export function movedText(dateText: string, items: string[]): string {
   return clipText(`Op ${dateText} ${items.length === 1 ? "verandert je les" : "veranderen je lessen"}: ${shown}${more}.`);
 }
 
+/** "Je vervanging op maandag 4 januari valt weg: 2de lesuur: Frans in 1A." */
+export function cancelledText(whenText: string, items: string[]): string {
+  const shown = items.slice(0, 3).join("; ");
+  const more = items.length > 3 ? ` en nog ${items.length - 3}` : "";
+  return clipText(`${items.length === 1 ? "Je vervanging" : "Je vervangingen"} ${whenText} ${items.length === 1 ? "valt" : "vallen"} weg: ${shown}${more}.`);
+}
+
 export function interimText(teacherName: string, fromText: string, untilText: string): string {
   const period = fromText === untilText ? `op ${fromText}` : `van ${fromText} tot en met ${untilText}`;
   return clipText(`Je bent interim voor ${teacherName}, ${period}: je neemt de lessen en toezichten over.`);

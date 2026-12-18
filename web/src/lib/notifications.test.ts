@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, clipText, interimText, safeHref, substitutionText } from "./notifications";
+import { ago, cancelledText, clipText, interimText, safeHref, substitutionText } from "./notifications";
 
 test("de tekst van een melding is kort en zonder overbodige witruimte", () => {
   assert.equal(clipText("  een\n  korte   tekst "), "een korte tekst");
@@ -31,4 +31,9 @@ test("hoe lang geleden", () => {
 
 test("een melding voor de interim noemt de collega en de periode", () => {
   assert.equal(interimText("Dhr. Peeters", "maandag 8 maart", "vrijdag 26 maart"), "Je bent interim voor Dhr. Peeters, van maandag 8 maart tot en met vrijdag 26 maart: je neemt de lessen en toezichten over.");
+});
+
+test("een vervanging die wegvalt, in één zin", () => {
+  assert.equal(cancelledText("op maandag 8 maart", ["2de lesuur: Frans 1A"]), "Je vervanging op maandag 8 maart valt weg: 2de lesuur: Frans 1A.");
+  assert.equal(cancelledText("van maandag 8 tot en met vrijdag 12 maart", ["a", "b", "c", "d"]), "Je vervangingen van maandag 8 tot en met vrijdag 12 maart vallen weg: a; b; c en nog 1.");
 });

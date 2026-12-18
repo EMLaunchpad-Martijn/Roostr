@@ -619,6 +619,23 @@ export function substituteItems(
   return out;
 }
 
+/** Dezelfde les of hetzelfde toezicht, ongeacht of het vervanging of opvang is. */
+const sameTask = (key: string) => key.replace(/:(vervanger|opvang)$/, "");
+
+/**
+ * Wat iemand sinds de vorige versie van de dag niet meer overneemt (de les valt weg, iemand anders
+ * neemt over, of de afwezige is er toch). Van vervanging naar opvang voor dezelfde les telt niet.
+ */
+export function lostSubstitutes<T extends { key: string }>(before: Map<string, T[]>, after: Map<string, { key: string }[]>): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const [id, items] of before) {
+    const now = new Set((after.get(id) ?? []).map((i) => sameTask(i.key)));
+    const lost = items.filter((i) => !now.has(sameTask(i.key)));
+    if (lost.length > 0) out.set(id, lost);
+  }
+  return out;
+}
+
 /** Wie er sinds de vorige versie van de dag iets nieuws overneemt. */
 export function newSubstitutes(before: Map<string, { key: string }[]>, after: Map<string, { key: string }[]>): string[] {
   return [...after].filter(([id, items]) => items.some((i) => !(before.get(id) ?? []).some((b) => b.key === i.key))).map(([id]) => id);
