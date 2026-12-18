@@ -75,6 +75,10 @@ pull request.
 12. **Lokalen reserveren (klaar, na de MVP).** Per dag een overzicht van alle lokalen en lesuren: waar les is volgens
    het gepubliceerde rooster, wat al gereserveerd is en wat vrij is (te filteren op soort, zoals labo of computerklas).
    Elk lid reserveert een vrij lokaal voor een lesuur met een korte reden en ziet de eigen reservaties.
+13. **Mijn dag (klaar, na de MVP).** Een leerkracht ziet op één pagina alles van een dag: de eigen lessen met lokaal,
+   wat wegvalt (zelf afwezig, de klas op uitstap) en wie overneemt, lessen en toezichten die erbij komen, de eigen
+   toezichten, begeleiding van leerlingen en reservaties van lokalen. Afdrukbaar. Beheerder, roostermaker en
+   directie bekijken de dag van elke leerkracht.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

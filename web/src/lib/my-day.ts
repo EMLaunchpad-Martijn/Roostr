@@ -1,0 +1,225 @@
+// "Mijn dag": alles wat één leerkracht op één datum heeft, in de volgorde van de dag. Lessen uit het
+// gepubliceerde rooster, wat er door afwezigheden en vrije dagen verandert, overgenomen lessen,
+// toezichten, begeleiding van leerlingen en reservaties van lokalen.
+import type { Booking } from "./bookings";
+import type { CarePlan } from "./care";
+import { breakName, breaksOf, type DutyPlan } from "./duties";
+import { freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
+import {
+  absentAt,
+  affectedDuties,
+  affectedLessons,
+  careOn,
+  dayIndexOf,
+  relevantDutySubstitutions,
+  relevantSubstitutions,
+  schoolOpen,
+  substitutionKindLabels,
+  type Absence,
+  type SubstitutionDay,
+  weekOn,
+} from "./substitutions";
+import type { SchoolData } from "./school-schema";
+import type { Placement } from "./types";
+import { inWeek } from "./weeks";
+
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "reservatie";
+
+/** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
+export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
+
+export type DayEntry = {
+  key: string;
+  // Plaats in de dag: lesuur p is 2p, de pauze na lesuur p is 2p + 1 (voor de eerste les: -1).
+  at: number;
+  when: string;
+  kind: DayEntryKind;
+  title: string;
+  place: string;
+  status: DayEntryStatus;
+  note: string;
+};
+
+export type MyDay = {
+  // Waarom er vandaag helemaal geen les is (weekend, vakantie), of null.
+  closed: string | null;
+  // De afwezigheid van deze leerkracht op die dag, als die gemeld is.
+  absence: Absence | null;
+  entries: DayEntry[];
+};
+
+export type MyDayInput = {
+  day: SubstitutionDay;
+  duties: DutyPlan | null;
+  care: CarePlan | null;
+  bookings: Booking[];
+};
+
+const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+
+/** Alles van één leerkracht op één datum. `bookings` zijn de reservaties van het account dat bij die leerkracht hoort. */
+export function myDay(data: SchoolData, placements: Placement[], teacherId: string, date: string, input: MyDayInput): MyDay {
+  const index = dayIndexOf(data.grid, date);
+  const d = parseIsoDate(date);
+  if (index === null || !d) return { closed: "Op deze dag is er geen les.", absence: null, entries: [] };
+  if (!data.grid.periods.some((_, p) => schoolOpen(data, date, p))) {
+    const holiday = freeDay(holidaysOf(data.grid), d);
+    return { closed: holiday ? `${holiday.name}: geen les.` : "Op deze dag is er geen les.", absence: null, entries: [] };
+  }
+
+  const name = (id: string | null) => data.teachers.find((t) => t.id === id)?.name ?? "iemand";
+  const classNames = (ids: string[]) => ids.map((id) => data.classes.find((c) => c.id === id)?.name ?? "?").join(", ");
+  const roomName = (id: string) => data.rooms.find((r) => r.id === id)?.name ?? "";
+  const periodWhen = (p: number) => `${ord(p + 1)} lesuur${data.grid.periods[p] ? `, ${data.grid.periods[p]}` : ""}`;
+  const { absences, substitutions } = input.day;
+  const absence = absences.find((a) => a.teacherId === teacherId) ?? null;
+  const entries: DayEntry[] = [];
+
+  // Eigen lessen: wat er staat, of waarom het wegvalt.
+  const affected = affectedLessons(data, placements, date, absences);
+  const decided = relevantSubstitutions(affected, substitutions);
+  const decisionOf = (lessonId: string, period: number) => decided.find((s) => s.lessonId === lessonId && s.period === period) ?? null;
+  const week = weekOn(data, date);
+  const holidays = holidaysOf(data.grid);
+  const lessons = new Map(data.lessons.map((l) => [l.id, l]));
+  for (const p of placements) {
+    const lesson = lessons.get(p.lesson_id);
+    if (p.day !== index || !lesson || !lesson.teacher_ids.includes(teacherId) || !inWeek(lesson, week) || !schoolOpen(data, date, p.period)) continue;
+    const base = {
+      key: `les:${lesson.id}@${p.period}`,
+      at: p.period * 2,
+      when: periodWhen(p.period),
+      kind: "les" as const,
+      title: `${lesson.subject} ${classNames(lesson.class_ids)}`,
+      place: roomName(p.room_id),
+    };
+    if (freeFor(holidays, d, partOfPeriod(data.grid, p.period), lesson.class_ids)) {
+      const why = holidays.find((h) => h.class_ids?.some((c) => lesson.class_ids.includes(c)) && h.start <= date && date <= h.end);
+      entries.push({ ...base, status: "vervalt", note: `De klas is niet op school${why ? ` (${why.name})` : ""}.` });
+      continue;
+    }
+    if (absentAt(data.grid, absences, teacherId, p.period)) {
+      const s = decisionOf(lesson.id, p.period);
+      const others = lesson.teacher_ids.filter((t) => t !== teacherId && !absentAt(data.grid, absences, t, p.period));
+      const note = !s
+        ? others.length > 0
+          ? `${others.map(name).join(" en ")} is er wel.`
+          : "Nog niet geregeld."
+        : s.kind === "vervalt" || !s.substituteId
+          ? "De les vervalt."
+          : `${s.kind === "opvang" ? "Opvang door" : "Vervangen door"} ${name(s.substituteId)}.`;
+      entries.push({ ...base, status: "vervalt", note: `Je bent afwezig gemeld. ${note}` });
+      continue;
+    }
+    const away = lesson.teacher_ids.filter((t) => t !== teacherId && absentAt(data.grid, absences, t, p.period));
+    entries.push({ ...base, status: "gewoon", note: away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : "" });
+  }
+
+  // Lessen die deze leerkracht vandaag overneemt.
+  for (const s of decided) {
+    if (s.substituteId !== teacherId || s.kind === "vervalt") continue;
+    const a = affected.find((x) => x.lesson.id === s.lessonId && x.period === s.period);
+    if (!a) continue;
+    entries.push({
+      key: `overname:${s.lessonId}@${s.period}`,
+      at: s.period * 2,
+      when: periodWhen(s.period),
+      kind: "overname",
+      title: `${a.lesson.subject} ${classNames(a.lesson.class_ids)}`,
+      place: roomName(a.roomId),
+      status: "erbij",
+      note: `${substitutionKindLabels[s.kind]} voor ${a.absent.map(name).join(" en ")}${s.note ? `: ${s.note}` : ""}.`,
+    });
+  }
+
+  // Toezichten: de eigen (tenzij afwezig) en die je overneemt.
+  if (input.duties) {
+    const plan = input.duties;
+    const breaks = breaksOf(data.grid).filter((b) => b.day === index);
+    const hit = affectedDuties(data, plan, date, absences);
+    const dutyDecided = relevantDutySubstitutions(hit, input.day.duties);
+    const postName = (id: string) => plan.posts.find((p) => p.id === id)?.name ?? "";
+    for (const a of plan.assignments) {
+      if (a.day !== index || !a.teacherIds.includes(teacherId) || !breaks.some((b) => b.after === a.after)) continue;
+      if (!schoolOpen(data, date, Math.max(0, a.after + 1))) continue;
+      const mineHit = hit.find((h) => h.post.id === a.postId && h.after === a.after && h.absent.includes(teacherId));
+      const decision = mineHit ? dutyDecided.find((x) => x.postId === a.postId && x.after === a.after) : null;
+      entries.push({
+        key: `toezicht:${a.postId}@${a.after}`,
+        at: a.after * 2 + 1,
+        when: breakName(data.grid, a.after),
+        kind: "toezicht",
+        title: `Toezicht ${postName(a.postId)}`,
+        place: "",
+        status: mineHit ? "vervalt" : "gewoon",
+        note: mineHit ? `Je bent afwezig gemeld. ${decision?.substituteId ? `${name(decision.substituteId)} neemt over.` : "Nog niet geregeld."}` : "",
+      });
+    }
+    for (const x of dutyDecided) {
+      if (x.substituteId !== teacherId) continue;
+      const h = hit.find((y) => y.post.id === x.postId && y.after === x.after);
+      entries.push({
+        key: `toezicht-overname:${x.postId}@${x.after}`,
+        at: x.after * 2 + 1,
+        when: breakName(data.grid, x.after),
+        kind: "toezicht",
+        title: `Toezicht ${postName(x.postId)}`,
+        place: "",
+        status: "erbij",
+        note: `Je neemt over van ${h ? h.absent.map(name).join(" en ") : "een collega"}.`,
+      });
+    }
+  }
+
+  // Begeleiding van leerlingen door deze leerkracht.
+  if (input.care) {
+    const { cancelled } = careOn(data, input.care, date, absences);
+    const items = new Map(input.care.items.map((i) => [i.id, i]));
+    for (const slot of input.care.slots) {
+      const item = items.get(slot.itemId);
+      if (!item || item.staffId !== teacherId || slot.day !== index || !schoolOpen(data, date, slot.period)) continue;
+      const off = cancelled.find((c) => c.slot === slot);
+      entries.push({
+        key: `begeleiding:${item.id}@${slot.period}`,
+        at: slot.period * 2,
+        when: periodWhen(slot.period),
+        kind: "begeleiding",
+        title: `Begeleiding ${item.label}`,
+        place: classNames(item.classIds),
+        status: off ? "vervalt" : "gewoon",
+        note: off ? (off.why === "begeleider afwezig" ? "Je bent afwezig gemeld." : "De klas is niet op school.") : "",
+      });
+    }
+  }
+
+  // Reservaties van lokalen.
+  for (const b of input.bookings) {
+    if (b.date !== date) continue;
+    entries.push({
+      key: `reservatie:${b.id}`,
+      at: b.period * 2,
+      when: periodWhen(b.period),
+      kind: "reservatie",
+      title: `${roomName(b.roomId) || "Lokaal"} gereserveerd`,
+      place: roomName(b.roomId),
+      status: "gewoon",
+      note: b.note,
+    });
+  }
+
+  const order: Record<DayEntryKind, number> = { les: 0, overname: 1, begeleiding: 2, reservatie: 3, toezicht: 4 };
+  entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
+  return { closed: null, absence, entries };
+}
+
+/** Een korte samenvatting voor bovenaan: hoeveel lessen, wat er bijkomt en wat wegvalt. */
+export function daySummary(day: MyDay): string {
+  if (day.closed) return day.closed;
+  const lessons = day.entries.filter((e) => (e.kind === "les" || e.kind === "overname") && e.status !== "vervalt").length;
+  const extra = day.entries.filter((e) => e.kind === "overname").length;
+  const off = day.entries.filter((e) => e.status === "vervalt").length;
+  const parts = [lessons === 0 ? "geen lessen" : lessons === 1 ? "1 les" : `${lessons} lessen`];
+  if (extra > 0) parts[0] += `, waarvan ${extra} ${extra === 1 ? "overname" : "overnames"}`;
+  if (off > 0) parts.push(`${off} ${off === 1 ? "onderdeel valt" : "onderdelen vallen"} weg`);
+  return `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase());
+}

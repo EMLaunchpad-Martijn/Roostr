@@ -1,0 +1,108 @@
+// End-to-end controle van "Mijn dag": een leerkracht ziet de eigen lessen van de dag, en na een
+// afwezigheid wat wegvalt; de roostermaker bekijkt de dag van elke leerkracht, ook die van de vervanger.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/mijndag.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const owner = { name: "Ria Roostermaker", email: `ria-md-${stamp}@example.com`, password: "geheim-wachtwoord-1" };
+// Dezelfde familienaam als "Mevr. Peeters" uit de demoschool: wordt vanzelf gekoppeld.
+const katrien = { name: "Katrien Peeters", email: `katrien-md-${stamp}@example.com`, password: "geheim-wachtwoord-2" };
+
+const browser = await chromium.launch();
+const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+
+async function signUp(person, next = "/scholen") {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const page = await context.newPage();
+  await page.goto(`${base}/login?mode=registreren&next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Naam").fill(person.name);
+  await page.getByLabel("E-mailadres").fill(person.email);
+  await page.getByLabel("Wachtwoord").fill(person.password);
+  await page.getByRole("button", { name: "Account maken" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  return page;
+}
+
+// 1. Een school met de demogegevens en een gepubliceerd rooster.
+const ria = await signUp(owner);
+await ria.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
+await ria.getByRole("button", { name: "School aanmaken" }).click();
+await ria.waitForURL(/\/scholen\/[^/]+$/);
+const schoolUrl = ria.url();
+await ria.getByRole("button", { name: "Rooster maken" }).click();
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByRole("button", { name: "Bewaren" }).click();
+await ria.getByRole("button", { name: "Publiceren" }).click();
+await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
+
+// 2. Ria is niet gekoppeld: ze kiest een leerkracht om diens dag te zien.
+await ria.getByRole("link", { name: "Mijn dag", exact: true }).click();
+await ria.waitForURL(/\/mijn-dag$/);
+await ria.locator("[data-not-linked]").waitFor();
+await ria.getByLabel("Leerkracht").selectOption({ label: "Mevr. Peeters" });
+await ria.getByRole("heading", { name: "De dag van Mevr. Peeters" }).waitFor();
+
+// 3. Katrien (gekoppeld aan Mevr. Peeters) ziet haar eigen dag, zonder keuzelijst.
+await ria.goto(`${schoolUrl}/team`);
+await ria.getByLabel("E-mailadres").fill(katrien.email);
+await ria.getByRole("button", { name: "Uitnodiging maken" }).click();
+const invite = await ria.locator("li, tr", { hasText: katrien.email }).last().locator("code").innerText();
+const kp = await signUp(katrien, new URL(invite).pathname);
+await kp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await kp.waitForURL(/\/scholen\/[^/]+$/);
+// De eerste lesdag (vanaf vandaag) waarop Mevr. Peeters les heeft.
+let date = "";
+await kp.goto(`${schoolUrl}/mijn-dag`);
+for (let i = 0; i < 6; i++) {
+  await kp.getByRole("heading", { name: "Mijn dag" }).waitFor();
+  date = await kp.locator("[data-my-day]").getAttribute("data-date");
+  if ((await kp.locator('[data-entry="les"]').count()) > 0) break;
+  await kp.getByRole("link", { name: "Volgende lesdag" }).click();
+  await kp.locator(`[data-my-day]:not([data-date="${date}"])`).waitFor();
+}
+const lessons = await kp.locator('[data-entry="les"]').count();
+assert.ok(lessons > 0, "Mevr. Peeters heeft les op een van de komende lesdagen");
+assert.equal(await kp.getByLabel("Leerkracht").count(), 0, "een leerkracht kiest geen andere leerkracht");
+assert.equal(await kp.locator('[data-entry="les"][data-status="gewoon"]').count(), lessons);
+await kp.locator("[data-day-summary]").getByText(/^\d+ less?en?\.$/).waitFor();
+await shot(kp, "mijndag-1-leerkracht");
+
+// 4. Ria meldt Mevr. Peeters die dag afwezig en laat de vervangers invullen.
+await ria.goto(`${schoolUrl}/vervangingen?datum=${date}`);
+await ria.locator("[data-substitutions]").waitFor();
+await ria.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Peeters" });
+await ria.locator('[data-absent="Mevr. Peeters"]').waitFor();
+await ria.getByRole("button", { name: "Vul de beste vervangers in" }).click();
+await ria.locator('[data-open-count="0"]').getByText("Alles is geregeld.").waitFor();
+await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+
+// 5. Katrien ziet dat ze afwezig staat en wie haar lessen overneemt.
+await kp.goto(`${schoolUrl}/mijn-dag?datum=${date}`);
+await kp.locator("[data-absent]").getByText("Je bent afwezig gemeld voor de hele dag.").waitFor();
+assert.equal(await kp.locator('[data-entry="les"][data-status="vervalt"]').count(), lessons, "al haar lessen vallen weg");
+const note = await kp.locator('[data-entry="les"][data-status="vervalt"]').first().innerText();
+const substitute = /Vervangen door ([^\n]+)\.$/m.exec(note)?.[1];
+assert.ok(substitute, `de vervanger staat erbij: ${note}`);
+await shot(kp, "mijndag-2-afwezig");
+
+// 6. Ria bekijkt de dag van de vervanger: de overgenomen les staat erbij.
+await ria.goto(`${schoolUrl}/mijn-dag?datum=${date}`);
+await ria.getByLabel("Leerkracht").selectOption({ label: substitute });
+await ria.getByRole("heading", { name: `De dag van ${substitute}` }).waitFor();
+const extra = ria.locator('[data-entry="overname"][data-status="erbij"]');
+await extra.first().getByText(/Vervanger voor Mevr\. Peeters/).waitFor();
+await ria.locator("[data-day-summary]").getByText(/overnames?/).waitFor();
+assert.equal(new URL(ria.url()).searchParams.get("datum"), date, "de datum blijft bij het kiezen van een leerkracht");
+await shot(ria, "mijndag-3-vervanger");
+const taken = await extra.count();
+
+await browser.close();
+console.log(`Mijn dag: Mevr. Peeters ${lessons} lessen op ${date}, afwezig; ${substitute} neemt er ${taken} over.`);

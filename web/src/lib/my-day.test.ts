@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { CarePlan } from "./care";
+import type { DutyPlan } from "./duties";
+import { daySummary, myDay, type MyDayInput } from "./my-day";
+import type { SchoolData } from "./school-schema";
+import { emptyDay } from "./substitutions";
+import type { Lesson, Placement } from "./types";
+
+const lesson = (id: string, subject: string, teacher_ids: string[], class_ids: string[]): Lesson => ({
+  id,
+  subject,
+  teacher_ids,
+  class_ids,
+  hours: 1,
+  room_type: "klas",
+});
+
+// Maandag 2027-03-01; voormiddag = lesuren 0-3, namiddag 4-6.
+const data = {
+  grid: { days: ["ma", "di", "wo", "do", "vr"], periods: ["8:25", "9:15", "10:20", "11:10", "13:00", "13:50", "14:40"], closed: [], breaks_after: [1], lunch_after: 3, holidays: [] },
+  teachers: ["an", "bert", "chris"].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), unavailable: [], wishes: [] })),
+  classes: [
+    { id: "1a", name: "1A", size: 8, unavailable: [] },
+    { id: "1b", name: "1B", size: 8, unavailable: [] },
+  ],
+  rooms: [
+    { id: "r1", name: "Lokaal 1", capacity: 20, type: "klas" },
+    { id: "lab", name: "Labo", capacity: 20, type: "labo" },
+  ],
+  lessons: [lesson("wisk1a", "Wiskunde", ["an"], ["1a"]), lesson("wisk1b", "Wiskunde", ["bert"], ["1b"]), lesson("ned1b", "Nederlands", ["an"], ["1b"])],
+} as unknown as SchoolData;
+
+const monday = "2027-03-01";
+const placements: Placement[] = [
+  { lesson_id: "wisk1a", day: 0, period: 0, room_id: "r1" },
+  { lesson_id: "wisk1b", day: 0, period: 1, room_id: "r1" },
+  { lesson_id: "ned1b", day: 0, period: 2, room_id: "r1" },
+];
+const plain = (extra: Partial<MyDayInput> = {}): MyDayInput => ({ day: emptyDay(), duties: null, care: null, bookings: [], ...extra });
+
+test("een gewone dag: de eigen lessen in volgorde, met lokaal en uur", () => {
+  const day = myDay(data, placements, "an", monday, plain());
+  assert.equal(day.closed, null);
+  assert.deepEqual(
+    day.entries.map((e) => [e.title, e.place, e.when, e.status]),
+    [
+      ["Wiskunde 1A", "Lokaal 1", "1ste lesuur, 8:25", "gewoon"],
+      ["Nederlands 1B", "Lokaal 1", "3de lesuur, 10:20", "gewoon"],
+    ],
+  );
+  assert.equal(daySummary(day), "2 lessen.");
+});
+
+test("weekend en vakantie: geen les, met de naam van de vrije dag", () => {
+  assert.match(myDay(data, placements, "an", "2027-03-06", plain()).closed ?? "", /geen les/);
+  const free = { ...data, grid: { ...data.grid, holidays: [{ name: "Krokusvakantie", start: monday, end: "2027-03-05" }] } } as SchoolData;
+  assert.equal(myDay(free, placements, "an", monday, plain()).closed, "Krokusvakantie: geen les.");
+});
+
+test("afwezig: eigen lessen vallen weg met wie overneemt; de vervanger ziet de les erbij", () => {
+  const day = {
+    absences: [{ teacherId: "an", part: null, note: "" }],
+    substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervanger" as const, substituteId: "bert", note: "taak 4" }],
+    duties: [],
+  };
+  const an = myDay(data, placements, "an", monday, plain({ day }));
+  assert.equal(an.absence?.teacherId, "an");
+  assert.deepEqual(
+    an.entries.map((e) => [e.title, e.status, e.note]),
+    [
+      ["Wiskunde 1A", "vervalt", "Je bent afwezig gemeld. Vervangen door Bert."],
+      ["Nederlands 1B", "vervalt", "Je bent afwezig gemeld. Nog niet geregeld."],
+    ],
+  );
+  const bert = myDay(data, placements, "bert", monday, plain({ day }));
+  assert.deepEqual(
+    bert.entries.map((e) => [e.kind, e.title, e.status, e.note]),
+    [
+      ["overname", "Wiskunde 1A", "erbij", "Vervanger voor An: taak 4."],
+      ["les", "Wiskunde 1B", "gewoon", ""],
+    ],
+  );
+  assert.equal(daySummary(bert), "2 lessen, waarvan 1 overname.");
+});
+
+test("een klas op uitstap: die les valt weg met de naam van de uitstap", () => {
+  const trip = { ...data, grid: { ...data.grid, holidays: [{ name: "Uitstap", start: monday, end: monday, class_ids: ["1b"] }] } } as SchoolData;
+  const day = myDay(trip, placements, "an", monday, plain());
+  assert.deepEqual(
+    day.entries.map((e) => [e.title, e.status, e.note]),
+    [
+      ["Wiskunde 1A", "gewoon", ""],
+      ["Nederlands 1B", "vervalt", "De klas is niet op school (Uitstap)."],
+    ],
+  );
+  assert.equal(daySummary(day), "1 les, 1 onderdeel valt weg.");
+});
+
+test("toezichten, begeleiding en reservaties staan op hun plaats in de dag", () => {
+  const duties: DutyPlan = {
+    posts: [{ id: "spel", name: "speelplaats", needed: 1, breaks: [] } as unknown as DutyPlan["posts"][number]],
+    assignments: [
+      { day: 0, after: 1, postId: "spel", teacherIds: ["an"] },
+      { day: 1, after: 1, postId: "spel", teacherIds: ["an"] },
+    ],
+  };
+  const care: CarePlan = {
+    items: [{ id: "k1", staffId: "an", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }],
+    slots: [{ itemId: "k1", day: 0, period: 3 }],
+  };
+  const bookings = [{ id: "b1", date: monday, roomId: "lab", period: 4, userId: "u", userName: "An", note: "Proef" }];
+  const day = myDay(data, placements, "an", monday, plain({ duties, care, bookings }));
+  assert.deepEqual(
+    day.entries.map((e) => [e.kind, e.title, e.when]),
+    [
+      ["les", "Wiskunde 1A", "1ste lesuur, 8:25"],
+      ["toezicht", "Toezicht speelplaats", day.entries[1].when],
+      ["les", "Nederlands 1B", "3de lesuur, 10:20"],
+      ["begeleiding", "Begeleiding J.D.", "4de lesuur, 11:10"],
+      ["reservatie", "Labo gereserveerd", "5de lesuur, 13:00"],
+    ],
+  );
+  assert.match(day.entries[1].when, /pauze/i);
+});
+
+test("afwezig met toezicht en begeleiding: beide vallen weg, de overnemer ziet het toezicht erbij", () => {
+  const duties: DutyPlan = {
+    posts: [{ id: "spel", name: "speelplaats", needed: 1, breaks: [] } as unknown as DutyPlan["posts"][number]],
+    assignments: [{ day: 0, after: 1, postId: "spel", teacherIds: ["an"] }],
+  };
+  const care: CarePlan = {
+    items: [{ id: "k1", staffId: "an", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }],
+    slots: [{ itemId: "k1", day: 0, period: 3 }],
+  };
+  const day = { absences: [{ teacherId: "an", part: null, note: "" }], substitutions: [], duties: [{ postId: "spel", after: 1, substituteId: "chris" }] };
+  const an = myDay(data, placements, "an", monday, plain({ day, duties, care }));
+  const duty = an.entries.find((e) => e.kind === "toezicht")!;
+  assert.equal(duty.status, "vervalt");
+  assert.match(duty.note, /Chris neemt over/);
+  assert.equal(an.entries.find((e) => e.kind === "begeleiding")!.status, "vervalt");
+  const chris = myDay(data, placements, "chris", monday, plain({ day, duties }));
+  assert.deepEqual(
+    chris.entries.map((e) => [e.kind, e.status, e.note]),
+    [["toezicht", "erbij", "Je neemt over van An."]],
+  );
+});

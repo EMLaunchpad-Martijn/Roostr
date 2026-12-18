@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { PoweredBy } from "@/components/Brand";
+import { MyDayView } from "@/components/MyDayView";
+import { TopBar } from "@/components/TopBar";
+import { parseIsoDate } from "@/lib/holidays";
+import { myDay } from "@/lib/my-day";
+import { can } from "@/lib/permissions";
+import { listBookings } from "@/lib/server/bookings";
+import { getCarePlan } from "@/lib/server/care";
+import { getDutyPlan } from "@/lib/server/duties";
+import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { getMembership, requireSession } from "@/lib/server/session";
+import { getSubstitutionDay } from "@/lib/server/substitutions";
+import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
+import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
+import { dayOf } from "@/lib/wish-period";
+
+export const metadata: Metadata = { title: "Mijn dag · Roostr" };
+
+export default function MyDayPage({ params, searchParams }: PageProps<"/scholen/[id]/mijn-dag">) {
+  return (
+    <Suspense fallback={<div className="h-14 border-b border-rule bg-paper" />}>
+      <MyDayContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function MyDayContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { id } = await params;
+  const query = await searchParams;
+  const session = await requireSession(`/scholen/${id}/mijn-dag`);
+  const membership = await getMembership(id, session.user.id);
+  if (!membership || !can(membership.role, "rooster", "lezen")) notFound();
+  const stored = await getSchoolData(id);
+  if (!stored) notFound();
+  const school = stored.data;
+
+  const today = dayOf(new Date());
+  const asked = typeof query.datum === "string" && parseIsoDate(query.datum) ? query.datum : null;
+  const isSchoolDay = (d: string) => dayIndexOf(school.grid, d) !== null && school.grid.periods.some((_, p) => schoolOpen(school, d, p));
+  const date = asked ?? (isSchoolDay(today) ? today : nextSchoolDay(school, today));
+
+  // Wie het rooster mag publiceren, bekijkt de dag van elke leerkracht; de anderen alleen hun eigen dag.
+  const canPickAnyone = can(membership.role, "rooster", "publiceren");
+  const own = await getTeacherLink(id, session.user.id);
+  const wanted = typeof query.leerkracht === "string" && school.teachers.some((t) => t.id === query.leerkracht) ? query.leerkracht : null;
+  const teacherId = canPickAnyone ? (wanted ?? own) : own && school.teachers.some((t) => t.id === own) ? own : null;
+
+  const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
+  let result = null;
+  if (teacherId && published) {
+    const links = await listTeacherLinks(id);
+    const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
+    const [day, duties, care, bookings] = await Promise.all([getSubstitutionDay(id, date), getDutyPlan(id), getCarePlan(id), listBookings(id, date)]);
+    result = myDay(school, published.placements, teacherId, date, {
+      day,
+      duties,
+      care,
+      bookings: bookings.filter((b) => userIds.has(b.userId)),
+    });
+  }
+
+  return (
+    <>
+      <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="mijn-dag" />
+      <main className="mx-auto w-full max-w-3xl p-6">
+        <MyDayView
+          key={`${date}-${teacherId ?? ""}`}
+          date={date}
+          today={today}
+          prev={nextSchoolDay(school, date, -1)}
+          next={nextSchoolDay(school, date, 1)}
+          published={!!published}
+          teacher={teacherId ? (school.teachers.find((t) => t.id === teacherId) ?? null) : null}
+          own={teacherId !== null && teacherId === own}
+          linked={own !== null}
+          choices={canPickAnyone ? school.teachers.map((t) => ({ id: t.id, name: t.name })) : null}
+          day={result}
+        />
+      </main>
+      <PoweredBy />
+    </>
+  );
+}
