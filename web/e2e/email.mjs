@@ -187,6 +187,23 @@ assert.match(substitution.text, /neem je dit over in Sint-Jozefscollege:\r?\n- \
 assert.equal(mailbox.linkIn(substitution, `${base}/scholen/`).split("?")[0], `${schoolUrl}/vervangingen`);
 await shot(page, "2c-vervanging");
 
+// Tom meldt zich zelf afwezig op "Mijn dag": Ria (roostermaker) krijgt een mail met wie, wanneer en de opmerking.
+await tp.goto(`${schoolUrl}/mijn-dag`);
+const ownDate = await tp.locator("[data-my-day]").getAttribute("data-date");
+await tp.getByRole("button", { name: "Afwezig melden" }).click();
+await tp.getByLabel("Wanneer afwezig").selectOption("namiddag");
+await tp.getByLabel("Opmerking voor de vervanger").fill("Toets ligt klaar");
+await tp.getByRole("button", { name: "Afwezigheid melden" }).click();
+await tp.getByRole("status").getByText("Je afwezigheid is gemeld. De roostermaker kreeg een mail.").waitFor();
+const reported = await mailbox.waitFor(ria.email);
+assert.match(reported.subject, /^Dhr\. Janssens is afwezig op \S+ \d+ \S+ \d{4}$/);
+assert.match(reported.text, /meldde zich afwezig op .+ \(namiddag\) in Sint-Jozefscollege\./);
+assert.match(reported.text, /Opmerking: Toets ligt klaar/);
+assert.equal(mailbox.linkIn(reported, `${base}/scholen/`), `${schoolUrl}/vervangingen?datum=${ownDate}`);
+assert.ok(!mailbox.mails.some((m) => m.to.includes(tom.email) && m.subject === reported.subject), "wie zich meldt, krijgt zelf geen mail");
+await tp.getByRole("button", { name: "Afwezigheid intrekken" }).click();
+await tp.getByRole("status").getByText("Je afwezigheid is ingetrokken.").waitFor();
+
 // Tom wordt directie. Ria vraagt goedkeuring voor een nieuwe versie: Tom krijgt de vraag per mail,
 // keurt af met een reden, en Ria krijgt het antwoord.
 await page.goto(`${schoolUrl}/team`);
