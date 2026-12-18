@@ -13,6 +13,7 @@ import { getMeetingPlan } from "./meetings";
 import { getParentEvening } from "./parent-evening";
 import { listSchedules } from "./schools";
 import { getSubstitutionDay } from "./substitutions";
+import { listClassTests } from "./class-tests";
 import { listTeacherLinks } from "./teachers";
 
 /**
@@ -26,7 +27,8 @@ export async function myDays(
   teacherId: string,
   dates: string[],
 ): Promise<Map<string, MyDay | null>> {
-  const [schedules, links, duties, care, councils, parentEvening, exams, meetings] = await Promise.all([
+  const sorted = [...dates].sort();
+  const [schedules, links, duties, care, councils, parentEvening, exams, meetings, tests] = await Promise.all([
     listSchedules(organizationId),
     listTeacherLinks(organizationId),
     getDutyPlan(organizationId),
@@ -35,6 +37,7 @@ export async function myDays(
     getParentEvening(organizationId),
     getExamPlan(organizationId),
     getMeetingPlan(organizationId),
+    sorted.length ? listClassTests(organizationId, sorted[0], sorted[sorted.length - 1]) : Promise.resolve([]),
   ]);
   const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
   const prunedMeetings = pruneMeetingPlan(school, meetings);
@@ -57,6 +60,7 @@ export async function myDays(
         exams,
         activities,
         meetings: prunedMeetings,
+        tests,
       });
       out.set(date, day);
     }),

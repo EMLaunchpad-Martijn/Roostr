@@ -1,6 +1,7 @@
 // "Mijn dag": alles wat één leerkracht op één datum heeft, in de volgorde van de dag. Lessen uit het
 // gepubliceerde rooster, wat er door afwezigheden en vrije dagen verandert, overgenomen lessen,
 // toezichten, begeleiding van leerlingen en reservaties van lokalen.
+import { classTestKindLabels, type ClassTest } from "./class-tests";
 import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
@@ -30,7 +31,7 @@ import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
 
-export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit";
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit" | "toets";
 
 /** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
 export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
@@ -70,6 +71,8 @@ export type MyDayInput = {
   activities?: ActivityPlan | null;
   // Overleg (MDO, klasteam, vakgroep) op vaste lesuren.
   meetings?: MeetingPlan | null;
+  // Toetsen en taken die deze leerkracht op deze dag zette (de toetsenkalender).
+  tests?: ClassTest[];
 };
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
@@ -349,7 +352,22 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     });
   }
 
-  const order: Record<DayEntryKind, number> = { activiteit: -1, les: 0, overname: 1, begeleiding: 2, overleg: 3, permanentie: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8 };
+  // De eigen toetsen en taken van die dag: bij het lesuur, of bovenaan als het lesuur niet vastligt.
+  for (const t of input.tests ?? []) {
+    if (t.date !== date || t.teacherId !== teacherId) continue;
+    entries.push({
+      key: `toets:${t.id}`,
+      at: t.period !== null ? t.period * 2 : -2,
+      when: t.period !== null ? `${ord(t.period + 1)} lesuur` : "vandaag",
+      kind: "toets",
+      title: `${classTestKindLabels[t.kind]} ${t.subject} ${classNames(t.classIds)}`,
+      place: "",
+      status: "gewoon",
+      note: t.title,
+    });
+  }
+
+  const order: Record<DayEntryKind, number> = { activiteit: -1, toets: 9, les: 0, overname: 1, begeleiding: 2, overleg: 3, permanentie: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
 }

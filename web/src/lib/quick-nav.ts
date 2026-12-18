@@ -41,6 +41,7 @@ export const schoolPages: { key: SchoolPage; label: string; path: string; words:
 /** Pagina's die niet in de rij van de bovenbalk staan. */
 const otherPages: { label: string; path: string; words: string }[] = [
   { label: "Mijn week", path: "/mijn-dag/week", words: "weekoverzicht deze week" },
+  { label: "Toetsenkalender", path: "/toetsen", words: "toetsen taken overhoring grenzen per dag" },
   { label: "Meldingen", path: "/meldingen", words: "pushberichten belletje" },
   { label: "Team", path: "/team", words: "collega's uitnodigen rollen logo" },
   { label: "Lesverdeling", path: "/lesverdeling", words: "opdracht uren leerkrachten" },

@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Toetsenkalender",
+    text: "Plan toetsen en taken per klas. Roostr waarschuwt als een klas die dag al genoeg toetsen heeft.",
+    path: "/toetsen",
+  },
+  {
+    date: "2026-12-18",
     title: "Een lesuur ruilen met een collega",
     text: "Op Mijn dag vraag je een collega van dezelfde klas om die dag van lesuur te wisselen. Aanvaardt die, dan is het meteen geregeld.",
     path: "/mijn-dag",

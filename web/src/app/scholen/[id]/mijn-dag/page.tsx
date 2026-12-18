@@ -45,6 +45,7 @@ import { careOn } from "@/lib/substitutions";
 import { meetingBusy } from "@/lib/meetings";
 import { pruneCarePlan } from "@/lib/care";
 import { listSwapsOf } from "@/lib/server/swaps";
+import { listClassTests } from "@/lib/server/class-tests";
 import type { SwapChoice } from "@/components/SwapPanel";
 
 export const metadata: Metadata = { title: "Mijn dag · Roostr" };
@@ -126,6 +127,7 @@ async function MyDayContent({
       parentEvening,
       exams,
       meetings,
+      tests,
     ] = await Promise.all([
       getSubstitutionDay(id, date),
       getDutyPlan(id),
@@ -135,6 +137,7 @@ async function MyDayContent({
       getParentEvening(id),
       getExamPlan(id),
       getMeetingPlan(id),
+      listClassTests(id, date, date),
     ]);
     result = myDay(school, published.placements, teacherId, date, {
       day,
@@ -146,6 +149,7 @@ async function MyDayContent({
       exams,
       activities: stored.activities,
       meetings: pruneMeetingPlan(school, meetings),
+      tests,
     });
     // Lesuren ruilen: alleen op de eigen dag, vandaag of later.
     if (teacherId === own) {

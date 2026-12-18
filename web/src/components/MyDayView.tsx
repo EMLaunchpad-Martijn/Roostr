@@ -50,6 +50,7 @@ const kindLabels: Record<DayEntryKind, string> = {
   oudercontact: "Oudercontact",
   examen: "Examen",
   activiteit: "Activiteit",
+  toets: "Toets",
 };
 
 export function MyDayView(props: Props) {
@@ -85,6 +86,9 @@ export function MyDayView(props: Props) {
           </Link>
           <Link href={`/scholen/${props.organizationId}/mijn-dag/week${go({})}`} className={navLink}>
             Hele week
+          </Link>
+          <Link href={`/scholen/${props.organizationId}/toetsen`} className={navLink}>
+            Toetsen
           </Link>
           <input type="date" value={date} onChange={(e) => e.target.value && router.push(go({ datum: e.target.value }))} className={field} aria-label="Datum" />
         </nav>

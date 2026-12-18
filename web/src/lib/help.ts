@@ -175,6 +175,20 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "toetsen",
+    group: "Elke dag",
+    title: "Toetsen en taken plannen",
+    path: "toetsen",
+    page: "Toetsen",
+    steps: [
+      "Op Toetsen (via Mijn dag of Examens) zie je per klas welke toetsen en taken er deze week gepland zijn. Met Klas tonen kies je één klas.",
+      "Bij Toets of taak plannen kies je een klas, de datum, eventueel het lesuur, het vak en of het een toets of een taak is. Als leerkracht plan je alleen voor je eigen klassen, vanaf vandaag.",
+      "Heeft de klas die dag al genoeg toetsen, dan zegt Roostr dat en wordt de toets niet gepland. De roostermaker kan dan Toch plannen kiezen. Taken tellen niet mee.",
+      "De roostermaker kiest bij Hoeveel toetsen per klas? de grens per dag en per week en bewaart met Grenzen bewaren.",
+      "Je eigen toetsen en taken staan ook op Mijn dag en in je agenda-abonnement.",
+    ],
+  },
+  {
     id: "meldingen",
     group: "Elke dag",
     title: "Meldingen",

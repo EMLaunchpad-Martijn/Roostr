@@ -289,6 +289,9 @@ pull request.
    twee lessen van uur te wisselen. De collega krijgt een melding en aanvaardt of weigert; na aanvaarden staan beide
    lessen op hun nieuwe uur en ziet de roostermaker de ruil bij de vervangingen. Beide leerkrachten (en de roostermaker)
    kunnen de ruil terugzetten.
+59. **Toetsenkalender (klaar, na de MVP).** Per klas en per week zien welke toetsen en taken gepland zijn. Een leerkracht
+   plant voor de eigen klassen; de school kiest hoeveel toetsen een klas hoogstens per dag en per week krijgt, en de
+   roostermaker kan die grens bewust overschrijden. Eigen toetsen staan op Mijn dag en in het agenda-abonnement.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

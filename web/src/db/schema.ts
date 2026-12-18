@@ -12,6 +12,7 @@ import type { ActivityPlan } from "@/lib/activities";
 import type { PictoChoices } from "@/lib/pictos";
 import type { Absence, DutySubstitution, LessonMove, Substitution } from "@/lib/substitutions";
 import type { SwapStatus } from "@/lib/lesson-swaps";
+import type { ClassTestKind } from "@/lib/class-tests";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -434,3 +435,38 @@ export const lessonSwap = pgTable(
   },
   (t) => [index("lesson_swap_org_date").on(t.organizationId, t.date)],
 );
+
+/**
+ * Toetsen en taken per klas (de toetsenkalender): wie wat wanneer plant, zodat een klas niet te veel
+ * toetsen op één dag of in één week krijgt. Geen gegevens van leerlingen.
+ */
+export const classTest = pgTable(
+  "class_test",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    // Het lesuur (vanaf 0), of null als het niet vastligt.
+    period: integer("period"),
+    classIds: jsonb("class_ids").$type<string[]>().notNull(),
+    subject: text("subject").notNull(),
+    kind: text("kind").$type<ClassTestKind>().notNull(),
+    title: text("title").notNull().default(""),
+    teacherId: text("teacher_id"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("class_test_org_date").on(t.organizationId, t.date)],
+);
+
+/** Hoeveel toetsen een klas hoogstens krijgt (null: geen grens). Ontbreekt de rij, dan geldt de standaard. */
+export const classTestLimit = pgTable("class_test_limit", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  perDay: integer("per_day"),
+  perWeek: integer("per_week"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});

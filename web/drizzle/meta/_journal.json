@@ -183,6 +183,13 @@
       "when": 1797596613819,
       "tag": "0025_lesuren_ruilen",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797598516409,
+      "tag": "0026_toetsenkalender",
+      "breakpoints": true
     }
   ]
 }

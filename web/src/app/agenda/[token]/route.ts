@@ -9,6 +9,7 @@ import { getDailySchoolData } from "@/lib/server/activities";
 import { upcomingBookings } from "@/lib/server/bookings";
 import { getCarePlan } from "@/lib/server/care";
 import { getMeetingPlan } from "@/lib/server/meetings";
+import { listClassTests } from "@/lib/server/class-tests";
 import { pruneMeetingPlan } from "@/lib/meetings";
 import { getCouncilPlan } from "@/lib/server/councils";
 import { getDutyPlan } from "@/lib/server/duties";
@@ -36,7 +37,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const today = parseIsoDate(dayOf(new Date()))!;
   const from = isoDate(addDays(today, -FEED_DAYS_BACK));
   const until = isoDate(addDays(today, FEED_DAYS_AHEAD));
-  const [schedules, history, duties, care, councils, parentEvening, exams, meetings, bookings] = await Promise.all([
+  const [schedules, history, duties, care, councils, parentEvening, exams, meetings, bookings, tests] = await Promise.all([
     listSchedules(link.organizationId),
     listSubstitutionDays(link.organizationId, from, until),
     getDutyPlan(link.organizationId),
@@ -46,6 +47,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     getExamPlan(link.organizationId),
     getMeetingPlan(link.organizationId),
     upcomingBookings(link.organizationId, link.userId, from),
+    listClassTests(link.organizationId, from, until),
   ]);
   const days = [];
   for (let i = -FEED_DAYS_BACK; i <= FEED_DAYS_AHEAD; i++) {
@@ -67,6 +69,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
         exams,
         activities: stored.activities,
         meetings: pruneMeetingPlan(school, meetings),
+        tests,
       }),
     });
   }
