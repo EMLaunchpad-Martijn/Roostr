@@ -61,7 +61,8 @@ await page.keyboard.type(owner.password);
 await page.keyboard.press("Enter");
 await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 
-// 2. Een school met de demogegevens.
+// 2. Een school met de demogegevens. Eerst wachten tot Mijn scholen er staat (de URL verandert al voor de pagina).
+await page.getByLabel("Naam van de school").waitFor();
 await tabTo(named("Naam van de school"), { what: "Naam van de school" });
 await page.keyboard.type("De Toets");
 await tabTo((f) => f.type === "checkbox" && /demoschool/i.test(f.name), { what: "het vinkje voor de demoschool" });

@@ -76,12 +76,17 @@ assert.equal(await ria.locator('[data-duties] [role="alert"]').count(), 0);
 const filled = await ria.locator("[data-duty] select").evaluateAll((els) => els.filter((e) => e.value).length);
 assert.equal(filled, 18 + 17 * 2 + 5);
 // De gekozen naam staat zonder uitleg in de lijst: even leegmaken om bij iedereen de reden te zien, dan terugzetten.
-const busSelect = ria.getByLabel("Bus, Maandag, na de laatste les");
-const busChoice = await busSelect.inputValue();
-await busSelect.selectOption("");
-const busOptions = await busSelect.locator("option").allInnerTexts();
-assert.ok(busOptions.some((o) => /geeft het laatste lesuur/.test(o)), busOptions.join(" | "));
-await busSelect.selectOption(busChoice);
+// Op een dag zonder les op het laatste lesuur (het berekende rooster verschilt) is iedereen "al klaar": kijk dus alle dagen na.
+const busReasons = [];
+for (const day of ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag"]) {
+  const busSelect = ria.getByLabel(`Bus, ${day}, na de laatste les`);
+  if ((await busSelect.count()) === 0) continue;
+  const busChoice = await busSelect.inputValue();
+  await busSelect.selectOption("");
+  busReasons.push(...(await busSelect.locator("option").allInnerTexts()));
+  await busSelect.selectOption(busChoice);
+}
+assert.ok(busReasons.some((o) => /geeft het laatste lesuur/.test(o)), busReasons.join(" | "));
 // Bij een keuzelijst staat waarom iemand past.
 const options = await ria.getByLabel("Speelplaats, Maandag, voor de eerste les").locator("option").allInnerTexts();
 assert.ok(options.some((o) => /les na de pauze|voor en na de pauze/.test(o)), options.join(" | "));
