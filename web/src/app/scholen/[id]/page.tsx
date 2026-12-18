@@ -13,9 +13,11 @@ import { getSchoolData, listSchedules, previousPublished } from "@/lib/server/sc
 import { teacherChanges } from "@/lib/compare";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { careOf, onlyStaff, pruneCarePlan } from "@/lib/care";
+import { pruneMeetingPlan } from "@/lib/meetings";
 import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getCarePlan } from "@/lib/server/care";
+import { getMeetingPlan } from "@/lib/server/meetings";
 import { upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests, listTeacherLinks } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
@@ -116,6 +118,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         myChanges,
         next,
         outside,
+        meetings: pruneMeetingPlan(stored.data, await getMeetingPlan(id)),
         myRequest: myRequest && {
           status: myRequest.status,
           createdAt: myRequest.createdAt.toISOString(),

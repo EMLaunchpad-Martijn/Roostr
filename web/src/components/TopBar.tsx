@@ -5,7 +5,7 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
+  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
   children?: React.ReactNode;
 };
 
@@ -45,6 +45,9 @@ export function TopBar({ userName, school, active, children }: Props) {
             </NavLink>
             <NavLink href={`/scholen/${school.id}/klassenraden`} current={active === "klassenraden"}>
               Klassenraden
+            </NavLink>
+            <NavLink href={`/scholen/${school.id}/overleg`} current={active === "overleg"}>
+              Overleg
             </NavLink>
             <NavLink href={`/scholen/${school.id}/oudercontact`} current={active === "oudercontact"}>
               Oudercontact
@@ -100,7 +103,7 @@ function NavLink({ href, current, children }: { href: string; current: boolean; 
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className={`rounded-md px-1.5 py-1.5 text-sm font-medium whitespace-nowrap 2xl:px-3 ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
+      className={`rounded-md px-1 py-1.5 text-sm font-medium whitespace-nowrap 2xl:px-3 ${current ? "bg-mist" : "text-ink-soft hover:text-ink"}`}
     >
       {children}
     </Link>

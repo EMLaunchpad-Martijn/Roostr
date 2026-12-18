@@ -14,6 +14,7 @@ import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import type { CarePlan } from "@/lib/care";
+import { meetingBusy, type MeetingPlan } from "@/lib/meetings";
 import { breakName, type DutyPlan } from "@/lib/duties";
 import {
   absencePartLabels,
@@ -65,6 +66,8 @@ type Props = {
   yearStart: string;
   // De begeleiding van leerlingen, alleen voor wie vervangingen regelt (anders null).
   carePlan: CarePlan | null;
+  // Overleg: wie dan vergadert, krijgt geen vervanging voorgesteld.
+  meetingPlan?: MeetingPlan | null;
   // De lesdagen van deze week met het aantal afwezigen en wat nog open is.
   week: WeekDaySummary[];
   // De geheime link voor het scherm in de leraarskamer (alleen voor wie vervangingen regelt).
@@ -110,6 +113,7 @@ export function SubstitutionPlanner(props: Props) {
   const dirty = JSON.stringify(day) !== saved;
   const recent = useMemo(() => new Map(Object.entries(props.recent)), [props.recent]);
   const care = useMemo(() => careOn(school, props.carePlan, date, day.absences), [school, props.carePlan, date, day.absences]);
+  const busy = useMemo(() => new Set([...care.busy, ...meetingBusy(school, props.meetingPlan ?? null, date)]), [care.busy, school, props.meetingPlan, date]);
   const open = affected.filter((a) => !decisions.has(keyOf(a))).length + duties.filter((d) => !dutyDecision(d.post.id, d.after)).length;
 
   const leave = (e: React.MouseEvent) => {
@@ -447,7 +451,7 @@ export function SubstitutionPlanner(props: Props) {
                   {canEdit && open > 0 && (
                     <button
                       type="button"
-                      onClick={() => update(suggestSubstitutions(school, placements, date, day, recent, props.dutyPlan, care.busy))}
+                      onClick={() => update(suggestSubstitutions(school, placements, date, day, recent, props.dutyPlan, busy))}
                       className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] print:hidden"
                       data-suggest
                     >
@@ -478,7 +482,7 @@ export function SubstitutionPlanner(props: Props) {
                             classes={classesOf(a.lesson.class_ids)}
                             room={roomName.get(a.roomId) ?? ""}
                             name={name}
-                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a)), recent, care.busy) : []}
+                            candidates={canEdit ? candidatesFor(school, placements, date, a, day.absences, day.substitutions.filter((s) => keyOf(s) !== keyOf(a)), recent, busy) : []}
                             onDecide={(change) => decide(a, change)}
                             task={taskFor(day, a.lesson.id, a.period)}
                           />

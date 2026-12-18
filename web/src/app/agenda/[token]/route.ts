@@ -8,6 +8,8 @@ import { myDay } from "@/lib/my-day";
 import { getDailySchoolData } from "@/lib/server/activities";
 import { upcomingBookings } from "@/lib/server/bookings";
 import { getCarePlan } from "@/lib/server/care";
+import { getMeetingPlan } from "@/lib/server/meetings";
+import { pruneMeetingPlan } from "@/lib/meetings";
 import { getCouncilPlan } from "@/lib/server/councils";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getExamPlan } from "@/lib/server/exams";
@@ -34,7 +36,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const today = parseIsoDate(dayOf(new Date()))!;
   const from = isoDate(addDays(today, -FEED_DAYS_BACK));
   const until = isoDate(addDays(today, FEED_DAYS_AHEAD));
-  const [schedules, history, duties, care, councils, parentEvening, exams, bookings] = await Promise.all([
+  const [schedules, history, duties, care, councils, parentEvening, exams, meetings, bookings] = await Promise.all([
     listSchedules(link.organizationId),
     listSubstitutionDays(link.organizationId, from, until),
     getDutyPlan(link.organizationId),
@@ -42,6 +44,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     getCouncilPlan(link.organizationId),
     getParentEvening(link.organizationId),
     getExamPlan(link.organizationId),
+    getMeetingPlan(link.organizationId),
     upcomingBookings(link.organizationId, link.userId, from),
   ]);
   const days = [];
@@ -63,6 +66,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
         parentEvening,
         exams,
         activities: stored.activities,
+        meetings: pruneMeetingPlan(school, meetings),
       }),
     });
   }

@@ -3,6 +3,7 @@ import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timest
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
 import type { CareItem, CareSlot } from "@/lib/care";
+import type { Meeting } from "@/lib/meetings";
 import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
 import type { ParentEvening } from "@/lib/parent-evening";
@@ -187,6 +188,16 @@ export const carePlan = pgTable("care_plan", {
     .references(() => organization.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<CareItem[]>().notNull().default([]),
   slots: jsonb("slots").$type<CareSlot[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+// Overleg (MDO, klasteam, vakgroep): vaste lesuren waarop een groep collega's samen vrij is. Eén rij per school.
+export const meetingPlan = pgTable("meeting_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  meetings: jsonb("meetings").$type<Meeting[]>().notNull().default([]),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

@@ -8,6 +8,7 @@ import { WhereFilter } from "@/components/WhereFilter";
 import { pruneActivityPlan } from "@/lib/activities";
 import { scheduleOn } from "@/lib/approval";
 import { pruneCarePlan } from "@/lib/care";
+import { pruneMeetingPlan } from "@/lib/meetings";
 import { clock, ord } from "@/lib/class-day";
 import { pruneExamPlan } from "@/lib/exams";
 import { longDate, parseIsoDate } from "@/lib/holidays";
@@ -15,6 +16,7 @@ import { periodTimes } from "@/lib/ical";
 import { can } from "@/lib/permissions";
 import { getActivityPlan } from "@/lib/server/activities";
 import { getCarePlan } from "@/lib/server/care";
+import { getMeetingPlan } from "@/lib/server/meetings";
 import { getExamPlan } from "@/lib/server/exams";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -70,6 +72,7 @@ async function Where({ params, searchParams }: { params: Promise<{ id: string }>
             activities: pruneActivityPlan(data, await getActivityPlan(id)),
             exams: pruneExamPlan(data, await getExamPlan(id)),
             care: pruneCarePlan(data, await getCarePlan(id)),
+            meetings: pruneMeetingPlan(data, await getMeetingPlan(id)),
           },
           period,
         )

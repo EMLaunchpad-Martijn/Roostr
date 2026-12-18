@@ -38,6 +38,7 @@ const kindLabels: Record<DayEntryKind, string> = {
   overname: "Overname",
   toezicht: "Toezicht",
   begeleiding: "Begeleiding",
+  overleg: "Overleg",
   reservatie: "Reservatie",
   klassenraad: "Klassenraad",
   oudercontact: "Oudercontact",

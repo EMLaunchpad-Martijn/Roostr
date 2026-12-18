@@ -178,6 +178,11 @@ pull request.
    samen met wie), het totaal tegenover de opdracht, de toezichten en de begeleiding van leerlingen; per klas de lesuren
    tegenover de lesuren op school en de vakken zonder leerkracht. Af te drukken (elke leerkracht een eigen stuk, om de
    opdracht mee te geven) en naar Excel. Te vinden bij Gegevens.
+30. **Overleg (klaar, na de MVP).** Een vast lesuur per week waarop een groep collega's samen vrij is: het MDO van een
+   klasteam (in één klik: wie in de klas lesgeeft of er leerlingen begeleidt), een vakgroep of een werkgroep. Roostr stelt
+   uren voor waarop iedereen vrij is (liefst in een springuur of aansluitend bij de lessen), zegt bij de andere uren wie
+   niet kan, en houdt de gekozen uren vrij in elk nieuw rooster. Het overleg staat in het rooster van de leerkracht,
+   Mijn dag, het agenda-abonnement en Waar is wie?, en wie vergadert krijgt geen vervanging voorgesteld.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

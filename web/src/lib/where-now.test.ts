@@ -118,3 +118,12 @@ test("begeleiding van leerlingen: de begeleider staat bij de klas, zonder de ini
   const absent: SubstitutionDay = { absences: [{ teacherId: "carl", part: null, note: "" }], substitutions: [] };
   assert.equal(whereAt(data, placements, MONDAY, absent, { ...none, care }, 0).teachers[2].kind, "afwezig");
 });
+
+test("overleg: wie vergadert, staat er met de naam van het overleg", () => {
+  const meetings = { meetings: [{ id: "m", name: "MDO 1A", staffIds: ["carl", "bert"], sessions: 1, slots: [{ day: 0, period: 1 }] }] };
+  const at = whereAt(data, placements, MONDAY, emptyDay(), { ...none, meetings }, 1);
+  assert.deepEqual(rows(at.teachers).slice(1), [
+    ["Meester Bert", "overleg", "MDO 1A", "", ""],
+    ["Meester Carl", "overleg", "MDO 1A", "", ""],
+  ]);
+});

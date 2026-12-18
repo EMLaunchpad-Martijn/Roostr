@@ -17,6 +17,8 @@ import { getDailySchoolData } from "@/lib/server/activities";
 import { getSubstitutionDay, listSubstitutionDays, storeSubstitutionDay } from "@/lib/server/substitutions";
 import { pruneCarePlan } from "@/lib/care";
 import { getCarePlan } from "@/lib/server/care";
+import { getMeetingPlan } from "@/lib/server/meetings";
+import { pruneMeetingPlan } from "@/lib/meetings";
 import type { DutyPlan } from "@/lib/duties";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
@@ -153,7 +155,7 @@ export async function fillSubstitutionDays(
       return { date, day: row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [] } : null };
     })
     .filter((d): d is { date: string; day: SubstitutionDay } => d.day !== null && d.day.absences.length > 0);
-  const result = suggestForDays(school, published.placements, days, history, plan, carePlan);
+  const result = suggestForDays(school, published.placements, days, history, plan, carePlan, pruneMeetingPlan(school, await getMeetingPlan(organizationId)));
   let mailed = 0;
   for (const r of result) {
     if (r.filled === 0) continue;

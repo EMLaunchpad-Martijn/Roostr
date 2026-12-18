@@ -3,6 +3,7 @@
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import type { CareItem, CarePlan, CareSlot } from "./care";
+import { meetingBusy, type MeetingPlan } from "./meetings";
 import { breakName, breaksOf, dutyCandidates, type DutyCandidate, type DutyPlan, type DutyPost } from "./duties";
 import type { SchoolData } from "./school-schema";
 import type { DayPart, Lesson, Placement, Teacher } from "./types";
@@ -766,6 +767,7 @@ export function suggestForDays(
   history: StoredDay[],
   plan: DutyPlan | null,
   carePlan: CarePlan | null,
+  meetingPlan: MeetingPlan | null = null,
 ): FilledDay[] {
   const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
   const touched = new Set(ordered.map((d) => d.date));
@@ -774,7 +776,7 @@ export function suggestForDays(
   for (const { date, day } of ordered) {
     const before = openOnDay(data, placements, date, day, plan);
     const earlier = recentCounts(done, date);
-    const busy = careOn(data, carePlan, date, day.absences).busy;
+    const busy = new Set([...careOn(data, carePlan, date, day.absences).busy, ...meetingBusy(data, meetingPlan, date)]);
     const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy);
     const open = openOnDay(data, placements, date, next, plan);
     out.push({ date, day: next, filled: before - open, open });

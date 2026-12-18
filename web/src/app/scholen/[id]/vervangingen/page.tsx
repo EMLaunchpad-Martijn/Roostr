@@ -13,6 +13,8 @@ import { activitiesOn, companionsOn } from "@/lib/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { pruneCarePlan } from "@/lib/care";
 import { getCarePlan } from "@/lib/server/care";
+import { getMeetingPlan } from "@/lib/server/meetings";
+import { pruneMeetingPlan } from "@/lib/meetings";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled } from "@/lib/server/mail";
 import { getSubstitutionDay, listSubstitutionDays, upcomingFor } from "@/lib/server/substitutions";
@@ -67,6 +69,7 @@ async function Substitutions({
   const recent = Object.fromEntries(recentCounts(yearDays, date));
   const tally = substitutionTally(yearDays);
   const carePlan = canEdit ? pruneCarePlan(school, await getCarePlan(id)) : null;
+  const meetingPlan = canEdit ? pruneMeetingPlan(school, await getMeetingPlan(id)) : null;
 
   // De hele week in één oogopslag: wie afwezig is en wat nog open staat.
   const dates = weekDates(school, date);
@@ -99,6 +102,7 @@ async function Substitutions({
           tally={tally}
           yearStart={yearStart}
           carePlan={carePlan}
+          meetingPlan={meetingPlan}
           week={week}
           screenToken={canEdit ? (stored.screenToken ?? null) : null}
           activities={activitiesOn(stored.activities, date)}

@@ -3,6 +3,7 @@
 // toezichten, begeleiding van leerlingen en reservaties van lokalen.
 import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
+import { meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
 import { activitiesOn, type ActivityPlan } from "./activities";
@@ -28,7 +29,7 @@ import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
 
-export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit";
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit";
 
 /** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
 export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
@@ -66,6 +67,8 @@ export type MyDayInput = {
   exams?: ExamPlan | null;
   // Uitstappen en andere activiteiten: wie begeleidt, ziet ze bovenaan.
   activities?: ActivityPlan | null;
+  // Overleg (MDO, klasteam, vakgroep) op vaste lesuren.
+  meetings?: MeetingPlan | null;
 };
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
@@ -205,6 +208,24 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     }
   }
 
+  // Overleg van deze leerkracht.
+  for (const { meeting, period } of meetingsOn(data, input.meetings ?? null, date)) {
+    if (!meeting.staffIds.includes(teacherId)) continue;
+    // Niet beschikbaar op dat uur (bv. deeltijds): dan is dit overleg niet voor deze leerkracht.
+    if (data.teachers.find((t) => t.id === teacherId)?.unavailable.some((u) => u.day === index && u.period === period)) continue;
+    const off = absentAt(data.grid, absences, teacherId, period);
+    entries.push({
+      key: `overleg:${meeting.id}@${period}`,
+      at: period * 2,
+      when: periodWhen(period),
+      kind: "overleg",
+      title: meeting.name,
+      place: "",
+      status: off ? "vervalt" : "gewoon",
+      note: off ? "Je bent afwezig gemeld." : `Met ${meeting.staffIds.filter((id) => id !== teacherId).map(name).join(", ")}.`,
+    });
+  }
+
   // Reservaties van lokalen.
   for (const b of input.bookings) {
     if (b.date !== date) continue;
@@ -316,7 +337,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     });
   }
 
-  const order: Record<DayEntryKind, number> = { activiteit: -1, les: 0, overname: 1, begeleiding: 2, reservatie: 3, toezicht: 4, klassenraad: 5, oudercontact: 6, examen: 7 };
+  const order: Record<DayEntryKind, number> = { activiteit: -1, les: 0, overname: 1, begeleiding: 2, overleg: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
 }

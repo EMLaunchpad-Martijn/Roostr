@@ -10,6 +10,8 @@ import { myDay } from "@/lib/my-day";
 import { can } from "@/lib/permissions";
 import { listBookings } from "@/lib/server/bookings";
 import { getCarePlan } from "@/lib/server/care";
+import { getMeetingPlan } from "@/lib/server/meetings";
+import { pruneMeetingPlan } from "@/lib/meetings";
 import { getCouncilPlan } from "@/lib/server/councils";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getExamPlan } from "@/lib/server/exams";
@@ -61,7 +63,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
-    const [day, duties, care, bookings, councils, parentEvening, exams] = await Promise.all([
+    const [day, duties, care, bookings, councils, parentEvening, exams, meetings] = await Promise.all([
       getSubstitutionDay(id, date),
       getDutyPlan(id),
       getCarePlan(id),
@@ -69,6 +71,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       getCouncilPlan(id),
       getParentEvening(id),
       getExamPlan(id),
+      getMeetingPlan(id),
     ]);
     result = myDay(school, published.placements, teacherId, date, {
       day,
@@ -79,6 +82,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       parentEvening,
       exams,
       activities: stored.activities,
+      meetings: pruneMeetingPlan(school, meetings),
     });
     withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
     // Afwezig, vandaag of later: de eigen lessen om een opdracht bij klaar te zetten.

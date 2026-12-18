@@ -18,6 +18,7 @@ import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, partOf, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
 import { careOf, type CarePlan } from "@/lib/care";
+import { meetingsOf, withMeetingTimes, type MeetingPlan } from "@/lib/meetings";
 import { breakName, dutiesOf, type DutyPlan } from "@/lib/duties";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
 import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
@@ -81,6 +82,8 @@ export type SavedContext = {
   myCare?: number;
   // Toezichten en begeleiding, om bij het rooster van een leerkracht te tonen (begeleiding alleen wat dit lid mag zien).
   outside?: { duties: DutyPlan; care: CarePlan } | null;
+  // Overleg (MDO, klasteam): die uren blijven vrij in een nieuw rooster en staan bij het rooster van een leerkracht.
+  meetings?: MeetingPlan | null;
   // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
   next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
   // Voor een leerkracht: wat er in het gepubliceerde rooster verandert tegenover het vorige gepubliceerde rooster.
@@ -254,9 +257,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     return busiestWeekHours(lessons, view === "klas");
   };
 
+  // De regels zoals de solver ze krijgt: wie overleg heeft, is dan niet beschikbaar voor les.
+  const rules = useMemo(() => withMeetingTimes(school, saved?.meetings), [school, saved?.meetings]);
   const problem = (how: Thoroughness = depth): Problem => ({
     grid: school.grid,
-    teachers: school.teachers,
+    teachers: rules.teachers,
     classes: school.classes,
     rooms: school.rooms,
     lessons: school.lessons,
@@ -275,7 +280,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     fetch("/api/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...savedSchool, pins: [] }),
+      body: JSON.stringify({ ...withMeetingTimes(savedSchool, saved?.meetings), pins: [] }),
     })
       .then(async (res) => {
         const body = await res.json();
@@ -287,7 +292,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [savedSchool, canGenerate]);
+  }, [savedSchool, canGenerate, saved?.meetings]);
 
   function showLessons(next: Placement[]) {
     setPlacements(next);
@@ -424,21 +429,21 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Het rooster narekenen in de browser: kwaliteit en overtreden regels. Zo klopt
   // de score ook nadat je zelf een les verplaatst hebt of de gegevens veranderd zijn.
   const report = useMemo(
-    () => (placements && canSeeQuality ? qualityReport(school, placements) : null),
-    [school, placements, canSeeQuality],
+    () => (placements && canSeeQuality ? qualityReport(rules, placements) : null),
+    [rules, placements, canSeeQuality],
   );
   const score = report?.score ?? null;
   const conflicts = useMemo(
-    () => (placements && canSeeQuality ? findConflicts(school, placements) : []),
-    [school, placements, canSeeQuality],
+    () => (placements && canSeeQuality ? findConflicts(rules, placements) : []),
+    [rules, placements, canSeeQuality],
   );
 
   // Tijdens het verplaatsen: voor elk lesuur of de gekozen les daarheen kan, en waarom niet.
   const block = useMemo(() => (selected && placements ? blockOf(school, placements, selected) : []), [selected, placements, school]);
   const moveWhole = wholeBlock && block.length > 1;
   const targets = useMemo(
-    () => (moving && selected && placements ? checkAllMoves(school, placements, selected, pinnedKeys, moveWhole) : null),
-    [moving, selected, placements, school, pinnedKeys, moveWhole],
+    () => (moving && selected && placements ? checkAllMoves(rules, placements, selected, pinnedKeys, moveWhole) : null),
+    [moving, selected, placements, rules, pinnedKeys, moveWhole],
   );
   const hoverCheck = hoverSlot ? targets?.get(`${hoverSlot.day}-${hoverSlot.period}`) : undefined;
 
@@ -495,7 +500,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     }
     if (p.kind !== "verplaats") return outdated;
     // De assistent verplaatst een blok altijd in zijn geheel.
-    const check = checkMove(school, placements, current, p.to, pinnedKeys, undefined, true);
+    const check = checkMove(rules, placements, current, p.to, pinnedKeys, undefined, true);
     if (!check.move) return { ok: false, error: `Dit kan niet meer. ${check.reasons[0] ?? ""}`.trim() };
     applyMove(current, check.move);
     return { ok: true, note: "Verplaatst. Boven het rooster kan je dit ongedaan maken." };
@@ -786,6 +791,12 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     for (const { item, slot } of careOf(outside.care, entityId)) {
       const key = `${slot.day}-${slot.period}`;
       careExtras.set(key, [...(careExtras.get(key) ?? []), `Begeleiding ${item.label}`]);
+    }
+  }
+  if (view === "leerkracht" && entityId && placements) {
+    for (const { meeting, slot } of meetingsOf(saved?.meetings ?? null, entityId)) {
+      const key = `${slot.day}-${slot.period}`;
+      careExtras.set(key, [...(careExtras.get(key) ?? []), meeting.name]);
     }
   }
   const myDutyList = outside ? dutiesOf(outside.duties, entityId) : [];
