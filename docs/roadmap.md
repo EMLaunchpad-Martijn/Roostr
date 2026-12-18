@@ -368,7 +368,9 @@ pull request.
    JSON-bestand: gegevens, roosterversies met opmerkingen, vervangingen, toezichten, begeleiding, overleg,
    klassenraden, oudercontact, examens, activiteiten, toetsen, reservaties, logo en team. Bij Mijn scholen zet je het
    terug als een nieuwe school, ook op een andere installatie (bv. als de gratis database verloopt). Elk onderdeel
-   wordt nagekeken zoals bij het bewaren; wat niet klopt, valt weg en Roostr zegt wat.
+   wordt nagekeken zoals bij het bewaren; wat niet klopt, valt weg en Roostr zegt wat. Bij Team staat wanneer de
+   laatste back-up was; op een server zonder reservekopieën (`ROOSTR_BACKUP_REMINDER_DAYS`, 7 op de gratis server)
+   herinnert een balk op het rooster de beheerder eraan.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -1,7 +1,7 @@
 // End-to-end controle van de back-up: een beheerder downloadt alles van een school in één bestand en zet
 // het terug als een nieuwe school, met het rooster en het team. Een leerkracht kan geen back-up downloaden,
 // en een bestand dat geen back-up is, verandert niets.
-// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+// Vereist een draaiende webapp met ROOSTR_BACKUP_REMINDER_DAYS (zoals run-all die start), rekendienst en database.
 //   node e2e/backup.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
@@ -46,6 +46,9 @@ await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await ria.getByRole("button", { name: "Publiceren" }).click();
 await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
+// Op deze server (zoals de gratis) staat een herinnering voor de beheerder, want er is nog geen back-up.
+const reminder = ria.locator("[data-backup-reminder]");
+assert.match(await reminder.innerText(), /Nog geen back-up gedownload\./);
 
 await ria.goto(`${schoolUrl}/team`);
 await ria.getByLabel("E-mailadres").fill(tom.email);
@@ -62,6 +65,9 @@ await ria.locator("li, tr", { hasText: absent }).first().waitFor();
 // 2. Een leerkracht ziet geen back-up en kan ze ook niet rechtstreeks downloaden.
 const refused = await tp.request.get(`${base}/api/back-up?school=${schoolId}`);
 assert.equal(refused.status(), 403);
+await tp.goto(schoolUrl);
+await tp.getByText("Gepubliceerd", { exact: true }).first().waitFor();
+assert.equal(await tp.locator("[data-backup-reminder]").count(), 0, "geen herinnering voor een leerkracht");
 await tp.goto(`${schoolUrl}/team`);
 await tp.getByRole("heading", { name: "Team" }).first().waitFor();
 assert.equal(await tp.locator("[data-backup]").count(), 0);
@@ -82,6 +88,13 @@ assert.ok(backup.schedules[0].placements.length > 50, "het rooster zit erin");
 assert.deepEqual(backup.members.map((m) => m.role).sort(), ["beheerder", "leerkracht"]);
 assert.ok(backup.data.data.classes.length >= 4);
 assert.ok(!JSON.stringify(backup).includes("password"), "geen wachtwoorden");
+// Bij Team staat nu wanneer, en op het rooster is de herinnering weg.
+await ria.reload();
+assert.match(await ria.locator("[data-backup-last]").innerText(), /^Laatste back-up: vandaag om \d{2}\.\d{2}\.$/);
+await ria.goto(schoolUrl);
+await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
+assert.equal(await ria.locator("[data-backup-reminder]").count(), 0);
+await ria.goto(`${schoolUrl}/team`);
 await shot(ria, "backup-1-team");
 
 // 4. Een bestand dat geen back-up is: een duidelijke melding, er komt geen school bij.

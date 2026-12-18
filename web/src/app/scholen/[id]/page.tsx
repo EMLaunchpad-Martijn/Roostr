@@ -7,7 +7,9 @@ import { user } from "@/db/schema";
 import { TopBar } from "@/components/TopBar";
 import { Workspace } from "@/components/Workspace";
 import { assistantEnabled } from "@/lib/assistant/run";
-import { can } from "@/lib/permissions";
+import { can, isAdmin } from "@/lib/permissions";
+import { backupAgeText, backupDue, reminderDays } from "@/lib/backup";
+import { BackupReminder } from "@/components/BackupReminder";
 import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules, previousPublished } from "@/lib/server/schools";
 import { teacherChanges } from "@/lib/compare";
@@ -108,7 +110,14 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
   return (
     <Workspace
       school={{ name: membership.schoolName, ...stored.data }}
-      topBar={<TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="rooster" />}
+      topBar={
+        <>
+          <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="rooster" />
+          {isAdmin(membership.role) && backupDue(stored.backupAt, new Date(), reminderDays(process.env.ROOSTR_BACKUP_REMINDER_DAYS)) && (
+            <BackupReminder organizationId={id} last={backupAgeText(stored.backupAt, new Date())} />
+          )}
+        </>
+      }
       saved={{
         organizationId: id,
         dataVersion: stored.version,

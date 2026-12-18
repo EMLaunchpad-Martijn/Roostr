@@ -35,6 +35,9 @@ services:
       # Optioneel: de AI-assistent. Leeg laten zet de assistent uit; vul later in bij Environment.
       - key: ANTHROPIC_API_KEY
         sync: false
+      # De gratis database heeft geen reservekopieën: herinner een beheerder na 7 dagen zonder back-up.
+      - key: ROOSTR_BACKUP_REMINDER_DAYS
+        value: "7"
 
   # De rekendienst (OR-Tools) die het rooster puzzelt. Gratis, dus een gewone web service met een
   # openbaar adres: alleen wie ROOSTR_SOLVER_TOKEN kent (de webapp) mag rekenen. Gratis betekent ook:

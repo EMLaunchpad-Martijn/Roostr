@@ -64,4 +64,4 @@ rekendienst wakker wordt.
 
 - Geen mailserver (`SMTP_*`): aanmelden werkt zonder e-mail te bevestigen, en uitnodigingen kopieer je als link.
 - Geen aanmelden met Microsoft of Google (`MICROSOFT_*`, `GOOGLE_*`).
-- De gratis database heeft geen reservekopieën en verloopt na 30 dagen. Geen echte leerlingen- of personeelsgegevens zolang dat zo is. Download als beheerder geregeld een back-up (Team, Back-up downloaden); bij Mijn scholen zet je die terug, ook in een nieuwe database.
+- De gratis database heeft geen reservekopieën en verloopt na 30 dagen. Geen echte leerlingen- of personeelsgegevens zolang dat zo is. Download als beheerder geregeld een back-up (Team, Back-up downloaden); bij Mijn scholen zet je die terug, ook in een nieuwe database. Met `ROOSTR_BACKUP_REMINDER_DAYS=7` (staat in render.yaml; bij een webapp die al bestaat voeg je het toe bij Environment of synchroniseer je de blueprint) herinnert Roostr een beheerder op het rooster als de laatste back-up langer dan 7 dagen geleden is.

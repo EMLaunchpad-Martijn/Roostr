@@ -28,7 +28,8 @@ const servers = [
     name: "web",
     url: MAIN,
     port: 3000,
-    env: { BETTER_AUTH_URL: MAIN, ANTHROPIC_BASE_URL: "http://127.0.0.1:8790", ANTHROPIC_API_KEY: "test" },
+    // ROOSTR_BACKUP_REMINDER_DAYS zoals op de gratis server: een beheerder wordt aan een back-up herinnerd (e2e/backup.mjs).
+    env: { BETTER_AUTH_URL: MAIN, ANTHROPIC_BASE_URL: "http://127.0.0.1:8790", ANTHROPIC_API_KEY: "test", ROOSTR_BACKUP_REMINDER_DAYS: "7" },
   },
   {
     name: "web-mail",

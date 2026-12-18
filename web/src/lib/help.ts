@@ -379,7 +379,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Team",
     steps: [
       "Bij Team kiest een beheerder Back-up downloaden: alles van de school in één bestand (gegevens, roosterversies, vervangingen, toezichten, plannen en het team).",
-      "Bewaar het bestand op een veilige plaats, bv. elke week of na een grote wijziging. Er staan namen, e-mailadressen en notities in.",
+      "Bewaar het bestand op een veilige plaats, bv. elke week of na een grote wijziging. Er staan namen, e-mailadressen en notities in. Bij Team zie je wanneer de laatste back-up was.",
       "Terugzetten: bij Mijn scholen, Een school terugzetten uit een back-up. Het wordt een nieuwe school waarvan jij beheerder bent; collega's met een account zijn meteen weer lid, de anderen krijgen een uitnodiging.",
       "Geheime links (scherm, digibord, agenda, rooster voor ouders) gaan niet mee: maak ze na het terugzetten opnieuw.",
     ],

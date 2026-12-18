@@ -39,6 +39,8 @@ export const schoolData = pgTable("school_data", {
   screenToken: text("screen_token").unique(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  // Wanneer een beheerder het laatst een back-up downloadde (zie lib/backup.ts), of null: nog nooit.
+  backupAt: timestamp("backup_at"),
 });
 
 export type { ScheduleStatus } from "@/lib/approval";

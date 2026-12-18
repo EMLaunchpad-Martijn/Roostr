@@ -143,3 +143,20 @@ test("een bewaard rooster wordt nagekeken", () => {
   assert.equal(cleanScore(null), null);
   assert.ok(cleanScheduleInput({ placements: [], pins: [], score: null }).ok);
 });
+
+test("herinnering aan een back-up", async () => {
+  const { backupAgeText, backupDue, reminderDays } = await import("./backup");
+  assert.equal(reminderDays(undefined), null);
+  assert.equal(reminderDays("0"), null);
+  assert.equal(reminderDays("7"), 7);
+  assert.equal(reminderDays("zeven"), null);
+  const now = new Date("2026-12-18T13:00:00Z");
+  assert.equal(backupDue(null, now, null), false, "zonder instelling nooit");
+  assert.equal(backupDue(null, now, 7), true, "nog nooit een back-up");
+  assert.equal(backupDue(new Date("2026-12-12T13:00:00Z"), now, 7), false);
+  assert.equal(backupDue(new Date("2026-12-11T13:00:00Z"), now, 7), true);
+  assert.equal(backupAgeText(null, now), "Nog geen back-up gedownload.");
+  assert.equal(backupAgeText(new Date("2026-12-18T08:05:00Z"), now), "Laatste back-up: vandaag om 09.05.");
+  assert.equal(backupAgeText(new Date("2026-12-17T22:30:00Z"), now), "Laatste back-up: gisteren om 23.30.");
+  assert.equal(backupAgeText(new Date("2026-12-15T10:00:00Z"), now), "Laatste back-up: 3 dagen geleden (15 december).");
+});

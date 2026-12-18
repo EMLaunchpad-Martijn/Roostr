@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { organization } from "@/db/schema";
+import { organization, schoolData } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { backupFileName, backupSummary, MAX_BACKUP_BYTES, readBackup } from "@/lib/backup";
 import { dutchError } from "@/lib/errors";
@@ -25,6 +25,8 @@ export async function GET(request: Request) {
   if (!membership || !isAdmin(membership.role)) return refuse("Alleen een beheerder downloadt een back-up.", 403);
   const backup = await buildBackup(school);
   if (!backup) return refuse("Deze school heeft nog geen gegevens.", 404);
+  // Om te tonen wanneer de laatste back-up was (en de herinnering op een gratis server uit te zetten).
+  await db.update(schoolData).set({ backupAt: new Date() }).where(eq(schoolData.organizationId, school));
   return new Response(JSON.stringify(backup), {
     headers: {
       ...noStore,

@@ -410,3 +410,30 @@ export function backupSummary(b: Backup): string {
   if (b.members.length > 0) parts.push(n(b.members.length, "lid van het team", "leden van het team"));
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} en ${parts.at(-1)}` : parts[0];
 }
+
+/** Na hoeveel dagen Roostr een beheerder aan een back-up herinnert (ROOSTR_BACKUP_REMINDER_DAYS), of null: nooit. */
+export function reminderDays(raw: string | undefined): number | null {
+  const days = Number(raw);
+  return Number.isInteger(days) && days >= 1 && days <= 365 ? days : null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Moet de beheerder aan een back-up herinnerd worden? Nog nooit of langer dan `days` dagen geleden. */
+export function backupDue(backupAt: Date | null, now: Date, days: number | null): boolean {
+  if (days === null) return false;
+  return !backupAt || now.getTime() - backupAt.getTime() >= days * DAY_MS;
+}
+
+/** "Nog geen back-up gedownload." of "Laatste back-up: vandaag om 14.05." / "… 3 dagen geleden (15 december)." */
+export function backupAgeText(backupAt: Date | null, now: Date): string {
+  if (!backupAt) return "Nog geen back-up gedownload.";
+  const zone = "Europe/Brussels";
+  const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(d);
+  const days = Math.round((Date.parse(dayKey(now)) - Date.parse(dayKey(backupAt))) / DAY_MS);
+  const clock = new Intl.DateTimeFormat("nl-BE", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(backupAt).replace(":", ".");
+  const date = new Intl.DateTimeFormat("nl-BE", { timeZone: zone, day: "numeric", month: "long" }).format(backupAt);
+  if (days <= 0) return `Laatste back-up: vandaag om ${clock}.`;
+  if (days === 1) return `Laatste back-up: gisteren om ${clock}.`;
+  return `Laatste back-up: ${days} dagen geleden (${date}).`;
+}
