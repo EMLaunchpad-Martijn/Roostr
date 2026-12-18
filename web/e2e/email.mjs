@@ -289,6 +289,32 @@ assert.match(refused.text, /Tom Leerkracht heeft het rooster "Versie 4" van Sint
 assert.match(refused.text, /Opmerking: LO liever niet op vrijdagnamiddag\./);
 await shot(tp, "2b-afgekeurd");
 
+// Dezelfde berichten staan ook bij Meldingen in Roostr zelf (voor scholen zonder mailserver), zonder de opmerking
+// bij een afwezigheid. Na het openen staan ze op gelezen.
+const notificationsOf = async (p) => {
+  await p.goto(schoolUrl);
+  await p.waitForFunction(() => Number(document.querySelector("[data-notifications]")?.getAttribute("data-notifications")) > 0);
+  await p.locator("[data-notifications]").click();
+  await p.waitForURL(/\/meldingen$/);
+  await p.locator("[data-notification-list]").waitFor();
+  return p.locator("[data-notification]").evaluateAll((items) => items.map((i) => `${i.getAttribute("data-notification")}: ${i.textContent}`));
+};
+const tomSees = await notificationsOf(tp);
+for (const kind of ["vervanging", "rooster", "wensen", "goedkeuring"]) assert.ok(tomSees.some((t) => t.startsWith(`${kind}:`)), `Tom: ${kind} in ${tomSees.join(" | ")}`);
+assert.ok(tomSees.some((t) => /Je vervangt op .+: \d+(ste|de) lesuur/.test(t)), "de vervanging met wat en wanneer");
+// Het belletje gaat na het openen meteen naar nul.
+await tp.waitForFunction(() => document.querySelector("[data-notifications]")?.getAttribute("data-notifications") === "0");
+await shot(tp, "2d-meldingen");
+const riaSees = await notificationsOf(page);
+const absent = riaSees.find((t) => t.startsWith("afwezig:"));
+assert.match(absent, /Dhr\. Janssens meldt zich afwezig op .+ \(namiddag\)\./);
+assert.doesNotMatch(absent, /Toets ligt klaar/, "geen opmerking in de melding");
+assert.ok(riaSees.some((t) => /goedkeuring:.*Tom Leerkracht heeft "Versie 4" afgekeurd\./.test(t)));
+await page.reload();
+await page.locator("[data-notification-list]").waitFor();
+await page.waitForFunction(() => document.querySelector("[data-notifications]")?.getAttribute("data-notifications") === "0");
+assert.equal(await page.locator("[data-unread]").count(), 0, "alles gelezen");
+
 // 3. Wachtwoord vergeten: een link per mail, een nieuw wachtwoord, en het oude werkt niet meer.
 const fp = await newPage();
 await fp.goto(`${base}/login`);

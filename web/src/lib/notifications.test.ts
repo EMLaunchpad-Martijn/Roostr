@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ago, clipText, safeHref, substitutionText } from "./notifications";
+
+test("de tekst van een melding is kort en zonder overbodige witruimte", () => {
+  assert.equal(clipText("  een\n  korte   tekst "), "een korte tekst");
+  const long = clipText("x".repeat(400));
+  assert.equal(long.length, 300);
+  assert.ok(long.endsWith("…"));
+  assert.equal(
+    substitutionText("maandag 4 januari", ["1ste lesuur: Frans in 1A", "2de lesuur: Frans in 1B", "4de lesuur: toezicht", "6de lesuur: LO in 2A"]),
+    "Je vervangt op maandag 4 januari: 1ste lesuur: Frans in 1A; 2de lesuur: Frans in 1B; 4de lesuur: toezicht en nog 1.",
+  );
+});
+
+test("een melding linkt alleen binnen de eigen school", () => {
+  assert.equal(safeHref("s1", "/scholen/s1/mijn-dag?datum=2027-01-04"), "/scholen/s1/mijn-dag?datum=2027-01-04");
+  assert.equal(safeHref("s1", "/scholen/s1"), "/scholen/s1");
+  assert.equal(safeHref("s1", "/scholen/s10/team"), "/scholen/s1");
+  assert.equal(safeHref("s1", "https://voorbeeld.be"), "/scholen/s1");
+});
+
+test("hoe lang geleden", () => {
+  const now = new Date("2027-01-04T10:00:00Z");
+  assert.equal(ago(new Date("2027-01-04T09:59:40Z"), now), "zonet");
+  assert.equal(ago(new Date("2027-01-04T09:48:00Z"), now), "12 min. geleden");
+  assert.equal(ago(new Date("2027-01-04T07:00:00Z"), now), "3 u geleden");
+  assert.equal(ago(new Date("2027-01-03T07:00:00Z"), now), "gisteren");
+  assert.equal(ago(new Date("2026-12-20T07:00:00Z"), now), "20 december");
+});

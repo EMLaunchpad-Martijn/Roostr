@@ -57,6 +57,7 @@ export default function PrivacyPage() {
             <li>overleg (zoals het MDO van een klasteam) en permanentie: een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
             <li>het logo van de school, als de beheerder er een kiest;</li>
             <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>
+            <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
             <li>
               het oudercontact: per leerling een korte naam of code (bv. de voornaam en de eerste letter van de

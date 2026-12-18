@@ -11,6 +11,7 @@ import { can, isAdmin } from "@/lib/permissions";
 import { listApprovers } from "@/lib/server/approval";
 import { authorize } from "@/lib/server/authorize";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
+import { notify } from "@/lib/server/notifications";
 import { getMembership, requireSession } from "@/lib/server/session";
 import type { ActionResult } from "./actions";
 
@@ -72,9 +73,14 @@ export async function requestApproval(organizationId: string, scheduleId: string
   const result = await step({ organizationId, scheduleId, userId: ok.session.user.id, action: "vragen", kind: "gevraagd", note: text });
   if (!result.ok) return result;
 
+  const approvers = (await listApprovers(organizationId)).filter((a) => a.userId !== ok.session.user.id);
+  await notify(
+    organizationId,
+    approvers.map((a) => a.userId),
+    { kind: "goedkeuring", text: `${ok.session.user.name} vraagt je goedkeuring voor "${result.name}".`, href: `/scholen/${organizationId}` },
+  );
   if (mailEnabled()) {
     try {
-      const approvers = (await listApprovers(organizationId)).filter((a) => a.userId !== ok.session.user.id);
       for (const approver of approvers) {
         await sendMail(
           approver.email,
@@ -129,17 +135,24 @@ export async function decideApproval(
   });
   if (!result.ok) return result;
 
+  // Wie het laatst goedkeuring vroeg, krijgt het antwoord: in Roostr en (als er een mailserver is) per mail.
+  const asked = await db
+    .select({ userId: scheduleComment.userId, name: user.name, email: user.email })
+    .from(scheduleComment)
+    .innerJoin(user, eq(user.id, scheduleComment.userId))
+    .where(and(eq(scheduleComment.scheduleId, scheduleId), eq(scheduleComment.kind, "gevraagd")))
+    .orderBy(desc(scheduleComment.createdAt))
+    .limit(1);
+  const requester = asked[0];
+  if (requester?.userId && requester.userId !== ok.session.user.id) {
+    await notify(organizationId, [requester.userId], {
+      kind: "goedkeuring",
+      text: `${ok.session.user.name} heeft "${result.name}" ${approve ? "goedgekeurd" : "afgekeurd"}.`,
+      href: `/scholen/${organizationId}`,
+    });
+  }
   if (mailEnabled()) {
     try {
-      // Wie het laatst goedkeuring vroeg, krijgt het antwoord.
-      const asked = await db
-        .select({ userId: scheduleComment.userId, name: user.name, email: user.email })
-        .from(scheduleComment)
-        .innerJoin(user, eq(user.id, scheduleComment.userId))
-        .where(and(eq(scheduleComment.scheduleId, scheduleId), eq(scheduleComment.kind, "gevraagd")))
-        .orderBy(desc(scheduleComment.createdAt))
-        .limit(1);
-      const requester = asked[0];
       if (requester && requester.userId !== ok.session.user.id) {
         await sendMail(
           requester.email,

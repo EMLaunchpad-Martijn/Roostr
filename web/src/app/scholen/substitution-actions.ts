@@ -12,6 +12,8 @@ import { dayOf } from "@/lib/wish-period";
 import { authorize } from "@/lib/server/authorize";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
+import { notify } from "@/lib/server/notifications";
+import { substitutionText } from "@/lib/notifications";
 import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
 import { getSubstitutionDay, listSubstitutionDays, storeSubstitutionDay } from "@/lib/server/substitutions";
@@ -104,11 +106,19 @@ async function mailNewSubstitutes(input: {
   before: ReturnType<typeof substituteItems>;
   day: SubstitutionDay;
 }): Promise<number> {
-  if (!mailEnabled()) return 0;
   const { organizationId, schoolName, date } = input;
   const items = substituteItems(input.school, input.placements, date, input.day, input.plan);
   const fresh = new Set(newSubstitutes(input.before, items));
   const receivers = (await listLinkedTeachers(organizationId)).filter((t) => fresh.has(t.teacherId) && t.userId !== input.userId);
+  // Een melding in Roostr voor elke nieuwe vervanger, ook zonder mailserver.
+  for (const r of receivers) {
+    await notify(organizationId, [r.userId], {
+      kind: "vervanging",
+      text: substitutionText(longDate(date), (items.get(r.teacherId) ?? []).map((i) => i.text)),
+      href: `/scholen/${organizationId}/mijn-dag?datum=${date}`,
+    });
+  }
+  if (!mailEnabled()) return 0;
   const url = `${origin()}/scholen/${organizationId}/vervangingen?datum=${date}`;
   after(async () => {
     for (const r of receivers) {
@@ -232,8 +242,18 @@ export async function reportOwnAbsence(
   revalidatePath(`/scholen/${organizationId}`, "layout");
 
   let mailed = 0;
+  const planners = (await membersWho(organizationId, (role) => can(role, "rooster", "publiceren"))).filter((m) => m.userId !== ok.session.user.id);
+  // De melding in Roostr zonder de opmerking: die staat alleen bij de vervangingen.
+  await notify(
+    organizationId,
+    planners.map((m) => m.userId),
+    {
+      kind: "afwezig",
+      text: `${teacher.name} meldt zich afwezig op ${longDate(date)} (${absencePartLabels[part ?? "dag"]}).`,
+      href: `/scholen/${organizationId}/vervangingen?datum=${date}`,
+    },
+  );
   if (mailEnabled()) {
-    const planners = (await membersWho(organizationId, (role) => can(role, "rooster", "publiceren"))).filter((m) => m.userId !== ok.session.user.id);
     mailed = planners.length;
     const url = `${origin()}/scholen/${organizationId}/vervangingen?datum=${date}`;
     const schoolName = ok.membership.schoolName;

@@ -22,6 +22,7 @@ import { teacherChanges } from "@/lib/compare";
 import { publishedMail, wishDecisionMail } from "@/lib/mail-templates";
 import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
+import { notify } from "@/lib/server/notifications";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { longDate, parseIsoDate } from "@/lib/holidays";
@@ -272,10 +273,20 @@ function notifyReaders(
   base: () => Promise<{ placements: Placement[] } | null>,
   from: string | null,
 ) {
-  if (!mailEnabled()) return;
   after(async () => {
     const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
     const readers = (await listReaders(organizationId)).filter((r) => r.userId !== publisherId);
+    // Een melding in Roostr voor iedereen, ook zonder mailserver; bovenaan het rooster staat wat er voor hen verandert.
+    await notify(
+      organizationId,
+      readers.map((r) => r.userId),
+      {
+        kind: "rooster",
+        text: from ? `Vanaf ${from} geldt een nieuw rooster. Bij Mijn rooster zie je wat er voor jou verandert.` : "Er is een nieuw rooster gepubliceerd. Bij Mijn rooster zie je wat er voor jou verandert.",
+        href: `/scholen/${organizationId}`,
+      },
+    );
+    if (!mailEnabled()) return;
     const [previous, stored, links] = await Promise.all([base(), getSchoolData(organizationId), listTeacherLinks(organizationId)]);
     const teacherOf = new Map(links.map((l) => [l.userId, l.teacherId]));
     const changesFor = (userId: string) => {
@@ -580,7 +591,13 @@ export async function handleWishRequest(
 
 /** Laat de leerkracht per e-mail weten wat er met de wensen gebeurd is (als er een mailserver is). */
 async function tellTeacher(organizationId: string, schoolName: string, userId: string | null, accepted: boolean) {
-  if (!userId || !mailEnabled()) return;
+  if (!userId) return;
+  await notify(organizationId, [userId], {
+    kind: "wensen",
+    text: accepted ? "De roostermaker heeft je wensen overgenomen in de gegevens." : "De roostermaker heeft je wensen niet overgenomen. Bij Mijn rooster zie je wat je doorgaf.",
+    href: `/scholen/${organizationId}`,
+  });
+  if (!mailEnabled()) return;
   try {
     const rows = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId)).limit(1);
     if (!rows[0]) return;

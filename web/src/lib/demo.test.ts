@@ -6,6 +6,7 @@ import { parseSchoolData } from "./school-schema";
 for (const [label, school] of [["1ste graad", demoSchool], ["BuSO", demoBuso]] as const) {
   test(`de demoschool ${label} is geldig en past in een week`, () => {
     const { name: _name, ...data } = school;
+    void _name;
     const parsed = parseSchoolData(data);
     assert.ok(parsed.ok, parsed.ok ? "" : parsed.error);
     const teachers = new Set(data.teachers.map((t) => t.id));

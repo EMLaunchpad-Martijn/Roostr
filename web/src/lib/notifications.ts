@@ -1,0 +1,49 @@
+/**
+ * Meldingen in Roostr zelf. Ze staan naast de mails (en in de plaats ervan als de school geen mailserver heeft).
+ * Een melding draagt nooit een reden of opmerking bij een afwezigheid en nooit gegevens van leerlingen.
+ */
+
+export type NotificationKind = "vervanging" | "wensen" | "rooster" | "afwezig" | "goedkeuring";
+
+export const notificationLabels: Record<NotificationKind, string> = {
+  vervanging: "Vervanging",
+  wensen: "Wensen",
+  rooster: "Nieuw rooster",
+  afwezig: "Afwezigheid",
+  goedkeuring: "Goedkeuring",
+};
+
+/** Hoogstens zoveel tekens per melding; de rest staat op de pagina waar de melding naartoe leidt. */
+export const MAX_NOTIFICATION_TEXT = 300;
+
+/** Meldingen ouder dan dit (dagen) ruimt Roostr op. */
+export const NOTIFICATION_DAYS = 60;
+
+export function clipText(text: string, max = MAX_NOTIFICATION_TEXT): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** De tekst van een melding over nieuwe vervangingen: de eerste lessen, en hoeveel er nog bij zijn. */
+export function substitutionText(dateText: string, items: string[]): string {
+  const shown = items.slice(0, 3).join("; ");
+  const more = items.length > 3 ? ` en nog ${items.length - 3}` : "";
+  return clipText(`Je vervangt op ${dateText}: ${shown}${more}.`);
+}
+
+/** Alleen een link binnen deze school; anders de startpagina van de school. */
+export function safeHref(organizationId: string, href: string): string {
+  const root = `/scholen/${organizationId}`;
+  return href === root || href.startsWith(`${root}/`) || href.startsWith(`${root}?`) ? href : root;
+}
+
+/** "zonet", "12 min. geleden", "3 u geleden", "gisteren", of een datum. */
+export function ago(created: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - created.getTime()) / 60_000);
+  if (minutes < 1) return "zonet";
+  if (minutes < 60) return `${minutes} min. geleden`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} u geleden`;
+  if (hours < 48) return "gisteren";
+  return new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "long", timeZone: "Europe/Brussels" }).format(created);
+}

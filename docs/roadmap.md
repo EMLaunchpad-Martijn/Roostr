@@ -213,6 +213,10 @@ pull request.
    de 1ste graad een verzonnen BuSO-school kiezen (OV3, 4 klassen): PAV bij de klastitularis, ateliers en verzorging
    in blokken van vier lesuren, een opvoeder bij sociale vaardigheden, een kinesist en een logopedist zonder lessen
    (voor de begeleiding), een deeltijdse leerkracht en een klas die op donderdag op stage is.
+39. **Meldingen (klaar, na de MVP).** Naast de mails (en in de plaats ervan als de school geen mailserver heeft)
+   zet Roostr een melding klaar bij Meldingen in de bovenbalk, met het aantal ongelezen: een nieuwe vervanging (met
+   wat en wanneer), een beslissing over je wensen, een nieuw rooster of een roosterwissel, een collega die zich zelf
+   afwezig meldt (zonder de opmerking) en een vraag of beslissing over goedkeuring. Meldingen blijven 60 dagen.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

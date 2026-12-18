@@ -1,11 +1,12 @@
 import { HeaderLogo } from "./Brand";
 import Link from "next/link";
 import { signOut } from "@/app/scholen/actions";
+import { NotificationBell } from "./NotificationBell";
 
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account" | "hulp";
+  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account" | "hulp" | "meldingen";
   children?: React.ReactNode;
 };
 
@@ -73,6 +74,7 @@ export function TopBar({ userName, school, active, children }: Props) {
       )}
       <div className="ml-auto flex items-center gap-4">
         {children}
+        {school && userName && <NotificationBell schoolId={school.id} current={active === "meldingen"} />}
         {school && (
           <NavLink href={`/scholen/${school.id}/team`} current={active === "team"}>
             Team

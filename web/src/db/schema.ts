@@ -303,6 +303,27 @@ export const publicTimetable = pgTable(
   (t) => [uniqueIndex("public_timetable_token_idx").on(t.token)],
 );
 
+// Meldingen in Roostr zelf (ook als de school geen mailserver heeft): een nieuwe vervanging, een beslissing over
+// wensen, een nieuw rooster, een afwezigheid die een collega zelf meldde, een vraag om goedkeuring.
+export const notification = pgTable(
+  "notification",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    text: text("text").notNull(),
+    href: text("href").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [index("notification_user_idx").on(t.organizationId, t.userId, t.createdAt)],
+);
+
 // Vorige versies van de schoolgegevens: bij elke keer bewaren komt de versie die er stond hierin,
 // zodat de school een vergissing kan terugdraaien. Roostr houdt de laatste versies (zie data-history).
 export const schoolDataHistory = pgTable(

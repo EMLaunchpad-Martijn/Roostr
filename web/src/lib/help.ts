@@ -143,6 +143,17 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "meldingen",
+    group: "Elke dag",
+    title: "Meldingen",
+    path: "meldingen",
+    page: "Meldingen",
+    steps: [
+      "Bij Meldingen in de bovenbalk staat met een getal hoeveel nieuwe meldingen je hebt: een vervanging, een beslissing over je wensen, een nieuw rooster of een vraag om goedkeuring.",
+      "Je krijgt ze ook als de school geen mail verstuurt. Klik op een melding om naar de juiste pagina te gaan.",
+    ],
+  },
+  {
     id: "toezichten",
     group: "Elke dag",
     title: "Toezichten",
