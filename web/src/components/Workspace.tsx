@@ -19,7 +19,7 @@ import { untisZip } from "@/lib/untis-export";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { describePeriod, holidaysOf, isHolidayWeek, longDate, partOf, upcomingHoliday } from "@/lib/holidays";
 import { rosterIcs } from "@/lib/ical";
-import { careOf, type CarePlan } from "@/lib/care";
+import { careOf, careRoomSlots, type CarePlan } from "@/lib/care";
 import { meetingsOf, withMeetingTimes, type MeetingPlan } from "@/lib/meetings";
 import { breakName, dutiesOf, type DutyPlan } from "@/lib/duties";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
@@ -954,6 +954,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     for (const { item, slot } of careOf(outside.care, entityId)) {
       const key = `${slot.day}-${slot.period}`;
       careExtras.set(key, [...(careExtras.get(key) ?? []), `Begeleiding ${item.label}`]);
+    }
+  }
+  // In het rooster van een lokaal: de begeleiding die er elke week doorgaat (bv. kine), met de begeleider.
+  if (outside && view === "lokaal") {
+    for (const c of careRoomSlots(outside.care).filter((c) => c.roomId === entityId)) {
+      const key = `${c.day}-${c.period}`;
+      const staff = school.teachers.find((t) => t.id === c.staffId)?.name;
+      careExtras.set(key, [...(careExtras.get(key) ?? []), staff ? `Begeleiding (${staff})` : "Begeleiding"]);
     }
   }
   if (view === "leerkracht" && entityId && placements) {

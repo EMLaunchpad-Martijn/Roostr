@@ -17,6 +17,8 @@ import { longDate, parseIsoDate } from "@/lib/holidays";
 import { occupied, roomDay, roomNow, type RoomDayItem } from "@/lib/room-day";
 import { isScreenToken } from "@/lib/screen";
 import { listBookings } from "@/lib/server/bookings";
+import { getCarePlan } from "@/lib/server/care";
+import { careRoomSlots, pruneCarePlan } from "@/lib/care";
 import { getActivityPlan } from "@/lib/server/activities";
 import { getSchoolLogo } from "@/lib/server/logo";
 import { findClassScreen } from "@/lib/server/class-display";
@@ -212,6 +214,7 @@ async function RoomScreen({
           exams: pruneExamPlan(data, await getExamPlan(school.organizationId)),
           pictos: school.pictos,
           bookings: await listBookings(school.organizationId, date),
+          care: careRoomSlots(pruneCarePlan(data, await getCarePlan(school.organizationId))),
         },
         roomId,
       )

@@ -123,3 +123,13 @@ test("wat er nu gebeurt en wat er daarna komt; geen school", () => {
   assert.deepEqual([at(15, 0).current, at(15, 0).next], [null, null]);
   assert.equal(roomDay(data, placements, "2027-03-06", emptyDay(), none, "r1").reason, "Op deze dag is er geen school.");
 });
+
+test("begeleiding in de keuken op het deurbordje: met de begeleider, zonder leerling; afwezig = vrij", () => {
+  const care = [{ roomId: "kk", day: 0, period: 3, staffId: "carl" }];
+  const kitchen = roomDay(data, placements, MONDAY, emptyDay(), { ...none, care }, "kk");
+  const item = kitchen.items.find((i) => i.first === 3);
+  assert.deepEqual([item?.kind, item?.title, item?.teacher, item?.classes], ["les", "Begeleiding", "Meester Carl", ""]);
+  const away: SubstitutionDay = { ...emptyDay(), absences: [{ teacherId: "carl", part: null, note: "" }] };
+  assert.equal(roomDay(data, placements, MONDAY, away, { ...none, care }, "kk").items.find((i) => i.first === 3)?.kind, "vrij");
+  assert.equal(roomDay(data, placements, "2027-03-02", emptyDay(), { ...none, care }, "kk").items.some((i) => i.title === "Begeleiding"), false, "dinsdag niet");
+});

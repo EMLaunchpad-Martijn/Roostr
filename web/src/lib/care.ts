@@ -249,6 +249,18 @@ export function careLoadText(load: CareLoad): string {
   return `${care}${lessons}: samen ${total}${verdict}.`;
 }
 
+/** Een lokaal dat elke week op een lesuur bezet is door begeleiding: zonder leerling, voor reserveren en het deurbordje. */
+export type CareRoomSlot = { roomId: string; day: number; period: number; staffId: string };
+
+/** De uren waarop een lokaal bezet is door begeleiding. Alleen lokaal, uur en begeleider, nooit de leerling. */
+export function careRoomSlots(plan: CarePlan): CareRoomSlot[] {
+  const items = new Map(plan.items.map((i) => [i.id, i]));
+  return plan.slots.flatMap((s) => {
+    const item = items.get(s.itemId);
+    return item?.roomId ? [{ roomId: item.roomId, day: s.day, period: s.period, staffId: item.staffId }] : [];
+  });
+}
+
 /** De begeleidingen van één personeelslid, per dag en lesuur. */
 export function careOf(plan: CarePlan, staffId: string): { item: CareItem; slot: CareSlot }[] {
   const items = new Map(plan.items.filter((i) => i.staffId === staffId).map((i) => [i.id, i]));

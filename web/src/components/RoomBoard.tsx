@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { bookRoom, cancelBooking } from "@/app/scholen/booking-actions";
 import { freeCounts, MAX_BOOKING_NOTE, roomUse, type Booking } from "@/lib/bookings";
+import type { CareRoomSlot } from "@/lib/care";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
@@ -21,6 +22,8 @@ type Props = {
   prev: string;
   next: string;
   bookings: Booking[];
+  // Lokalen die elke week bezet zijn door begeleiding (zonder leerling).
+  care: CareRoomSlot[];
   mine: Booking[];
   userId: string;
   // Beheerder, roostermaker en directie kunnen elke reservatie weghalen.
@@ -39,7 +42,7 @@ export function RoomBoard(props: Props) {
   const [note, setNote] = useState("");
   const [type, setType] = useState("");
 
-  const use = useMemo(() => roomUse(school, placements, date, props.bookings), [school, placements, date, props.bookings]);
+  const use = useMemo(() => roomUse(school, placements, date, props.bookings, props.care), [school, placements, date, props.bookings, props.care]);
   const types = [...new Set(school.rooms.map((r) => r.type))].sort((a, b) => a.localeCompare(b, "nl"));
   const rooms = school.rooms.filter((r) => !type || r.type === type).sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }));
   const free = freeCounts(use, { rooms, grid: school.grid });

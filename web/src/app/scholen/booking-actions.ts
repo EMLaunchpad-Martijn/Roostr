@@ -3,10 +3,12 @@
 import { scheduleOn } from "@/lib/approval";
 import { revalidatePath } from "next/cache";
 import { bookingProblem, MAX_BOOKING_NOTE } from "@/lib/bookings";
+import { careRoomSlots, pruneCarePlan } from "@/lib/care";
 import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
 import { authorize } from "@/lib/server/authorize";
 import { deleteBooking, getBooking, insertBooking, listBookings } from "@/lib/server/bookings";
+import { getCarePlan } from "@/lib/server/care";
 import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
 import { dayOf } from "@/lib/wish-period";
@@ -23,7 +25,8 @@ export async function bookRoom(organizationId: string, date: string, roomId: str
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };
-  const problem = bookingProblem(stored.data, published.placements, date, roomId, period, await listBookings(organizationId, date));
+  const care = careRoomSlots(pruneCarePlan(stored.data, await getCarePlan(organizationId)));
+  const problem = bookingProblem(stored.data, published.placements, date, roomId, period, await listBookings(organizationId, date), care);
   if (problem) return { ok: false, error: problem };
   const clean = typeof note === "string" ? note.trim().slice(0, MAX_BOOKING_NOTE) : "";
   const saved = await insertBooking(organizationId, { date, roomId, period, userId: ok.session.user.id, note: clean });

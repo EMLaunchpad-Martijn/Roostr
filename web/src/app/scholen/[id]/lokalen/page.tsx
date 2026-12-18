@@ -7,7 +7,9 @@ import { RoomBoard } from "@/components/RoomBoard";
 import { TopBar } from "@/components/TopBar";
 import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
+import { careRoomSlots, pruneCarePlan } from "@/lib/care";
 import { listBookings, upcomingBookings } from "@/lib/server/bookings";
+import { getCarePlan } from "@/lib/server/care";
 import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -56,6 +58,7 @@ async function Rooms({ params, searchParams }: { params: Promise<{ id: string }>
           prev={nextSchoolDay(school, date, -1)}
           next={nextSchoolDay(school, date, 1)}
           bookings={await listBookings(id, date)}
+          care={careRoomSlots(pruneCarePlan(school, await getCarePlan(id)))}
           mine={await upcomingBookings(id, session.user.id, today)}
           userId={session.user.id}
           canManage={can(membership.role, "rooster", "publiceren")}

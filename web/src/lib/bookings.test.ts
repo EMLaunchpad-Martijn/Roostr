@@ -56,3 +56,13 @@ test("een lokaal dat elke week op een lesuur niet beschikbaar is, kan je dan nie
   assert.match(bookingProblem(data, placements, monday, "pc", 1, []) ?? "", /elke week niet beschikbaar/);
   assert.equal(roomUse(data, placements, "2027-03-02", []).get("pc@0")?.kind, "vrij", "dinsdag is het wel open");
 });
+
+test("begeleiding in een vast lokaal: bezet met de begeleider, zonder leerling, alleen op die weekdag", () => {
+  const data = school();
+  const care = [{ roomId: "pc", day: 0, period: 1, staffId: "an" }];
+  assert.deepEqual(roomUse(data, placements, monday, [], care).get("pc@1"), { kind: "les", text: "Begeleiding (An)" });
+  assert.equal(roomUse(data, placements, "2027-03-02", [], care).get("pc@1")?.kind, "dicht");
+  assert.equal(roomUse(data, placements, "2027-03-02", [], care).get("pc@0")?.kind, "vrij");
+  assert.equal(bookingProblem(data, placements, monday, "pc", 1, [], care), "Computerklas is dan bezet: Begeleiding (An).");
+  assert.equal(bookingProblem(data, placements, monday, "pc", 0, [], care), null);
+});

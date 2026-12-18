@@ -155,6 +155,19 @@ const kineSlots = new Set([...(await slotsOf("A.B.")), ...(await slotsOf("E.F.")
 assert.ok(kineSlots.size >= 2, "de kine staat ingepland");
 assert.ok((await slotsOf("C.D.")).every((s) => !kineSlots.has(s)), "logo en kine nooit tegelijk in het kinelokaal");
 assert.equal(await page.locator('[data-care-item] [data-care-slot][title]').count(), 0, "geen uur met een probleem");
+// Bewaren (zonder L.V.): bij Lokalen is het kinelokaal dan bezet door de begeleiding, zonder de leerling.
+await page.getByRole("button", { name: "Begeleiding van L.V. weghalen" }).click();
+await page.getByRole("button", { name: "Begeleiding bewaren" }).click();
+await page.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
+const [kineDay, kinePeriod] = (await slotsOf("A.B."))[0].split("-").map(Number);
+const kineDate = new Date(Date.UTC(2027, 0, 11 + kineDay)).toISOString().slice(0, 10);
+await page.goto(`${schoolUrl}/lokalen?datum=${kineDate}`);
+const kineCell = page.locator(`[data-cell="Kinelokaal@${kinePeriod}"]`);
+await kineCell.waitFor();
+assert.equal(await kineCell.getAttribute("data-use"), "les");
+assert.match(await kineCell.innerText(), /Begeleiding \(Kine Karel\)/);
+assert.doesNotMatch(await kineCell.innerText(), /A\.B\./);
+await shot(page, "stages-1c-kinelokaal");
 await page.goto(`${schoolUrl}/stages`);
 await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
 

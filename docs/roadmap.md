@@ -423,7 +423,9 @@ pull request.
    Een groepje uit meer klassen hoort bij geen enkele klas.
 92. **Een vast lokaal voor de begeleiding (klaar, na de MVP).** Per begeleiding een lokaal (bv. het kinelokaal):
    Plan alles in kiest geen uur waarop er les is in dat lokaal of al een andere begeleiding. Het lokaal staat in het
-   weekrooster van de leerling, Mijn dag, Waar is wie?, de agenda en Excel, en kan mee geplakt worden.
+   weekrooster van de leerling, Mijn dag, Waar is wie?, de agenda en Excel, en kan mee geplakt worden. Bij Lokalen
+   reserveren, in het rooster van het lokaal en op het deurbordje is het lokaal dan bezet (met de begeleider, zonder
+   de leerling; is de begeleider afwezig, dan is het op het deurbordje vrij).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

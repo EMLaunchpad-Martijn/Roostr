@@ -3,6 +3,7 @@
 // het lokaal vrij is. Geen notities en geen reden van een afwezigheid: het bordje hangt aan de deur.
 import { withActivities, type ActivityPlan } from "./activities";
 import type { Booking } from "./bookings";
+import type { CareRoomSlot } from "./care";
 import { clock, ord } from "./class-day";
 import type { ExamPlan } from "./exams";
 import { freeDay, holidaysOf, lastMorningPeriod, parseIsoDate, partOfPeriod } from "./holidays";
@@ -46,7 +47,7 @@ export function roomDay(
   placements: Placement[],
   date: string,
   day: SubstitutionDay,
-  plans: { activities: ActivityPlan | null; exams: ExamPlan | null; pictos: PictoChoices | null; bookings: Booking[] },
+  plans: { activities: ActivityPlan | null; exams: ExamPlan | null; pictos: PictoChoices | null; bookings: Booking[]; care?: CareRoomSlot[] },
   roomId: string,
 ): RoomDay {
   placements = withMoves(data, placements, date, day.moves);
@@ -134,6 +135,16 @@ export function roomDay(
       teacher: [...new Set(shown.map((l) => l.teacher).filter(Boolean))].join(" en "),
       status,
     });
+  }
+
+  // 2b. Begeleiding in dit lokaal (bv. kine): met de begeleider, nooit de leerling. Is de begeleider afwezig, dan is het lokaal vrij.
+  const weekday = dayIndexOf(data.grid, date);
+  for (const c of plans.care ?? []) {
+    if (c.roomId !== roomId || c.day !== weekday || !open.includes(c.period)) continue;
+    const current = slots.get(c.period);
+    if (current && !(current.kind === "les" && current.status === "vervalt")) continue;
+    if (absentAt(data.grid, day.absences, c.staffId, c.period)) continue;
+    slots.set(c.period, { kind: "les", title: "Begeleiding", picto: "zorg", classes: "", teacher: teacher(c.staffId), status: "gewoon" });
   }
 
   // 3. Reservaties door collega's, waar geen les is (of de les wegvalt).

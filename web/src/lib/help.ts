@@ -248,7 +248,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Begeleiding",
     steps: [
       "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week. Een lijst in Excel? Kopieer de rijen en gebruik Begeleiding plakken uit Excel; Leeg Excel-blad voor begeleiding geeft de kolommen met uitleg.",
-      "Duid aan welke vakken de leerling niet mag missen. Plan alles in zoekt uren waarop de klas les heeft en de begeleider vrij is. Kies bij Lokaal waar de begeleiding doorgaat (bv. het kinelokaal): dan komen er nooit twee begeleidingen tegelijk in dat lokaal, en niet als er les is.",
+      "Duid aan welke vakken de leerling niet mag missen. Plan alles in zoekt uren waarop de klas les heeft en de begeleider vrij is. Kies bij Lokaal waar de begeleiding doorgaat (bv. het kinelokaal): dan komen er nooit twee begeleidingen tegelijk in dat lokaal, en niet als er les is. Bij Lokalen, in het rooster van het lokaal en op het deurbordje staat het lokaal dan bezet door de begeleiding, met de begeleider maar zonder de leerling.",
       "Bij elk bewaard item toont Weekrooster het rooster van de leerling met de begeleiding erin. Per leerling zet de begeleiding en de stages van elke leerling samen, met een link naar het weekrooster. Alle weekroosters van een klas zet die van elke leerling van de klas na elkaar, elk op een eigen blad om af te drukken.",
       "Het weekoverzicht per begeleider toont hoeveel uren begeleiding ingepland zijn, de eigen lesuren en, als die bij Leerkrachten ingevuld is, de opdracht.",
       "Staat de leerling bij Stages, dan stelt Plan alles in geen uur voor op een stagedag. Op een dag dat de leerling op stage is, valt de begeleiding weg en is de begeleider vrij om te vervangen.",
