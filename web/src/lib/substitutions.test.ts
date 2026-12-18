@@ -424,7 +424,7 @@ test("voorstellen invullen neemt ook de toezichten van afwezigen mee", () => {
 
 test("begeleiding op een dag: vervalt als de begeleider afwezig of de klas weg is, en wie begeleidt vervangt niet", () => {
   const data = school();
-  const carePlan = { items: [{ id: "k", staffId: "els", label: "J.D.", classId: "1a", sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 0, period: 1 }] };
+  const carePlan = { items: [{ id: "k", staffId: "els", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 0, period: 1 }] };
   const free = careOn(data, carePlan, monday, []);
   assert.deepEqual(free.cancelled, []);
   assert.deepEqual([...free.busy], ["els@1"]);

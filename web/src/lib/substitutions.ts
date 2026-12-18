@@ -615,8 +615,8 @@ export function careOn(data: SchoolData, plan: CarePlan | null, date: string, ab
     const item = items.get(slot.itemId);
     if (!item || slot.day !== day || !schoolOpen(data, date, slot.period)) continue;
     const classAway =
-      freeFor(holidays, d, partOfPeriod(data.grid, slot.period), [item.classId]) ||
-      (data.classes.find((c) => c.id === item.classId)?.unavailable ?? []).some((u) => u.day === day && u.period === slot.period);
+      freeFor(holidays, d, partOfPeriod(data.grid, slot.period), item.classIds) ||
+      item.classIds.every((id) => (data.classes.find((c) => c.id === id)?.unavailable ?? []).some((u) => u.day === day && u.period === slot.period));
     if (absentAt(data.grid, absences, item.staffId, slot.period)) cancelled.push({ item, slot, why: "begeleider afwezig" });
     else if (classAway) cancelled.push({ item, slot, why: "klas niet op school" });
     else busy.add(`${item.staffId}@${slot.period}`);

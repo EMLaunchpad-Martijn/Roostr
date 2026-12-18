@@ -12,7 +12,8 @@ import {
   MAX_ITEMS,
   MAX_SESSIONS,
   planCare,
-  subjectsOfClass,
+  subjectsOfClasses,
+  MAX_CLASSES,
   type CareItem,
   type CarePlan,
   type CareSlot,
@@ -55,6 +56,10 @@ export function CarePlanner(props: Props) {
 
   const staffName = (id: string) => school.teachers.find((t) => t.id === id)?.name ?? "?";
   const className = (id: string) => school.classes.find((c) => c.id === id)?.name ?? "?";
+  const classesName = (ids: string[]) => {
+    const names = ids.map(className);
+    return names.length <= 1 ? (names[0] ?? "?") : `${names.slice(0, -1).join(", ")} en ${names.at(-1)}`;
+  };
   const slotName = (s: { day: number; period: number }) => `${school.grid.days[s.day]} ${ordinal(String(s.period + 1))} lesuur`;
   const issues = useMemo(() => careIssues(school, placements, plan), [school, placements, plan]);
   const dirty = JSON.stringify(plan) !== saved;
@@ -67,7 +72,7 @@ export function CarePlanner(props: Props) {
   const add = () => {
     const label = draft.label.trim().slice(0, LABEL_MAX);
     if (!label || !draft.staffId || !draft.classId || plan.items.length >= MAX_ITEMS) return;
-    update({ ...plan, items: [...plan.items, { id: newId(), staffId: draft.staffId, label, classId: draft.classId, sessions: draft.sessions, avoid: [] }] });
+    update({ ...plan, items: [...plan.items, { id: newId(), staffId: draft.staffId, label, classIds: [draft.classId], sessions: draft.sessions, avoid: [] }] });
     setDraft({ ...draft, label: "" });
   };
   const change = (id: string, patch: Partial<CareItem>) => update({ ...plan, items: plan.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
@@ -118,7 +123,7 @@ export function CarePlanner(props: Props) {
             <ul className="mt-2 flex flex-col gap-1 text-sm">
               {mine.map(({ item, slot }) => (
                 <li key={`${item.id}-${slot.day}-${slot.period}`}>
-                  <span className="font-medium">{slotName(slot)}</span>: {item.label} uit {className(item.classId)}
+                  <span className="font-medium">{slotName(slot)}</span>: {item.label} uit {classesName(item.classIds)}
                 </li>
               ))}
             </ul>
@@ -147,7 +152,7 @@ export function CarePlanner(props: Props) {
                 <h2 id="care-new" className="text-lg font-semibold">
                   Begeleiding toevoegen
                 </h2>
-                <p className="mt-1 text-sm text-ink-soft">Zet hier alleen initialen of een code voor de leerling, geen naam en geen diagnose.</p>
+                <p className="mt-1 text-sm text-ink-soft">Zet hier alleen initialen of een code voor de leerling, geen naam en geen diagnose. Een groepje uit meerdere klassen? Geef het een naam en voeg daarna de andere klassen toe.</p>
                 <form
                   className="mt-3 flex flex-wrap items-end gap-3"
                   onSubmit={(e) => {
@@ -156,9 +161,9 @@ export function CarePlanner(props: Props) {
                   }}
                 >
                   <label className="flex flex-col gap-1 text-sm">
-                    Leerling (initialen of code)
+                    Leerling of groepje
                     <input
-                      aria-label="Leerling (initialen of code)"
+                      aria-label="Leerling of groepje"
                       value={draft.label}
                       maxLength={LABEL_MAX}
                       onChange={(e) => setDraft({ ...draft, label: e.target.value })}
@@ -238,7 +243,8 @@ export function CarePlanner(props: Props) {
                       placements={placements}
                       canEdit={canEdit}
                       staffName={staffName}
-                      className={className}
+                      className={classesName}
+                      classes={school.classes}
                       slotName={slotName}
                       bad={issues.slots}
                       short={issues.short.get(item.id) ?? 0}
@@ -289,7 +295,7 @@ export function CarePlanner(props: Props) {
                                 const here = careOf(plan, t.id).filter(({ slot }) => slot.day === day && slot.period === period);
                                 return (
                                   <td key={d} className="py-1.5 pr-3">
-                                    {here.map(({ item }) => `${item.label} (${className(item.classId)})`).join(", ")}
+                                    {here.map(({ item }) => `${item.label} (${classesName(item.classIds)})`).join(", ")}
                                   </td>
                                 );
                               })}
@@ -340,7 +346,8 @@ function ItemRow(props: {
   placements: Placement[];
   canEdit: boolean;
   staffName: (id: string) => string;
-  className: (id: string) => string;
+  className: (ids: string[]) => string;
+  classes: { id: string; name: string }[];
   slotName: (s: { day: number; period: number }) => string;
   bad: Map<CareSlot, string>;
   short: number;
@@ -351,11 +358,11 @@ function ItemRow(props: {
 }) {
   const { item, plan, school, canEdit } = props;
   const slots = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
-  const subjects = subjectsOfClass(school, item.classId);
+  const subjects = subjectsOfClasses(school, item.classIds);
   const options = canEdit && slots.length < item.sessions ? careOptions(school, props.placements, plan, item.id) : [];
   const missed = (s: CareSlot) => {
     const ids = new Set(props.placements.filter((p) => p.day === s.day && p.period === s.period).map((p) => p.lesson_id));
-    return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.includes(item.classId)).map((l) => l.subject))].join(", ");
+    return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
   };
   const toggleAvoid = (subject: string) =>
     props.onChange({ avoid: item.avoid.includes(subject) ? item.avoid.filter((s) => s !== subject) : [...item.avoid, subject] });
@@ -364,7 +371,7 @@ function ItemRow(props: {
     <li className="flex flex-col gap-3 py-4" data-care-item={item.label}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="font-medium">
-          {item.label} <span className="font-normal text-ink-soft">uit {props.className(item.classId)}, bij {props.staffName(item.staffId)}</span>
+          {item.label} <span className="font-normal text-ink-soft">uit {props.className(item.classIds)}, bij {props.staffName(item.staffId)}</span>
         </p>
         {canEdit ? (
           <label className="flex items-center gap-2 text-sm">
@@ -393,6 +400,44 @@ function ItemRow(props: {
           </button>
         )}
       </div>
+
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-soft">{item.classIds.length > 1 ? "Groepje uit:" : "Klas:"}</span>
+          {item.classIds.map((c) => (
+            <span key={c} className="flex items-center gap-1.5 rounded-md bg-mist px-2 py-0.5" data-care-class={props.className([c])}>
+              {props.className([c])}
+              {item.classIds.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => props.onChange({ classIds: item.classIds.filter((x) => x !== c) })}
+                  aria-label={`${props.className([c])} weghalen bij ${item.label}`}
+                  className="font-semibold"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+          {item.classIds.length < MAX_CLASSES && props.classes.some((c) => !item.classIds.includes(c.id)) && (
+            <select
+              value=""
+              onChange={(e) => e.target.value && props.onChange({ classIds: [...item.classIds, e.target.value] })}
+              aria-label={`Klas toevoegen bij ${item.label} (groepje)`}
+              className={field}
+            >
+              <option value="">Klas toevoegen (groepje)…</option>
+              {props.classes
+                .filter((c) => !item.classIds.includes(c.id))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+          )}
+        </div>
+      )}
 
       {subjects.length > 0 && (canEdit || item.avoid.length > 0) && (
         <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

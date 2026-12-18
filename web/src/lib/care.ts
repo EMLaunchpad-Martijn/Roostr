@@ -8,9 +8,10 @@ import type { Lesson, Placement } from "./types";
 export type CareItem = {
   id: string;
   staffId: string;
-  // Initialen of een code, nooit een volledige naam.
+  // Initialen of een code, nooit een volledige naam. Bij een groepje: de initialen of een naam voor de groep.
   label: string;
-  classId: string;
+  // De klas van de leerling; bij een groepje de klassen waaruit de leerlingen komen.
+  classIds: string[];
   // Hoeveel keer per week (telkens één lesuur).
   sessions: number;
   // Vakken die de leerling niet mag missen (zoals ze in de lesopdrachten staan).
@@ -25,7 +26,8 @@ export const emptyCarePlan = (): CarePlan => ({ items: [], slots: [] });
 
 export const MAX_ITEMS = 300;
 export const MAX_SESSIONS = 10;
-export const LABEL_MAX = 20;
+export const LABEL_MAX = 40;
+export const MAX_CLASSES = 10;
 
 type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -34,7 +36,7 @@ export type CareOption = { day: number; period: number; subjects: string[]; scor
 const norm = (s: string) => s.trim().toLowerCase();
 const sameSlot = (a: { day: number; period: number }, b: { day: number; period: number }) => a.day === b.day && a.period === b.period;
 // Dezelfde leerling: dezelfde initialen in dezelfde klas (bv. kine en logo voor dezelfde leerling).
-const sameStudent = (a: CareItem, b: CareItem) => a.classId === b.classId && norm(a.label) === norm(b.label);
+const sameStudent = (a: CareItem, b: CareItem) => norm(a.label) === norm(b.label) && a.classIds.some((c) => b.classIds.includes(c));
 
 /** Alles wat in het rooster op een lesuur gebeurt, per les, met de vakken van een klas en de bezetting van leerkrachten. */
 function weekIndex(data: Pick<SchoolData, "lessons">, placements: Placement[]) {
@@ -69,14 +71,17 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
   const { day, period } = slot;
   if (day < 0 || day >= data.grid.days.length || period < 0 || period >= data.grid.periods.length) return "Dat lesuur bestaat niet.";
   if (data.grid.closed.some((s) => sameSlot(s, slot))) return "De school is dan dicht.";
-  const klas = data.classes.find((c) => c.id === item.classId);
-  if (!klas) return "De klas bestaat niet meer.";
-  if (klas.unavailable?.some((s) => sameSlot(s, slot))) return `${klas.name} is dan niet op school.`;
-  const lessons = index.classAt.get(`${item.classId}@${day}@${period}`) ?? [];
-  if (lessons.length === 0) return `${klas.name} heeft dan geen les.`;
+  if (item.classIds.length === 0) return "De klas bestaat niet meer.";
   const avoid = new Set(item.avoid.map(norm));
-  const missed = lessons.find((l) => avoid.has(norm(l.subject)));
-  if (missed) return `De leerling mist dan ${missed.subject}.`;
+  for (const classId of item.classIds) {
+    const klas = data.classes.find((c) => c.id === classId);
+    if (!klas) return "De klas bestaat niet meer.";
+    if (klas.unavailable?.some((s) => sameSlot(s, slot))) return `${klas.name} is dan niet op school.`;
+    const lessons = index.classAt.get(`${classId}@${day}@${period}`) ?? [];
+    if (lessons.length === 0) return `${klas.name} heeft dan geen les.`;
+    const missed = lessons.find((l) => avoid.has(norm(l.subject)));
+    if (missed) return item.classIds.length > 1 ? `${klas.name} mist dan ${missed.subject}.` : `De leerling mist dan ${missed.subject}.`;
+  }
   const staff = data.teachers.find((t) => t.id === item.staffId);
   if (!staff) return "De begeleider bestaat niet meer.";
   if (index.staffAt.has(`${staff.id}@${day}@${period}`)) return `${staff.name} geeft dan zelf les.`;
@@ -109,15 +114,16 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
   const items = new Map(plan.items.map((i) => [i.id, i]));
   const staffSlots = plan.slots.filter((s) => items.get(s.itemId)?.staffId === item.staffId);
   const missedBefore = new Map<string, number>();
+  const lessonsAt = (day: number, period: number) => item.classIds.flatMap((c) => index.classAt.get(`${c}@${day}@${period}`) ?? []);
   for (const s of mine) {
-    for (const l of index.classAt.get(`${item.classId}@${s.day}@${s.period}`) ?? []) missedBefore.set(norm(l.subject), (missedBefore.get(norm(l.subject)) ?? 0) + 1);
+    for (const l of lessonsAt(s.day, s.period)) missedBefore.set(norm(l.subject), (missedBefore.get(norm(l.subject)) ?? 0) + 1);
   }
   const out: CareOption[] = [];
   data.grid.days.forEach((_, day) => {
     data.grid.periods.forEach((_, period) => {
       const slot = { day, period };
       if (blocked(data, index, plan, item, slot, plan.slots)) return;
-      const lessons = index.classAt.get(`${item.classId}@${day}@${period}`) ?? [];
+      const lessons = lessonsAt(day, period);
       const reasons: string[] = [];
       let score = 0;
       if (mine.some((s) => s.day === day)) {
@@ -215,10 +221,10 @@ export function onlyStaff(plan: CarePlan, staffId: string | null): CarePlan {
   return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)) };
 }
 
-/** De vakken die een klas volgens de lesopdrachten heeft, alfabetisch. */
-export function subjectsOfClass(data: Pick<SchoolData, "lessons">, classId: string): string[] {
+/** De vakken die deze klassen volgens de lesopdrachten hebben, alfabetisch. */
+export function subjectsOfClasses(data: Pick<SchoolData, "lessons">, classIds: string[]): string[] {
   const seen = new Map<string, string>();
-  for (const l of data.lessons) if (l.class_ids.includes(classId) && !seen.has(norm(l.subject))) seen.set(norm(l.subject), l.subject.trim());
+  for (const l of data.lessons) if (l.class_ids.some((c) => classIds.includes(c)) && !seen.has(norm(l.subject))) seen.set(norm(l.subject), l.subject.trim());
   return [...seen.values()].sort((a, b) => a.localeCompare(b, "nl"));
 }
 
@@ -239,11 +245,12 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     if (!id || id.length > 64 || items.some((x) => x.id === id)) return { ok: false, error: "Een begeleiding heeft geen geldige sleutel." };
     if (!label || label.length > LABEL_MAX) return { ok: false, error: `Geef elke leerling initialen of een code van hoogstens ${LABEL_MAX} tekens.` };
     if (typeof i.staffId !== "string" || !staff.has(i.staffId)) return { ok: false, error: `De begeleider van ${label} bestaat niet meer.` };
-    if (typeof i.classId !== "string" || !classes.has(i.classId)) return { ok: false, error: `De klas van ${label} bestaat niet meer.` };
+    const classIds = classIdsOf(i);
+    if (classIds.length === 0 || classIds.length > MAX_CLASSES || classIds.some((c) => !classes.has(c))) return { ok: false, error: `De klas van ${label} bestaat niet meer.` };
     const sessions = typeof i.sessions === "number" && Number.isInteger(i.sessions) ? i.sessions : 0;
     if (sessions < 1 || sessions > MAX_SESSIONS) return { ok: false, error: `${label}: 1 tot ${MAX_SESSIONS} keer per week.` };
     const avoid = [...new Set((Array.isArray(i.avoid) ? i.avoid : []).filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean))].slice(0, 40);
-    items.push({ id, staffId: i.staffId, label, classId: i.classId, sessions, avoid });
+    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid });
   }
   const slots: CareSlot[] = [];
   for (const entry of rawSlots) {
@@ -261,6 +268,15 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
 
 /** Na het verwijderen van personeel of klassen: begeleidingen die ernaar verwezen, vallen weg. */
 export function pruneCarePlan(data: Pick<SchoolData, "teachers" | "classes">, plan: CarePlan): CarePlan {
-  const items = plan.items.filter((i) => data.teachers.some((t) => t.id === i.staffId) && data.classes.some((c) => c.id === i.classId));
+  const items = plan.items
+    .map((i) => ({ ...i, classIds: classIdsOf(i).filter((c) => data.classes.some((k) => k.id === c)) }))
+    .filter((i) => data.teachers.some((t) => t.id === i.staffId) && i.classIds.length > 0);
   return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)) };
+}
+
+/** De klassen van een begeleiding; ook voor wat bewaard werd toen er maar één klas kon (`classId`). */
+export function classIdsOf(raw: unknown): string[] {
+  const r = (raw ?? {}) as { classIds?: unknown; classId?: unknown };
+  const list = Array.isArray(r.classIds) ? r.classIds : typeof r.classId === "string" ? [r.classId] : [];
+  return [...new Set(list.filter((c): c is string => typeof c === "string"))];
 }

@@ -396,7 +396,7 @@ export function SubstitutionPlanner(props: Props) {
               <ul className="mt-3 flex flex-col gap-1 text-sm">
                 {care.cancelled.map(({ item, slot, why }) => (
                   <li key={`${item.id}-${slot.period}`} data-cancelled-care-item={item.label}>
-                    <span className="font-medium">{periodName(slot.period)}</span>: {item.label} uit {className.get(item.classId) ?? "?"} bij {name(item.staffId)} ({why})
+                    <span className="font-medium">{periodName(slot.period)}</span>: {item.label} uit {item.classIds.map((c) => className.get(c) ?? "?").join(", ")} bij {name(item.staffId)} ({why})
                   </li>
                 ))}
               </ul>

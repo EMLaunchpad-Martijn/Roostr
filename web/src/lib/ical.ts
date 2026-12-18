@@ -335,8 +335,8 @@ export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, tod
       period: slot.period,
       start: time.start,
       end: time.end,
-      summary: `Begeleiding ${item.label} (${classes.get(item.classId) ?? ""})`,
-      classIds: [item.classId],
+      summary: `Begeleiding ${item.label} (${item.classIds.map((c) => classes.get(c) ?? "").join(", ")})`,
+      classIds: item.classIds,
     });
   }
   return weeklyIcs(school, `Begeleiding ${name}`.trim(), events, today);

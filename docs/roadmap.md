@@ -71,7 +71,7 @@ pull request.
    leerling, liefst op verschillende dagen en niet telkens tijdens hetzelfde vak. Een weekoverzicht per begeleider
    om af te drukken; een begeleider ziet alleen de eigen leerlingen. Bij de vervangingen staat welke begeleiding vervalt
    (de begeleider is afwezig of de klas is op uitstap), en wie op dat uur begeleidt, wordt niet als vervanger
-   voorgesteld. Nog niet: groepjes van meerdere leerlingen tegelijk.
+   voorgesteld. Een groepje leerlingen uit meerdere klassen kan ook: dan zoekt Roostr een uur waarop al die klassen les hebben.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

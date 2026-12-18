@@ -47,7 +47,7 @@ await ria.getByRole("link", { name: "Begeleiding", exact: true }).click();
 await ria.waitForURL(/\/begeleiding$/);
 await ria.getByRole("heading", { name: "Begeleiding van leerlingen" }).waitFor();
 const add = async (label, klas, staff, times) => {
-  await ria.getByLabel("Leerling (initialen of code)").fill(label);
+  await ria.getByLabel("Leerling of groepje").fill(label);
   await ria.getByLabel("Klas", { exact: true }).selectOption({ label: klas });
   await ria.getByLabel("Begeleider", { exact: true }).selectOption({ label: staff });
   await ria.getByLabel("Keer per week", { exact: true }).fill(String(times));
@@ -93,6 +93,23 @@ assert.ok(await ria.locator('[data-care-week="Dhr. Janssens"]').isVisible());
 await shot(ria, "begeleiding-2-afdruk");
 await ria.emulateMedia({ media: "screen" });
 
+// Een groepje uit 1A en 1B bij Dhr. Willems: alleen op een uur waarop beide klassen les hebben.
+await add("Sova", "1A", "Dhr. Willems", 1);
+const sova = ria.locator('[data-care-item="Sova"]');
+await sova.getByLabel("Klas toevoegen bij Sova (groepje)").selectOption({ label: "1B" });
+await sova.getByText("Groepje uit:").waitFor();
+await ria.getByRole("button", { name: "Plan alles in" }).click();
+await ria.locator('[data-care-open="0"]').waitFor();
+assert.equal(await sova.locator("[data-care-slot]").count(), 1);
+await ria.locator('[data-care-week="Dhr. Willems"]').getByText("Sova (1A en 1B)").waitFor();
+await ria.getByRole("button", { name: "Begeleiding bewaren" }).click();
+await ria.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
+await ria.reload();
+await ria.locator('[data-care-item="Sova"] [data-care-class]').nth(1).waitFor();
+await ria.locator('[data-care-week="Dhr. Willems"]').getByText("Sova (1A en 1B)").waitFor();
+assert.equal(await ria.locator('[data-care-item="Sova"] [data-care-class]').count(), 2);
+await shot(ria, "begeleiding-2b-groepje");
+
 // 4. Katrien (Mevr. Peeters) ziet haar eigen begeleidingen, niet die van een collega, en wijzigt niets.
 await ria.goto(`${schoolUrl}/team`);
 await ria.getByLabel("E-mailadres").fill(katrien.email);
@@ -109,7 +126,7 @@ await mine.getByRole("heading", { name: "Jouw begeleidingen" }).waitFor();
 assert.equal(await mine.getByText(/J\.D\. uit 1A/).count(), 2);
 assert.equal(await kp.getByText("K.L.").count(), 0, "een leerling van een collega blijft verborgen");
 assert.equal(await kp.getByRole("button", { name: "Plan alles in" }).count(), 0);
-assert.equal(await kp.getByLabel("Leerling (initialen of code)").count(), 0);
+assert.equal(await kp.getByLabel("Leerling of groepje").count(), 0);
 await shot(kp, "begeleiding-3-begeleider");
 // In de eigen agenda: elke week, zonder vakanties.
 const calendar = kp.waitForEvent("download");

@@ -122,7 +122,7 @@ test("toezichten en begeleiding in de agenda: tijdens de pauze en het lesuur, zo
 
   const care = careIcs(
     school,
-    { items: [{ id: "k", staffId: "an", label: "J.D.", classId: "1a", sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 1, period: 0 }] },
+    { items: [{ id: "k", staffId: "an", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 1, period: 0 }] },
     "an",
     today,
   );
@@ -130,6 +130,6 @@ test("toezichten en begeleiding in de agenda: tijdens de pauze en het lesuur, zo
   assert.match(care.ics, /SUMMARY:Begeleiding J\.D\. \(1A\)/);
   assert.match(care.ics, /T082500\r\nDTEND;TZID=Europe\/Brussels:\d{8}T091500/);
   assert.match(care.ics, /EXDATE;TZID=Europe\/Brussels:20270105T082500/, "1A is dan op uitstap");
-  const noTimes = careIcs({ ...school, grid: { ...school.grid, periods: ["1", "2", "3"] } }, { items: [{ id: "k", staffId: "an", label: "J.D.", classId: "1a", sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 1, period: 0 }] }, "an", today);
+  const noTimes = careIcs({ ...school, grid: { ...school.grid, periods: ["1", "2", "3"] } }, { items: [{ id: "k", staffId: "an", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 1, period: 0 }] }, "an", today);
   assert.equal(noTimes.ok, false);
 });
