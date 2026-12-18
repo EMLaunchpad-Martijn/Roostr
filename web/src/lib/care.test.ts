@@ -146,3 +146,13 @@ test("een vast lokaal voor de begeleiding: niet als er les is, niet als er al ie
   assert.equal(pruned.items[0].roomId, undefined);
   assert.ok(!("roomId" in pruned.items[0]));
 });
+
+test("begeleiding in de klas: elk lesuur van de klas kan (geen vak om te vermijden, geen lokaal), niet tegelijk met andere begeleiding", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("k", "logo", { inClass: true, avoid: ["Wiskunde"] }), item("x", "kine", { roomId: "r" })], slots: [{ itemId: "x", day: 0, period: 0 }] };
+  // Wiskunde mag nu wel (de leerling mist niets); Lien is dinsdag het 1ste niet beschikbaar; maandag 1ste heeft J.D. al kine.
+  assert.deepEqual(careOptions(data, placements, plan, "k").map((o) => `${o.day}-${o.period}`).sort(), ["0-1", "0-2", "1-1"]);
+  const clean = cleanCarePlan(data, { items: [item("k", "logo", { inClass: true, avoid: ["Wiskunde"], roomId: "r" })], slots: [] });
+  assert.ok(clean.ok);
+  assert.deepEqual([clean.value.items[0].inClass, clean.value.items[0].avoid, clean.value.items[0].roomId], [true, [], undefined]);
+});

@@ -15,7 +15,7 @@ export const careColumns: { field: Field; name: string; synonyms: string[]; help
   { field: "staff", name: "Begeleider", synonyms: ["begeleider", "therapeut", "kine", "logo", "zorg", "personeelslid"], help: "Naam of code van de therapeut of begeleider." },
   { field: "sessions", name: "Keer per week", synonyms: ["keer per week", "per week", "uren per week", "aantal", "keer", "uren"], help: "Hoeveel lesuren per week (1 tot 10); leeg is 1." },
   { field: "avoid", name: "Niet missen", synonyms: ["niet missen", "mag niet missen", "vakken niet missen", "niet tijdens"], help: "Vakken die de leerling niet mag missen, bv. Wiskunde en PAV (mag leeg)." },
-  { field: "room", name: "Lokaal", synonyms: ["lokaal", "ruimte", "therapielokaal", "waar"], help: "Het lokaal zoals in Roostr, bv. het kinelokaal (mag leeg)." },
+  { field: "room", name: "Lokaal", synonyms: ["lokaal", "ruimte", "therapielokaal", "waar"], help: "Het lokaal zoals in Roostr, bv. het kinelokaal, of in de klas als de begeleider tijdens de les in de klas komt (mag leeg)." },
 ];
 
 const norm = (s: string) =>
@@ -87,8 +87,9 @@ export function parseCareRows(
       else sessions = n;
     }
     const roomRaw = cell("room");
-    const room = roomRaw ? data.rooms.find((r) => norm(r.name) === norm(roomRaw)) : undefined;
-    if (roomRaw && !room) problems.push(`lokaal "${roomRaw}" bestaat niet`);
+    const inClass = norm(roomRaw) === "in de klas" || norm(roomRaw) === "klas";
+    const room = roomRaw && !inClass ? data.rooms.find((r) => norm(r.name) === norm(roomRaw)) : undefined;
+    if (roomRaw && !inClass && !room) problems.push(`lokaal "${roomRaw}" bestaat niet`);
     const classIds = [...new Set(classes.flatMap((c) => (c ? [c.id] : [])))];
     // Vakken zoals ze in de lesopdrachten van die klassen staan; een onbekend vak wordt gemeld.
     const subjects = subjectsOfClasses(data, classIds);
@@ -104,7 +105,7 @@ export function parseCareRows(
       errors.push(`Rij ${line} (${label}): ${problems.join(", ")}.`);
       return;
     }
-    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: [...new Set(avoid)], ...(room ? { roomId: room.id } : {}) });
+    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: inClass ? [] : [...new Set(avoid)], ...(room ? { roomId: room.id } : {}), ...(inClass ? { inClass } : {}) });
   });
   if (items.length === 0 && errors.length === 0) errors.push("Er staan geen leerlingen in.");
   return { items, errors };

@@ -426,6 +426,8 @@ pull request.
    weekrooster van de leerling, Mijn dag, Waar is wie?, de agenda en Excel, en kan mee geplakt worden. Bij Lokalen
    reserveren, in het rooster van het lokaal en op het deurbordje is het lokaal dan bezet (met de begeleider, zonder
    de leerling; is de begeleider afwezig, dan is het op het deurbordje vrij).
+93. **Begeleiding in de klas (klaar, na de MVP).** Een begeleiding kan ook in de klas, tijdens de les: de leerling
+   mist niets, dus elk lesuur van de klas kan. De leerkracht ziet bij Mijn dag wie er in de les komt (zonder de leerling).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

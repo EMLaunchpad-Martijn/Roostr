@@ -341,8 +341,8 @@ export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, tod
       period: slot.period,
       start: time.start,
       end: time.end,
-      summary: `Begeleiding ${item.label} (${item.classIds.map((c) => classes.get(c) ?? "").join(", ")})`,
-      location: item.roomId ? school.rooms.find((r) => r.id === item.roomId)?.name : undefined,
+      summary: `Begeleiding ${item.label}${item.inClass ? " in de klas" : ""} (${item.classIds.map((c) => classes.get(c) ?? "").join(", ")})`,
+      location: item.roomId && !item.inClass ? school.rooms.find((r) => r.id === item.roomId)?.name : undefined,
       classIds: item.classIds,
     });
   }

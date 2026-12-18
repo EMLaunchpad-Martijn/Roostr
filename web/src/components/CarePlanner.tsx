@@ -387,7 +387,7 @@ export function CarePlanner(props: Props) {
                         </span>
                         <span className="text-ink-soft">
                           {[
-                            ...s.care.map((i) => `bij ${staffName(i.staffId)} ${i.sessions === 1 ? "1 keer" : `${i.sessions} keer`} per week`),
+                            ...s.care.map((i) => `bij ${staffName(i.staffId)} ${i.sessions === 1 ? "1 keer" : `${i.sessions} keer`} per week${i.inClass ? " in de klas" : ""}`),
                             ...s.stages.map((p) => `op stage bij ${p.place}, ${stageWhen(p)}`),
                           ].join("; ")}
                         </span>
@@ -532,7 +532,7 @@ function ItemRow(props: {
           {item.label}{" "}
           <span className="font-normal text-ink-soft">
             uit {props.className(item.classIds)}, bij {props.staffName(item.staffId)}
-            {roomName ? `, in ${roomName}` : ""}
+            {item.inClass ? ", in de klas" : roomName ? `, in ${roomName}` : ""}
           </span>
         </p>
         {props.weekHref && (
@@ -603,7 +603,18 @@ function ItemRow(props: {
                 ))}
             </select>
           )}
-          {school.rooms.length > 0 && (
+          <label className="ml-2 flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={!!item.inClass}
+              onChange={(e) => props.onChange(e.target.checked ? { inClass: true, roomId: undefined, avoid: [] } : { inClass: undefined })}
+              className="size-4 accent-ink"
+              aria-label={`${item.label} krijgt begeleiding in de klas`}
+              data-care-in-class
+            />
+            In de klas
+          </label>
+          {school.rooms.length > 0 && !item.inClass && (
             <label className="ml-2 flex items-center gap-2">
               <span className="text-ink-soft">Lokaal:</span>
               <select
@@ -627,7 +638,13 @@ function ItemRow(props: {
         </div>
       )}
 
-      {subjects.length > 0 && (canEdit || item.avoid.length > 0) && (
+      {item.inClass && (
+        <p className="text-sm text-ink-soft" data-care-in-class-note>
+          De begeleider komt tijdens de les in de klas: de leerling mist niets.
+        </p>
+      )}
+
+      {!item.inClass && subjects.length > 0 && (canEdit || item.avoid.length > 0) && (
         <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <legend className="sr-only">Vakken die {item.label} niet mag missen</legend>
           <span className="text-ink-soft">Niet tijdens:</span>
@@ -662,7 +679,7 @@ function ItemRow(props: {
               title={why}
             >
               {props.slotName(s)}
-              {!why && !stage && missed(s) && <span className="text-ink-soft">(mist {missed(s)})</span>}
+              {!why && !stage && missed(s) && <span className="text-ink-soft">({item.inClass ? "tijdens" : "mist"} {missed(s)})</span>}
               {!why && stage && <span>(valt weg tijdens de stage)</span>}
               {why && <span>: {why}</span>}
               {canEdit && (
@@ -678,7 +695,7 @@ function ItemRow(props: {
             <option value="">{options.length === 0 ? "Geen uur meer mogelijk" : "Uur toevoegen…"}</option>
             {options.map((o) => (
               <option key={`${o.day}-${o.period}`} value={`${o.day}-${o.period}`}>
-                {props.slotName(o)}, mist {o.subjects.join(", ")}
+                {props.slotName(o)}, {item.inClass ? "tijdens" : "mist"} {o.subjects.join(", ")}
                 {o.reasons.length > 0 ? ` (${o.reasons.join(", ")})` : ""}
               </option>
             ))}

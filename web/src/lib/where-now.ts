@@ -147,7 +147,7 @@ export function whereAt(
       return { id: t.id, name: t.name, kind: "stagebezoek", what: "Stagebezoek", where: [visit.placement.place, visit.placement.town].filter(Boolean).join(", "), who: className(visit.placement.classId), changed: true };
     const sessions = careNow.map((s) => careItems.get(s.itemId)!).filter((i) => i.staffId === t.id);
     if (sessions.length > 0)
-      return { id: t.id, name: t.name, kind: "begeleiding", what: "Begeleiding van leerlingen", where: [...new Set(sessions.map((i) => roomName(i.roomId ?? null)).filter(Boolean))].join(", "), who: classList(sessions.flatMap((i) => i.classIds)), changed: false };
+      return { id: t.id, name: t.name, kind: "begeleiding", what: sessions.every((i) => i.inClass) ? "Begeleiding in de klas" : "Begeleiding van leerlingen", where: [...new Set(sessions.flatMap((i) => (i.inClass ? held.filter((x) => x.lesson.class_ids.some((c) => i.classIds.includes(c))).map((x) => roomName(x.placement.room_id)) : [roomName(i.roomId ?? null)])).filter(Boolean))].join(", "), who: classList(sessions.flatMap((i) => i.classIds)), changed: false };
     // Wie op dat uur niet beschikbaar is (bv. deeltijds), is er niet bij.
     const meeting = t.unavailable.some((u) => u.day === dayIndex && u.period === period) ? undefined : meetingNow.find((m) => m.meeting.staffIds.includes(t.id));
     if (meeting) return { id: t.id, name: t.name, kind: isStandby(meeting.meeting) ? "permanentie" : "overleg", what: meeting.meeting.name, where: "", who: "", changed: false };

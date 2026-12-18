@@ -246,3 +246,10 @@ test("wie er in de eigen les niet is: een leerling bij begeleiding of op stage (
   // Niet in het agenda-abonnement.
   assert.equal(myDay(data, placements, "an", monday, plain({ care, stages, pupilsOut: false })).entries[0].note, "");
 });
+
+test("begeleiding in de klas: de leerling blijft in de les, de begeleider komt erbij", () => {
+  const care: CarePlan = { items: [{ id: "k1", staffId: "chris", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [], inClass: true }], slots: [{ itemId: "k1", day: 0, period: 0 }] };
+  assert.equal(myDay(data, placements, "an", monday, plain({ care })).entries[0].note, "Begeleiding in de klas: Chris.");
+  const own = myDay(data, placements, "chris", monday, plain({ care })).entries.find((e) => e.kind === "begeleiding");
+  assert.equal(own?.title, "Begeleiding J.D. in de klas");
+});

@@ -136,6 +136,17 @@ const jdRow = ria.locator('[data-student-list] [data-student="J.D."]');
 assert.match(await jdRow.innerText(), /J\.D\. \(1A\)\s+bij Mevr\. Peeters 2 keer per week/);
 await jdRow.getByRole("link", { name: "Weekrooster van J.D. (1A)" }).waitFor();
 assert.match(await ria.locator('[data-student-list] [data-student="Sova"]').innerText(), /Sova \(1A en 1B\)/);
+// Begeleiding in de klas: geen vakken om te vermijden, de keuzes zeggen "tijdens" in plaats van "mist". Daarna weer weg.
+await add("Q.R.", "1A", "Dhr. Willems", 1);
+const qr = ria.locator('[data-care-item="Q.R."]');
+await qr.getByLabel("Q.R. krijgt begeleiding in de klas").check();
+await qr.locator("[data-care-in-class-note]").waitFor();
+assert.match(await qr.locator("p").first().innerText(), /in de klas/);
+assert.equal(await qr.locator("fieldset").count(), 0, "geen vakken om te vermijden");
+const qrChoices = (await qr.getByLabel("Uur toevoegen voor Q.R.").locator("option").allInnerTexts()).slice(1);
+assert.ok(qrChoices.length > 0 && qrChoices.every((t) => /, tijdens /.test(t)), "de leerling mist niets");
+await qr.getByRole("button", { name: "Begeleiding van Q.R. weghalen" }).click();
+await qr.waitFor({ state: "detached" });
 
 // 3c. Het weekrooster van J.D.: het rooster van 1A met de twee begeleidingen, de gemiste les doorstreept.
 const klHref = await ria.locator('[data-care-item="K.L."]').getByRole("link", { name: "Weekrooster van K.L." }).getAttribute("href");

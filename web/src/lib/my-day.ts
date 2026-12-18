@@ -120,8 +120,19 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       .filter((s) => s.day === index && s.period === period && !careCancelled.has(s))
       .flatMap((s) => {
         const item = careItems.get(s.itemId);
-        return item && item.staffId !== teacherId && item.classIds.some((c) => classIds.includes(c)) ? [`${item.label} (bij ${name(item.staffId)})`] : [];
+        return item && !item.inClass && item.staffId !== teacherId && item.classIds.some((c) => classIds.includes(c)) ? [`${item.label} (bij ${name(item.staffId)})`] : [];
       });
+    // Begeleiding in de klas: de begeleider komt in de les (zonder de leerling te noemen).
+    const helpers = [
+      ...new Set(
+        (input.care?.slots ?? [])
+          .filter((s) => s.day === index && s.period === period && !careCancelled.has(s))
+          .flatMap((s) => {
+            const item = careItems.get(s.itemId);
+            return item?.inClass && item.staffId !== teacherId && item.classIds.some((c) => classIds.includes(c)) ? [name(item.staffId)] : [];
+          }),
+      ),
+    ];
     const stage = [
       ...new Set(
         (input.stages?.placements ?? [])
@@ -130,7 +141,11 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       ),
     ];
     const sentence = (t: string) => (t.endsWith(".") ? t : `${t}.`);
-    return [care.length > 0 ? sentence(`Uit de klas: ${care.join(", ")}`) : "", stage.length > 0 ? sentence(`Op stage: ${stage.join(", ")}`) : ""].filter(Boolean);
+    return [
+      care.length > 0 ? sentence(`Uit de klas: ${care.join(", ")}`) : "",
+      stage.length > 0 ? sentence(`Op stage: ${stage.join(", ")}`) : "",
+      helpers.length > 0 ? `Begeleiding in de klas: ${helpers.join(" en ")}.` : "",
+    ].filter(Boolean);
   };
   for (const p of placements) {
     const lesson = lessons.get(p.lesson_id);
@@ -291,8 +306,8 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         at: slot.period * 2,
         when: periodWhen(slot.period),
         kind: "begeleiding",
-        title: `Begeleiding ${item.label}`,
-        place: [item.roomId ? (data.rooms.find((r) => r.id === item.roomId)?.name ?? "") : "", classNames(item.classIds)].filter(Boolean).join(", "),
+        title: item.inClass ? `Begeleiding ${item.label} in de klas` : `Begeleiding ${item.label}`,
+        place: [item.roomId && !item.inClass ? (data.rooms.find((r) => r.id === item.roomId)?.name ?? "") : "", classNames(item.classIds)].filter(Boolean).join(", "),
         status: off ? "vervalt" : "gewoon",
         note: off ? careNote[off.why] : "",
       });

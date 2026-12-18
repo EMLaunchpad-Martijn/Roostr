@@ -19,6 +19,8 @@ export type CareItem = {
   avoid: string[];
   // Het lokaal waar de begeleiding doorgaat (bv. het kinelokaal); leeg = geen vast lokaal.
   roomId?: string;
+  // Begeleiding in de klas, tijdens de les: de leerling mist niets (dan geen lokaal en geen vakken om te vermijden).
+  inClass?: boolean;
 };
 
 export type CareSlot = { itemId: string; day: number; period: number };
@@ -77,7 +79,7 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
   if (day < 0 || day >= data.grid.days.length || period < 0 || period >= data.grid.periods.length) return "Dat lesuur bestaat niet.";
   if (data.grid.closed.some((s) => sameSlot(s, slot))) return "De school is dan dicht.";
   if (item.classIds.length === 0) return "De klas bestaat niet meer.";
-  const avoid = new Set(item.avoid.map(norm));
+  const avoid = new Set(item.inClass ? [] : item.avoid.map(norm));
   for (const classId of item.classIds) {
     const klas = data.classes.find((c) => c.id === classId);
     if (!klas) return "De klas bestaat niet meer.";
@@ -91,8 +93,8 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
   if (!staff) return "De begeleider bestaat niet meer.";
   if (index.staffAt.has(`${staff.id}@${day}@${period}`)) return `${staff.name} geeft dan zelf les.`;
   if (staff.unavailable.some((s) => sameSlot(s, slot))) return `${staff.name} is dan niet beschikbaar.`;
-  const room = item.roomId ? data.rooms.find((r) => r.id === item.roomId) : undefined;
-  if (item.roomId && !room) return "Het lokaal bestaat niet meer.";
+  const room = item.roomId && !item.inClass ? data.rooms.find((r) => r.id === item.roomId) : undefined;
+  if (item.roomId && !item.inClass && !room) return "Het lokaal bestaat niet meer.";
   if (room?.unavailable?.some((s) => sameSlot(s, slot))) return `${room.name} is dan niet beschikbaar.`;
   if (room && index.roomAt.has(`${room.id}@${day}@${period}`)) return `${room.name} is dan bezet door een les.`;
   const items = new Map(plan.items.map((i) => [i.id, i]));
@@ -159,7 +161,7 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
         score += 1;
         reasons.push("sluit aan");
       }
-      const repeats = Math.max(0, ...lessons.map((l) => missedBefore.get(norm(l.subject)) ?? 0));
+      const repeats = item.inClass ? 0 : Math.max(0, ...lessons.map((l) => missedBefore.get(norm(l.subject)) ?? 0));
       if (repeats > 0) {
         score -= 2 * repeats;
         reasons.push("mist dat vak al");
@@ -257,7 +259,7 @@ export function careRoomSlots(plan: CarePlan): CareRoomSlot[] {
   const items = new Map(plan.items.map((i) => [i.id, i]));
   return plan.slots.flatMap((s) => {
     const item = items.get(s.itemId);
-    return item?.roomId ? [{ roomId: item.roomId, day: s.day, period: s.period, staffId: item.staffId }] : [];
+    return item?.roomId && !item.inClass ? [{ roomId: item.roomId, day: s.day, period: s.period, staffId: item.staffId }] : [];
   });
 }
 
@@ -306,10 +308,11 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     if (classIds.length === 0 || classIds.length > MAX_CLASSES || classIds.some((c) => !classes.has(c))) return { ok: false, error: `De klas van ${label} bestaat niet meer.` };
     const sessions = typeof i.sessions === "number" && Number.isInteger(i.sessions) ? i.sessions : 0;
     if (sessions < 1 || sessions > MAX_SESSIONS) return { ok: false, error: `${label}: 1 tot ${MAX_SESSIONS} keer per week.` };
-    const avoid = [...new Set((Array.isArray(i.avoid) ? i.avoid : []).filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean))].slice(0, 40);
-    // Een lokaal dat niet (meer) bestaat, valt stil weg: de begeleiding heeft dan geen vast lokaal.
-    const roomId = typeof i.roomId === "string" && rooms.has(i.roomId) ? i.roomId : undefined;
-    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid, ...(roomId ? { roomId } : {}) });
+    const inClass = i.inClass === true;
+    const avoid = inClass ? [] : [...new Set((Array.isArray(i.avoid) ? i.avoid : []).filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean))].slice(0, 40);
+    // Een lokaal dat niet (meer) bestaat, valt stil weg: de begeleiding heeft dan geen vast lokaal. In de klas: geen lokaal.
+    const roomId = !inClass && typeof i.roomId === "string" && rooms.has(i.roomId) ? i.roomId : undefined;
+    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid, ...(roomId ? { roomId } : {}), ...(inClass ? { inClass } : {}) });
   }
   const slots: CareSlot[] = [];
   for (const entry of rawSlots) {

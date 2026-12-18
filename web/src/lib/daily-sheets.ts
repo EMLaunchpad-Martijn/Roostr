@@ -126,7 +126,7 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
             ord(s.period + 1),
             data.grid.periods[s.period] ?? "",
             item.avoid.join(", "),
-            item.roomId ? name.room(item.roomId) : "",
+            item.inClass ? "in de klas" : item.roomId ? name.room(item.roomId) : "",
           ]),
           ...missing.map(({ item, left }): SheetCell[] => [
             name.teacher(item.staffId),
@@ -136,7 +136,7 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
             "",
             "",
             item.avoid.join(", "),
-            item.roomId ? name.room(item.roomId) : "",
+            item.inClass ? "in de klas" : item.roomId ? name.room(item.roomId) : "",
           ]),
         ],
       },

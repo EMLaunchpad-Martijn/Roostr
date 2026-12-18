@@ -72,3 +72,9 @@ test("begeleiding plakken met een lokaal: bekend lokaal komt mee, een onbekend w
   assert.deepEqual(items.map((i) => [i.label, i.roomId]), [["S.T.", "kine"], ["W.X.", undefined]]);
   assert.deepEqual(errors, ['Rij 3 (U.V.): lokaal "Zwembad" bestaat niet.']);
 });
+
+test("begeleiding plakken met in de klas als lokaal", () => {
+  const { items, errors } = parseCareRows("Leerling\tKlas\tBegeleider\tLokaal\nY.Z.\t1A\tKim\tin de klas\n", data, newId);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(items.map((i) => [i.label, i.inClass, i.roomId]), [["Y.Z.", true, undefined]]);
+});

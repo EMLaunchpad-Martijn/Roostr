@@ -71,6 +71,11 @@ export function studentWeek(
     const own = items.find((i) => i.id === slot.itemId);
     const cell = cells[slot.day]?.[slot.period];
     if (!own || !cell || stages.byDay.has(slot.day)) continue;
+    // In de klas: de leerling volgt de les, de begeleider komt erbij.
+    if (own.inClass) {
+      cell.push({ subject: "Begeleiding in de klas", picto: "zorg", teacher: staff(own.staffId), room: "", care: true });
+      continue;
+    }
     for (const c of cell) c.missed = true;
     cell.unshift({ subject: "Begeleiding", picto: "zorg", teacher: staff(own.staffId), room: own.roomId ? (data.rooms.find((r) => r.id === own.roomId)?.name ?? "") : "", care: true });
   }
