@@ -87,5 +87,11 @@ pull request.
    Het toezichtrooster, de begeleiding en de vervangingen van een dag gaan ook naar een Excel-werkmap (met logo),
    voor wie verder in Excel werkt.
 
+14. **Klassenraden (klaar, na de MVP).** De school kiest momenten (bv. drie namiddagen van 13.00 tot 17.00 uur), hoe
+   lang één klassenraad duurt en hoeveel er tegelijk kunnen. Roostr verdeelt de klassen zodat niemand in twee
+   klassenraden tegelijk moet zijn, zo weinig mogelijk mensen een extra keer moeten komen en zo weinig mogelijk
+   mensen moeten wachten tussen hun klassenraden. Met de hand verplaatsen kan, met een waarschuwing bij een botsing.
+   Afdrukbaar en naar Excel; een leerkracht ziet de eigen klassenraden, ook bij "Mijn dag".
+
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

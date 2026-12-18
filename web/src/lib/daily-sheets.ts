@@ -2,6 +2,7 @@
 // vervangingen van één dag. Telkens een lijst (goed om te filteren en te sorteren in Excel) en waar
 // het helpt een overzicht per persoon.
 import type { CarePlan } from "./care";
+import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
 import { longDate } from "./holidays";
 import type { SchoolData } from "./school-schema";
@@ -175,5 +176,55 @@ export function substitutionSheets(
       { name: "Afwezig", frozenRows: 1, widths: [26, 18, 40], rows: [kop(["Leerkracht", "Wanneer", "Opmerking"]), ...absent] },
     ],
     brand && { ...brand, title: `${brand.title}, ${longDate(date)}` },
+  );
+}
+
+/** De klassenraden: elke klassenraad met datum, uur en wie erbij moet zijn, en per leerkracht wanneer die moet komen. */
+export function councilSheets(data: SchoolData, plan: CouncilPlan, brand?: SheetBrand): SheetSpec[] {
+  const name = namesOf(data);
+  const order = new Map(sortedSessions(plan).map((s, i) => [s.id, i]));
+  const sessions = new Map(plan.sessions.map((s) => [s.id, s]));
+  const slots = plan.slots
+    .filter((s) => sessions.has(s.sessionId))
+    .sort((a, b) => order.get(a.sessionId)! - order.get(b.sessionId)! || a.index - b.index || name.classes([a.classId]).localeCompare(name.classes([b.classId]), "nl"));
+  const placed = new Set(slots.map((s) => s.classId));
+  const missing = councilClasses(data, plan).filter((c) => !placed.has(c.id));
+  const perTeacher = [...data.teachers]
+    .sort((a, b) => a.name.localeCompare(b.name, "nl"))
+    .flatMap((t) =>
+      teacherCouncils(data, plan, t.id).map((day): SheetCell[] => [
+        t.name,
+        longDate(day.session.date),
+        clock(day.councils[0].start),
+        clock(day.councils.at(-1)!.end),
+        day.councils.map((c) => name.classes([c.classId])).join(", "),
+        day.waiting,
+      ]),
+    );
+  return withBrand(
+    [
+      {
+        name: "Klassenraden",
+        frozenRows: 1,
+        landscape: true,
+        widths: [28, 10, 10, 12, 70],
+        rows: [
+          kop(["Datum", "Van", "Tot", "Klas", "Leerkrachten"]),
+          ...slots.map((s): SheetCell[] => {
+            const session = sessions.get(s.sessionId)!;
+            const t = slotTime(session, plan.minutes, s.index);
+            return [longDate(session.date), clock(t.start), clock(t.end), name.classes([s.classId]), name.teachers(councilMembers(data, s.classId))];
+          }),
+          ...missing.map((c): SheetCell[] => ["nog geen plaats", "", "", c.name, name.teachers(councilMembers(data, c.id))]),
+        ],
+      },
+      {
+        name: "Per leerkracht",
+        frozenRows: 1,
+        widths: [24, 28, 10, 10, 40, 12],
+        rows: [kop(["Leerkracht", "Datum", "Van", "Tot", "Klassen", "Wachten (klassenraden)"]), ...perTeacher],
+      },
+    ],
+    brand,
   );
 }

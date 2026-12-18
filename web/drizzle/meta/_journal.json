@@ -64,6 +64,13 @@
       "when": 1797555201183,
       "tag": "0008_scherm",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797556401441,
+      "tag": "0009_council_plan",
+      "breakpoints": true
     }
   ]
 }

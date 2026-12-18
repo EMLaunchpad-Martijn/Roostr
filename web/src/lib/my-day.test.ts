@@ -1,3 +1,4 @@
+import { emptyCouncilPlan } from "./councils";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CarePlan } from "./care";
@@ -144,4 +145,25 @@ test("afwezig met toezicht en begeleiding: beide vallen weg, de overnemer ziet h
     chris.entries.map((e) => [e.kind, e.status, e.note]),
     [["toezicht", "erbij", "Je neemt over van An."]],
   );
+});
+
+test("een klassenraad staat na de lessen, met de collega's erbij", () => {
+  const councils = {
+    ...emptyCouncilPlan(),
+    sessions: [{ id: "s", date: monday, start: "16:00", end: "17:00" }],
+    slots: [
+      { classId: "1b", sessionId: "s", index: 0 },
+      { classId: "1a", sessionId: "s", index: 1 },
+    ],
+  };
+  const day = myDay(data, placements, "an", monday, plain({ councils }));
+  assert.deepEqual(
+    day.entries.filter((e) => e.kind === "klassenraad").map((e) => [e.title, e.when, e.note]),
+    [
+      ["Klassenraad 1B", "16.00 tot 16.30", "Met 1 collega."],
+      ["Klassenraad 1A", "16.30 tot 17.00", ""],
+    ],
+  );
+  assert.equal(day.entries.at(-1)?.kind, "klassenraad", "na de laatste les");
+  assert.equal(myDay(data, placements, "chris", monday, plain({ councils })).entries.length, 0);
 });

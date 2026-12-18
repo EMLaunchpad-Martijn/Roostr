@@ -9,6 +9,7 @@ import { myDay } from "@/lib/my-day";
 import { can } from "@/lib/permissions";
 import { listBookings } from "@/lib/server/bookings";
 import { getCarePlan } from "@/lib/server/care";
+import { getCouncilPlan } from "@/lib/server/councils";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -54,12 +55,19 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
-    const [day, duties, care, bookings] = await Promise.all([getSubstitutionDay(id, date), getDutyPlan(id), getCarePlan(id), listBookings(id, date)]);
+    const [day, duties, care, bookings, councils] = await Promise.all([
+      getSubstitutionDay(id, date),
+      getDutyPlan(id),
+      getCarePlan(id),
+      listBookings(id, date),
+      getCouncilPlan(id),
+    ]);
     result = myDay(school, published.placements, teacherId, date, {
       day,
       duties,
       care,
       bookings: bookings.filter((b) => userIds.has(b.userId)),
+      councils,
     });
     withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
   }

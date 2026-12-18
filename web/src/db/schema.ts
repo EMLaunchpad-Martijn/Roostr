@@ -3,6 +3,7 @@ import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timest
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
 import type { CareItem, CareSlot } from "@/lib/care";
+import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
 import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
@@ -200,3 +201,13 @@ export const roomBooking = pgTable(
   },
   (t) => [uniqueIndex("room_booking_slot").on(t.organizationId, t.date, t.roomId, t.period), index("room_booking_user").on(t.organizationId, t.userId)],
 );
+
+// Klassenraden: welke klas wanneer, op de momenten die de school koos. Eén plan per school.
+export const councilPlan = pgTable("council_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  plan: jsonb("plan").$type<CouncilPlan>().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});

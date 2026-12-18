@@ -37,6 +37,7 @@ const kindLabels: Record<DayEntryKind, string> = {
   toezicht: "Toezicht",
   begeleiding: "Begeleiding",
   reservatie: "Reservatie",
+  klassenraad: "Klassenraad",
 };
 
 export function MyDayView(props: Props) {
