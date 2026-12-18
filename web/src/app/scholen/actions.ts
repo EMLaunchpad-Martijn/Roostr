@@ -15,8 +15,9 @@ import { invitableRoles, isAdmin, roles, type RoleName } from "@/lib/permissions
 import { parseSchoolData, type SchoolData } from "@/lib/school-schema";
 import { authorize } from "@/lib/server/authorize";
 import { getMembership, requireSession } from "@/lib/server/session";
-import { demoSchoolData, emptySchoolData, getSchoolData } from "@/lib/server/schools";
-import { getTeacherLink } from "@/lib/server/teachers";
+import { demoSchoolData, emptySchoolData, getSchoolData, previousPublished } from "@/lib/server/schools";
+import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
+import { teacherChanges } from "@/lib/compare";
 import { publishedMail, wishDecisionMail } from "@/lib/mail-templates";
 import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
@@ -136,7 +137,7 @@ export async function publishSchedule(organizationId: string, scheduleId: string
   const ok = await authorize(organizationId, "rooster", "publiceren");
   if (!ok) return { ok: false, error: "Je mag in deze school geen roosters publiceren." };
   const rows = await db
-    .select({ status: schedule.status, name: schedule.name })
+    .select({ status: schedule.status, name: schedule.name, placements: schedule.placements })
     .from(schedule)
     .where(and(eq(schedule.organizationId, organizationId), eq(schedule.id, scheduleId)))
     .limit(1);
@@ -171,9 +172,17 @@ export async function publishSchedule(organizationId: string, scheduleId: string
     after(async () => {
       const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
       const readers = (await listReaders(organizationId)).filter((r) => r.userId !== publisherId);
+      // Wie als leerkracht gekoppeld is, leest in de mail wat er voor haar of hem verandert tegenover het vorige rooster.
+      const [previous, stored, links] = await Promise.all([previousPublished(organizationId, scheduleId), getSchoolData(organizationId), listTeacherLinks(organizationId)]);
+      const teacherOf = new Map(links.map((l) => [l.userId, l.teacherId]));
+      const changesFor = (userId: string) => {
+        const teacherId = teacherOf.get(userId);
+        if (!previous || !stored || !teacherId || !stored.data.teachers.some((t) => t.id === teacherId)) return null;
+        return teacherChanges(stored.data, previous.placements, target.placements, teacherId).map((c) => c.text);
+      };
       for (const reader of readers) {
         try {
-          await sendMail(reader.email, publishedMail({ name: reader.name, schoolName, url: `${origin}/scholen/${organizationId}` }));
+          await sendMail(reader.email, publishedMail({ name: reader.name, schoolName, url: `${origin}/scholen/${organizationId}`, changes: changesFor(reader.userId) }));
         } catch (e) {
           console.error("Een leerkracht verwittigen over het nieuwe rooster lukte niet:", e);
         }

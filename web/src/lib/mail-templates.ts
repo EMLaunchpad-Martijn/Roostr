@@ -118,12 +118,30 @@ export function resetPasswordMail(input: { name?: string | null; url: string }):
   });
 }
 
-export function publishedMail(input: { name?: string | null; schoolName: string; url: string }): Mail {
+export const MAX_MAIL_CHANGES = 12;
+
+/**
+ * Het nieuwe rooster is gepubliceerd. Met `changes` (een leerkracht met een account, en er was al een
+ * rooster) staat erbij wat er voor die leerkracht verandert; een lege lijst zegt dat er niets verandert.
+ */
+export function publishedMail(input: { name?: string | null; schoolName: string; url: string; changes?: string[] | null }): Mail {
+  const changes = input.changes;
+  const extra = changes && changes.length > MAX_MAIL_CHANGES ? changes.length - MAX_MAIL_CHANGES : 0;
+  const changeLines = !changes
+    ? []
+    : changes.length === 0
+      ? ["Voor jou verandert er niets tegenover het vorige rooster."]
+      : [
+          changes.length === 1 ? "Dit verandert er voor jou:" : `Dit verandert er voor jou (${changes.length} wijzigingen):`,
+          ...changes.slice(0, MAX_MAIL_CHANGES).map((c) => `- ${c}`),
+          ...(extra > 0 ? [`En nog ${extra} ${extra === 1 ? "wijziging" : "wijzigingen"}: je ziet ze allemaal in Roostr.`] : []),
+        ];
   return layout({
     subject: `Het nieuwe rooster van ${input.schoolName} staat klaar`,
     greeting: hello(input.name),
     lines: [
       `Het lessenrooster van ${input.schoolName} is gepubliceerd.`,
+      ...changeLines,
       "Open Roostr om je eigen rooster te bekijken, af te drukken of in je agenda te zetten.",
     ],
     button: "Mijn rooster bekijken",

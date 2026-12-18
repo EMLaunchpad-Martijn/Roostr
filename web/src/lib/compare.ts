@@ -59,3 +59,37 @@ export function compareSchedules(school: SchoolData, before: Placement[], after:
   }
   return { movedHours, roomChanges, changes, before: scoreOf(school, before), after: scoreOf(school, after) };
 }
+
+/** Wat er voor één leerkracht verandert tussen twee gepubliceerde roosters, in gewone zinnen. */
+export type PersonalChange = { lessonId: string; text: string };
+
+/**
+ * De wijzigingen voor één leerkracht: lessen op een ander moment, erbij of weg, en lessen die op hetzelfde
+ * moment blijven maar naar een ander lokaal gaan. Voor de mail bij het publiceren en "Wat verandert er voor jou".
+ */
+export function teacherChanges(school: SchoolData, before: Placement[], after: Placement[], teacherId: string): PersonalChange[] {
+  const mine = school.lessons.filter((l) => l.teacher_ids.includes(teacherId));
+  const room = (id: string | null | undefined) => school.rooms.find((r) => r.id === id)?.name ?? null;
+  const out: PersonalChange[] = [];
+  for (const lesson of mine) {
+    const was = before.filter((p) => p.lesson_id === lesson.id).sort(bySlot);
+    const now = after.filter((p) => p.lesson_id === lesson.id).sort(bySlot);
+    const wasSlots = new Set(was.map(key));
+    const nowSlots = new Set(now.map(key));
+    const gone = was.filter((p) => !nowSlots.has(key(p))).map((p) => slotName(school.grid, p.day, p.period));
+    const added = now.filter((p) => !wasSlots.has(key(p))).map((p) => slotName(school.grid, p.day, p.period));
+    const label = lessonLabel(school, lesson);
+    if (gone.length > 0 && added.length > 0) out.push({ lessonId: lesson.id, text: `${label}: niet meer ${gone.join(", ")}, wel ${added.join(", ")}` });
+    else if (added.length > 0) out.push({ lessonId: lesson.id, text: `${label}: erbij ${added.join(", ")}` });
+    else if (gone.length > 0) out.push({ lessonId: lesson.id, text: `${label}: valt weg ${gone.join(", ")}` });
+    for (const p of now) {
+      const same = was.find((q) => key(q) === key(p));
+      const from = room(same?.room_id);
+      const to = room(p.room_id);
+      if (same && same.room_id !== p.room_id && to) {
+        out.push({ lessonId: lesson.id, text: `${label}, ${slotName(school.grid, p.day, p.period)}: in ${to}${from ? ` in plaats van ${from}` : ""}` });
+      }
+    }
+  }
+  return out;
+}

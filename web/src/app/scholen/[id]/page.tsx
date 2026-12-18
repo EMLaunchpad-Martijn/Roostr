@@ -9,7 +9,8 @@ import { Workspace } from "@/components/Workspace";
 import { assistantEnabled } from "@/lib/assistant/run";
 import { can } from "@/lib/permissions";
 import { listScheduleComments } from "@/lib/server/approval";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { getSchoolData, listSchedules, previousPublished } from "@/lib/server/schools";
+import { teacherChanges } from "@/lib/compare";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { careOf, onlyStaff, pruneCarePlan } from "@/lib/care";
 import { dutiesOf } from "@/lib/duties";
@@ -82,6 +83,12 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
     ? { duties: allDuties, care: canPublish ? fullCare : onlyStaff(fullCare, myTeacherId) }
     : null;
   const myCare = myTeacherId ? careOf(fullCare, myTeacherId).length : 0;
+  // Een nieuw rooster: wat er voor deze leerkracht verandert tegenover het vorige gepubliceerde rooster.
+  const previous = myTeacherId && published ? await previousPublished(id, published.id) : null;
+  const myChanges =
+    myTeacherId && published && previous
+      ? { publishedId: published.id, since: previous.name, items: teacherChanges(stored.data, previous.placements, published.placements, myTeacherId).map((c) => c.text) }
+      : null;
 
   return (
     <Workspace
@@ -96,6 +103,7 @@ async function School({ params }: { params: Promise<{ id: string }> }) {
         mySubstitutions,
         myDuties,
         myCare,
+        myChanges,
         next,
         outside,
         myRequest: myRequest && {

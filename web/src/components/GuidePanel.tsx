@@ -9,7 +9,7 @@ const changed = "roostr-gids";
 const keyOf = (organizationId: string, kind: string) => `roostr-${kind}-verborgen-${organizationId}`;
 
 /** Of deze bezoeker de gids voor deze school verborgen heeft (bewaard in de browser). */
-export function useGuideHidden(organizationId: string, kind: "gids" | "volgende" = "gids"): [boolean, (hidden: boolean) => void] {
+export function useGuideHidden(organizationId: string, kind: string = "gids"): [boolean, (hidden: boolean) => void] {
   const hidden = useSyncExternalStore(
     (notify) => {
       window.addEventListener("storage", notify);
@@ -153,6 +153,32 @@ export function NextStepsPanel({ steps, organizationId, onHide }: { steps: NextS
         ))}
       </ul>
       <p className="mt-3 text-sm text-ink-soft">Is er iemand afwezig? Bij Vervangingen zie je welke lessen opgevangen moeten worden en wie dat kan.</p>
+    </section>
+  );
+}
+
+/** Voor een leerkracht na een nieuw gepubliceerd rooster: wat er tegenover het vorige rooster verandert. */
+export function MyChangesPanel({ items, since, onHide }: { items: string[]; since: string; onHide: () => void }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="Wat verandert er voor jou" data-my-changes={items.length} className="mx-6 mt-4 rounded-lg bg-paper px-5 py-4 shadow-[inset_0_0_0_1px_var(--color-rule)]">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-base font-semibold">
+          Er is een nieuw rooster. Voor jou {items.length === 1 ? "verandert dit" : `veranderen ${items.length} dingen`}:
+        </h2>
+        <button type="button" onClick={onHide} className="ml-auto text-sm text-ink-soft underline underline-offset-2 hover:text-ink">
+          Gezien
+        </button>
+      </div>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+        {items.slice(0, 15).map((item) => (
+          <li key={item} data-my-change>
+            {item}
+          </li>
+        ))}
+        {items.length > 15 && <li>En nog {items.length - 15} andere: je ziet alles in je rooster hieronder.</li>}
+      </ul>
+      <p className="mt-2 text-sm text-ink-soft">Tegenover het vorige rooster ({since}).</p>
     </section>
   );
 }

@@ -49,7 +49,10 @@ pull request.
    leerkracht of lokaal, en goedkeuring door de directie met opmerkingen (verplicht als de beheerder dat
    instelt), en vakanties en vrije dagen per school (de Vlaamse schoolvakanties in één klik, eigen vrije dagen
    erbij, ook halve dagen, vrije dagen voor enkele klassen zoals een uitstap of stage, en een periode met elke week dezelfde vrije dag, zoals stage op donderdag van januari tot maart) die de agenda overslaat. Een opmerking kan ook bij één les staan: de directie klikt de les aan, de les
-   krijgt een teken in het rooster en de roostermaker klikt vanuit de opmerking door naar die les.
+   krijgt een teken in het rooster en de roostermaker klikt vanuit de opmerking door naar die les. Bij een nieuw
+   gepubliceerd rooster leest elke leerkracht met een account in de mail en bovenaan "Mijn rooster" wat er voor
+   haar of hem verandert tegenover het vorige gepubliceerde rooster (lessen op een ander moment, erbij, weg of in een
+   ander lokaal), tot ze op "Gezien" klikt.
 8. **Leerkrachten betrekken (klaar).** Een leerkracht met een account ziet "Mijn rooster" en geeft zelf wensen
    door; de roostermaker neemt ze over of niet, en de leerkracht krijgt daar een mail over; een mail als het
    rooster gepubliceerd is. De roostermaker kiest een vaste periode waarin wensen doorgegeven kunnen worden, ziet

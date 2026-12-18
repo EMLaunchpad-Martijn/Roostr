@@ -35,7 +35,7 @@ import { HeaderLogo, PoweredBy } from "./Brand";
 import { CompareDialog } from "./CompareDialog";
 import { DataEditor, type DataFocus, type Update } from "./DataEditor";
 import { DataView } from "./DataView";
-import { GuidePanel, NextStepsPanel, useGuideHidden } from "./GuidePanel";
+import { GuidePanel, MyChangesPanel, NextStepsPanel, useGuideHidden } from "./GuidePanel";
 import { RosterImportDialog } from "./RosterImportDialog";
 import { VariantsDialog } from "./VariantsDialog";
 import { VersionsPanel, type SavedSchedule } from "./VersionsPanel";
@@ -82,6 +82,8 @@ export type SavedContext = {
   outside?: { duties: DutyPlan; care: CarePlan } | null;
   // Na het publiceren: wat er al geregeld is (alleen voor wie het rooster maakt).
   next?: { linkedTeachers: number; dutyAssignments: number; careItems: number } | null;
+  // Voor een leerkracht: wat er in het gepubliceerde rooster verandert tegenover het vorige gepubliceerde rooster.
+  myChanges?: { publishedId: string; since: string; items: string[] } | null;
   // Voor wie de gegevens bewerkt: wensen van leerkrachten die op een beslissing wachten.
   wishRequests: OpenWishRequest[];
   // De periode waarin leerkrachten wensen kunnen doorgeven (null: altijd), en de dag van vandaag op school.
@@ -727,6 +729,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
 
   // De gids "Aan de slag": voor wie het rooster maakt, tot er een rooster gepubliceerd is.
   const [guideHidden, setGuideHidden] = useGuideHidden(saved?.organizationId ?? "demo");
+  const myChanges = saved?.myChanges ?? null;
+  const [changesSeen, setChangesSeen] = useGuideHidden(saved?.organizationId ?? "demo", `wijzigingen-${myChanges?.publishedId ?? "geen"}`);
   const guide =
     saved && canGenerate
       ? guideSteps({
@@ -952,6 +956,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
           onHide={() => setGuideHidden(true)}
         />
       )}
+      {myChanges && !changesSeen && <MyChangesPanel items={myChanges.items} since={myChanges.since} onHide={() => setChangesSeen(true)} />}
       {saved && next && !nextHidden && <NextStepsPanel steps={next} organizationId={saved.organizationId} onHide={() => setNextHidden(true)} />}
 
       {canEdit && saved && saved.wishRequests.length > 0 && (

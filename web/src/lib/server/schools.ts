@@ -1,7 +1,7 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { member, organization, schedule, schoolData } from "@/db/schema";
+import { member, organization, schedule, scheduleComment, schoolData } from "@/db/schema";
 import { demoSchool } from "@/lib/demo";
 import type { ScheduleStatus } from "@/lib/approval";
 import type { School } from "@/lib/types";
@@ -39,6 +39,21 @@ export type ScheduleSummary = {
   createdAt: string;
   dataVersion: number;
 };
+
+/**
+ * Het rooster dat vóór `currentId` gepubliceerd was (uit de geschiedenis van het publiceren), als die
+ * versie nog bestaat. Zo zegt Roostr wat er voor een leerkracht verandert met het nieuwe rooster.
+ */
+export async function previousPublished(organizationId: string, currentId: string) {
+  const rows = await db
+    .select({ placements: schedule.placements, name: schedule.name, id: schedule.id })
+    .from(scheduleComment)
+    .innerJoin(schedule, eq(schedule.id, scheduleComment.scheduleId))
+    .where(and(eq(scheduleComment.organizationId, organizationId), eq(scheduleComment.kind, "gepubliceerd"), ne(scheduleComment.scheduleId, currentId)))
+    .orderBy(desc(scheduleComment.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}
 
 export async function listSchedules(organizationId: string) {
   return db
