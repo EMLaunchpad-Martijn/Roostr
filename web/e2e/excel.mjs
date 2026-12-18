@@ -53,8 +53,8 @@ await plan.waitFor();
 const planRows = await plan.locator("tbody tr").evaluateAll((rows) => rows.map((r) => [...r.cells].map((c) => c.innerText.trim())));
 assert.deepEqual(planRows, [
   ["Lokalen", "Lokalen", "4"],
-  ["Klassen", "Klassen", "2"],
   ["Personeel", "Leerkrachten", "3"],
+  ["Klassen", "Klassen", "2"],
   ["Opdrachten 1ste graad", "Lesopdrachten", "6"],
   ["Afwezigheden", "Beschikbaarheid", "4"],
   ["Info", "Niet herkend, wordt overgeslagen", "2"],
@@ -65,8 +65,8 @@ const done = dialog.locator("[data-workbook-result]");
 await done.waitFor();
 assert.deepEqual((await done.innerText()).split("\n"), [
   "Lokalen: 4 toegevoegd",
-  "Klassen: 2 toegevoegd",
   "Leerkrachten: 3 toegevoegd",
+  "Klassen: 2 toegevoegd",
   "Lesopdrachten: 5 toegevoegd",
   "Beschikbaarheid: 3 toegevoegd",
 ]);
@@ -168,7 +168,7 @@ const example = await exampleDownload;
 assert.equal(example.suggestedFilename(), "roostr-voorbeeld.xlsx");
 await dialog.getByLabel("Excel-werkmap").setInputFiles(await example.path());
 await plan.waitFor();
-// Lokalen, klassen, leerkrachten, lesopdrachten, beschikbaarheid en vrije dagen.
+// Lokalen, leerkrachten, klassen, lesopdrachten, beschikbaarheid en vrije dagen.
 assert.equal(await plan.locator("tbody tr").count(), 6);
 await dialog.getByRole("button", { name: "Annuleren" }).click();
 

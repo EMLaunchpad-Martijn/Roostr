@@ -23,6 +23,7 @@ from .feasibility import (
     open_slots,
     preferred_room,
     same_period_floor,
+    titular_lessons,
     uses_campuses,
     week_count,
     weeks_of,
@@ -174,6 +175,22 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             used = {p.period for p in by_lesson[lesson.id]}
             period_changes += week_count(problem, lesson) * max(0, len(used) - floor)
 
+    # De dag begint liefst bij de klastitularis (alleen als de school de regel laat meetellen).
+    titular_misses = 0
+    for cls in problem.classes if problem.weights.titular_first > 0 else []:
+        for week in weeks:
+            own = {lesson.id for lesson in titular_lessons(problem, cls, week)}
+            if not own:
+                continue
+            busy = class_busy[(cls.id, week)]
+            for d in range(n_days):
+                periods = sorted(p for (day, p) in busy if day == d)
+                if not periods:
+                    continue
+                first = periods[0]
+                if not any(p.lesson_id in own and p.day == d and p.period == first for lid in own for p in by_lesson[lid]):
+                    titular_misses += 1
+
     room_misses = 0
     for lesson in problem.lessons:
         home = preferred_room(problem, lesson)
@@ -213,6 +230,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.teacher_single_day * single_days
             + w.lesson_next_day * next_days
             + w.lesson_same_period * period_changes
+            + w.titular_first * titular_misses
             + w.teacher_free_half_day * free_half_days_missing
         ),
         class_gaps=class_gaps,
@@ -227,6 +245,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         single_days=single_days,
         next_days=next_days,
         period_changes=period_changes,
+        titular_misses=titular_misses,
         free_half_days_missing=free_half_days_missing,
         changes=changes,
     )

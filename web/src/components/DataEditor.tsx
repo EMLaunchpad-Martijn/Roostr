@@ -1122,13 +1122,16 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
       {data.classes.length === 0 ? (
         <Empty>Nog geen klassen. Typ hierboven hun namen, met een komma ertussen.</Empty>
       ) : (
-        <table className={`w-full ${withCampus ? "max-w-4xl" : "max-w-3xl"} text-sm`}>
+        <table className={`w-full ${withCampus ? "max-w-5xl" : "max-w-4xl"} text-sm`}>
           <thead>
             <tr>
               <Th>Naam</Th>
               <Th className="w-32 text-right">Leerlingen</Th>
               <Th className="w-32 text-right">Lesuren</Th>
               <Th className="w-36 text-right">Max. per dag</Th>
+              <Th className="w-44">
+                <span title="De eigen leerkracht van de klas. Bij Voorkeuren kan je laten meetellen dat elke dag bij de klastitularis begint.">Klastitularis</span>
+              </Th>
               <Th className="w-44">Vast lokaal</Th>
               {withCampus && <Th className="w-40">Campus</Th>}
               <Th className="w-40">Op school</Th>
@@ -1160,6 +1163,23 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                       placeholder="geen"
                       className={num}
                     />
+                  </td>
+                  <td>
+                    <select
+                      aria-label={`Klastitularis van ${c.name || "deze klas"}`}
+                      value={c.titular_id ?? ""}
+                      onChange={(e) => patch(c.id, { titular_id: e.target.value || null })}
+                      className={`${cell} ${c.titular_id ? "" : "text-ink-soft"}`}
+                    >
+                      <option value="">geen</option>
+                      {data.teachers
+                        .filter((t) => t.id === c.titular_id || (t.role !== "therapeut" && t.role !== "begeleider"))
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                    </select>
                   </td>
                   <td>
                     <RoomSelect label="Vast lokaal" rooms={data.rooms} value={c.home_room_id} onChange={(home_room_id) => patch(c.id, { home_room_id })} />

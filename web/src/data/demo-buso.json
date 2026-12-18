@@ -171,19 +171,22 @@
       "id": "1a",
       "name": "1A",
       "size": 12,
-      "home_room_id": "klas-1a"
+      "home_room_id": "klas-1a",
+      "titular_id": "claes"
     },
     {
       "id": "2vz",
       "name": "2VZ",
       "size": 10,
-      "home_room_id": "klas-2vz"
+      "home_room_id": "klas-2vz",
+      "titular_id": "jacobs"
     },
     {
       "id": "2gr",
       "name": "2GR",
       "size": 10,
-      "home_room_id": "klas-2gr"
+      "home_room_id": "klas-2gr",
+      "titular_id": "janssens"
     },
     {
       "id": "3vz",
@@ -223,7 +226,8 @@
           "day": 3,
           "period": 7
         }
-      ]
+      ],
+      "titular_id": "peeters"
     }
   ],
   "rooms": [
@@ -696,6 +700,6 @@
     }
   ],
   "weights": {
-    "lesson_same_period": 2
+    "titular_first": 3
   }
 }

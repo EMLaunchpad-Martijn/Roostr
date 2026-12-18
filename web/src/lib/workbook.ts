@@ -15,9 +15,10 @@ export const kop = (labels: string[]): SheetCell[] => labels.map((value) => ({ v
 
 /**
  * De volgorde waarin een werkmap wordt ingelezen: lokalen eerst, zodat klassen,
- * leerkrachten en lesopdrachten ernaar kunnen verwijzen.
+ * leerkrachten en lesopdrachten ernaar kunnen verwijzen, en leerkrachten vóór klassen,
+ * omdat een klas naar haar klastitularis kan verwijzen.
  */
-export const importOrder: ImportKind[] = ["lokalen", "klassen", "leerkrachten", "lesopdrachten", "beschikbaarheid", "vrijedagen"];
+export const importOrder: ImportKind[] = ["lokalen", "leerkrachten", "klassen", "lesopdrachten", "beschikbaarheid", "vrijedagen"];
 
 export const kindLabels: Record<ImportKind, string> = {
   lesopdrachten: "Lesopdrachten",
@@ -162,15 +163,16 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Klassen",
       frozenRows: 1,
-      widths: [16, 12, 22, 16, 18],
+      widths: [16, 12, 22, 16, 18, 22],
       rows: [
-        kop(["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus"]),
+        kop(["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus", "Klastitularis"]),
         ...data.classes.map((c): SheetCell[] => [
           c.name,
           c.size,
           c.max_periods_per_day ?? null,
           (c.home_room_id && rooms.get(c.home_room_id)) || null,
           c.campus || null,
+          (c.titular_id && teachers.get(c.titular_id)) || null,
         ]),
       ],
     },

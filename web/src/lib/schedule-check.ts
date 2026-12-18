@@ -5,7 +5,7 @@ import { blockLabel, blockSize, blockWord, looseUnits, sizeWord } from "./blocks
 import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
 import { freeHalfDaysWanted, halfDays, inMoment, momentOf } from "./moments";
 import type { SchoolData } from "./school-schema";
-import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
+import type { Lesson, Placement, Room, SchoolClass, Score, Slot, TimeGrid } from "./types";
 import { weightsOf } from "./weights";
 import { inWeek, weekCount, weeksOf, weeksOverlap, type Week } from "./weeks";
 
@@ -244,6 +244,13 @@ function periodChangesOf(lesson: Lesson, placed: Placement[]): number {
   return Math.max(0, new Set(placed.map((p) => p.period)).size - floor);
 }
 
+/** De lessen van een klas (in deze week) die haar klastitularis geeft; leeg zonder (bestaande) titularis. */
+export function titularLessons(school: Pick<SchoolData, "teachers" | "lessons">, cls: Pick<SchoolClass, "id" | "titular_id">, week: Week | null): Lesson[] {
+  const tid = cls.titular_id;
+  if (!tid || !school.teachers.some((t) => t.id === tid)) return [];
+  return school.lessons.filter((l) => l.class_ids.includes(cls.id) && l.teacher_ids.includes(tid) && inWeek(l, week));
+}
+
 // ── Kwaliteit ───────────────────────────────────────────────────────────────
 
 export type TeacherReport = {
@@ -284,6 +291,8 @@ export type ClassReport = {
   nextDays: number;
   // Extra lesuren van de dag waarop de vakken van deze klas staan (een vak liefst elke dag op hetzelfde lesuur).
   periodChanges: number;
+  // Lesdagen die niet beginnen met een les van de klastitularis.
+  titularMisses: number;
   // Lesuren waarop de klas liever geen les heeft, en hoeveel daarvan toch les hebben.
   wishes: number;
   wishesBroken: number;
@@ -310,6 +319,8 @@ export type QualityReport = {
   classWishes: boolean;
   // Telt "een vak elke dag op hetzelfde lesuur" mee (gewicht groter dan 0)?
   samePeriod: boolean;
+  // Telt "de dag begint bij de klastitularis" mee (gewicht groter dan 0)?
+  titular: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -404,6 +415,8 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     };
   });
 
+  // De dag begint liefst bij de klastitularis (alleen als de school dat laat meetellen).
+  const titularOn = weightsOf(school).titular_first > 0;
   const classes = school.classes.map((c): ClassReport => {
     // Lesuren waarop de klas niet op school is, vallen weg: geen springuur, geen late start.
     const away = new Set((c.unavailable ?? []).map((s) => slotKey(s.day, s.period)));
@@ -413,7 +426,15 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       const perDay = grid.map((day) => day.filter(Boolean).length);
       const days = grid.map((day, d) => gapsOfDay(present(day, d)));
       const broken = (c.wishes ?? []).filter((w) => grid[w.slot.day]?.[w.slot.period]);
+      const own = titularOn ? titularLessons(school, c, week) : [];
+      const titularMisses = own.length
+        ? grid.filter((day, d) => {
+            const first = day.indexOf(true);
+            return first >= 0 && !own.some((l) => (index.byLesson.get(l.id) ?? []).some((p) => p.day === d && p.period === first));
+          }).length
+        : 0;
       return {
+        titularMisses,
         hours: total(perDay),
         gaps: total(days.map((d) => d.gaps)),
         lateStarts: total(days.map((d) => d.late)),
@@ -438,6 +459,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       wishes: (c.wishes ?? []).length,
       wishesBroken: total(perWeek.map((w) => w.wishesBroken)),
       wishPenalty: total(perWeek.map((w) => w.wishPenalty)),
+      titularMisses: total(perWeek.map((w) => w.titularMisses)),
     };
   });
 
@@ -473,6 +495,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     free_half_days_missing: sum(teachers, (t) => t.halfDaysMissing),
     next_days: [...nextDays.values()].reduce((a, b) => a + b, 0),
     period_changes: [...periodChanges.values()].reduce((a, b) => a + b, 0),
+    titular_misses: sum(classes, (c) => c.titularMisses),
     penalty: 0,
   };
   // De gewichten die de school koos, anders de standaard van de solver.
@@ -490,8 +513,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.teacher_single_day * (score.single_days ?? 0) +
     weights.lesson_next_day * (score.next_days ?? 0) +
     weights.lesson_same_period * (score.period_changes ?? 0) +
+    weights.titular_first * (score.titular_misses ?? 0) +
     weights.teacher_free_half_day * (score.free_half_days_missing ?? 0);
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0), samePeriod };
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0), samePeriod, titular: titularOn };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -894,6 +918,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["free_half_days_missing", "vrije halve dag die een leerkracht niet krijgt", "vrije halve dagen die leerkrachten niet krijgen"],
   ["next_days", "vak op twee dagen na elkaar", "keer een vak op twee dagen na elkaar"],
   ["period_changes", "extra lesuur waarop een vak staat", "extra lesuren waarop een vak staat"],
+  ["titular_misses", "dag die niet bij de klastitularis begint", "dagen die niet bij de klastitularis beginnen"],
   ["wishes_broken", "wens van een leerkracht of klas niet gehaald", "wensen van leerkrachten of klassen niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
   ["spread_heavy", "derde lesuur van een vak op dezelfde dag", "keer een derde lesuur van een vak op dezelfde dag"],

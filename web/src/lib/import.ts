@@ -47,6 +47,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "max", label: "Max. lesuren per dag", synonyms: ["max", "max per dag", "max lesuren per dag"] },
     { key: "lokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "eigen lokaal", "lokaal", "klaslokaal"] },
     { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
+    { key: "titularis", label: "Klastitularis", synonyms: ["klastitularis", "titularis", "klasleerkracht", "klasleraar", "klasverantwoordelijke"] },
   ],
   lokalen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "lokaal", "lokaalnaam", "nummer", "name"] },
@@ -530,12 +531,15 @@ export function applyImport(
       const max = upTo(get(row, "max"), 16);
       const room = homeRoom(get(row, "lokaal"));
       const campus = campusName(get(row, "campus"));
+      const titular = get(row, "titularis") ? teacherByName.get(normalize(get(row, "titularis"))) : undefined;
       const c = {
         ...blankClass(name, upTo(get(row, "aantal"), 500) ?? 20),
         ...(max !== null ? { max_periods_per_day: max } : {}),
         ...(room ? { home_room_id: room } : {}),
         ...(campus ? { campus } : {}),
+        ...(titular ? { titular_id: titular.id } : {}),
       };
+      if (get(row, "titularis") && !titular) warn(`klastitularis "${get(row, "titularis")}" is geen leerkracht, dus zonder ingelezen`);
       next.classes.push(c);
       classByName.set(normalize(name), c);
     } else {

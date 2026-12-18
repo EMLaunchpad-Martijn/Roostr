@@ -1834,3 +1834,32 @@ def test_same_period_every_day_when_the_school_wants_it():
     problem.weights.lesson_same_period = 3
     assert score_of(problem, placements).period_changes == 2
     assert score_of(problem, placements).penalty == score.penalty + 6
+
+
+def test_day_starts_with_the_class_teacher_when_the_school_wants_it():
+    # Bert is klastitularis van 1A: elke lesdag begint liefst met zijn les.
+    problem = tiny()
+    problem.classes[0].titular_id = "bert"
+    problem.weights.titular_first = 10
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    for d in (0, 1):
+        first = min((p for p in solution.placements if p.day == d), key=lambda p: p.period)
+        assert first.lesson_id == "nw", solution.placements
+    assert solution.score.titular_misses == 0
+    assert solution.score == score_of(problem, solution.placements)
+    # Met de hand: maandag begint met wiskunde, dinsdag met NW.
+    placements = [
+        Placement(lesson_id="wis", day=0, period=0, room_id="k1"),
+        Placement(lesson_id="nw", day=0, period=1, room_id="lab"),
+        Placement(lesson_id="nw", day=1, period=1, room_id="lab"),
+        Placement(lesson_id="wis", day=1, period=2, room_id="k1"),
+    ]
+    assert score_of(problem, placements).titular_misses == 1
+    # Standaard (gewicht 0), zonder titularis of met een onbekende titularis telt het niet.
+    problem.weights.titular_first = 0
+    assert score_of(problem, placements).titular_misses == 0
+    problem.weights.titular_first = 10
+    problem.classes[0].titular_id = "niemand"
+    assert score_of(problem, placements).titular_misses == 0
+    assert solve(problem).status in (Status.OPTIMAL, Status.FEASIBLE)

@@ -192,7 +192,7 @@ export function overview(ctx: AssistantContext): string {
     lines.push(
       `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, dagen met één lesuur voor een leerkracht ${score.single_days ?? 0}${(score.free_half_days_missing ?? 0) > 0 ? `, vrije halve dagen die leerkrachten niet krijgen ${score.free_half_days_missing}` : ""}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, vak op twee dagen na elkaar ${score.next_days ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
         usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
-      }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}${(score.period_changes ?? 0) > 0 ? `, extra lesuren waarop een vak staat (een vak liefst elke dag op hetzelfde lesuur) ${score.period_changes}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
+      }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}${(score.period_changes ?? 0) > 0 ? `, extra lesuren waarop een vak staat (een vak liefst elke dag op hetzelfde lesuur) ${score.period_changes}` : ""}${(score.titular_misses ?? 0) > 0 ? `, dagen die niet bij de klastitularis beginnen ${score.titular_misses}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
     );
   }
@@ -252,7 +252,7 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
         ? (() => {
             const c = school.classes.find((x) => x.id === entity.id)!;
             const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
-            return `\nNiet op school: ${slots(c.unavailable ?? []) || "nooit"}. Liever geen les: ${slots((c.wishes ?? []).map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${c.max_periods_per_day ?? "geen"}.`;
+            return `\nNiet op school: ${slots(c.unavailable ?? []) || "nooit"}. Liever geen les: ${slots((c.wishes ?? []).map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${c.max_periods_per_day ?? "geen"}. Klastitularis: ${school.teachers.find((t) => t.id === c.titular_id)?.name ?? "geen"}.`;
           })()
         : "";
   return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
@@ -297,7 +297,7 @@ export function quality(ctx: AssistantContext): string {
     (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, ${t.singleDays} dagen met één lesuur${t.halfDaysWanted ? `, vrije halve dagen niet gekregen ${t.halfDaysMissing} van ${t.halfDaysWanted}` : ""}, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
-    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}${c.wishes ? `, wensen niet gehaald ${c.wishesBroken} van ${c.wishes}` : ""}${report.samePeriod ? `, vak op een ander lesuur ${c.periodChanges}` : ""}`,
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}${c.wishes ? `, wensen niet gehaald ${c.wishesBroken} van ${c.wishes}` : ""}${report.samePeriod ? `, vak op een ander lesuur ${c.periodChanges}` : ""}${report.titular ? `, dagen niet bij de klastitularis ${c.titularMisses}` : ""}`,
   );
   const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
   return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;
@@ -376,6 +376,7 @@ export const ruleKeys = {
   verplaatsing_campus: "campus_trip",
   les_buiten_dagdeel: "lesson_moment",
   vak_ander_lesuur: "lesson_same_period",
+  dag_niet_bij_titularis: "titular_first",
 } as const satisfies Record<string, WeightKey>;
 export type RuleName = keyof typeof ruleKeys;
 
@@ -399,13 +400,14 @@ export type ProposalInput = {
     | "les_niet_op"
     | "les_niet_op_dag"
     | "les_aparte_dag"
+    | "klas_titularis"
     | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
   uitleg: string;
   regel?: RuleName;
   strafpunten?: number;
-  leerkracht?: string;
+  leerkracht?: string | null;
   klas?: string;
   vak?: string;
   lokaal?: string | null;
@@ -527,7 +529,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
     case "les_blokuren":
     case "les_max_per_dag": {
       if (!input.vak || !input.klas) return need("het vak en de klas");
-      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht ?? undefined);
       if (isError(l)) return { text: l.error };
       if (input.aantal === undefined) return need("het aantal");
       if (input.soort === "les_blokuren") {
@@ -544,7 +546,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
     }
     case "les_week": {
       if (!input.vak || !input.klas) return need("het vak en de klas");
-      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht ?? undefined);
       if (isError(l)) return { text: l.error };
       if (input.week === undefined) return need("de week: A, B of null voor elke week");
       if ((l.week ?? null) === input.week) return { text: `${lessonLabel(school, l)} staat al ${input.week ? `in week ${input.week}` : "elke week"}.` };
@@ -552,7 +554,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
     }
     case "les_niet_op": {
       if (!input.vak || !input.klas) return need("het vak en de klas");
-      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht ?? undefined);
       if (isError(l)) return { text: l.error };
       if (input.lesuren === undefined) return need("de lesuren (een lege lijst haalt de regel weg)");
       const periods: number[] = [];
@@ -569,7 +571,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
     }
     case "les_niet_op_dag": {
       if (!input.vak || !input.klas) return need("het vak en de klas");
-      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht ?? undefined);
       if (isError(l)) return { text: l.error };
       if (input.dagen === undefined) return need("de dagen (een lege lijst haalt de regel weg)");
       const days: number[] = [];
@@ -584,9 +586,23 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (open * school.grid.periods.length < l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur nodig; zonder die dagen past ze niet meer in de week.` };
       return done({ ...base, kind: "les_niet_op_dag", lessonId: l.id, days });
     }
+    case "klas_titularis": {
+      if (!input.klas) return need("de klas");
+      const c = findByName(school.classes, input.klas, "klas");
+      if (isError(c)) return { text: c.error };
+      if (input.leerkracht === undefined) return need("de leerkracht (of null om de klastitularis weg te halen)");
+      let teacherId: string | null = null;
+      if (input.leerkracht !== null) {
+        const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+        if (isError(t)) return { text: t.error };
+        teacherId = t.id;
+      }
+      if ((c.titular_id ?? null) === teacherId) return { text: `Dat is al zo voor klas ${c.name}.` };
+      return done({ ...base, kind: "klas_titularis", classId: c.id, teacherId });
+    }
     case "les_aparte_dag": {
       if (!input.vak || !input.klas) return need("het vak en de klas");
-      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht ?? undefined);
       if (isError(l)) return { text: l.error };
       if (input.groep === undefined) return need("de naam van de groep (null haalt de les uit de groep)");
       const group = input.groep?.trim().slice(0, 40) || null;
@@ -595,7 +611,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
     }
     case "les_moment": {
       if (!input.vak || !input.klas) return need("het vak en de klas");
-      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht ?? undefined);
       if (isError(l)) return { text: l.error };
       if (input.moment === undefined) return need("het moment: voormiddag, namiddag, enkel_voormiddag, enkel_namiddag of null");
       if ((l.moment ?? null) === input.moment) return { text: `${lessonLabel(school, l)} staat al ${input.moment ? momentLabel(l) : "om het even wanneer op de dag"}.` };
@@ -617,7 +633,7 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
     case "les_verplaatsen":
     case "les_vastzetten": {
       if (!input.vak || !input.klas || !input.dag || !input.lesuren?.length) return need("het vak, de klas, en de dag en het lesuur waar de les nu staat");
-      const found = findPlacement(ctx, { vak: input.vak, klas: input.klas, leerkracht: input.leerkracht, van_dag: input.dag, van_lesuur: input.lesuren[0] });
+      const found = findPlacement(ctx, { vak: input.vak, klas: input.klas, leerkracht: input.leerkracht ?? undefined, van_dag: input.dag, van_lesuur: input.lesuren[0] });
       if (isError(found)) return { text: found.error };
       if (input.soort === "les_vastzetten") return done({ ...base, kind: "zet_vast", placement: found.source });
       if (!input.naar_dag || !input.naar_lesuur) return need("de dag en het lesuur waar de les naartoe moet");

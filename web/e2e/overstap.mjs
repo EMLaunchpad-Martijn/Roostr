@@ -62,8 +62,8 @@ await dialog.getByLabel("Exportbestanden").setInputFiles(untis);
 await plan.waitFor();
 assert.deepEqual(await planRows(), [
   ["Lokalen (GPU005.TXT)", "Lokalen", "5"],
-  ["Klassen (GPU003.TXT)", "Klassen", "2"],
   ["Leerkrachten (GPU004.TXT)", "Leerkrachten", "5"],
+  ["Klassen (GPU003.TXT)", "Klassen", "2"],
   ["Lesopdrachten (GPU002.TXT)", "Lesopdrachten", "9"],
   ["Beschikbaarheid (GPU016.TXT)", "Beschikbaarheid", "2"],
 ]);
@@ -75,8 +75,8 @@ await dialog.getByRole("button", { name: "23 rijen inlezen" }).click();
 await done.waitFor();
 assert.deepEqual((await done.innerText()).split("\n"), [
   "Lokalen: 5 toegevoegd",
-  "Klassen: 2 toegevoegd",
   "Leerkrachten: 5 toegevoegd",
+  "Klassen: 2 toegevoegd",
   "Lesopdrachten: 9 toegevoegd",
   "Beschikbaarheid: 2 toegevoegd",
 ]);
@@ -146,8 +146,8 @@ await dialog.getByLabel("Exportbestanden").setInputFiles(fixture("asc.xml"));
 await plan.waitFor();
 assert.deepEqual(await planRows(), [
   ["Lokalen (classrooms)", "Lokalen", "6"],
-  ["Klassen (classes)", "Klassen", "2"],
   ["Leerkrachten (teachers)", "Leerkrachten", "5"],
+  ["Klassen (classes)", "Klassen", "2"],
   ["Lesopdrachten (lessons)", "Lesopdrachten", "8"],
 ]);
 await notes.getByText("Lessen voor een deel van de klas").waitFor();
@@ -155,7 +155,7 @@ await notes.getByText("aSc telt 7 lesuren per dag, de dagindeling in Roostr 8").
 await shot("overstap-6-asc-herkend");
 await dialog.getByRole("button", { name: "21 rijen inlezen" }).click();
 await done.waitFor();
-assert.deepEqual((await done.innerText()).split("\n"), ["Lokalen: 6 toegevoegd", "Klassen: 2 toegevoegd", "Leerkrachten: 5 toegevoegd", "Lesopdrachten: 8 toegevoegd"]);
+assert.deepEqual((await done.innerText()).split("\n"), ["Lokalen: 6 toegevoegd", "Leerkrachten: 5 toegevoegd", "Klassen: 2 toegevoegd", "Lesopdrachten: 8 toegevoegd"]);
 assert.equal(await dialog.getByText(/vraagt aandacht|vragen aandacht/).count(), 0);
 await dialog.getByRole("button", { name: "Sluiten" }).click();
 assert.deepEqual(await counts(), [8, 5, 2, 6]);

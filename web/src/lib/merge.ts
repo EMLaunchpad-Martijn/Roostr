@@ -150,7 +150,10 @@ export function repairReferences(data: SchoolData): { data: SchoolData; repairs:
     ...data,
     lessons,
     teachers: data.teachers.map(fixRoom),
-    classes: data.classes.map(fixRoom),
+    classes: data.classes.map((c) => {
+      const fixed = fixRoom(c);
+      return fixed.titular_id && !teachers.has(fixed.titular_id) ? { ...fixed, titular_id: null } : fixed;
+    }),
   };
   if (data.site) out.site = dropMissingRooms(data.site, data.rooms);
   const repairs: string[] = [];
@@ -225,6 +228,7 @@ const fieldNames: Record<string, string> = {
   free_half_days: "vrije halve dagen",
   max_per_day: "hoogstens per dag",
   home_room_id: "vast lokaal",
+  titular_id: "klastitularis",
   target_hours: "opdracht",
   role: "functie",
   code: "code",
@@ -273,6 +277,7 @@ export function conflictValue(c: MergeConflict, side: "mine" | "theirs", data: S
     return v.map(String).join(", ");
   }
   if (c.field === "home_room_id" && typeof v === "string") return nameOf(data.rooms, v);
+  if (c.field === "titular_id" && typeof v === "string") return nameOf(data.teachers, v);
   if (typeof v === "object") return "gewijzigd";
   return String(v);
 }

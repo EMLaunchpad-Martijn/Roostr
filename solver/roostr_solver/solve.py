@@ -52,6 +52,7 @@ from .feasibility import (
     same_period_floor,
     subjects_text,
     suitable_rooms,
+    titular_lessons,
     uses_campuses,
     validate_references,
     week_count,
@@ -145,6 +146,8 @@ class _Built:
     single_days: list[cp_model.IntVar] = field(default_factory=list)
     # Per les en paar dagen na elkaar: 1 als de les op beide dagen staat.
     next_days: list[cp_model.IntVar] = field(default_factory=list)
+    # Per klas, week en dag: 1 als de dag niet begint met een les van de klastitularis (zie Weights.titular_first).
+    titular_misses: list[cp_model.IntVar] = field(default_factory=list)
     # Per les: hoeveel lesuren meer dan nodig het vak in de week gebruikt (zie Weights.lesson_same_period).
     period_changes: list[cp_model.IntVar] = field(default_factory=list)
     # Per leerkracht en week: hoeveel vrije halve dagen er ontbreken (zie Teacher.free_half_days).
@@ -506,6 +509,28 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 for d in range(n_days):
                     add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)
 
+    # De dag begint liefst bij de klastitularis: per lesdag 1 als het eerste lesuur van de klas geen les van
+    # de titularis is. miss >= bezet(s) - titularis(s) - bezet vóór s, voor elk lesuur s van de dag.
+    if problem.weights.titular_first > 0:
+        for cls in problem.classes:
+            entries = class_busy.get(cls.id, [])
+            class_weeks, _ = own_weeks([lesson for lesson in problem.lessons if cls.id in lesson.class_ids])
+            if len(entries) != len(class_weeks):
+                continue
+            for week, (busy, repeat, tag) in zip(class_weeks, entries):
+                own = titular_lessons(problem, cls, week)
+                if not own:
+                    continue
+                for d in range(n_days):
+                    day = sorted(s for s in busy if s[0] == d)
+                    if not day:
+                        continue
+                    miss = model.NewBoolVar(f"tit_{tag}_{d}")
+                    for i, s in enumerate(day):
+                        here = [x[(lesson.id, s)] for lesson in own if (lesson.id, s) in x]
+                        model.Add(miss >= busy[s] - sum(here) - sum(busy[t] for t in day[:i]))
+                    built.titular_misses += [miss] * repeat
+
     # Aparte dag: lessen van een klas in dezelfde groep (bv. LO en zwemmen) nooit op dezelfde dag.
     day_on: dict[tuple[str, int], cp_model.IntVar] = {}
     for cls in problem.classes:
@@ -709,6 +734,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.teacher_single_day * sum(built.single_days)
         + w.lesson_next_day * sum(built.next_days)
         + w.lesson_same_period * sum(built.period_changes)
+        + w.titular_first * sum(built.titular_misses)
         + w.teacher_free_half_day * sum(built.half_days_missing)
     )
     return built

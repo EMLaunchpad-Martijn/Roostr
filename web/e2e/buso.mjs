@@ -48,6 +48,20 @@ assert.equal(await third.getByText("niet op school").count(), 8, "de hele donder
 await third.getByText("Verzorging").first().waitFor();
 await shot("buso-2-3vz");
 
+// Elke klas heeft een klastitularis, en de dag begint liefst bij haar (Kwaliteit telt de dagen die dat niet doen).
+await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
+const titularCells = page.locator("[data-titular-misses]");
+await titularCells.first().waitFor();
+assert.equal(await titularCells.count(), 4, "een kolom voor elke klas");
+const misses = (await titularCells.evaluateAll((cells) => cells.map((c) => Number(c.dataset.titularMisses)))).reduce((a, b) => a + b, 0);
+console.log("dagen die niet bij de klastitularis beginnen:", misses);
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: /^Klassen/ }).click();
+const titular = page.getByLabel("Klastitularis van 1A");
+assert.equal(await titular.locator("option:checked").innerText(), "Mevr. Claes");
+await shot("buso-2b-titularis");
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+
 // Snel naar: met Ctrl+K het rooster van een leerkracht openen, zonder het berekende rooster kwijt te raken.
 await page.keyboard.press("Control+k");
 const quick = page.locator("[data-quick-nav]");

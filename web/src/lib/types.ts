@@ -77,6 +77,8 @@ export type SchoolClass = {
   unavailable?: Slot[];
   // Lesuren waarop de klas liever geen les heeft (zachte regel, telt als een wens).
   wishes?: Wish[];
+  // De klastitularis (een leerkracht): elke lesdag begint liefst met een les van hem of haar (Weights.titular_first).
+  titular_id?: string | null;
 };
 
 // campus: de vestiging waar het lokaal ligt; leeg als de school maar één campus heeft.
@@ -168,6 +170,8 @@ export type Score = {
   next_days?: number;
   // Extra lesuren van de dag waarop een vak in de week staat (een vak liefst elke dag op hetzelfde lesuur).
   period_changes?: number;
+  // Lesdagen waarop een klas niet begint met een les van haar klastitularis.
+  titular_misses?: number;
   // Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
   campus_trips?: number;
   // Lesuren van een les met een voorkeur voor de voormiddag of namiddag die in het andere deel staan.

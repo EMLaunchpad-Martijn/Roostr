@@ -44,6 +44,7 @@ export function removeTeacher(data: SchoolData, id: string): SchoolData {
   return {
     ...data,
     teachers: data.teachers.filter((t) => t.id !== id),
+    classes: data.classes.map((c) => (c.titular_id === id ? { ...c, titular_id: null } : c)),
     lessons: data.lessons.map((l) => (l.teacher_ids.includes(id) ? { ...l, teacher_ids: l.teacher_ids.filter((t) => t !== id) } : l)),
   };
 }
@@ -72,7 +73,9 @@ export function transferLessons(
     moved++;
     return { ...l, teacher_ids: [...new Set(l.teacher_ids.map((t) => (t === fromId ? toId : t)))] };
   });
-  const next = { ...data, teachers, lessons };
+  // Wie alle lessen overneemt, wordt ook klastitularis.
+  const classes = data.classes.map((c) => (c.titular_id === fromId ? { ...c, titular_id: toId } : c));
+  const next = { ...data, teachers, classes, lessons };
   return { data: remove ? removeTeacher(next, fromId) : next, toId, moved };
 }
 

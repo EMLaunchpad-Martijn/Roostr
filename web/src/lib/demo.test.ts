@@ -34,5 +34,11 @@ test("de BuSO-demo heeft ateliers in blokken van vier, een opvoeder, therapeuten
   assert.ok(demoBuso.teachers.some((t) => t.role === "begeleider"));
   assert.equal(demoBuso.teachers.filter((t) => t.role === "therapeut").length, 2);
   assert.ok(demoBuso.classes.some((c) => (c.unavailable?.length ?? 0) === 8), "een klas is een hele dag op stage");
-  assert.equal(demoBuso.weights?.lesson_same_period, 2, "een voorspelbaar rooster: een vak liefst elke dag op hetzelfde lesuur");
+  // "Een vak elke dag op hetzelfde lesuur" staat niet aan: daarmee rekent de rekendienst een minuut in plaats van seconden.
+  assert.equal(demoBuso.weights?.lesson_same_period, undefined);
+  assert.equal(demoBuso.weights?.titular_first, 3, "de dag begint liefst bij de klastitularis");
+  for (const c of demoBuso.classes) {
+    assert.ok(c.titular_id, `${c.name} heeft een klastitularis`);
+    assert.ok(demoBuso.lessons.some((l) => l.class_ids.includes(c.id) && l.teacher_ids.includes(c.titular_id!)), `${c.name}: de titularis geeft er les`);
+  }
 });

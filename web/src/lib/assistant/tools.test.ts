@@ -157,6 +157,21 @@ test("voorstel: een les op een aparte dag", () => {
   assert.match(propose(ctx, { soort: "les_aparte_dag", uitleg: "", vak: "Wiskunde", klas: "1A" }, "g4").text, /ontbreekt: de naam van de groep/);
 });
 
+test("voorstel: een klastitularis kiezen en weghalen", () => {
+  const p = propose(ctx, { soort: "klas_titularis", uitleg: "", klas: "1A", leerkracht: "Mevr. Peeters" }, "t1").proposal;
+  assert.ok(p && p.kind === "klas_titularis");
+  assert.match(describeProposal(ctx.school, p), /Klas 1A: Mevr\. Peeters wordt klastitularis/);
+  const next = applyDataProposal(ctx.school, p);
+  const peeters = ctx.school.teachers.find((t) => t.name === "Mevr. Peeters")!;
+  assert.equal(next.classes.find((c) => c.name === "1A")!.titular_id, peeters.id);
+  assert.equal(parseSchoolData(next).ok, true);
+  assert.match(propose({ ...ctx, school: next }, { soort: "klas_titularis", uitleg: "", klas: "1A", leerkracht: "Mevr. Peeters" }, "t2").text, /al zo/);
+  const off = propose({ ...ctx, school: next }, { soort: "klas_titularis", uitleg: "", klas: "1A", leerkracht: null }, "t3").proposal!;
+  assert.match(describeProposal(next, off), /geen klastitularis meer/);
+  assert.equal(applyDataProposal(next, off).classes.find((c) => c.name === "1A")!.titular_id, null);
+  assert.match(propose(ctx, { soort: "klas_titularis", uitleg: "", klas: "1A" }, "t4").text, /ontbreekt: de leerkracht/);
+});
+
 test("voorstellen voor maxima en blokuren", () => {
   const max = propose(ctx, { soort: "leerkracht_max_per_dag", uitleg: "", leerkracht: "Janssens", aantal: 5 }, "v1").proposal;
   assert.ok(max);

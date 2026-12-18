@@ -189,3 +189,20 @@ test("leerkrachten met hun opdracht: de kolom wordt herkend en een onzinnig geta
   assert.deepEqual(result.data.teachers.map((t) => [t.name, t.target_hours ?? null]), [["Peeters", 20], ["Janssens", null], ["Maes", null]]);
   assert.ok(parseSchoolData(result.data).ok);
 });
+
+test("klassen importeren met hun klastitularis", () => {
+  let data: SchoolData = { grid: { days: ["Ma"], periods: ["1"], closed: [] }, teachers: [], classes: [], rooms: [], lessons: [] };
+  data = applyImport(data, "leerkrachten", parseTable("Mevr. Claes"), { naam: 0 }, false).data;
+  const table = parseTable("Klas\tLeerlingen\tKlastitularis\n1A\t12\tmevr. claes\n2B\t10\tDhr. Onbekend");
+  const { mapping, hasHeader } = guessMapping(table, "klassen");
+  assert.equal(mapping.titularis, 2);
+  const result = applyImport(data, "klassen", table, mapping, hasHeader);
+  const claes = result.data.teachers[0];
+  assert.equal(result.data.classes[0].titular_id, claes.id);
+  assert.equal(result.data.classes[1].titular_id, undefined);
+  assert.match(result.warnings.map((w) => w.reason).join(" "), /Dhr\. Onbekend/);
+  assert.ok(parseSchoolData(result.data).ok);
+  // Een leerkracht verwijderen haalt haar weg als klastitularis.
+  const without = removeTeacher(result.data, claes.id);
+  assert.equal(without.classes[0].titular_id, null);
+});

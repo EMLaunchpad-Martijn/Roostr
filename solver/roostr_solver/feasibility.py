@@ -47,6 +47,15 @@ def same_period_floor(lesson: Lesson) -> int | None:
     return lesson.block_size if lesson.double_periods > 0 else 1
 
 
+def titular_lessons(problem: Problem, cls: SchoolClass, week: str | None) -> list[Lesson]:
+    """De lessen van deze klas (in deze week) die de klastitularis geeft. Leeg als de klas geen titularis heeft,
+    die niet bestaat of de klas die week geen les geeft: dan telt "de dag begint bij de titularis" niet."""
+    tid = cls.titular_id
+    if not tid or not any(t.id == tid for t in problem.teachers):
+        return []
+    return [lesson for lesson in problem.lessons if cls.id in lesson.class_ids and tid in lesson.teacher_ids and in_week(lesson, week)]
+
+
 def week_label(week: str | None) -> str:
     return f" in week {week}" if week else ""
 

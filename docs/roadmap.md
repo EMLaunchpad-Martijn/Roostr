@@ -317,9 +317,14 @@ pull request.
    lessen voor het aantal dagen, vastgezet op dezelfde dag) en uitleg bij botsende regels; zelf plannen meldt een
    botsing; kolom in Excel en plakken; voorstel van de assistent.
 66. **Een voorspelbaar rooster (klaar, na de MVP).** Nieuwe zachte regel "Vak niet elke dag op hetzelfde lesuur" bij
-   Voorkeuren (standaard 0, in de BuSO-demo 2): een vak staat dan zoveel mogelijk elke dag op hetzelfde lesuur, zoals
+   Voorkeuren (standaard 0): een vak staat dan zoveel mogelijk elke dag op hetzelfde lesuur, zoals
    leerlingen met autisme het best kunnen volgen. In de solver, het narekenen, Kwaliteit, varianten, vergelijken en de
    assistent.
+67. **De dag begint bij de klastitularis (klaar, na de MVP).** Elke klas kan een klastitularis krijgen (Gegevens,
+   Klassen; ook in Excel en plakken, en als voorstel van de assistent). Nieuwe zachte regel "Dag begint niet bij de
+   klastitularis" bij Voorkeuren (standaard 0, in de BuSO-demo 3): elke lesdag van de klas begint dan liefst met een les
+   van de titularis, zoals in het buitengewoon onderwijs vaak gewenst is. Een leerkracht verwijderen haalt de titularis
+   weg; lessen overdragen geeft de klas ook de nieuwe titularis.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

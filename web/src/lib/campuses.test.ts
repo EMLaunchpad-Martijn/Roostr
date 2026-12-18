@@ -154,8 +154,9 @@ test("de werkmap bewaart de campus van lokalen en klassen, en leest ze weer in",
   const text = (name: string) => sheets.find((s) => s.name === name)!.rows.map((row) => row.map((c) => (c && typeof c === "object" ? c.value : c)));
   assert.deepEqual(text("Lokalen")[0], ["Lokaal", "Soort", "Plaatsen", "Campus"]);
   assert.deepEqual(text("Lokalen")[1].slice(0, 4), ["N1", "Klaslokaal", 25, "Noord"]);
-  assert.deepEqual(text("Klassen")[0].at(-1), "Campus");
-  assert.deepEqual(text("Klassen")[1].at(-1), "Noord");
+  const campusColumn = text("Klassen")[0].indexOf("Campus");
+  assert.ok(campusColumn > 0);
+  assert.deepEqual(text("Klassen")[1][campusColumn], "Noord");
 
   // Terug inlezen in een lege school geeft dezelfde campussen.
   const plan = planWorkbook(sheets.map((s) => ({ name: s.name, rows: text(s.name).map((row) => row.map((c) => (c == null ? "" : String(c)))) })));

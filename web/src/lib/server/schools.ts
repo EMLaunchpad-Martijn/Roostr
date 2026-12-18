@@ -28,8 +28,10 @@ export function emptySchoolData(): Omit<School, "name"> {
 }
 
 export function demoSchoolData(kind: DemoKind = "secundair"): Omit<School, "name"> {
-  const { grid, teachers, classes, rooms, lessons } = structuredClone(kind === "buso" ? demoBuso : demoSchool);
-  return { grid, teachers, classes, rooms, lessons };
+  // Alles behalve de naam, ook de eigen gewichten van een demoschool (die van het buitengewoon secundair heeft er).
+  const { name: _name, ...data } = structuredClone(kind === "buso" ? demoBuso : demoSchool);
+  void _name;
+  return data;
 }
 
 export async function getSchoolData(organizationId: string) {

@@ -15,6 +15,7 @@ const metrics: [keyof Score, string][] = [
   ["spread_heavy", "Vak 3× op een dag"],
   ["next_days", "Vak op dagen na elkaar"],
   ["period_changes", "Vak op een ander lesuur"],
+  ["titular_misses", "Dag niet bij de titularis"],
   ["room_misses", "Niet in eigen lokaal"],
   ["campus_trips", "Verplaatsingen tussen campussen"],
   ["moment_misses", "Niet in het gekozen dagdeel"],

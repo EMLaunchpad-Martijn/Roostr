@@ -53,16 +53,19 @@ test("in woorden hoe zwaar een regel weegt", () => {
 });
 
 test("de score telt met de gewichten van de school, net als de solver", () => {
-  assert.deepEqual(own.school.weights, { class_late_start: 3, teacher_gap: 10, spread: 7, wish: 5, lesson_same_period: 2 });
+  assert.deepEqual(own.school.weights, { class_late_start: 3, teacher_gap: 10, spread: 7, wish: 5, lesson_same_period: 2, titular_first: 4 });
   assert.deepEqual(scoreOf(own.school, own.placements), own.score);
   // Hetzelfde rooster met de standaardgewichten krijgt andere strafpunten, dezelfde tellingen; alleen "een vak
-  // elke dag op hetzelfde lesuur" telt standaard niet mee en staat dan op 0.
+  // elke dag op hetzelfde lesuur" en "de dag begint bij de klastitularis" tellen standaard niet mee en staan dan op 0.
   const { weights: _own, ...plain } = own.school;
   void _own;
   const counted = scoreOf(plain, own.placements);
   assert.ok((own.score.period_changes ?? 0) > 0);
   assert.equal(counted.period_changes, 0);
-  assert.deepEqual({ ...counted, penalty: 0, period_changes: 0 }, { ...own.score, penalty: 0, period_changes: 0 });
+  assert.ok((own.score.titular_misses ?? 0) > 0);
+  assert.equal(counted.titular_misses, 0);
+  const counts = (s: typeof own.score) => ({ ...s, penalty: 0, period_changes: 0, titular_misses: 0 });
+  assert.deepEqual(counts(counted), counts(own.score));
   assert.notEqual(counted.penalty, own.score.penalty);
   // Dezelfde school zonder eigen gewichten kreeg van de solver een ander beste rooster.
   assert.notDeepEqual({ ...usual.score, penalty: 0 }, { ...own.score, penalty: 0 });

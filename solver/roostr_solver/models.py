@@ -116,6 +116,13 @@ class SchoolClass(BaseModel):
         default_factory=list,
         description="Zachte regel: hier liever geen les voor deze klas (bv. niet het laatste lesuur voor de eerste graad).",
     )
+    titular_id: str | None = Field(
+        default=None,
+        description=(
+            "De klastitularis (een leerkracht). Zachte regel (Weights.titular_first): elke lesdag begint "
+            "liefst met een les van de klastitularis."
+        ),
+    )
     campus: str | None = Field(
         default=None,
         description=(
@@ -283,6 +290,14 @@ class Weights(BaseModel):
             "(een voorspelbaar rooster, bv. voor leerlingen met autisme). Standaard telt dit niet mee."
         ),
     )
+    titular_first: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Per lesdag waarop een klas niet begint met een les van haar klastitularis (bv. een onthaalmoment "
+            "bij de eigen leerkracht in het buitengewoon onderwijs). Standaard telt dit niet mee."
+        ),
+    )
     stability: int = Field(
         default=4,
         ge=0,
@@ -362,6 +377,7 @@ class Score(BaseModel):
     free_half_days_missing: int = 0
     next_days: int = 0
     period_changes: int = 0
+    titular_misses: int = 0
     changes: int = 0
 
 

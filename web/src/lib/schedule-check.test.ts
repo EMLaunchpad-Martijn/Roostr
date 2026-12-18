@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { bannedText, checkAllMoves, dayGroups, samePeriodFloor, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
+import { bannedText, checkAllMoves, dayGroups, titularLessons, samePeriodFloor, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -24,7 +24,7 @@ for (const c of fixtures) {
 }
 
 test("de fixtures raken elke soort strafpunt", () => {
-  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses", "single_days", "next_days", "free_half_days_missing"] as const) {
+  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses", "single_days", "next_days", "free_half_days_missing", "period_changes", "titular_misses"] as const) {
     assert.ok(fixtures.some((c) => (c.score[metric] ?? 0) > 0), metric);
   }
 });
@@ -502,4 +502,33 @@ test("een vak elke dag op hetzelfde lesuur telt alleen als de school het wil", (
   assert.equal(report.score.period_changes, expected);
   assert.equal(report.score.penalty, plain.score.penalty + 3 * expected);
   assert.ok(report.classes.some((c) => c.periodChanges > 0));
+});
+
+test("de dag begint liefst bij de klastitularis, alleen als de school het wil", () => {
+  const school = structuredClone(demoSchool);
+  const cls = school.classes[0];
+  const teacherId = school.lessons.find((l) => l.class_ids.includes(cls.id) && l.teacher_ids.length === 1)!.teacher_ids[0];
+  cls.titular_id = teacherId;
+  assert.ok(titularLessons(school, cls, null).length > 0);
+  assert.deepEqual(titularLessons(school, { ...cls, titular_id: "bestaat-niet" }, null), []);
+  const plain = qualityReport(school, demoRoster);
+  assert.equal(plain.titular, false);
+  assert.equal(plain.score.titular_misses, 0);
+  const weighted = { ...school, weights: { titular_first: 5 } };
+  const report = qualityReport(weighted, demoRoster);
+  assert.equal(report.titular, true);
+  // Met de hand nagerekend: lesdagen waarop het eerste lesuur van de klas geen les van de titularis is.
+  const own = new Set(titularLessons(school, cls, null).map((l) => l.id));
+  const ofClass = demoRoster.filter((p) => school.lessons.find((l) => l.id === p.lesson_id)!.class_ids.includes(cls.id));
+  let expected = 0;
+  for (let d = 0; d < school.grid.days.length; d++) {
+    const today = ofClass.filter((p) => p.day === d);
+    if (!today.length) continue;
+    const first = Math.min(...today.map((p) => p.period));
+    if (!today.some((p) => p.period === first && own.has(p.lesson_id))) expected++;
+  }
+  assert.ok(expected > 0 && expected < 5, String(expected));
+  assert.equal(report.classes[0].titularMisses, expected);
+  assert.equal(report.score.titular_misses, expected);
+  assert.equal(report.score.penalty, plain.score.penalty + 5 * expected);
 });

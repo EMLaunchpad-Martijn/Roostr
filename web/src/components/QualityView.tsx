@@ -62,6 +62,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
           {report.moments && <Total label="Niet in het gekozen dagdeel" value={score.moment_misses ?? 0} />}
           {report.freeHalfDays && <Total label="Vrije halve dagen niet gekregen" value={score.free_half_days_missing ?? 0} />}
           {report.samePeriod && <Total label="Vak op een ander lesuur" value={score.period_changes ?? 0} />}
+          {report.titular && <Total label="Dag niet bij de titularis" value={score.titular_misses ?? 0} />}
         </dl>
         {conflicts.length > 0 && (
           <div className="mt-6">
@@ -138,6 +139,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
               {report.moments && <Th right>Niet in het gekozen dagdeel</Th>}
               {report.classWishes && <Th right>Wensen niet gehaald</Th>}
               {report.samePeriod && <Th right>Vak op een ander lesuur</Th>}
+              {report.titular && <Th right>Dag niet bij de titularis</Th>}
             </tr>
           </thead>
           <tbody>
@@ -167,6 +169,11 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
                 {report.samePeriod && (
                   <td className="px-3 py-2 text-right" data-period-changes={c.periodChanges}>
                     <span className={c.periodChanges > 0 ? "font-semibold" : "text-ink-soft"}>{c.periodChanges}</span>
+                  </td>
+                )}
+                {report.titular && (
+                  <td className="px-3 py-2 text-right" data-titular-misses={c.titularMisses}>
+                    <span className={c.titularMisses > 0 ? "font-semibold" : "text-ink-soft"}>{c.titularMisses}</span>
                   </td>
                 )}
               </tr>

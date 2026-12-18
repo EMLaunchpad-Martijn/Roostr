@@ -76,6 +76,7 @@ export const schoolDataSchema = z.object({
         name,
         size: z.number().int().min(0).max(500),
         max_periods_per_day: z.number().int().min(1).max(16).nullish(),
+        titular_id: id.nullish(),
         home_room_id: id.nullish(),
         campus: campus.nullish(),
         // Lesuren waarop de klas niet op school is (stage, zwemmen elders).
@@ -193,6 +194,11 @@ export function parseSchoolData(input: unknown): ParseResult {
   for (const h of data.grid.holidays ?? []) {
     if (h.class_ids?.some((c) => !classIds.has(c))) {
       return { ok: false, error: `De vrije periode ${h.name || h.start} verwijst naar een klas die niet bestaat.` };
+    }
+  }
+  for (const c of data.classes) {
+    if (c.titular_id && !teacherIds.has(c.titular_id)) {
+      return { ok: false, error: `${c.name} heeft een klastitularis die niet bestaat.` };
     }
   }
   for (const owner of [...data.teachers, ...data.classes]) {

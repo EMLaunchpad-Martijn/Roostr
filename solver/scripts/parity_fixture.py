@@ -319,9 +319,10 @@ def scenarios() -> list[tuple[str, Problem]]:
 
     # Een school die zelf kiest wat zwaarst weegt: springuren voor leerkrachten en wensen tellen
     # zwaar, een klas die later begint weegt licht, een vak twee keer op een dag weegt zwaarder, en een vak
-    # staat liefst elke dag op hetzelfde lesuur.
+    # staat liefst elke dag op hetzelfde lesuur. 1B begint liefst bij haar klastitularis Bert.
     own = next(problem for name, problem in out if name == "blokuren").model_copy(deep=True)
-    own.weights = Weights(class_late_start=3, teacher_gap=10, wish=5, spread=7, lesson_same_period=2)
+    own.weights = Weights(class_late_start=3, teacher_gap=10, wish=5, spread=7, lesson_same_period=2, titular_first=4)
+    own.classes[1].titular_id = "bert"
     out.append(("eigen gewichten", own))
     return out
 

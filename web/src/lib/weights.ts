@@ -15,6 +15,7 @@ export const defaultWeights = {
   lesson_next_day: 2,
   teacher_free_half_day: 5,
   lesson_same_period: 0,
+  titular_first: 0,
 } as const;
 
 export type WeightKey = keyof typeof defaultWeights;
@@ -50,6 +51,11 @@ export const weightRules: WeightRule[] = [
     key: "lesson_same_period",
     name: "Vak niet elke dag op hetzelfde lesuur",
     hint: "Voor een voorspelbaar rooster, bv. voor leerlingen met autisme: elk extra lesuur van de dag waarop een vak in de week staat. Wiskunde elke dag het 1ste lesuur telt niet; een blok telt zijn eigen lesuren niet mee. Staat standaard op 0 (telt niet mee).",
+  },
+  {
+    key: "titular_first",
+    name: "Dag begint niet bij de klastitularis",
+    hint: "Elke lesdag waarop een klas niet begint met een les van haar klastitularis (bij Gegevens, Klassen), bv. voor een onthaalmoment bij de eigen leerkracht. Staat standaard op 0 (telt niet mee).",
   },
   {
     key: "spread_heavy",
