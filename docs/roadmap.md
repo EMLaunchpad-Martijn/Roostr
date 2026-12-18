@@ -117,6 +117,11 @@ pull request.
    examendagen, met een lijst eronder en het aantal lesdagen. Een leerkracht ziet met een rand wat haar of hem
    aangaat (eigen klassenraden, gesprekken, examens en toezichten) en kan de rest verbergen. Alles in één keer
    naar de eigen agenda (vakanties als hele dagen), afdrukken, en vorige of volgende schooljaren bekijken.
+18. **Uitstappen en activiteiten (klaar, na de MVP).** Op de jaarkalender plant de school een uitstap, sportdag of
+   schoolreis (één dag, een halve dag of tot twee weken), met de klassen die meegaan en wie begeleidt. De lessen van
+   die klassen vallen weg bij Vervangingen, Mijn dag, het scherm in de leraarskamer en de lokalen; bij Vervangingen
+   staat de activiteit bovenaan en meld je de begeleiders in één klik afwezig voor hun andere lessen. De begeleiders
+   zien de activiteit bovenaan bij Mijn dag; de activiteit staat in de jaarkalender en in de agenda.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

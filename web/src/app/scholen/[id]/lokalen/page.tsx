@@ -7,7 +7,8 @@ import { TopBar } from "@/components/TopBar";
 import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
 import { listBookings, upcomingBookings } from "@/lib/server/bookings";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { listSchedules } from "@/lib/server/schools";
+import { getDailySchoolData } from "@/lib/server/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
@@ -28,7 +29,7 @@ async function Rooms({ params, searchParams }: { params: Promise<{ id: string }>
   const session = await requireSession(`/scholen/${id}/lokalen`);
   const membership = await getMembership(id, session.user.id);
   if (!membership || !can(membership.role, "rooster", "lezen")) notFound();
-  const stored = await getSchoolData(id);
+  const stored = await getDailySchoolData(id);
   if (!stored) notFound();
   const school = { name: membership.schoolName, ...stored.data };
 

@@ -8,6 +8,7 @@ import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { extendAbsence, fillSubstitutionDays, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
+import type { Activity } from "@/lib/activities";
 import { createScreenLink, disableScreenLink } from "@/app/scholen/screen-actions";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
@@ -67,6 +68,9 @@ type Props = {
   week: WeekDaySummary[];
   // De geheime link voor het scherm in de leraarskamer (alleen voor wie vervangingen regelt).
   screenToken: string | null;
+  // Uitstappen en andere activiteiten op deze dag, en wie ze begeleidt.
+  activities: Activity[];
+  companions: { teacherId: string; part: DayPart | null; note: string }[];
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -126,6 +130,9 @@ export function SubstitutionPlanner(props: Props) {
   };
   const changeAbsence = (teacherId: string, change: { part?: DayPart | null; note?: string }) =>
     update({ ...day, absences: day.absences.map((a) => (a.teacherId === teacherId ? { ...a, ...change } : a)) });
+  // Wie een activiteit begeleidt en nog niet afwezig staat: in één klik afwezig melden, met de activiteit als opmerking.
+  const missingCompanions = props.companions.filter((c) => !day.absences.some((a) => a.teacherId === c.teacherId));
+  const addCompanions = () => update({ ...day, absences: [...day.absences, ...missingCompanions.map((c) => ({ teacherId: c.teacherId, part: c.part, note: c.note }))] });
   const removeAbsence = (teacherId: string) => update({ ...day, absences: day.absences.filter((a) => a.teacherId !== teacherId) });
 
   const decide = (a: AffectedLesson, change: Partial<Substitution> | null) => {
@@ -271,6 +278,26 @@ export function SubstitutionPlanner(props: Props) {
               : "Roostr kiest voor elke open les en elk open toezicht de best passende collega, eerlijk gespreid over de dagen, en bewaart meteen. Wat al geregeld is, blijft."}
           </span>
         </div>
+      )}
+
+      {published && props.isSchoolDay && props.activities.length > 0 && (
+        <section className="mt-6 rounded-xl border border-rule bg-paper p-4 text-sm print:hidden" aria-label="Activiteiten op deze dag" data-day-activities={props.activities.length}>
+          <ul className="flex flex-col gap-1">
+            {props.activities.map((a) => (
+              <li key={a.id}>
+                <span className="font-semibold">{a.name}</span>
+                {a.part && <span className="text-ink-soft"> ({a.part})</span>}
+                {a.classIds.length > 0 && <>: {classesOf(a.classIds)} {a.classIds.length === 1 ? "gaat" : "gaan"} mee, hun lessen vallen weg</>}
+                {a.teacherIds.length > 0 && <>. Begeleiding: {a.teacherIds.map((t) => name(t)).join(", ")}</>}.
+              </li>
+            ))}
+          </ul>
+          {canEdit && missingCompanions.length > 0 && (
+            <button type="button" onClick={addCompanions} className="mt-3 rounded-md border border-ink px-3 py-1.5 font-medium">
+              {missingCompanions.length === 1 ? `${name(missingCompanions[0].teacherId)} afwezig melden` : `De ${missingCompanions.length} begeleiders afwezig melden`}
+            </button>
+          )}
+        </section>
       )}
 
       {props.myTeacherId && <Mine items={props.mine} name={name} classesOf={classesOf} lessonById={lessonById} periodName={periodName} organizationId={organizationId} />}

@@ -6,7 +6,8 @@ import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
 import { authorize } from "@/lib/server/authorize";
 import { deleteBooking, getBooking, insertBooking, listBookings } from "@/lib/server/bookings";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { listSchedules } from "@/lib/server/schools";
+import { getDailySchoolData } from "@/lib/server/activities";
 import { dayOf } from "@/lib/wish-period";
 import type { ActionResult } from "./actions";
 
@@ -17,7 +18,7 @@ export async function bookRoom(organizationId: string, date: string, roomId: str
   if (!parseIsoDate(date)) return { ok: false, error: "Die datum bestaat niet." };
   if (date < dayOf(new Date())) return { ok: false, error: "Een dag in het verleden kan je niet meer reserveren." };
   if (!Number.isInteger(period)) return { ok: false, error: "Dat lesuur bestaat niet." };
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
   if (!published) return { ok: false, error: "Er is nog geen gepubliceerd rooster." };

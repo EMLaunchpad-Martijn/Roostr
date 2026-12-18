@@ -434,10 +434,10 @@ export function parentEveningIcs(school: SchoolData, e: ParentEvening, teacherId
 export function yearIcs(calendarName: string, agenda: YearAgendaItem[], events: YearEvent[], today: Date = new Date()): CalendarResult {
   const out: OneOffEvent[] = [];
   for (const item of agenda) {
-    if (item.kind === "vrij") out.push({ uid: `jaar-${item.key}-${item.from}`, date: item.from, until: item.until, start: "", end: "", summary: item.title, description: item.detail });
+    if (item.kind === "vrij" || item.kind === "activiteit") out.push({ uid: `jaar-${item.key}-${item.from}`, date: item.from, until: item.until, start: "", end: "", summary: item.title, description: item.detail });
   }
   for (const e of events) {
-    if (e.kind === "vrij") continue;
+    if (e.kind === "vrij" || e.kind === "activiteit") continue;
     out.push({ uid: `jaar-${e.key}`, date: e.date, start: e.start ?? "", end: e.end ?? "", summary: e.title, description: e.detail });
   }
   return oneOffIcs(calendarName, out, today);

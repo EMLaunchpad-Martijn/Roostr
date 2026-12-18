@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ActivityEditor } from "@/components/ActivityEditor";
 import { PoweredBy } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
 import { YearCalendar } from "@/components/YearCalendar";
+import { pruneActivityPlan } from "@/lib/activities";
 import { pruneCouncilPlan } from "@/lib/councils";
+import { getActivityPlan } from "@/lib/server/activities";
 import { pruneExamPlan } from "@/lib/exams";
 import { schoolYearStart } from "@/lib/holidays";
 import { pruneParentEvening } from "@/lib/parent-evening";
@@ -45,11 +48,13 @@ async function CalendarContent({ params, searchParams }: { params: Promise<{ id:
 
   const linked = await getTeacherLink(id, session.user.id);
   const teacherId = linked && school.teachers.some((t) => t.id === linked) ? linked : null;
-  const [councils, evening, exams] = await Promise.all([getCouncilPlan(id), getParentEvening(id), getExamPlan(id)]);
+  const [councils, evening, exams, activityPlan] = await Promise.all([getCouncilPlan(id), getParentEvening(id), getExamPlan(id), getActivityPlan(id)]);
+  const activities = pruneActivityPlan(school, activityPlan);
+  const canEdit = can(membership.role, "rooster", "publiceren");
   // Alles wordt hier op de server samengevat: gezinnen en leerlingen gaan niet mee naar de browser.
   const events = yearEvents(
     school,
-    { councils: pruneCouncilPlan(school, councils), evening: pruneParentEvening(school, evening), exams: pruneExamPlan(school, exams) },
+    { councils: pruneCouncilPlan(school, councils), evening: pruneParentEvening(school, evening), exams: pruneExamPlan(school, exams), activities },
     startYear,
     teacherId,
   );
@@ -70,6 +75,14 @@ async function CalendarContent({ params, searchParams }: { params: Promise<{ id:
           schoolDays={schoolDayCount(school, events, startYear)}
           isTeacher={teacherId !== null}
         />
+        {canEdit && (
+          <ActivityEditor
+            organizationId={id}
+            classes={school.classes.map((c) => ({ id: c.id, name: c.name }))}
+            teachers={[...school.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")).map((t) => ({ id: t.id, name: t.name }))}
+            initial={activities}
+          />
+        )}
       </main>
       <div className="print:hidden">
         <PoweredBy />

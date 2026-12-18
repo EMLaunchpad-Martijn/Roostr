@@ -10,7 +10,8 @@ import { checkWithSolver } from "@/lib/solver-client";
 import { dailySummary, resolveDate } from "@/lib/assistant/daily";
 import { getCarePlan } from "@/lib/server/care";
 import { getDutyPlan } from "@/lib/server/duties";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { listSchedules } from "@/lib/server/schools";
+import { getDailySchoolData } from "@/lib/server/activities";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
@@ -72,7 +73,7 @@ async function checkData(school: unknown): Promise<string> {
 async function dailyWork(organizationId: string, input: string | undefined): Promise<string> {
   const date = resolveDate(input, dayOf(new Date()));
   if (!date) return "Die datum begrijp ik niet. Gebruik vandaag, morgen of een datum zoals 2027-03-01.";
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
   if (!stored || !published) return "Er is nog geen gepubliceerd rooster, dus ook geen vervangingen.";
   const [day, duties, care] = await Promise.all([getSubstitutionDay(organizationId, date), getDutyPlan(organizationId), getCarePlan(organizationId)]);

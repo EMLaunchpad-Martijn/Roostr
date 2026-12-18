@@ -1,6 +1,7 @@
 // De jaarkalender: alles wat in een schooljaar op vaste dagen valt, op één plaats. Vakanties en vrije
 // dagen, klassenraden, het oudercontact en de examens, per dag voor een maandoverzicht en als lijst.
 // Voor een leerkracht staat erbij wat haar of hem aangaat (eigen klassenraden, gesprekken, examens, toezichten).
+import { sortedActivities, teacherActivities, type ActivityPlan } from "./activities";
 import { clock, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { examSeats, sortedMoments, teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
 import { addDays, holidaysOf, isoDate, onWeekday, parseIsoDate, partOf, scopeLabel, weekdaysLabel, weekdaysOf } from "./holidays";
@@ -8,7 +9,7 @@ import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import type { SchoolData } from "./school-schema";
 import type { Holiday } from "./types";
 
-export type YearEventKind = "vrij" | "klassenraad" | "oudercontact" | "examen";
+export type YearEventKind = "vrij" | "activiteit" | "klassenraad" | "oudercontact" | "examen";
 
 /** Iets op één dag van de kalender. */
 export type YearEvent = {
@@ -28,7 +29,7 @@ export type YearEvent = {
 /** Een regel in de lijst: een vakantie als periode, de rest per dag. */
 export type YearAgendaItem = { key: string; from: string; until: string; kind: YearEventKind; title: string; detail: string; mine: boolean };
 
-export type YearInput = { councils?: CouncilPlan | null; evening?: ParentEvening | null; exams?: ExamPlan | null };
+export type YearInput = { councils?: CouncilPlan | null; evening?: ParentEvening | null; exams?: ExamPlan | null; activities?: ActivityPlan | null };
 
 /** Een schooljaar loopt van 1 september tot en met 30 juni. */
 export const schoolYearRange = (startYear: number) => ({ from: `${startYear}-09-01`, until: `${startYear + 1}-06-30` });
@@ -133,8 +134,36 @@ export function yearEvents(data: SchoolData, input: YearInput, startYear: number
     }
   }
 
-  const order: Record<YearEventKind, number> = { vrij: 0, examen: 1, klassenraad: 2, oudercontact: 3 };
+  if (input.activities) {
+    const mine = new Map(teacherId ? teacherActivities(data, input.activities, teacherId).map((x) => [x.activity.id, x.companion]) : []);
+    const teacherName = new Map(data.teachers.map((t) => [t.id, t.name]));
+    for (const a of sortedActivities(input.activities)) {
+      const companion = mine.get(a.id);
+      const detail = activityDetail(a, names, teacherName, companion);
+      for (const date of schoolDays(data, a.date < from ? from : a.date, (a.until ?? a.date) > until ? until : (a.until ?? a.date))) {
+        events.push({ key: `activiteit:${a.id}:${date}`, date, kind: "activiteit", title: a.name, detail, mine: companion !== undefined });
+      }
+    }
+  }
+
+  const order: Record<YearEventKind, number> = { vrij: 0, activiteit: 1, examen: 2, klassenraad: 3, oudercontact: 4 };
   return events.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
+}
+
+function activityDetail(
+  a: { part: string | null; classIds: string[]; teacherIds: string[] },
+  names: (ids: string[]) => string,
+  teacherName: Map<string, string>,
+  companion: boolean | undefined,
+): string {
+  return [
+    a.part,
+    a.classIds.length ? `${names(a.classIds)} ${a.classIds.length === 1 ? "gaat" : "gaan"} mee` : "",
+    companion ? "jij begeleidt" : a.teacherIds.length ? `begeleiding: ${a.teacherIds.map((t) => teacherName.get(t) ?? "?").join(", ")}` : "",
+    companion === false ? "een klas van jou gaat mee" : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
 
 /**
@@ -162,6 +191,15 @@ export function yearAgenda(data: SchoolData, events: YearEvent[], startYear: num
       detail: `${exams.length === 1 ? "1 examendag" : `${exams.length} examendagen`}${exams.some((e) => e.mine) ? `, ${exams.filter((e) => e.mine).length} voor jou` : ""}`,
       mine: exams.some((e) => e.mine),
     });
+  }
+  const seen = new Set<string>();
+  for (const e of events) {
+    if (e.kind !== "activiteit") continue;
+    const id = e.key.split(":")[1];
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const days = events.filter((x) => x.key.startsWith(`activiteit:${id}:`));
+    items.push({ key: `activiteit:${id}`, from: days[0].date, until: days.at(-1)!.date, kind: "activiteit", title: e.title, detail: e.detail, mine: e.mine });
   }
   for (const e of events) if (e.kind === "klassenraad" || e.kind === "oudercontact") items.push({ key: e.key, from: e.date, until: e.date, kind: e.kind, title: e.title, detail: e.detail, mine: e.mine });
   return items.sort((a, b) => a.from.localeCompare(b.from) || a.until.localeCompare(b.until));

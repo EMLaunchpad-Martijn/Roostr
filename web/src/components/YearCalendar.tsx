@@ -23,13 +23,14 @@ type Props = {
 const monthNames = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 const dayHeads = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
-// Elke soort zijn eigen kleur, ook in de legende: examens donkerblauw, klassenraden geel, oudercontact groen.
+// Elke soort zijn eigen kleur, ook in de legende: activiteiten blauwgroen, examens donkerblauw, klassenraden geel, oudercontact groen.
 const mark: Record<Exclude<YearEventKind, "vrij">, string> = {
+  activiteit: "bg-[#1d7f95]",
   examen: "bg-ink",
   klassenraad: "bg-marker",
   oudercontact: "bg-good",
 };
-const kindName: Record<YearEventKind, string> = { vrij: "Vrij", examen: "Examens", klassenraad: "Klassenraden", oudercontact: "Oudercontact" };
+const kindName: Record<YearEventKind, string> = { vrij: "Vrij", activiteit: "Uitstappen en activiteiten", examen: "Examens", klassenraad: "Klassenraden", oudercontact: "Oudercontact" };
 
 export function YearCalendar(props: Props) {
   const { startYear, events, isTeacher } = props;
@@ -64,8 +65,8 @@ export function YearCalendar(props: Props) {
         </nav>
       </div>
       <p className="mt-2 max-w-prose text-ink-soft print:hidden">
-        Vakanties en vrije dagen, klassenraden, het oudercontact en de examens van het hele schooljaar. Wat hier staat, komt uit de
-        dagindeling en uit de planningen van klassenraden, oudercontact en examens.
+        Vakanties en vrije dagen, uitstappen en activiteiten, klassenraden, het oudercontact en de examens van het hele schooljaar.
+        Wat hier staat, komt uit de dagindeling, de activiteiten onderaan en de planningen van klassenraden, oudercontact en examens.
         {isTeacher && " Wat jou aangaat, heeft een rand."}
       </p>
       <p className="mt-2 text-sm" data-school-days={props.schoolDays}>
@@ -80,7 +81,7 @@ export function YearCalendar(props: Props) {
           <li className="flex items-center gap-1.5">
             <span className="inline-block size-3.5 rounded-sm border-2 border-dashed border-ink-soft" aria-hidden /> Vrij voor enkele klassen of een halve dag
           </li>
-          {(["examen", "klassenraad", "oudercontact"] as const).map((k) => (
+          {(["activiteit", "examen", "klassenraad", "oudercontact"] as const).map((k) => (
             <li key={k} className="flex items-center gap-1.5">
               <span className={`inline-block h-1.5 w-4 rounded-full ${mark[k]}`} aria-hidden /> {kindName[k]}
             </li>

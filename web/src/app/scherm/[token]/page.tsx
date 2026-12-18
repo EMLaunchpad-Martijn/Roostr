@@ -7,6 +7,8 @@ import { longDate, parseIsoDate } from "@/lib/holidays";
 import { isScreenToken, screenBoard, screenStatusLabels, type ScreenBoard } from "@/lib/screen";
 import { getDutyPlan } from "@/lib/server/duties";
 import { findScreenSchool } from "@/lib/server/screen";
+import { getActivityPlan } from "@/lib/server/activities";
+import { pruneActivityPlan, withActivities } from "@/lib/activities";
 import { listSchedules } from "@/lib/server/schools";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
@@ -33,7 +35,8 @@ async function Screen({ params, searchParams }: { params: Promise<{ token: strin
   if (!isScreenToken(token)) notFound();
   const school = await findScreenSchool(token);
   if (!school) notFound();
-  const data = school.data;
+  // Een uitstap of sportdag: de lessen van de klassen die meegaan, vallen weg.
+  const data = withActivities(school.data, pruneActivityPlan(school.data, await getActivityPlan(school.organizationId)));
   const isSchoolDay = (d: string) => dayIndexOf(data.grid, d) !== null && data.grid.periods.some((_, p) => schoolOpen(data, d, p));
   const today = dayOf(new Date());
   // Met ?datum= toont het scherm die dag (om vooraf te bekijken); anders vandaag of de eerstvolgende lesdag.

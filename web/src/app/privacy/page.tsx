@@ -44,7 +44,7 @@ export default function PrivacyPage() {
           <ul className={list}>
             <li>de namen van leerkrachten, klassen en lokalen, de lesopdrachten, de dagindeling en de vrije dagen;</li>
             <li>de beschikbaarheid en de wensen van leerkrachten, ook de wensen die ze zelf doorgeven;</li>
-            <li>de roosters en hun bewaarde versies, met wie ze bewaarde en goedkeurde, het toezichtrooster, de planning van de klassenraden en het examenrooster;</li>
+            <li>de roosters en hun bewaarde versies, met wie ze bewaarde en goedkeurde, het toezichtrooster, de planning van de klassenraden, het examenrooster (met toezichten en lokalen) en de uitstappen en activiteiten (welke klassen meegaan en wie begeleidt);</li>
             <li>
               afwezige leerkrachten per dag (gemeld door de school of door de leerkracht zelf), met een korte opmerking als die ingevuld is, en wie hun lessen
               overneemt. Een reden zoals een ziekte hoort daar niet in, en Roostr vraagt er ook niet naar;

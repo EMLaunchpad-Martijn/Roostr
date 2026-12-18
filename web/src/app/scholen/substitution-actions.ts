@@ -11,7 +11,8 @@ import { dayOf } from "@/lib/wish-period";
 import { authorize } from "@/lib/server/authorize";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { listSchedules } from "@/lib/server/schools";
+import { getDailySchoolData } from "@/lib/server/activities";
 import { getSubstitutionDay, listSubstitutionDays, storeSubstitutionDay } from "@/lib/server/substitutions";
 import { pruneCarePlan } from "@/lib/care";
 import { getCarePlan } from "@/lib/server/care";
@@ -58,7 +59,7 @@ export async function saveSubstitutionDay(
   if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
   const d = parseIsoDate(date);
   if (!d || d.getUTCFullYear() < 2000 || d.getUTCFullYear() > 2100) return { ok: false, error: "Die datum bestaat niet." };
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   const school = { name: ok.membership.schoolName, ...stored.data };
   if (dayIndexOf(school.grid, date) === null) return { ok: false, error: "Op die dag is er geen les." };
@@ -128,7 +129,7 @@ export async function fillSubstitutionDays(
   const today = dayOf(new Date());
   const wanted = [...new Set(dates)].filter((d) => typeof d === "string" && parseIsoDate(d) && d >= today).sort().slice(0, MAX_FILL_DAYS);
   if (wanted.length === 0) return { ok: false, error: "Kies lesdagen van vandaag of later." };
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   const school = stored.data;
   const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");
@@ -172,7 +173,7 @@ export async function extendAbsence(
   const ok = await authorize(organizationId, "rooster", "publiceren");
   if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
   if (!parseIsoDate(date) || !parseIsoDate(until) || until <= date) return { ok: false, error: "Kies een einddatum na deze dag." };
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   if (!stored.data.teachers.some((t) => t.id === input.teacherId)) return { ok: false, error: "Die leerkracht bestaat niet meer." };
   const note = typeof input.note === "string" ? input.note.trim().slice(0, 200) : "";
@@ -202,7 +203,7 @@ export async function reportOwnAbsence(
   const ok = await authorize(organizationId, "rooster", "lezen");
   if (!ok) return { ok: false, error: "Je bent geen lid van deze school." };
   const teacherId = await getTeacherLink(organizationId, ok.session.user.id);
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
   const teacher = stored.data.teachers.find((t) => t.id === teacherId);
   if (!teacher) return { ok: false, error: "Je account is niet aan een leerkracht gekoppeld. Vraag dat aan de roostermaker." };
@@ -247,7 +248,7 @@ export async function withdrawOwnAbsence(organizationId: string, date: string): 
   const ok = await authorize(organizationId, "rooster", "lezen");
   if (!ok) return { ok: false, error: "Je bent geen lid van deze school." };
   const teacherId = await getTeacherLink(organizationId, ok.session.user.id);
-  const stored = await getSchoolData(organizationId);
+  const stored = await getDailySchoolData(organizationId);
   if (!stored || !teacherId) return { ok: false, error: "Je account is niet aan een leerkracht gekoppeld." };
   if (!parseIsoDate(date)) return { ok: false, error: "Die datum bestaat niet." };
   const published = (await listSchedules(organizationId)).find((s) => s.status === "gepubliceerd");

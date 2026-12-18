@@ -6,7 +6,9 @@ import { SubstitutionPlanner } from "@/components/SubstitutionPlanner";
 import { TopBar } from "@/components/TopBar";
 import { parseIsoDate } from "@/lib/holidays";
 import { can } from "@/lib/permissions";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { listSchedules } from "@/lib/server/schools";
+import { getDailySchoolData } from "@/lib/server/activities";
+import { activitiesOn, companionsOn } from "@/lib/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { pruneCarePlan } from "@/lib/care";
 import { getCarePlan } from "@/lib/server/care";
@@ -39,7 +41,7 @@ async function Substitutions({
   const session = await requireSession(`/scholen/${id}/vervangingen`);
   const membership = await getMembership(id, session.user.id);
   if (!membership || !can(membership.role, "rooster", "lezen")) notFound();
-  const stored = await getSchoolData(id);
+  const stored = await getDailySchoolData(id);
   if (!stored) notFound();
   const school = { name: membership.schoolName, ...stored.data };
 
@@ -98,6 +100,8 @@ async function Substitutions({
           carePlan={carePlan}
           week={week}
           screenToken={canEdit ? (stored.screenToken ?? null) : null}
+          activities={activitiesOn(stored.activities, date)}
+          companions={companionsOn(stored.activities, date)}
         />
       </main>
       <div className="print:hidden">

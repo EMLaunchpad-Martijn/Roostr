@@ -7,6 +7,7 @@ import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
 import type { ParentEvening } from "@/lib/parent-evening";
 import type { ExamPlan } from "@/lib/exams";
+import type { ActivityPlan } from "@/lib/activities";
 import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
@@ -230,6 +231,15 @@ export const examPlan = pgTable("exam_plan", {
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
   plan: jsonb("plan").$type<ExamPlan>().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+export const activityPlan = pgTable("activity_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  plan: jsonb("plan").$type<ActivityPlan>().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

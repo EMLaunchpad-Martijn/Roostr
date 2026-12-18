@@ -13,7 +13,8 @@ import { getCouncilPlan } from "@/lib/server/councils";
 import { getDutyPlan } from "@/lib/server/duties";
 import { getExamPlan } from "@/lib/server/exams";
 import { getParentEvening } from "@/lib/server/parent-evening";
-import { getSchoolData, listSchedules } from "@/lib/server/schools";
+import { listSchedules } from "@/lib/server/schools";
+import { getDailySchoolData } from "@/lib/server/activities";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
@@ -36,7 +37,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
   const session = await requireSession(`/scholen/${id}/mijn-dag`);
   const membership = await getMembership(id, session.user.id);
   if (!membership || !can(membership.role, "rooster", "lezen")) notFound();
-  const stored = await getSchoolData(id);
+  const stored = await getDailySchoolData(id);
   if (!stored) notFound();
   const school = stored.data;
 
@@ -74,6 +75,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       councils,
       parentEvening,
       exams,
+      activities: stored.activities,
     });
     withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
   }
