@@ -116,8 +116,8 @@ export function TimetableGrid({
       <div
         role="grid"
         aria-label={shownDays.length === 1 ? "Dagrooster" : "Weekrooster"}
-        className={`grid gap-px ${shownDays.length === 1 ? "" : "min-w-[44rem]"}`}
-        style={{ gridTemplateColumns: `4.5rem repeat(${shownDays.length}, minmax(7.5rem, 1fr))` }}
+        className={`grid gap-px ${shownDays.length === 1 ? "" : "min-w-[38rem]"}`}
+        style={{ gridTemplateColumns: `4.5rem repeat(${shownDays.length}, minmax(6.5rem, 1fr))` }}
       >
         <div />
         {shownDays.map((day) => (
