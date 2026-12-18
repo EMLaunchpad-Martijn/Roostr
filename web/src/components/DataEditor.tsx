@@ -29,7 +29,7 @@ import {
 import type { SchoolData } from "@/lib/school-schema";
 import { blockSize, blockSizes, maxBlocks } from "@/lib/blocks";
 import { campusesOf, usesCampuses } from "@/lib/campuses";
-import { classesOf, describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, partOf, schoolYearStart, scopeLabel } from "@/lib/holidays";
+import { classesOf, describePeriod, flemishHolidays, holidaysOf, isHolidayWeek, mergeHolidays, partOf, schoolYearStart, scopeLabel, weekdayNames, weekdaysLabel, weekdaysOf } from "@/lib/holidays";
 import { busiestWeekHours, mondayOf, usesWeeks, weekOfDate } from "@/lib/weeks";
 import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
@@ -1187,7 +1187,8 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
           studiedag of een facultatieve verlofdag. Is alleen de voormiddag of de namiddag vrij, bijvoorbeeld voor een
           oudercontact of een klassenraad, kies dat dan bij de dag: de namiddag begint na de middagpauze. Geldt een dag
           alleen voor enkele klassen, zoals een uitstap, een stageperiode of examens, kies dan die klassen: hun lessen
-          vallen weg en hun leerkrachten zijn vrij voor vervangingen.
+          vallen weg en hun leerkrachten zijn vrij voor vervangingen. Gaat een klas een tijdlang elke week op dezelfde
+          dag op stage of zwemmen, kies dan die dag bij de periode, bijvoorbeeld elke donderdag van januari tot maart.
         </p>
       </div>
       {holidays.length > 0 && (
@@ -1231,6 +1232,23 @@ function Holidays({ data, update, onImport }: { data: SchoolData; update: Update
                 <option value="voormiddag">alleen de voormiddag</option>
                 <option value="namiddag">alleen de namiddag</option>
               </select>
+              {h.start !== h.end && (
+                <select
+                  aria-label={`Weekdag van ${h.name || `vrije periode ${i + 1}`}`}
+                  value={weekdaysOf(h)?.length === 1 ? String(weekdaysOf(h)![0]) : weekdaysOf(h) ? "meer" : ""}
+                  onChange={(e) => e.target.value !== "meer" && edit(i, { weekdays: e.target.value === "" ? undefined : [Number(e.target.value)] })}
+                  className="rounded-md border border-rule bg-paper px-2 py-1 outline-none focus:border-ink"
+                  data-holiday-weekday
+                >
+                  <option value="">elke dag</option>
+                  {data.grid.days.map((_, d) => (
+                    <option key={d} value={String(d)}>
+                      elke {weekdayNames[d] ?? data.grid.days[d]}
+                    </option>
+                  ))}
+                  {(weekdaysOf(h)?.length ?? 0) > 1 && <option value="meer">{weekdaysLabel(weekdaysOf(h)!).replace(/^op /, "elke ")}</option>}
+                </select>
+              )}
               {data.classes.length > 1 && (
                 <HolidayScope
                   holiday={h}

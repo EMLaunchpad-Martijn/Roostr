@@ -19,8 +19,10 @@ import {
   schoolYearStart,
   scopeLabel,
   upcomingHoliday,
+  weekdaysLabel,
+  weekdaysOf,
 } from "./holidays";
-import { parseClassScope } from "./import";
+import { parseClassScope, parseWeekdays } from "./import";
 import { clearSchoolData, removeClass } from "./school-edit";
 import { affectedLessons, lessonsOn, nextSchoolDay } from "./substitutions";
 import { rosterIcs, toSeries } from "./ical";
@@ -478,8 +480,8 @@ test("vrije dagen met klassen: inlezen, controleren en een klas verwijderen", ()
 test("de werkmap bewaart voor welke klassen een vrije dag geldt", async () => {
   const s = { ...school(), classes, grid: { ...school().grid, holidays: [uitstap, { name: "Studiedag", start: "2026-11-25", end: "2026-11-25" }] } };
   const sheet = schoolSheets(s).find((x) => x.name === "Vrije dagen")!;
-  assert.deepEqual(sheet.rows[1].slice(3), ["", "1A, 1B"]);
-  assert.deepEqual(sheet.rows[2].slice(3), ["", ""]);
+  assert.deepEqual(sheet.rows[1].slice(3), ["", "1A, 1B", ""]);
+  assert.deepEqual(sheet.rows[2].slice(3), ["", "", ""]);
 });
 
 test("agenda en vervangingen: een les van een klas op uitstap valt weg", () => {
@@ -492,4 +494,60 @@ test("agenda en vervangingen: een les van een klas op uitstap valt weg", () => {
   assert.equal(lessonsOn(s, roster, "2026-10-21").length, 0, "die dag geen les voor 1A");
   assert.equal(affectedLessons(s, roster, "2026-10-21", [{ teacherId: "an", part: null, note: "" }]).length, 0);
   assert.equal(nextSchoolDay(s, "2026-10-20"), "2026-10-21", "voor de school blijft het een lesdag");
+});
+
+// ── Elke week op een vaste dag (stage op donderdag, zwemmen op dinsdag) ───────
+
+const stage: Holiday = { name: "Stage", start: "2027-01-11", end: "2027-03-26", class_ids: ["1b"], weekdays: [3] };
+
+test("een vrije periode op een vaste weekdag geldt alleen op die dag", () => {
+  assert.deepEqual(weekdaysOf(stage), [3]);
+  assert.equal(weekdaysOf({ weekdays: [] }), null, "een lege lijst is elke dag");
+  assert.equal(weekdaysOf({}), null);
+  const thursday = utc("2027-01-14");
+  const wednesday = utc("2027-01-13");
+  assert.equal(freeFor([stage], thursday, "voormiddag", ["1b"]), true);
+  assert.equal(freeFor([stage], thursday, "namiddag", ["1b"]), true);
+  assert.equal(freeFor([stage], wednesday, "voormiddag", ["1b"]), false, "op woensdag is 1B gewoon op school");
+  assert.equal(freeFor([stage], utc("2027-04-01"), "voormiddag", ["1b"]), false, "na de periode niet meer");
+  assert.equal(freeFor([stage], thursday, "voormiddag", ["1a", "1b"]), false, "een les met 1A en 1B gaat door");
+  const school: Holiday = { name: "Vrije woensdag", start: "2027-01-11", end: "2027-01-31", weekdays: [2] };
+  assert.equal(freeAt([school], wednesday, "voormiddag"), true);
+  assert.equal(freeAt([school], thursday, "voormiddag"), false);
+  assert.equal(freeDay([school], wednesday)?.name, "Vrije woensdag");
+  assert.equal(freeDay([school], thursday), undefined);
+  assert.equal(isHolidayWeek([school], utc("2027-01-11")), false, "een week met maar één vrije dag is geen vakantieweek");
+  assert.notEqual(upcomingHoliday([school], thursday)?.now, true, "op donderdag is de vrije woensdag niet bezig");
+});
+
+test("vaste weekdagen in gewone taal", () => {
+  assert.equal(weekdaysLabel([3]), "op donderdag");
+  assert.equal(weekdaysLabel([3, 0]), "op maandag en donderdag");
+  assert.equal(weekdaysLabel([0, 1, 4]), "op maandag, dinsdag en vrijdag");
+  assert.equal(describePeriod(stage), "van 11 januari tot en met 26 maart 2027, telkens op donderdag");
+  assert.equal(describePeriod({ ...stage, part: "namiddag" }), "van 11 januari tot en met 26 maart 2027, telkens op donderdag in de namiddag");
+  assert.equal(describePeriod({ ...stage, end: stage.start }), "op maandag 11 januari 2027", "één dag: de weekdag doet er niet toe");
+  assert.equal(freeFor([{ ...stage, end: stage.start }], utc("2027-01-11"), "voormiddag", ["1b"]), true, "ook al is die dag geen donderdag");
+});
+
+test("vaste weekdagen lezen uit Excel", () => {
+  const days = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag"];
+  assert.deepEqual(parseWeekdays("donderdag", days), [3]);
+  assert.deepEqual(parseWeekdays("elke donderdag", days), [3]);
+  assert.deepEqual(parseWeekdays("ma, do", days), [0, 3]);
+  assert.deepEqual(parseWeekdays("donderdag en maandag", days), [0, 3]);
+  assert.equal(parseWeekdays("", days), null);
+  assert.equal(parseWeekdays("elke dag", days), null);
+  assert.equal(parseWeekdays("zaterdag", days), undefined, "geen lesdag");
+});
+
+test("de werkmap bewaart de vaste weekdag van een vrije periode", async () => {
+  const s = { ...school(), classes, grid: { ...school().grid, holidays: [stage] } };
+  const sheet = schoolSheets(s).find((x) => x.name === "Vrije dagen")!;
+  assert.deepEqual(sheet.rows[0].at(-1), { value: "Elke week op", style: "kop" });
+  assert.deepEqual(sheet.rows[1].at(-1), "donderdag");
+  const bytes = writeWorkbook(schoolSheets(s));
+  const sheets = await readWorkbook(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  const back = applyWorkbook({ ...s, grid: { ...s.grid, holidays: [] } }, planWorkbook(sheets));
+  assert.deepEqual(back.data.grid.holidays?.map((h) => [h.name, h.weekdays]), [["Stage", [3]]]);
 });

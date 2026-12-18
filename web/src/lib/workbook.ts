@@ -1,7 +1,7 @@
 // Schoolgegevens en roosters als Excel-werkmap: wat erin komt te staan, en hoe
 // Roostr in een werkmap van de school herkent welk tabblad wat is.
 import { blockSize } from "./blocks";
-import { classesOf, holidaysOf, parseDate, partOf } from "./holidays";
+import { classesOf, holidaysOf, parseDate, partOf, weekdayNames, weekdaysOf } from "./holidays";
 import { usesWeeks } from "./weeks";
 import { applyImport, guessMapping, importFields, type ImportKind, type ImportResult, type Mapping } from "./import";
 import { roomTypeLabels, staffRoleLabels } from "./school-edit";
@@ -169,15 +169,16 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Vrije dagen",
       frozenRows: 1,
-      widths: [30, 14, 14, 14, 24],
+      widths: [30, 14, 14, 14, 24, 18],
       rows: [
-        kop(["Naam", "Van", "Tot en met", "Dagdeel", "Klassen"]),
+        kop(["Naam", "Van", "Tot en met", "Dagdeel", "Klassen", "Elke week op"]),
         ...holidaysOf(data.grid).map((h): SheetCell[] => [
           h.name,
           belgianDate(h.start),
           belgianDate(h.end),
           partOf(h) ?? "",
           (classesOf(h) ?? []).map((id) => data.classes.find((c) => c.id === id)?.name ?? "").filter(Boolean).join(", "),
+          (weekdaysOf(h) ?? []).map((d) => weekdayNames[d]).join(", "),
         ]),
       ],
     },
@@ -358,15 +359,16 @@ export function exampleSheets(): SheetSpec[] {
     klas(
       [
         ["Herfstvakantie", "02/11/2026", "08/11/2026", null, null],
-        ["Wapenstilstand", "11/11/2026", null, null, null],
-        ["Pedagogische studiedag", "25/11/2026", null, null, null],
-        ["Uitstap 1ste jaar", "04/12/2026", null, null, "1ste jaar"],
-        ["Oudercontact", "17/12/2026", null, "namiddag", null],
-        ["Kerstvakantie", "21/12/2026", "03/01/2027", null, null],
+        ["Wapenstilstand", "11/11/2026", null, null, null, null],
+        ["Pedagogische studiedag", "25/11/2026", null, null, null, null],
+        ["Uitstap 1ste jaar", "04/12/2026", null, null, "1ste jaar", null],
+        ["Oudercontact", "17/12/2026", null, "namiddag", null, null],
+        ["Kerstvakantie", "21/12/2026", "03/01/2027", null, null, null],
+        ["Project buiten school 1B", "11/01/2027", "26/03/2027", null, "1B", "donderdag"],
       ],
       "Vrije dagen",
-      ["Naam", "Van", "Tot en met", "Dagdeel", "Klassen"],
-      [30, 14, 14, 14, 18],
+      ["Naam", "Van", "Tot en met", "Dagdeel", "Klassen", "Elke week op"],
+      [30, 14, 14, 14, 18, 18],
     ),
   ];
 }

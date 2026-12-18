@@ -32,7 +32,15 @@ export type DayPart = "voormiddag" | "namiddag";
  * dagen alleen de voormiddag of de namiddag vrij. Met `class_ids` geldt het alleen voor die klassen
  * (een uitstap, stage of examenperiode van een deel van de school); de rest heeft gewoon les.
  */
-export type Holiday = { name: string; start: string; end: string; part?: DayPart | null; class_ids?: string[] | null };
+export type Holiday = {
+  name: string;
+  start: string;
+  end: string;
+  part?: DayPart | null;
+  class_ids?: string[] | null;
+  // Alleen op deze weekdagen (0 = maandag), bv. elke donderdag stage van januari tot maart. Leeg: elke dag.
+  weekdays?: number[] | null;
+};
 
 export type Teacher = {
   id: string;

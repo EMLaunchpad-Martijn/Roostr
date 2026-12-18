@@ -41,6 +41,7 @@ export const schoolDataSchema = z.object({
             end: isoDay,
             part: z.enum(["voormiddag", "namiddag"]).nullish(),
             class_ids: z.array(id).max(200).nullish(),
+            weekdays: z.array(z.number().int().min(0).max(6)).max(7).nullish(),
           })
           .refine((h) => h.start <= h.end, "Een vrije periode eindigt niet vóór ze begint."),
       )

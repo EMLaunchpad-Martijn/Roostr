@@ -58,6 +58,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "tot", label: "Tot en met", synonyms: ["tot", "tot en met", "t m", "tem", "einde", "eind", "laatste dag", "einddatum"] },
     { key: "deel", label: "Dagdeel", synonyms: ["dagdeel", "deel", "halve dag", "voormiddag of namiddag", "wanneer", "deel van de dag"] },
     { key: "klassen", label: "Klassen", synonyms: ["klassen", "klas", "voor", "voor wie", "groep", "groepen", "leerjaar"] },
+    { key: "weekdagen", label: "Elke week op", synonyms: ["elke week op", "weekdagen", "telkens op", "alleen op", "wekelijks op"] },
   ],
 };
 
@@ -213,6 +214,19 @@ export function parseDay(raw: string, days: string[]): number | null {
   }
   const starts = names.flatMap((name, i) => (key.length >= 2 && name.startsWith(key) ? [i] : []));
   return starts.length === 1 ? starts[0] : null;
+}
+
+/** "donderdag", "ma, do" of "maandag en donderdag" -> weekdagen vanaf 0; undefined als iets geen lesdag is. */
+export function parseWeekdays(raw: string, days: string[]): number[] | null | undefined {
+  const text = raw.trim();
+  if (!text || /^(elke dag|alle dagen|-)$/i.test(text)) return null;
+  const out = new Set<number>();
+  for (const part of text.split(/\s*(?:,|;|\+|\/|\ben\b)\s*/i).filter(Boolean)) {
+    const day = parseDay(part.replace(/^(elke|iedere)\s+/i, ""), days);
+    if (day === null) return undefined;
+    out.add(day);
+  }
+  return out.size > 0 ? [...out].sort((a, b) => a - b) : null;
 }
 
 /**
@@ -440,11 +454,17 @@ export function applyImport(
       const scope = parseClassScope(get(row, "klassen"), next.classes);
       if (!scope.ok) return skip(scope.error);
       const class_ids = scope.ids;
+      const weekdayCell = get(row, "weekdagen");
+      const weekdays = weekdayCell ? parseWeekdays(weekdayCell, next.grid.days) : null;
+      if (weekdays === undefined) return skip(`"${weekdayCell}" zijn geen lesdagen (schrijf bv. donderdag of ma, do)`);
       const current = holidaysOf(next.grid);
-      if (current.some((h) => holidayKey(h) === holidayKey({ start, end, part, class_ids }))) return skipKnown(`${label || "deze periode"} staat er al`);
+      if (current.some((h) => holidayKey(h) === holidayKey({ start, end, part, class_ids, weekdays }))) return skipKnown(`${label || "deze periode"} staat er al`);
       if (current.length >= 100) return skip("er staan al 100 vrije periodes");
       const fallback = part ? `Vrije ${part}` : start === end ? "Vrije dag" : "Vakantie";
-      const holidays = [...current, { name: label || fallback, start, end, ...(part ? { part } : {}), ...(class_ids ? { class_ids } : {}) }];
+      const holidays = [
+        ...current,
+        { name: label || fallback, start, end, ...(part ? { part } : {}), ...(class_ids ? { class_ids } : {}), ...(weekdays ? { weekdays } : {}) },
+      ];
       next.grid = { ...next.grid, holidays: holidays.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)) };
       result.added++;
       return;

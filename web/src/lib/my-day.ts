@@ -4,7 +4,7 @@
 import type { Booking } from "./bookings";
 import type { CarePlan } from "./care";
 import { breakName, breaksOf, type DutyPlan } from "./duties";
-import { freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
+import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
 import {
   absentAt,
   affectedDuties,
@@ -94,7 +94,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       place: roomName(p.room_id),
     };
     if (freeFor(holidays, d, partOfPeriod(data.grid, p.period), lesson.class_ids)) {
-      const why = holidays.find((h) => h.class_ids?.some((c) => lesson.class_ids.includes(c)) && h.start <= date && date <= h.end);
+      const why = holidays.find((h) => h.class_ids?.some((c) => lesson.class_ids.includes(c)) && h.start <= date && date <= h.end && onWeekday(h, date));
       entries.push({ ...base, status: "vervalt", note: `De klas is niet op school${why ? ` (${why.name})` : ""}.` });
       continue;
     }

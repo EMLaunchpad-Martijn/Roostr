@@ -56,14 +56,23 @@ export function shortDate(value: string, year = false): string {
   return d ? `${d.getUTCDate()} ${months[d.getUTCMonth()]}${year ? ` ${d.getUTCFullYear()}` : ""}` : value;
 }
 
+export const weekdayNames = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"];
+
+/** "op donderdag" of "op maandag en donderdag". */
+export function weekdaysLabel(days: number[]): string {
+  const names = [...days].sort((a, b) => a - b).map((d) => weekdayNames[d] ?? "?");
+  return `op ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} en ${names.at(-1)}`}`;
+}
+
 /**
  * "op woensdag 11 november 2026" of "van 2 tot en met 8 november 2026"; bij een halve dag komt
- * erbij "in de namiddag" of "telkens in de voormiddag".
+ * erbij "in de namiddag" of "telkens in de voormiddag", en bij vaste weekdagen "telkens op donderdag".
  */
-export function describePeriod(h: Pick<Holiday, "start" | "end" | "part">): string {
+export function describePeriod(h: Pick<Holiday, "start" | "end" | "part" | "weekdays">): string {
   const part = partOf(h);
   if (h.start === h.end) return `op ${longDate(h.start)}${part ? ` in de ${part}` : ""}`;
-  const half = part ? `, telkens in de ${part}` : "";
+  const days = weekdaysOf(h);
+  const half = days ? `, telkens ${weekdaysLabel(days)}${part ? ` in de ${part}` : ""}` : part ? `, telkens in de ${part}` : "";
   const a = parseIsoDate(h.start);
   const b = parseIsoDate(h.end);
   if (!a || !b) return `van ${h.start} tot en met ${h.end}${half}`;
@@ -100,7 +109,19 @@ export const partOfPeriod = (grid: Pick<TimeGrid, "periods" | "lunch_after">, pe
 /** De klassen waarvoor een vrije periode geldt; null als ze voor de hele school geldt. */
 export const classesOf = (h: Pick<Holiday, "class_ids">): string[] | null => (h.class_ids && h.class_ids.length > 0 ? h.class_ids : null);
 
-const covers = (h: Holiday, day: string, part: DayPart) => h.start <= day && day <= h.end && (partOf(h) === null || partOf(h) === part);
+/** De weekdagen (0 = maandag) waarop een vrije periode geldt; null als ze elke dag geldt. */
+export const weekdaysOf = (h: Pick<Holiday, "weekdays">): number[] | null => (h.weekdays && h.weekdays.length > 0 ? h.weekdays : null);
+
+/** Valt deze dag (ISO) op een van de weekdagen van de periode? Bij één enkele dag tellen de weekdagen niet. */
+export const onWeekday = (h: Pick<Holiday, "start" | "end" | "weekdays">, day: string) => {
+  const days = weekdaysOf(h);
+  if (!days || h.start === h.end) return true;
+  const d = parseIsoDate(day);
+  return !!d && days.includes((d.getUTCDay() + 6) % 7);
+};
+
+const covers = (h: Holiday, day: string, part: DayPart) =>
+  h.start <= day && day <= h.end && (partOf(h) === null || partOf(h) === part) && onWeekday(h, day);
 
 /** Is er op deze dag (middernacht UTC) in dit dagdeel voor de hele school geen les? Vrij voor enkele klassen telt hier niet. */
 export function freeAt(holidays: Holiday[], date: Date, part: DayPart): boolean {
@@ -165,7 +186,7 @@ export function holidaysOf(grid: Pick<TimeGrid, "holidays">): Holiday[] {
 /** De vakantie of vrije dag waarin deze dag (middernacht UTC) valt. Een halve vrije dag telt hier niet: dan is er nog les. */
 export function freeDay(holidays: Holiday[], date: Date): Holiday | undefined {
   const day = isoDate(date);
-  return holidays.find((h) => h.start <= day && day <= h.end && partOf(h) === null && classesOf(h) === null);
+  return holidays.find((h) => h.start <= day && day <= h.end && partOf(h) === null && classesOf(h) === null && onWeekday(h, day));
 }
 
 /** Is er van maandag tot en met vrijdag van deze week geen enkele lesdag? */
@@ -176,8 +197,8 @@ export function isHolidayWeek(holidays: Holiday[], monday: Date): boolean {
 }
 
 /** Begin, einde, dagdeel en klassen: twee periodes met dezelfde sleutel zijn dezelfde periode. */
-export const holidayKey = (h: Pick<Holiday, "start" | "end" | "part" | "class_ids">) =>
-  `${h.start}|${h.end}|${partOf(h) ?? ""}|${[...(classesOf(h) ?? [])].sort().join(",")}`;
+export const holidayKey = (h: Pick<Holiday, "start" | "end" | "part" | "class_ids" | "weekdays">) =>
+  `${h.start}|${h.end}|${partOf(h) ?? ""}|${[...(classesOf(h) ?? [])].sort().join(",")}|${[...(weekdaysOf(h) ?? [])].sort().join(",")}`;
 
 /** Voegt periodes toe die er nog niet staan (zelfde begin, einde en dagdeel = dezelfde periode). */
 export function mergeHolidays(existing: Holiday[], added: Holiday[]): Holiday[] {
@@ -196,7 +217,7 @@ export function upcomingHoliday(all: Holiday[], today: Date, days = 21): { holid
   const holidays = all.filter((h) => classesOf(h) === null);
   const day = isoDate(today);
   const limit = isoDate(addDays(today, days));
-  const current = holidays.find((h) => h.start <= day && day <= h.end);
+  const current = holidays.find((h) => h.start <= day && day <= h.end && onWeekday(h, day));
   if (current) return { holiday: current, now: true };
   const next = holidays.filter((h) => h.start > day && h.start <= limit).sort((a, b) => a.start.localeCompare(b.start))[0];
   return next ? { holiday: next, now: false } : null;
