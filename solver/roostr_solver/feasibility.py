@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .models import Issue, Lesson, Problem
+from .models import Issue, Lesson, Problem, Teacher
 
 WEEKS: tuple[str, str] = ("A", "B")
 
@@ -71,6 +71,25 @@ def morning_periods(problem: Problem) -> set[int]:
     n = len(problem.grid.periods)
     last = problem.grid.lunch_after if problem.grid.lunch_after is not None else (n + 1) // 2 - 1
     return set(range(min(last + 1, n)))
+
+
+def half_days(problem: Problem) -> list[list[tuple[int, int]]]:
+    """De halve dagen (voormiddag en namiddag van elke dag) met hun open lesuren.
+    Een halve dag waarop de school dicht is (bv. woensdagnamiddag), valt weg."""
+    morning = morning_periods(problem)
+    slots = open_slots(problem)
+    out: list[list[tuple[int, int]]] = []
+    for d in range(len(problem.grid.days)):
+        for part in (True, False):
+            half = [(d, p) for p in range(len(problem.grid.periods)) if (p in morning) == part and (d, p) in slots]
+            if half:
+                out.append(half)
+    return out
+
+
+def free_half_days_wanted(problem: Problem, teacher: Teacher) -> int:
+    """Hoeveel vrije halve dagen een leerkracht vraagt, hoogstens zoveel als er zijn."""
+    return min(teacher.free_half_days or 0, len(half_days(problem)))
 
 
 def moment_of(lesson: Lesson) -> tuple[str | None, bool]:

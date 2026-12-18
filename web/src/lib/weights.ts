@@ -13,6 +13,7 @@ export const defaultWeights = {
   lesson_moment: 3,
   teacher_single_day: 4,
   lesson_next_day: 2,
+  teacher_free_half_day: 5,
 } as const;
 
 export type WeightKey = keyof typeof defaultWeights;
@@ -48,6 +49,11 @@ export const weightRules: WeightRule[] = [
     key: "spread_heavy",
     name: "Vak drie keer of meer op een dag",
     hint: "Komt bovenop de vorige regel, voor elk derde of later lesuur van een vak op één dag.",
+  },
+  {
+    key: "teacher_free_half_day",
+    name: "Vrije halve dag niet gekregen",
+    hint: "Elke vrije voormiddag of namiddag die een leerkracht vroeg (bij Gegevens, Vrije halve dagen) en niet krijgt.",
   },
   {
     key: "wish",

@@ -1,4 +1,5 @@
-import { defaultWeights } from "./weights";
+import { defaultWeights, weightsOf } from "./weights";
+import { halfDays } from "./moments";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
@@ -23,7 +24,7 @@ for (const c of fixtures) {
 }
 
 test("de fixtures raken elke soort strafpunt", () => {
-  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses", "single_days", "next_days"] as const) {
+  for (const metric of ["class_gaps", "class_late_starts", "teacher_gaps", "spread", "wishes_broken", "room_misses", "campus_trips", "spread_heavy", "moment_misses", "single_days", "next_days", "free_half_days_missing"] as const) {
     assert.ok(fixtures.some((c) => (c.score[metric] ?? 0) > 0), metric);
   }
 });
@@ -364,4 +365,26 @@ test("een vak van twee of drie lesuren op twee dagen na elkaar telt, vrijdag en 
   assert.equal(scoreOf(only, [place(4), place(0)]).next_days, 0);
   const report = qualityReport(only, [place(2), place(3)]);
   assert.equal(report.classes.find((c) => lesson.class_ids.includes(c.id))?.nextDays, 1);
+});
+
+test("vrije halve dagen: woensdagnamiddag telt niet, wat ontbreekt kost strafpunten", () => {
+  const school = structuredClone(demoSchool);
+  const grid = { ...school.grid, days: ["ma", "wo"], periods: ["1", "2", "3", "4"], lunch_after: 1, closed: [{ day: 1, period: 2 }, { day: 1, period: 3 }] };
+  assert.deepEqual(halfDays(grid), [[[0, 0], [0, 1]], [[0, 2], [0, 3]], [[1, 0], [1, 1]]]);
+  const lesson = { ...school.lessons[0], hours: 3, double_periods: 0, block_size: undefined, teacher_ids: [school.teachers[0].id] };
+  const teacher = { ...school.teachers[0], free_half_days: 2, unavailable: [], wishes: [] };
+  const only: SchoolData = { ...school, grid, lessons: [lesson], teachers: [teacher] };
+  const place = (day: number, period: number): Placement => ({ lesson_id: lesson.id, day, period, room_id: school.rooms[0].id });
+  // Op elke halve dag les: twee te weinig.
+  const all = qualityReport(only, [place(0, 0), place(0, 2), place(1, 0)]);
+  assert.equal(all.score.free_half_days_missing, 2);
+  assert.equal(all.teachers[0].halfDaysWanted, 2);
+  assert.equal(all.freeHalfDays, true);
+  // Maandagnamiddag vrij: één te weinig.
+  const one = scoreOf(only, [place(0, 0), place(0, 1), place(1, 0)]);
+  assert.equal(one.free_half_days_missing, 1);
+  assert.equal(all.score.penalty - one.penalty >= weightsOf(only).teacher_free_half_day, true);
+  // Meer vragen dan er halve dagen zijn: hoogstens zoveel als er zijn.
+  const greedy: SchoolData = { ...only, teachers: [{ ...teacher, free_half_days: 9 }] };
+  assert.equal(scoreOf(greedy, [place(0, 0), place(0, 1), place(1, 0)]).free_half_days_missing, 2);
 });

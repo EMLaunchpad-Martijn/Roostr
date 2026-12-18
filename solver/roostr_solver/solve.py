@@ -32,6 +32,8 @@ from .feasibility import (
     can_switch_campus_after,
     check_feasibility,
     consecutive_windows,
+    free_half_days_wanted,
+    half_days,
     heavy_spread_limit,
     in_moment,
     in_week,
@@ -137,6 +139,8 @@ class _Built:
     single_days: list[cp_model.IntVar] = field(default_factory=list)
     # Per les en paar dagen na elkaar: 1 als de les op beide dagen staat.
     next_days: list[cp_model.IntVar] = field(default_factory=list)
+    # Per leerkracht en week: hoeveel vrije halve dagen er ontbreken (zie Teacher.free_half_days).
+    half_days_missing: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
     switch_vars: dict[int, cp_model.IntVar] = field(default_factory=dict)
@@ -536,6 +540,23 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}") * repeat
                 built.single_days += _single_day_var(model, day_busy(busy, d), f"td_{tag}_{d}") * repeat
 
+    # Vrije halve dagen: per halve dag 1 als de leerkracht er geen les heeft; wat ontbreekt telt.
+    halves = half_days(problem)
+    for tid, per_week in teacher_busy.items():
+        wanted = free_half_days_wanted(problem, teachers[tid])
+        if not wanted:
+            continue
+        for busy, repeat, tag in per_week:
+            frees = []
+            for i, half in enumerate(halves):
+                free = model.NewBoolVar(f"hf_{tag}_{i}")
+                for s in half:
+                    model.Add(free + busy[s] <= 1)
+                frees.append(free)
+            missing = model.NewIntVar(0, wanted, f"hm_{tag}")
+            model.Add(missing >= wanted - sum(frees))
+            built.half_days_missing += [missing] * repeat
+
     # Spreiding: per les liefst max. één uur per dag (als er genoeg dagen zijn).
     # Een blokuur telt als één keer: op een blokuurdag zijn twee uren dus in orde.
     # Drie keer of meer op één dag weegt extra zwaar (als twee per dag kan volstaan).
@@ -611,6 +632,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.lesson_moment * sum(built.moment_misses)
         + w.teacher_single_day * sum(built.single_days)
         + w.lesson_next_day * sum(built.next_days)
+        + w.teacher_free_half_day * sum(built.half_days_missing)
     )
     return built
 

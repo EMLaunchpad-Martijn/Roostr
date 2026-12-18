@@ -52,6 +52,8 @@ export type Teacher = {
   max_days_per_week?: number | null;
   // Hoogstens zoveel lesuren na elkaar (harde regel); de middagpauze onderbreekt, een korte pauze niet.
   max_consecutive?: number | null;
+  // Liefst minstens zoveel halve dagen per week zonder les (zachte regel); halve dagen waarop de school dicht is, tellen niet.
+  free_half_days?: number | null;
   // Het eigen lokaal (vaklokaal): lessen staan daar liefst, als het lokaal past.
   home_room_id?: string | null;
   // De opdracht: hoeveel lesuren per week deze leerkracht hoort te geven. Alleen om na te kijken; de solver gebruikt het niet.
@@ -144,6 +146,8 @@ export type Score = {
   room_misses: number;
   // Dagen waarop een leerkracht maar één lesuur heeft.
   single_days?: number;
+  // Vrije halve dagen die leerkrachten vroegen en niet krijgen.
+  free_half_days_missing?: number;
   // Keren dat een les van 2 of 3 lesuren per week op twee dagen na elkaar staat.
   next_days?: number;
   // Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.

@@ -3,7 +3,7 @@
 // (solver/roostr_solver/solve.py); de test schedule-check.test.ts bewaakt dat.
 import { blockLabel, blockSize, blockWord, looseUnits, sizeWord } from "./blocks";
 import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
-import { inMoment, momentOf } from "./moments";
+import { freeHalfDaysWanted, halfDays, inMoment, momentOf } from "./moments";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, Score, Slot, TimeGrid } from "./types";
 import { weightsOf } from "./weights";
@@ -205,6 +205,9 @@ export type TeacherReport = {
   campusTrips: number;
   // Dagen met maar één lesuur (de leerkracht komt voor één les naar school).
   singleDays: number;
+  // Vrije halve dagen die de leerkracht vraagt (hoogstens zoveel als er zijn) en die niet gekregen.
+  halfDaysWanted: number;
+  halfDaysMissing: number;
 };
 export type ClassReport = {
   id: string;
@@ -238,6 +241,8 @@ export type QualityReport = {
   campuses: boolean;
   // Heeft minstens één les een voorkeur voor de voormiddag of de namiddag?
   moments: boolean;
+  // Minstens één leerkracht vraagt vrije halve dagen.
+  freeHalfDays: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -290,7 +295,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
   };
 
   const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  const halves = halfDays(school.grid);
   const teachers = school.teachers.map((t): TeacherReport => {
+    const wantedHalves = freeHalfDaysWanted(school.grid, t);
     const perWeek = weeks.map((week) => {
       const grid = busyGrid(school, index, "teacher", t.id, week);
       const perDay = grid.map((day) => day.filter(Boolean).length);
@@ -304,6 +311,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
         wishPenalty: total(broken.map((w) => w.weight)),
         campusTrips: tripsOf(t.id, week),
         singleDays: perDay.filter((n) => n === 1).length,
+        halfDaysMissing: wantedHalves ? Math.max(0, wantedHalves - halves.filter((half) => !half.some(([d, p]) => grid[d]?.[p])).length) : 0,
       };
     });
     return {
@@ -319,6 +327,8 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       roomMisses: roomMisses.get(`teacher:${t.id}`) ?? 0,
       campusTrips: total(perWeek.map((w) => w.campusTrips)),
       singleDays: total(perWeek.map((w) => w.singleDays)),
+      halfDaysWanted: wantedHalves,
+      halfDaysMissing: total(perWeek.map((w) => w.halfDaysMissing)),
     };
   });
 
@@ -381,6 +391,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     campus_trips: sum(teachers, (t) => t.campusTrips),
     moment_misses: [...momentMisses.values()].reduce((a, b) => a + b, 0),
     single_days: sum(teachers, (t) => t.singleDays),
+    free_half_days_missing: sum(teachers, (t) => t.halfDaysMissing),
     next_days: [...nextDays.values()].reduce((a, b) => a + b, 0),
     penalty: 0,
   };
@@ -397,8 +408,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.campus_trip * (score.campus_trips ?? 0) +
     weights.lesson_moment * (score.moment_misses ?? 0) +
     weights.teacher_single_day * (score.single_days ?? 0) +
-    weights.lesson_next_day * (score.next_days ?? 0);
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0 };
+    weights.lesson_next_day * (score.next_days ?? 0) +
+    weights.teacher_free_half_day * (score.free_half_days_missing ?? 0);
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0) };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -768,6 +780,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["class_late_starts", "lesuur dat een klas later begint", "lesuren dat een klas later begint"],
   ["teacher_gaps", "springuur voor een leerkracht", "springuren voor leerkrachten"],
   ["single_days", "dag met één lesuur voor een leerkracht", "dagen met één lesuur voor leerkrachten"],
+  ["free_half_days_missing", "vrije halve dag die een leerkracht niet krijgt", "vrije halve dagen die leerkrachten niet krijgen"],
   ["next_days", "vak op twee dagen na elkaar", "keer een vak op twee dagen na elkaar"],
   ["wishes_broken", "wens van een leerkracht niet gehaald", "wensen van leerkrachten niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],

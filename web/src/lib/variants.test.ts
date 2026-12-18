@@ -10,7 +10,7 @@ const score = (part: Partial<Score>): Score => ({ penalty: 0, class_gaps: 0, cla
 test("een variant rekent met de voorkeuren van de school, met haar eigen regels zwaarder", () => {
   assert.deepEqual(variantWeights({}, evenwicht), { ...defaultWeights });
   assert.deepEqual(variantWeights({}, klassen), { ...defaultWeights, class_gap: 30, class_late_start: 24 });
-  assert.deepEqual(variantWeights({}, leerkrachten), { ...defaultWeights, teacher_gap: 12, teacher_single_day: 16, wish: 4, campus_trip: 20 });
+  assert.deepEqual(variantWeights({}, leerkrachten), { ...defaultWeights, teacher_gap: 12, teacher_single_day: 16, teacher_free_half_day: 20, wish: 4, campus_trip: 20 });
   // De eigen keuze van de school is het vertrekpunt; 0 blijft 0 en 100 is het maximum.
   const own = { weights: { class_late_start: 0, class_gap: 40, wish: 5 } };
   assert.equal(variantWeights(own, klassen).class_late_start, 0);

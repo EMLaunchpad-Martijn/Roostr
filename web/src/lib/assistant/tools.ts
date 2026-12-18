@@ -188,7 +188,7 @@ export function overview(ctx: AssistantContext): string {
     const { score } = qualityReport(school, placements);
     const conflicts = findConflicts(school, placements);
     lines.push(
-      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, dagen met één lesuur voor een leerkracht ${score.single_days ?? 0}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, vak op twee dagen na elkaar ${score.next_days ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
+      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, dagen met één lesuur voor een leerkracht ${score.single_days ?? 0}${(score.free_half_days_missing ?? 0) > 0 ? `, vrije halve dagen die leerkrachten niet krijgen ${score.free_half_days_missing}` : ""}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, vak op twee dagen na elkaar ${score.next_days ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
         usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
       }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
@@ -244,7 +244,7 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
       ? (() => {
           const t = school.teachers.find((x) => x.id === entity.id)!;
           const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
-          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Max. lesuren na elkaar: ${t.max_consecutive ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
+          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Max. lesuren na elkaar: ${t.max_consecutive ?? "geen"}. Vrije halve dagen gevraagd: ${t.free_half_days ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
         })()
       : "";
   return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
@@ -283,7 +283,7 @@ export function quality(ctx: AssistantContext): string {
   if (!ctx.placements) return NO_ROSTER;
   const report = qualityReport(ctx.school, ctx.placements);
   const teachers = report.teachers.map(
-    (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, ${t.singleDays} dagen met één lesuur, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
+    (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, ${t.singleDays} dagen met één lesuur${t.halfDaysWanted ? `, vrije halve dagen niet gekregen ${t.halfDaysMissing} van ${t.halfDaysWanted}` : ""}, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
     (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}`,
@@ -356,6 +356,7 @@ export const ruleKeys = {
   klas_begint_later: "class_late_start",
   springuur_leerkracht: "teacher_gap",
   leerkracht_een_lesuur: "teacher_single_day",
+  vrije_halve_dag: "teacher_free_half_day",
   vak_twee_keer_per_dag: "spread",
   vak_drie_keer_per_dag: "spread_heavy",
   vak_dagen_na_elkaar: "lesson_next_day",
@@ -374,6 +375,7 @@ export type ProposalInput = {
     | "leerkracht_max_per_dag"
     | "leerkracht_max_dagen"
     | "leerkracht_max_na_elkaar"
+    | "leerkracht_vrije_halve_dagen"
     | "leerkracht_eigen_lokaal"
     | "klas_vast_lokaal"
     | "klas_max_per_dag"
@@ -463,6 +465,14 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.aantal === undefined) return need("het aantal lesuren (of null om het maximum weg te halen)");
       if (input.aantal !== null && (input.aantal < 1 || input.aantal > school.grid.periods.length)) return { text: "Het maximum moet tussen 1 en het aantal lesuren per dag liggen." };
       return done({ ...base, kind: "leerkracht_max_na_elkaar", teacherId: t.id, max: input.aantal });
+    }
+    case "leerkracht_vrije_halve_dagen": {
+      if (!input.leerkracht) return need("de leerkracht");
+      const t = findByName(school.teachers, input.leerkracht, "leerkracht");
+      if (isError(t)) return { text: t.error };
+      if (input.aantal === undefined) return need("het aantal halve dagen (of null om het weg te halen)");
+      if (input.aantal !== null && (input.aantal < 1 || input.aantal > 10)) return { text: "Het aantal vrije halve dagen moet tussen 1 en 10 liggen." };
+      return done({ ...base, kind: "leerkracht_vrije_halve_dagen", teacherId: t.id, count: input.aantal });
     }
     case "leerkracht_eigen_lokaal":
     case "klas_vast_lokaal": {

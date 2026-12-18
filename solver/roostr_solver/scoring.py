@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from .feasibility import (
+    free_half_days_wanted,
+    half_days,
     heavy_spread_limit,
     in_moment,
     in_week,
@@ -135,6 +137,18 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
 
     spread_heavy = sum(week_count(problem, lesson) * _spread_heavy(problem, lesson, by_lesson[lesson.id]) for lesson in problem.lessons)
 
+    # Vrije halve dagen die een leerkracht vroeg en niet krijgt (per week).
+    halves = half_days(problem)
+    free_half_days_missing = 0
+    for teacher in problem.teachers:
+        wanted = free_half_days_wanted(problem, teacher)
+        if not wanted:
+            continue
+        for week in weeks:
+            busy = teacher_busy[(teacher.id, week)]
+            free = sum(1 for half in halves if not any(s in busy for s in half))
+            free_half_days_missing += max(0, wanted - free)
+
     # Een les van 2 of 3 keer per week op twee dagen na elkaar (vrijdag en maandag tellen niet).
     next_days = 0
     for lesson in problem.lessons:
@@ -180,6 +194,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.lesson_moment * moment_misses
             + w.teacher_single_day * single_days
             + w.lesson_next_day * next_days
+            + w.teacher_free_half_day * free_half_days_missing
         ),
         class_gaps=class_gaps,
         class_late_starts=class_late,
@@ -192,5 +207,6 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         moment_misses=moment_misses,
         single_days=single_days,
         next_days=next_days,
+        free_half_days_missing=free_half_days_missing,
         changes=changes,
     )

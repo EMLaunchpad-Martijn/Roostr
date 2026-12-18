@@ -80,6 +80,15 @@ class Teacher(BaseModel):
             "een korte pauze niet."
         ),
     )
+    free_half_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=10,
+        description=(
+            "Zachte regel: liefst minstens zoveel halve dagen (voormiddag of namiddag) per week zonder les. "
+            "Halve dagen waarop de school dicht is, tellen niet mee."
+        ),
+    )
     home_room_id: str | None = Field(
         default=None,
         description="Zachte regel: het eigen lokaal (vaklokaal) van de leerkracht, als het past bij de les.",
@@ -222,6 +231,11 @@ class Weights(BaseModel):
         ge=0,
         description="Per dag waarop een leerkracht maar één lesuur heeft (en dus voor één les naar school komt).",
     )
+    teacher_free_half_day: int = Field(
+        default=5,
+        ge=0,
+        description="Per halve dag zonder les die een leerkracht vroeg en niet krijgt.",
+    )
     lesson_next_day: int = Field(
         default=2,
         ge=0,
@@ -308,6 +322,7 @@ class Score(BaseModel):
     campus_trips: int = 0
     moment_misses: int = 0
     single_days: int = 0
+    free_half_days_missing: int = 0
     next_days: int = 0
     changes: int = 0
 

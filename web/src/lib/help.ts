@@ -79,6 +79,7 @@ export const helpTopics: HelpTopic[] = [
       "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, een vak van twee of drie uur op twee dagen na elkaar, of een leerkracht die voor één lesuur naar school komt.",
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Geeft iemand liever niet te veel lesuren na elkaar? Vul bij Gegevens, Leerkrachten \"Max. na elkaar\" in; de middagpauze onderbreekt, een korte pauze niet.",
+      "Vraagt een leerkracht een vrije namiddag of voormiddag? Vul bij Gegevens, Leerkrachten \"Vrije halve dagen\" in (bv. 1). Roostr probeert er zoveel halve dagen zonder les vrij te houden; halve dagen waarop de school dicht is, tellen niet mee.",
       "Varianten vergelijken legt drie roosters met een andere nadruk naast elkaar.",
       "Het tabblad Kwaliteit toont per leerkracht, klas en lokaal de springuren en andere aandachtspunten.",
     ],

@@ -66,6 +66,7 @@ export function SolvePanel(props: Props) {
               <Metric label="Klas begint later" value={score.class_late_starts} />
               <Metric label="Springuren leerkrachten" value={score.teacher_gaps} />
               {(score.single_days ?? 0) > 0 && <Metric label="Dagen met één lesuur" value={score.single_days ?? 0} />}
+              {(score.free_half_days_missing ?? 0) > 0 && <Metric label="Vrije halve dagen niet gekregen" value={score.free_half_days_missing ?? 0} />}
               <Metric label="Wensen niet gehaald" value={score.wishes_broken} />
               <Metric label="Vak 2× op een dag" value={score.spread} />
               {(score.spread_heavy ?? 0) > 0 && <Metric label="Vak 3× op een dag" value={score.spread_heavy ?? 0} />}

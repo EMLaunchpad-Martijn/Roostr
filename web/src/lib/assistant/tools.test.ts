@@ -271,3 +271,12 @@ test("na een berekening zonder rooster staat in de stand van zaken wat er botst"
   // Een melding zonder aparte regels komt er gewoon als zin in.
   assert.match(failedRun({ ...noRoster, lastIssues: [{ message: "Er bestaat geen rooster dat aan alle harde regels voldoet." }] })!, /geen rooster\.\nEr bestaat geen rooster dat aan alle harde regels voldoet\./);
 });
+
+test("voorstel: vrije halve dagen voor een leerkracht", () => {
+  const half = propose(ctx, { soort: "leerkracht_vrije_halve_dagen", uitleg: "Ze wil een vrije namiddag.", leerkracht: "Wouters", aantal: 1 }, "h1").proposal;
+  assert.ok(half && half.kind === "leerkracht_vrije_halve_dagen" && half.count === 1);
+  assert.equal(describeProposal(ctx.school, half), "Mevr. Wouters: liefst 1 vrije halve dag per week.");
+  assert.equal(applyDataProposal(ctx.school, half).teachers.find((t) => t.id === "wouters")!.free_half_days, 1);
+  assert.equal(parseSchoolData(applyDataProposal(ctx.school, half)).ok, true);
+  assert.match(propose(ctx, { soort: "leerkracht_vrije_halve_dagen", uitleg: "", leerkracht: "Wouters", aantal: 11 }, "h2").text, /tussen 1 en 10/);
+});

@@ -222,6 +222,7 @@ const fieldNames: Record<string, string> = {
   max_periods_per_day: "hoogstens lesuren per dag",
   max_days_per_week: "hoogstens dagen per week",
   max_consecutive: "hoogstens lesuren na elkaar",
+  free_half_days: "vrije halve dagen",
   max_per_day: "hoogstens per dag",
   home_room_id: "vast lokaal",
   target_hours: "opdracht",

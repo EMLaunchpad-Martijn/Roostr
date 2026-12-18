@@ -1518,3 +1518,55 @@ def test_next_days_are_counted():
     assert score_of(problem, [at("lo", 0), at("lo", 2), at("lo", 4)]).next_days == 0
     # Wiskunde staat 4 keer per week: daar is een dag ertussen niet te doen, dus telt het niet.
     assert score_of(problem, [at("wis", d) for d in range(4)]).next_days == 0
+
+
+def test_free_half_day_is_given():
+    # An vraagt een vrije halve dag: in een week van drie dagen (voormiddag 2 lesuren, namiddag 2)
+    # krijgt An minstens één halve dag zonder les.
+    from roostr_solver.feasibility import half_days
+
+    problem = tiny(
+        grid={"days": ["Ma", "Di", "Do"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
+        teachers=[{"id": "an", "name": "An", "free_half_days": 1}, {"id": "bert", "name": "Bert"}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 6},
+            {"id": "nl", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 6},
+        ],
+    )
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    busy = {(p.day, p.period) for p in solution.placements if p.lesson_id == "wis"}
+    free = [half for half in half_days(problem) if not any(s in busy for s in half)]
+    assert free, busy
+    assert solution.score.free_half_days_missing == 0
+
+
+def test_free_half_days_are_counted():
+    from roostr_solver.feasibility import half_days
+    from roostr_solver.models import Placement
+    from roostr_solver.scoring import score_of
+
+    problem = tiny(
+        grid={
+            "days": ["Ma", "Wo"],
+            "periods": ["1", "2", "3", "4"],
+            "lunch_after": 1,
+            "closed": [{"day": 1, "period": 2}, {"day": 1, "period": 3}],
+        },
+        teachers=[{"id": "an", "name": "An", "free_half_days": 2}, {"id": "bert", "name": "Bert"}],
+        lessons=[
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 3},
+        ],
+    )
+    # Woensdagnamiddag is dicht en telt niet: er blijven drie halve dagen over.
+    assert len(half_days(problem)) == 3
+    at = lambda day, period: Placement(lesson_id="wis", day=day, period=period, room_id="k1")
+    # Op elke halve dag les: twee te weinig.
+    score = score_of(problem, [at(0, 0), at(0, 2), at(1, 0)])
+    assert score.free_half_days_missing == 2
+    assert score.penalty >= 2 * problem.weights.teacher_free_half_day
+    # Alles op maandagvoormiddag en woensdagvoormiddag: maandagnamiddag is vrij, één te weinig.
+    assert score_of(problem, [at(0, 0), at(0, 1), at(1, 0)]).free_half_days_missing == 1
+    # Wie meer vraagt dan er halve dagen zijn, vraagt er hoogstens zoveel.
+    problem.teachers[0].free_half_days = 9
+    assert score_of(problem, [at(0, 0), at(0, 1), at(1, 0)]).free_half_days_missing == 2

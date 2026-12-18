@@ -60,6 +60,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
           {report.homeRooms && <Total label="Niet in eigen lokaal" value={score.room_misses} />}
           {report.campuses && <Total label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
           {report.moments && <Total label="Niet in het gekozen dagdeel" value={score.moment_misses ?? 0} />}
+          {report.freeHalfDays && <Total label="Vrije halve dagen niet gekregen" value={score.free_half_days_missing ?? 0} />}
         </dl>
         {conflicts.length > 0 && (
           <div className="mt-6">
@@ -88,6 +89,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
               <Th right>Dagen met één lesuur</Th>
               <Th right>Langste dag</Th>
               <Th right>Wensen niet gehaald</Th>
+              {report.freeHalfDays && <Th right>Vrije halve dagen niet gekregen</Th>}
               {report.homeRooms && <Th right>Niet in eigen lokaal</Th>}
               {report.campuses && <Th right>Verplaatsingen</Th>}
             </tr>
@@ -110,6 +112,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
                     </span>
                   )}
                 </td>
+                {report.freeHalfDays && (t.halfDaysWanted > 0 ? <Num value={t.halfDaysMissing} /> : <td className="px-3 py-2 text-right text-ink-soft">niet gevraagd</td>)}
                 {report.homeRooms && <Num value={t.roomMisses} />}
                 {report.campuses && <Num value={t.campusTrips} />}
               </tr>

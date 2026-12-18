@@ -81,7 +81,7 @@ assert.equal(await page.locator("[data-own-weights]").count(), 0);
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
 await page.getByRole("button", { name: "Voorkeuren" }).click();
 const rule = (key) => page.locator(`[data-weight="${key}"]`);
-assert.equal(await page.locator("[data-weight]").count(), 10, "zonder campussen tien regels");
+assert.equal(await page.locator("[data-weight]").count(), 11, "zonder campussen elf regels");
 assert.equal(await page.getByLabel("Springuur voor een klas").inputValue(), "10");
 assert.equal(await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).count(), 0);
 await page.getByLabel("Klas begint later").fill("0");
@@ -115,6 +115,18 @@ assert.ok((await figure("Klas begint later")) >= 5, "de klas begint elke dag lat
 await shot("3-rooster");
 await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
 assert.equal(await figure("Strafpunten"), 5 * 4, "alleen de dagen met één lesuur blijven, die zijn hier niet te vermijden");
+
+// 5b. Peeters vraagt zes vrije halve dagen. Er zijn er negen (woensdagnamiddag is dicht) en met
+// elke dag één lesuur zijn er vier vrij: twee te weinig, 5 strafpunten per stuk.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: /^Leerkrachten/ }).click();
+await page.getByLabel("Vrije halve dagen voor Peeters").fill("6");
+await save();
+await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
+assert.equal(await figure("Vrije halve dagen niet gekregen"), 2);
+assert.equal(await figure("Strafpunten"), 5 * 4 + 2 * 5);
+await page.locator("tr", { hasText: "Peeters" }).getByRole("cell").last().waitFor();
+await shot("4-vrije-halve-dagen");
 
 // 6. De keuze blijft bewaard, en terugzetten geeft de standaardwaarden.
 await page.reload();

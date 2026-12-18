@@ -691,7 +691,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
         <Empty>Nog geen leerkrachten. Typ hierboven hun namen, met een komma ertussen, of plak een kolom uit Excel.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[76rem] text-sm">
+          <table className="w-full min-w-[83rem] text-sm">
             <thead>
               <tr>
                 <Th>Naam</Th>
@@ -707,6 +707,9 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                 <Th className="w-28 text-right">Max. dagen</Th>
                 <Th className="w-28 text-right">
                   <span title="Hoogstens zoveel lesuren na elkaar. De middagpauze onderbreekt, een korte pauze niet.">Max. na elkaar</span>
+                </Th>
+                <Th className="w-28 text-right">
+                  <span title="Liefst minstens zoveel voormiddagen of namiddagen per week zonder les (bv. 1 voor een vrije namiddag). Halve dagen waarop de school dicht is, tellen niet mee.">Vrije halve dagen</span>
                 </Th>
                 <Th className="w-44">Eigen lokaal</Th>
                 <Th>Beschikbaarheid</Th>
@@ -806,6 +809,19 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                       max={data.grid.periods.length}
                       value={t.max_consecutive ?? ""}
                       onChange={(e) => patch(t.id, (x) => ({ ...x, max_consecutive: toOptional(e.target.value) }))}
+                      placeholder="geen"
+                      className={num}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Vrije halve dagen voor ${t.name || "deze leerkracht"}`}
+                      title="Liefst minstens zoveel voormiddagen of namiddagen per week zonder les. Halve dagen waarop de school dicht is, tellen niet mee."
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={t.free_half_days ?? ""}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, free_half_days: toOptional(e.target.value) }))}
                       placeholder="geen"
                       className={num}
                     />

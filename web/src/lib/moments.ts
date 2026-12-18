@@ -64,3 +64,24 @@ export function momentText(moment: LessonMoment | null | undefined): string {
   if (!moment) return "";
   return momentOptions.find((o) => o.value === moment)?.label ?? "";
 }
+
+/**
+ * De halve dagen (voormiddag en namiddag van elke dag) met hun open lesuren, als [dag, lesuur].
+ * Een halve dag waarop de school dicht is (bv. woensdagnamiddag), valt weg. Zelfde als half_days in feasibility.py.
+ */
+export function halfDays(grid: Pick<TimeGrid, "days" | "periods" | "lunch_after" | "closed">): [number, number][][] {
+  const closed = new Set((grid.closed ?? []).map((s) => `${s.day}:${s.period}`));
+  const out: [number, number][][] = [];
+  grid.days.forEach((_, d) => {
+    for (const morning of [true, false]) {
+      const half = grid.periods.flatMap((_, p): [number, number][] => (isMorning(grid, p) === morning && !closed.has(`${d}:${p}`) ? [[d, p]] : []));
+      if (half.length > 0) out.push(half);
+    }
+  });
+  return out;
+}
+
+/** Hoeveel vrije halve dagen een leerkracht vraagt, hoogstens zoveel als er zijn. */
+export function freeHalfDaysWanted(grid: Pick<TimeGrid, "days" | "periods" | "lunch_after" | "closed">, teacher: { free_half_days?: number | null }): number {
+  return Math.min(teacher.free_half_days ?? 0, halfDays(grid).length);
+}

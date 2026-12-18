@@ -66,7 +66,7 @@ await page.getByLabel("Rekentijd").selectOption("snel");
 await page.getByRole("button", { name: "Varianten vergelijken" }).click();
 const box = page.locator("[data-variants]");
 await box.getByText("Klassen eerst.").waitFor();
-await box.getByText("Springuren, dagen voor één lesuur, wensen en verplaatsingen van leerkrachten wegen vier keer zo zwaar.").waitFor();
+await box.getByText("Springuren, dagen voor één lesuur, vrije halve dagen, wensen en verplaatsingen van leerkrachten wegen vier keer zo zwaar.").waitFor();
 await shot("1-uitleg");
 await box.getByRole("button", { name: "Drie varianten berekenen (elk tot 20 seconden)" }).click();
 await page.locator('[data-variants="klaar"]').waitFor({ timeout: 120_000 });

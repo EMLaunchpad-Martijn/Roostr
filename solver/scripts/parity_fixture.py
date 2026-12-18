@@ -215,7 +215,8 @@ def scenarios() -> list[tuple[str, Problem]]:
     ))
 
     # Eigen lokalen die botsen (twee klassen met hetzelfde vaste lokaal, een leerkracht
-    # met een vaklokaal) en een deeltijdse leerkracht die maar twee dagen komt.
+    # met een vaklokaal), een deeltijdse leerkracht die maar twee dagen komt en een leerkracht die
+    # drie vrije halve dagen vraagt.
     out.append((
         "eigen lokalen en deeltijds",
         Problem.model_validate({
@@ -224,7 +225,7 @@ def scenarios() -> list[tuple[str, Problem]]:
                 {"id": "an", "name": "An", "home_room_id": "k2"},
                 {"id": "bert", "name": "Bert"},
                 {"id": "cas", "name": "Cas", "max_days_per_week": 2},
-                {"id": "dirk", "name": "Dirk"},
+                {"id": "dirk", "name": "Dirk", "free_half_days": 3},
             ],
             "classes": [
                 {"id": "1a", "name": "1A", "size": 20, "home_room_id": "k1"},
@@ -245,6 +246,21 @@ def scenarios() -> list[tuple[str, Problem]]:
             ],
         }),
     ))
+    # Vrije halve dagen die niet allemaal kunnen: An vraagt er drie, maar met zes lesuren op
+    # vier halve dagen van twee lesuren blijft er hoogstens één over.
+    out.append((
+        "vrije halve dagen",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4"], "lunch_after": 1},
+            "teachers": [{"id": "an", "name": "An", "free_half_days": 3}, {"id": "bert", "name": "Bert", "free_half_days": 1}],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}],
+            "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 25}],
+            "lessons": [
+                {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 6},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 2},
+            ],
+        }),
+    ))
     # A- en B-weken: vakken die om de twee weken staan, een leerkracht met wensen en een
     # eigen lokaal, en te weinig plaats om alle springuren en late starts te vermijden.
     out.append((
@@ -253,7 +269,7 @@ def scenarios() -> list[tuple[str, Problem]]:
             "grid": {"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3", "4"], "lunch_after": 1, "closed": [{"day": 2, "period": 3}]},
             "teachers": [
                 {"id": "an", "name": "An", "home_room_id": "k2", "wishes": [{"slot": {"day": 0, "period": 0}, "weight": 2}, {"slot": {"day": 1, "period": 3}, "weight": 4}]},
-                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": 0}, {"day": 0, "period": 1}], "max_periods_per_day": 3},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": 0, "period": 0}, {"day": 0, "period": 1}], "max_periods_per_day": 3, "free_half_days": 2},
                 {"id": "cas", "name": "Cas", "max_days_per_week": 2, "unavailable": [{"day": 1, "period": 0}, {"day": 2, "period": 0}]},
             ],
             "classes": [

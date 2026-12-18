@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Een vrije halve dag voor een leerkracht",
+    text: "Vraagt iemand een vrije namiddag? Vul bij Gegevens, Leerkrachten Vrije halve dagen in. Roostr houdt er zoveel voormiddagen of namiddagen zonder les vrij als het kan.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Toetsenkalender",
     text: "Plan toetsen en taken per klas. Roostr waarschuwt als een klas die dag al genoeg toetsen heeft.",
     path: "/toetsen",
