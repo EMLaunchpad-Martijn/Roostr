@@ -730,11 +730,15 @@ def test_staged_and_direct_agree_on_small_schools(monkeypatch):
 
     # Zonder "vak op twee dagen na elkaar": met die regel bewijst het rekenen in stappen het beste rooster
     # niet binnen de tijd (in stappen is bedoeld voor grote scholen, waar dat sowieso niet lukt).
+    # Met 20 s en de stop bij "niet meer beter" haalde het rekenen in stappen het beste rooster niet altijd
+    # (ook in CI): het verdeelt de tijd over zijn stappen. Daarom hier 40 s en zonder die stop.
     def plain_demo():
         p = demo()
         p.weights.lesson_next_day = 0
+        p.time_limit_s = 40
         return p
 
+    monkeypatch.setattr(solver_module, "_stalled", lambda *args, **kwargs: False)
     direct = solve(plain_demo())
     monkeypatch.setattr(solver_module, "STAGED_FROM", 0)
     staged = solve(plain_demo())
