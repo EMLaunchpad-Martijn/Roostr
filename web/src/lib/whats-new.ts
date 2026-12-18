@@ -1,0 +1,79 @@
+/**
+ * "Nieuw in Roostr": wat er onlangs bijkwam, in een paar woorden, bovenaan de hulppagina. Het nieuwste eerst.
+ * Een nieuwe functie die collega's zelf zien, krijgt hier een regel (en een onderwerp in help.ts).
+ */
+export type NewItem = {
+  date: string;
+  title: string;
+  text: string;
+  /** De pagina binnen de school, na /scholen/[id] (leeg = het rooster), of null. */
+  path: string | null;
+};
+
+export const whatsNew: NewItem[] = [
+  {
+    date: "2026-12-18",
+    title: "Mijn week",
+    text: "Bij Mijn dag toont Hele week je lesdagen naast elkaar, met wat erbij komt en wat wegvalt.",
+    path: "/mijn-dag/week",
+  },
+  {
+    date: "2026-12-18",
+    title: "Snel naar een klas, leerkracht of pagina",
+    text: "Zoeken in de bovenbalk, of Ctrl+K: typ een paar letters en open meteen het rooster van een klas, leerkracht of lokaal.",
+    path: null,
+  },
+  {
+    date: "2026-12-18",
+    title: "Zelf kiezen welke pushberichten",
+    text: "Bij Meldingen zet je soorten pushberichten uit, of houd je ze stil tussen 21 en 7 uur.",
+    path: "/meldingen",
+  },
+  {
+    date: "2026-12-18",
+    title: "Meldingen op je telefoon",
+    text: "Bij Meldingen zet je pushberichten aan op je telefoon of computer, ook als Roostr niet open staat.",
+    path: "/meldingen",
+  },
+  {
+    date: "2026-12-18",
+    title: "Interim voor een langere afwezigheid",
+    text: "Bij Vervangingen kies je een interim tot een datum: die neemt alle lessen en toezichten over. Een nieuwe collega voeg je meteen toe.",
+    path: "/vervangingen",
+  },
+  {
+    date: "2026-12-18",
+    title: "Bericht als een vervanging wegvalt",
+    text: "Wie een vervanging niet meer moet doen, krijgt een melding en een mail, zodat niemand voor niets komt.",
+    path: "/vervangingen",
+  },
+  {
+    date: "2026-12-18",
+    title: "Lessen overdragen",
+    text: "Bij Leerkrachten geeft Overdragen alle lessen van een leerkracht in één keer aan een andere of nieuwe leerkracht.",
+    path: "",
+  },
+  {
+    date: "2026-12-17",
+    title: "Lessen verschuiven en lokaalwissels",
+    text: "Valt een lesuur midden op de dag weg, dan kan de klas later beginnen of vroeger stoppen. Is een lokaal niet beschikbaar, dan kies je in één klik een ander.",
+    path: "/vervangingen",
+  },
+  {
+    date: "2026-12-17",
+    title: "Voormiddag of namiddag per les",
+    text: "Bij een lesopdracht kies je liefst of alleen in de voormiddag of de namiddag, bijvoorbeeld praktijk alleen in de namiddag.",
+    path: "",
+  },
+  {
+    date: "2026-12-17",
+    title: "Samen aan de gegevens werken",
+    text: "Werken twee collega's tegelijk aan de gegevens, dan voegt Roostr beide versies samen. Niemand verliest nog werk.",
+    path: "",
+  },
+];
+
+/** De nieuwste regels, hoogstens `max`. */
+export function latestNews(items: NewItem[] = whatsNew, max = 6): NewItem[] {
+  return [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, max);
+}

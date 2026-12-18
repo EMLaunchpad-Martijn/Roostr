@@ -114,6 +114,10 @@ assert.equal(await page.locator("[data-next-steps]").count(), 0, "verborgen blij
 // De hulp: vanuit de school zoeken, en de link brengt je naar de juiste pagina van die school.
 await page.getByRole("banner").getByRole("link", { name: "Hulp", exact: true }).click();
 await page.waitForURL(/\/hulp\?school=/);
+// Bovenaan wat er nieuw is, met een link naar de pagina van deze school.
+const news = page.locator("[data-whats-new]");
+await news.getByRole("link", { name: "Mijn week" }).waitFor();
+assert.match(await news.getByRole("link", { name: "Mijn week" }).getAttribute("href"), /^\/scholen\/[^/]+\/mijn-dag\/week$/);
 await page.getByLabel("Zoeken in de hulp").fill("vervanger");
 const topic = page.locator('[data-help-topic="vervangingen"]');
 await topic.waitFor();

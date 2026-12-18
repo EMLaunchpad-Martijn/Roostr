@@ -272,6 +272,8 @@ pull request.
    overnames, toezichten, overleg en activiteiten, met wat wegvalt en wat erbij komt, een zin over de hele week en
    vakanties. Met het rooster dat op elke dag geldt (ook na een roosterwissel). Wie vervangingen regelt, bekijkt de
    week van elke leerkracht.
+53. **Nieuw in Roostr (klaar, na de MVP).** Bovenaan de hulppagina staat in een paar woorden wat er onlangs bijkwam,
+   met een link naar de juiste pagina van de school (`web/src/lib/whats-new.ts`).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
