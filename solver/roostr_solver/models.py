@@ -193,6 +193,13 @@ class Lesson(BaseModel):
             "en met het lesuur vóór de middagpauze (grid.lunch_after)."
         ),
     )
+    not_periods: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Harde regel: op deze lesuren (index, op elke dag) staat de les nooit, "
+            "bv. LO niet meteen na de middagpauze."
+        ),
+    )
     week: Literal["A", "B"] | None = Field(
         default=None,
         description=(

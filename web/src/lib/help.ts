@@ -78,6 +78,7 @@ export const helpTopics: HelpTopic[] = [
       "Lukt het niet, dan toont Roostr welke regels niet samen kunnen en wat je kan loslaten.",
       "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, een vak van twee of drie uur op twee dagen na elkaar, of een leerkracht die voor één lesuur naar school komt.",
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
+      "Mag een vak nooit op een bepaald lesuur, zoals LO meteen na de middag? Vink bij Gegevens, Lesopdrachten in de kolom Niet op die lesuren aan. Dat geldt voor elke dag.",
       "Geeft iemand liever niet te veel lesuren na elkaar? Vul bij Gegevens, Leerkrachten \"Max. na elkaar\" in; de middagpauze onderbreekt, een korte pauze niet.",
       "Vraagt een leerkracht een vrije namiddag of voormiddag? Vul bij Gegevens, Leerkrachten \"Vrije halve dagen\" in (bv. 1). Roostr probeert er zoveel halve dagen zonder les vrij te houden; halve dagen waarop de school dicht is, tellen niet mee.",
       "Is een lokaal elke week op vaste uren niet te gebruiken, zoals een sporthal die de gemeente dan gebruikt? Klik bij Gegevens, Lokalen op Beschikbaar en duid die lesuren aan. Roostr zet er dan geen les, en niemand kan het dan reserveren.",

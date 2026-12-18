@@ -14,6 +14,7 @@ import {
   qualityReport,
   slotName,
   type MoveCheck,
+  notPeriodsText,
 } from "../schedule-check";
 import type { SchoolData } from "../school-schema";
 import { clashAdvice } from "../clash";
@@ -279,6 +280,7 @@ export function listLessons(ctx: AssistantContext, input: { klas?: string; leerk
       l.cluster ? `cluster ${l.cluster}` : null,
       l.week ? `alleen in week ${l.week} (om de twee weken)` : null,
       momentLabel(l) || null,
+      l.not_periods?.length ? `nooit op ${notPeriodsText(l.not_periods)}` : null,
     ].filter(Boolean);
     return `${lessonLabel(school, l)}: ${l.hours} u per week, ${teachers}, lokaal van soort ${l.room_type}${rules.length ? `, ${rules.join(", ")}` : ""}`;
   });
@@ -390,6 +392,7 @@ export type ProposalInput = {
     | "les_max_per_dag"
     | "les_week"
     | "les_moment"
+    | "les_niet_op"
     | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
@@ -538,6 +541,23 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       if (input.week === undefined) return need("de week: A, B of null voor elke week");
       if ((l.week ?? null) === input.week) return { text: `${lessonLabel(school, l)} staat al ${input.week ? `in week ${input.week}` : "elke week"}.` };
       return done({ ...base, kind: "les_week", lessonId: l.id, week: input.week });
+    }
+    case "les_niet_op": {
+      if (!input.vak || !input.klas) return need("het vak en de klas");
+      const l = findLesson(school, input.vak, input.klas, input.leerkracht);
+      if (isError(l)) return { text: l.error };
+      if (input.lesuren === undefined) return need("de lesuren (een lege lijst haalt de regel weg)");
+      const periods: number[] = [];
+      for (const n of input.lesuren) {
+        const period = findPeriod(school, n);
+        if (isError(period)) return { text: period.error };
+        if (!periods.includes(period)) periods.push(period);
+      }
+      periods.sort((a, b) => a - b);
+      if (periods.length >= school.grid.periods.length) return { text: "Dan blijft er geen enkel lesuur over voor deze les." };
+      const free = school.grid.periods.length - periods.length;
+      if (free * school.grid.days.length < l.hours) return { text: `${lessonLabel(school, l)} heeft ${l.hours} uur nodig; zonder die lesuren past ze niet meer in de week.` };
+      return done({ ...base, kind: "les_niet_op", lessonId: l.id, periods });
     }
     case "les_moment": {
       if (!input.vak || !input.klas) return need("het vak en de klas");

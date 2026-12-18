@@ -26,6 +26,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "leerlingen", label: "Aantal leerlingen", synonyms: ["leerlingen", "aantal leerlingen", "lln"] },
     { key: "week", label: "Week (A of B)", synonyms: ["week", "weken", "a b", "ab", "a of b", "a b week", "week a b", "week a of b", "a week of b week"] },
     { key: "moment", label: "Moment (voormiddag of namiddag)", synonyms: ["moment", "deel van de dag", "dagdeel", "voormiddag of namiddag", "vm nm", "tijdstip"] },
+    { key: "nietop", label: "Niet op lesuur", synonyms: ["niet op lesuur", "niet op", "niet op lesuren", "nooit op lesuur", "nooit op"] },
   ],
   leerkrachten: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "leerkracht", "lkr", "docent", "leraar", "name"] },
@@ -359,6 +360,10 @@ export function applyImport(
       const momentCell = get(row, "moment");
       const moment = parseMoment(momentCell);
       if (momentCell && !moment && !/even|geen|^-$/i.test(momentCell)) warn(`moment "${momentCell}" niet begrepen (bv. voormiddag, liefst namiddag of alleen namiddag), dus zonder moment ingelezen`);
+      const notCell = get(row, "nietop");
+      const notPeriods = notCell && !/^(geen|-)$/i.test(notCell.trim()) ? parsePeriods(notCell, next.grid.periods) : [];
+      if (notPeriods === null) warn(`"niet op" "${notCell}" is geen lesuur (bv. 5 of 5-6), dus zonder ingelezen`);
+      else if (notPeriods.length >= next.grid.periods.length) warn(`"niet op" "${notCell}" sluit alle lesuren uit, dus zonder ingelezen`);
       const knownTeachers = teacherNames.map((n) => teacherByName.get(normalize(n))?.id);
       const knownClasses = classNames.map((n) => classByName.get(normalize(n))?.id);
       if (
@@ -407,6 +412,7 @@ export function applyImport(
         cluster: get(row, "cluster").slice(0, 40) || null,
         ...(week ? { week } : {}),
         ...(moment ? { moment } : {}),
+        ...(notPeriods && notPeriods.length > 0 && notPeriods.length < next.grid.periods.length ? { not_periods: notPeriods } : {}),
       });
       result.added++;
       return;

@@ -109,6 +109,14 @@ def in_moment(problem: Problem, lesson: Lesson, period: int, morning: set[int] |
     return (period in morning) == (part == "voormiddag")
 
 
+def periods_text(periods: list[int]) -> str:
+    """[4, 5] -> "lesuur 5 en 6"."""
+    nums = [str(p + 1) for p in sorted(set(periods))]
+    if len(nums) == 1:
+        return f"lesuur {nums[0]}"
+    return "lesuur " + ", ".join(nums[:-1]) + " en " + nums[-1]
+
+
 def moment_label(lesson: Lesson) -> str:
     part, strict = moment_of(lesson)
     return f"{'alleen in de' if strict else 'liefst in de'} {part}"
@@ -283,6 +291,10 @@ def validate_references(problem: Problem) -> list[Issue]:
     all_slots += [s for c in problem.classes for s in c.unavailable] + [w.slot for c in problem.classes for w in c.wishes]
     all_slots += [s for r in problem.rooms for s in r.unavailable]
     all_slots += problem.grid.closed + [p.slot for p in problem.pins]
+    for lesson in problem.lessons:
+        if any(p < 0 or p >= n_periods for p in lesson.not_periods):
+            issues.append(Issue(code="ongeldig_slot", message=f"{lesson.subject}: een lesuur bij \"niet op\" valt buiten de dagindeling.", refs=[lesson.id]))
+            break
     for s in all_slots:
         if s.day >= n_days or s.period >= n_periods:
             issues.append(Issue(code="ongeldig_slot", message=f"Het slot dag {s.day + 1}, lesuur {s.period + 1} valt buiten de dagindeling."))
@@ -449,8 +461,18 @@ def check_feasibility(problem: Problem) -> list[Issue]:
             ))
         part, strict = moment_of(lesson)
         free = set(slots)
+        if lesson.not_periods:
+            banned = set(lesson.not_periods)
+            free = {s for s in slots if s[1] not in banned}
+            if lesson.hours > len(free):
+                issues.append(Issue(
+                    code="niet_op_te_streng",
+                    message=f"{label} mag niet op {periods_text(lesson.not_periods)}, maar dan blijven er maar {len(free)} lesuren over en de les heeft {lesson.hours} uur.",
+                    refs=[lesson.id],
+                ))
+                continue
         if strict:
-            allowed = {s for s in slots if in_moment(problem, lesson, s[1])}
+            allowed = {s for s in free if in_moment(problem, lesson, s[1])}
             if lesson.hours > len(allowed):
                 issues.append(Issue(
                     code="moment_te_streng",
@@ -470,6 +492,8 @@ def check_feasibility(problem: Problem) -> list[Issue]:
             who = "alle leerkrachten kunnen" if len(free) == teachers_free else "de leerkrachten kunnen en de klassen op school zijn"
             if strict:
                 who += f", in de {part}"
+            if lesson.not_periods:
+                who += f", buiten {periods_text(lesson.not_periods)}"
             issues.append(Issue(
                 code="te_weinig_gemeenschappelijke_slots",
                 message=f"{label} heeft {lesson.hours} uur nodig, maar er zijn maar {len(free)} slots waarin {who}.",
@@ -554,6 +578,8 @@ def check_feasibility(problem: Problem) -> list[Issue]:
             t = teachers.get(tid)
             if t and pin.slot.key() in {s.key() for s in t.unavailable}:
                 issues.append(Issue(code="vast_leerkracht_afwezig", message=f"{lesson.subject} staat vast op {where}, maar {t.name} is dan niet beschikbaar.", refs=[lesson.id, tid]))
+        if pin.slot.period in lesson.not_periods:
+            issues.append(Issue(code="vast_niet_op", message=f"{lesson.subject} staat vast op {where}, maar mag niet op {periods_text(lesson.not_periods)}.", refs=[lesson.id]))
         room = next((r for r in problem.rooms if r.id == pin.room_id), None)
         if room is not None and room_closed(room, pin.slot.key()):
             issues.append(Issue(code="vast_lokaal_dicht", message=f"{lesson.subject} staat vast op {where} in {room.name}, maar dat lokaal is dan niet beschikbaar.", refs=[lesson.id, room.id]))

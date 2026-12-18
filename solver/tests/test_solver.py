@@ -82,6 +82,7 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
         by_lesson_slot[lesson.id].add(slot)
         for tid in lesson.teacher_ids:
             busy_at[(tid, p.day)].add(p.period)
+        assert p.period not in lesson.not_periods, f"{lesson.id} staat op lesuur {p.period + 1}, dat niet mag"
         if lesson.moment and lesson.moment.startswith("enkel_"):
             assert in_moment(problem, lesson, p.period), f"{lesson.id} staat buiten de {lesson.moment} op {slot}"
 
@@ -1670,3 +1671,30 @@ def test_closed_room_is_a_rule_in_the_clash():
     assert solution.status == Status.INFEASIBLE
     rules = [r for i in solution.issues for r in i.rules]
     assert any(r.code == "regel_lokaal_dicht" and r.refs == ["lab"] for r in rules), solution.issues
+
+
+def test_lesson_never_on_given_periods():
+    # Wiskunde nooit het 1ste lesuur: met drie lesuren op twee dagen van drie kan dat.
+    problem = tiny()
+    problem.lessons[0].not_periods = [0]
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    assert all(p.period != 0 for p in solution.placements if p.lesson_id == "wis")
+
+
+def test_lesson_never_on_given_periods_is_checked_and_explained():
+    from roostr_solver.feasibility import check_feasibility
+
+    problem = tiny()
+    problem.lessons[0].not_periods = [0, 1]  # dan blijven er maar twee lesuren over voor drie uur wiskunde
+    assert "niet_op_te_streng" in {i.code for i in check_feasibility(problem)}
+    # Wiskunde en NW allebei niet op het 3de lesuur: 5 uur voor 1A op 4 lesuren. Elk apart past,
+    # samen niet: de uitleg bij botsende regels noemt de regel.
+    problem = tiny()
+    problem.lessons[0].not_periods = [2]
+    problem.lessons[1].not_periods = [2]
+    assert check_feasibility(problem) == []
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    rules = [r for i in solution.issues for r in i.rules]
+    assert any(r.code == "regel_niet_op" for r in rules), solution.issues

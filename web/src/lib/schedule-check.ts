@@ -19,6 +19,13 @@ export function ordinal(n: number): string {
   return `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
 }
 
+/** [4, 5] -> "lesuur 5 en 6". */
+export function notPeriodsText(periods: number[]): string {
+  const nums = [...new Set(periods)].sort((a, b) => a - b).map((p) => String(p + 1));
+  if (nums.length <= 1) return `lesuur ${nums[0] ?? ""}`.trim();
+  return `lesuur ${nums.slice(0, -1).join(", ")} en ${nums[nums.length - 1]}`;
+}
+
 export function slotName(grid: TimeGrid, day: number, period: number): string {
   return `${(grid.days[day] ?? `dag ${day + 1}`).toLowerCase()} het ${ordinal(period + 1)} uur`;
 }
@@ -468,6 +475,9 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
     const k = slotKey(p.day, p.period);
     if (p.day >= grid.days.length || p.period >= grid.periods.length || index.closed.has(k)) {
       add("gesloten", `${label(lesson)} staat op ${where}, maar dan is er geen les.`);
+    }
+    if (lesson.not_periods?.includes(p.period)) {
+      add("niet_op", `${label(lesson)} staat op ${where}, maar mag niet op ${notPeriodsText(lesson.not_periods)}.`);
     }
     const moment = momentOf(lesson);
     if (moment.strict && !inMoment(grid, lesson, p.period)) {

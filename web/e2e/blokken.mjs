@@ -66,6 +66,13 @@ assert.equal(await lessonRow("Nederlands").getByLabel("Lesuren per blok").count(
 // Moment van de dag: "liefst nm" uit het plakken, en Nederlands met de hand alleen in de voormiddag.
 assert.equal(await lessonRow("Engels").getByLabel("Moment van Engels").inputValue(), "namiddag");
 await lessonRow("Nederlands").getByLabel("Moment van Nederlands").selectOption({ label: "Alleen voormiddag" });
+// Wiskunde nooit meteen na de middag: het 5de en 6de lesuur.
+const notOn = lessonRow("Wiskunde").locator("details[name=niet-op-kiezer]");
+await notOn.locator("summary").click();
+await notOn.getByLabel(/^5de lesuur/).check();
+await notOn.getByLabel(/^6de lesuur/).check();
+await notOn.locator("summary").click();
+assert.equal((await notOn.locator("summary").innerText()).trim(), "5, 6");
 
 // 2. Technologie met de hand: één blok van drie lesuren. Vier lesuren passen niet in drie uur.
 await lessonRow("Technologie").getByLabel("Aantal blokken").fill("1");
@@ -82,6 +89,7 @@ await page.reload();
 await openData(page);
 assert.equal(await lessonRow("Technologie").getByLabel("Lesuren per blok").inputValue(), "3");
 assert.equal(await lessonRow("Nederlands").getByLabel("Moment van Nederlands").inputValue(), "enkel_voormiddag");
+assert.equal(await lessonRow("Wiskunde").locator("details[name=niet-op-kiezer]").getAttribute("data-not-periods"), "5,6");
 await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 assert.equal(await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").inputValue(), "2");
 assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
@@ -117,6 +125,9 @@ assert.ok(["0,1,2", "1,2,3", "4,5,6", "5,6,7"].includes(technologie.map((x) => x
 const nederlands = (await where("Nederlands")).flat();
 assert.equal(nederlands.length, 4);
 assert.ok(nederlands.every((x) => x.period <= 3), "Nederlands staat alleen in de voormiddag");
+const wiskunde = (await where("Wiskunde")).flat();
+assert.equal(wiskunde.length, 4);
+assert.ok(wiskunde.every((x) => x.period !== 4 && x.period !== 5), "Wiskunde staat nooit op het 5de of 6de lesuur");
 const [lo] = await where("LO");
 assert.equal(lo.length, 2);
 assert.equal(lo[1].period - lo[0].period, 1);
@@ -188,6 +199,8 @@ const { default: readExcelFile } = createRequire(import.meta.url)("read-excel-fi
 const rows = (await readExcelFile(file)).find((s) => s.sheet === "Lesopdrachten").data;
 const column = rows[0].indexOf("Blokuren");
 const moment = rows[0].indexOf("Moment");
+const notOnColumn = rows[0].indexOf("Niet op lesuur");
+assert.equal(rows.find((row) => row[0] === "Wiskunde")[notOnColumn], "5-6");
 assert.deepEqual(
   rows.slice(1).map((row) => [row[0], row[column], row[moment]]),
   [

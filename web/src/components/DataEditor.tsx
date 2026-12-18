@@ -428,7 +428,7 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
         </Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[66rem] text-sm">
+          <table className="w-full min-w-[72rem] text-sm">
             <thead>
               <tr>
                 <Th>Vak</Th>
@@ -444,13 +444,16 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
                 <Th className="w-40">
                   <span title="Liefst of alleen in de voormiddag of de namiddag, bv. praktijk alleen in de namiddag. De voormiddag loopt tot de middagpauze.">Moment</span>
                 </Th>
+                <Th className="w-28">
+                  <span title="Lesuren waarop deze les nooit staat, op geen enkele dag (bv. LO niet meteen na de middag).">Niet op</span>
+                </Th>
                 <Th className="w-32">Cluster</Th>
                 <Th className="w-8" />
               </tr>
             </thead>
             <tbody>
               {shown.map((l) => (
-                <LessonRow key={l.id} lesson={l} teachers={data.teachers} classes={data.classes} types={types} update={update} />
+                <LessonRow key={l.id} lesson={l} teachers={data.teachers} classes={data.classes} types={types} periods={data.grid.periods} update={update} />
               ))}
             </tbody>
           </table>
@@ -469,11 +472,15 @@ function Lessons({ data, update, onImport, view, onView, onOptions }: {
   );
 }
 
-const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, update }: {
+/** "geen" of "5, 6". */
+const notPeriodsLabel = (periods: number[] | undefined) => (periods?.length ? periods.map((p) => p + 1).join(", ") : "geen");
+
+const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, periods, update }: {
   lesson: Lesson;
   teachers: Teacher[];
   classes: SchoolClass[];
   types: string[];
+  periods: string[];
   update: Update;
 }) {
   const patch = (p: Partial<Lesson>) =>
@@ -628,6 +635,33 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, up
             </option>
           ))}
         </select>
+      </td>
+      <td>
+        <details name="niet-op-kiezer" className="relative" data-not-periods={(lesson.not_periods ?? []).map((p) => p + 1).join(",")}>
+          <summary
+            className={`${cell} cursor-pointer list-none`}
+            aria-label={`Lesuren waarop ${lesson.subject || "deze les"} niet mag: ${notPeriodsLabel(lesson.not_periods)}`}
+          >
+            {notPeriodsLabel(lesson.not_periods)}
+          </summary>
+          <div className="absolute right-0 z-10 mt-1 grid max-h-72 w-52 gap-1 overflow-y-auto rounded-lg bg-paper p-3 shadow-[0_0_0_1px_var(--color-rule),0_8px_24px_rgba(0,25,94,0.15)]">
+            <p className="mb-1 text-xs text-ink-soft">Nooit op deze lesuren, op geen enkele dag:</p>
+            {periods.map((time, p) => (
+              <label key={p} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={lesson.not_periods?.includes(p) ?? false}
+                  onChange={(e) => {
+                    const rest = (lesson.not_periods ?? []).filter((x) => x !== p);
+                    const next = e.target.checked ? [...rest, p].sort((a, b) => a - b) : rest;
+                    patch({ not_periods: next.length > 0 ? next : undefined });
+                  }}
+                />
+                {ordinal(p + 1)} lesuur ({time})
+              </label>
+            ))}
+          </div>
+        </details>
       </td>
       <td>
         <input aria-label="Cluster" value={lesson.cluster ?? ""} onChange={(e) => patch({ cluster: e.target.value || null })} className={cell} />

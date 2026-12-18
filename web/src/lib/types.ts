@@ -109,6 +109,8 @@ export type Lesson = {
   week?: "A" | "B" | null;
   // Deel van de dag: een voorkeur (voormiddag, namiddag) of een harde regel (enkel_…). Zie moments.ts.
   moment?: LessonMoment | null;
+  // Lesuren (index, op elke dag) waarop de les nooit staat, bv. LO niet meteen na de middag. Harde regel.
+  not_periods?: number[];
 };
 
 export type LessonMoment = "voormiddag" | "namiddag" | "enkel_voormiddag" | "enkel_namiddag";

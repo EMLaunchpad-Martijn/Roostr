@@ -125,6 +125,7 @@ export function moveOptions(data: SchoolData, placements: Placement[], date: str
       if (moves.some((m) => m.lessonId === lesson.id && m.to === edge.period)) continue;
       for (const to of edge.which === "laatste" ? gaps : [...gaps].reverse()) {
         if (s.placed.some((p) => p.day === s.index && p.lesson_id === lesson.id && p.period === to)) continue;
+        if (lesson.not_periods?.includes(to)) continue;
         if (moves.some((m) => m.lessonId === lesson.id && m.from === to)) continue;
         if (!lesson.teacher_ids.every((t) => teacherFree(data, s, day, t, to, busy, lesson.id))) continue;
         const roomId = roomFor(data, s, lesson, placement.room_id, to);
@@ -199,6 +200,7 @@ export function cleanMoves(data: SchoolData, placements: Placement[], date: stri
     }
     if (placements.some((p) => p.day === index && p.lesson_id === lessonId && p.period === to)) continue;
     if (!schoolOpen(data, date, to)) continue;
+    if (lesson.not_periods?.includes(to)) continue;
     const move: LessonMove = { lessonId, from, to, ...(roomId ? { roomId } : {}) };
     // Het nieuwe uur moet vrij zijn, met de verschuivingen die al bleven (zonder deze).
     const s = state(data, placements, date, { ...day, moves: kept });
@@ -258,6 +260,7 @@ function swapPair(data: SchoolData, s: DayState, day: SubstitutionDay, busy: Rea
   if (!swappable(s, moves, a, p) || !swappable(s, moves, b, q)) return null;
   if (a.class_ids[0] !== b.class_ids[0]) return null;
   if (a.teacher_ids.some((t) => b.teacher_ids.includes(t))) return null;
+  if (a.not_periods?.includes(q) || b.not_periods?.includes(p)) return null;
   if (s.placed.some((x) => x.day === s.index && ((x.lesson_id === a.id && x.period === q) || (x.lesson_id === b.id && x.period === p)))) return null;
   if (!a.teacher_ids.every((t) => teacherFree(data, s, day, t, q, busy, a.id))) return null;
   if (!b.teacher_ids.every((t) => teacherFree(data, s, day, t, p, busy, b.id))) return null;

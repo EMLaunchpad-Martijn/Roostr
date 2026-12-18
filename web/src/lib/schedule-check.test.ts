@@ -421,3 +421,18 @@ test("een lokaal dat elke week op een lesuur dicht is: een les die er staat bots
     assert.notEqual(p.room_id, source.room_id, "de verplaatste les komt niet in het dichte lokaal");
   }
 });
+
+test("een les die nooit op een lesuur mag: daar staan geeft een botsing, verplaatsen daarheen kan niet", () => {
+  const source = demoRoster[0];
+  const school = structuredClone(demoSchool);
+  const lesson = school.lessons.find((l) => l.id === source.lesson_id)!;
+  lesson.not_periods = [source.period];
+  assert.ok(findConflicts(school, demoRoster).some((c) => c.code === "niet_op" && c.message.includes(`lesuur ${source.period + 1}`)));
+  lesson.not_periods = [7];
+  const target = { day: source.day === 0 ? 1 : 0, period: 7 };
+  if (!school.grid.closed.some((c) => c.day === target.day && c.period === target.period)) {
+    const check = checkMove(school, demoRoster, source, target);
+    assert.equal(check.kind, "kan_niet");
+    assert.ok(check.reasons.some((r) => /mag niet op lesuur 8/.test(r)), check.reasons.join(" | "));
+  }
+});

@@ -34,7 +34,7 @@ test("Excel: wat iemand typt wordt herkend", () => {
   assert.equal(parseMoment("voormiddag of namiddag"), null);
 });
 
-const fixture = (cases as unknown as { name: string; school: SchoolData; placements: Placement[] }[]).find((c) => c.name === "voormiddag en namiddag")!;
+const fixture = (cases as unknown as { name: string; school: SchoolData; placements: Placement[]; score: { moment_misses?: number } }[]).find((c) => c.name === "voormiddag en namiddag")!;
 
 test("een les die alleen in de namiddag mag, kan niet naar de voormiddag", () => {
   const lo = fixture.placements.find((p) => p.lesson_id === "lo")!;
@@ -48,8 +48,10 @@ test("een les die alleen in de namiddag mag, kan niet naar de voormiddag", () =>
 test("kwaliteit telt lesuren buiten de voorkeur per klas", () => {
   const report = qualityReport(fixture.school, fixture.placements);
   assert.equal(report.moments, true);
-  assert.equal(report.score.moment_misses, 1);
-  assert.equal(report.classes[0].momentMisses, 1);
+  // Hoeveel lesuren buiten de voorkeur staan, hangt af van wat de rekendienst vond: dat staat in de fixture.
+  assert.ok(fixture.score.moment_misses! > 0);
+  assert.equal(report.score.moment_misses, fixture.score.moment_misses);
+  assert.equal(report.classes[0].momentMisses, fixture.score.moment_misses);
   const none = { ...fixture.school, lessons: fixture.school.lessons.map((l) => ({ ...l, moment: null })) };
   assert.equal(qualityReport(none, fixture.placements).moments, false);
 });

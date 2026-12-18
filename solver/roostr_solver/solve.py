@@ -44,6 +44,7 @@ from .feasibility import (
     morning_periods,
     next_day_applies,
     open_slots,
+    periods_text,
     preferred_room,
     room_closed,
     suitable_rooms,
@@ -285,6 +286,14 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
 
         # Alle uren van de lesopdracht worden geplaatst.
         model.Add(sum(x[(lesson.id, s)] for s in slots) == lesson.hours)
+
+        # Nooit op deze lesuren (op elke dag), bv. LO niet meteen na de middag.
+        if lesson.not_periods:
+            banned = set(lesson.not_periods)
+            lit = switch(Issue(code="regel_niet_op", message=f"{_label(problem, lesson)}: niet op {periods_text(lesson.not_periods)}", refs=[lesson.id]))
+            inside = [x[(lesson.id, s)] for s in slots if s[1] in banned]
+            if inside:
+                add(sum(inside) == 0, lit)
 
         # Voormiddag of namiddag: hard ("enkel") of als voorkeur.
         part, strict = moment_of(lesson)

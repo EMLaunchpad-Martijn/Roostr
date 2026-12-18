@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Een vak nooit op bepaalde lesuren",
+    text: "Geen LO meteen na de middag? Vink bij Gegevens, Lesopdrachten in de kolom Niet op het lesuur aan. Roostr zet die les daar op geen enkele dag.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Een lokaal dat niet altijd beschikbaar is",
     text: "Gebruikt de gemeente de sporthal op woensdagvoormiddag? Duid het aan bij Gegevens, Lokalen, Beschikbaar. Roostr zet er dan geen les en niemand kan het dan reserveren.",
     path: "",

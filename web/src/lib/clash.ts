@@ -23,6 +23,7 @@ export function ruleTarget(rule: RuleCheck, school: Data): RuleTarget | null {
       return cls ? { section: "klassen", id } : null;
     case "regel_max_per_dag":
     case "regel_blokuur":
+    case "regel_niet_op":
       return lesson ? { section: "lesopdrachten", id } : null;
     case "regel_lokaal_dicht":
       return school.rooms?.some((r) => r.id === id) ? { section: "lokalen", id } : null;
@@ -55,6 +56,8 @@ export function ruleAdvice(rule: RuleCheck): string {
       return "Zet deze lessen op één campus, of laat bij Dagindeling toe dat wisselen in een korte pauze kan.";
     case "regel_vastgezet":
       return "Maak deze les los, dan mag ze op een ander lesuur staan.";
+    case "regel_niet_op":
+      return "Laat deze lesopdracht op meer lesuren toe (kolom Niet op).";
     case "regel_lokaal_dicht":
       return "Maak dit lokaal op meer lesuren beschikbaar, of laat de les ook in een ander lokaal toe.";
     default:

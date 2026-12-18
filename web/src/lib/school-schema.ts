@@ -116,6 +116,8 @@ export const schoolDataSchema = z.object({
         cluster: z.string().trim().max(40).nullish(),
         week: z.enum(["A", "B"]).nullish(),
         moment: z.enum(["voormiddag", "namiddag", "enkel_voormiddag", "enkel_namiddag"]).nullish(),
+        // Lesuren (op elke dag) waarop de les nooit staat.
+        not_periods: z.array(z.number().int().min(0).max(15)).max(16).optional(),
       }),
     )
     .max(6000),
@@ -210,5 +212,8 @@ export function parseSchoolData(input: unknown): ParseResult {
     ...data.rooms.flatMap((r) => r.unavailable ?? []),
   ];
   if (!slots.every(inGrid)) return { ok: false, error: "Een lesuur valt buiten de dagindeling." };
+  if (data.lessons.some((l) => (l.not_periods ?? []).some((p) => p >= nPeriods))) {
+    return { ok: false, error: "Een lesuur bij \"Niet op\" valt buiten de dagindeling." };
+  }
   return { ok: true, data };
 }

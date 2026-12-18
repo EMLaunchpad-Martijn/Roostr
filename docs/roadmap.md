@@ -304,6 +304,10 @@ pull request.
    gebruiken zijn, bv. een sporthal die de gemeente of een andere school dan gebruikt. Harde regel in de solver (ook in
    de berekening in twee stappen en in de uitleg bij botsende regels), bij zelf plannen, lokalen reserveren, een ander
    lokaal voor een dag en lessen verschuiven; ook in Excel en bij plakken.
+63. **Een vak nooit op bepaalde lesuren (klaar, na de MVP).** Per lesopdracht vink je lesuren aan waarop ze op geen
+   enkele dag mag staan (bv. LO niet meteen na de middag). Harde regel in de solver, met uitleg bij botsende regels en
+   in de voorcontrole; zelf plannen, lessen verschuiven en ruilen houden er rekening mee; kolom "Niet op lesuur" in
+   Excel; voorstel van de assistent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
