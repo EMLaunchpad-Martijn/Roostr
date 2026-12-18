@@ -54,8 +54,8 @@ export function PublicTimetableLink({ organizationId, initial, classes }: Props)
       </h2>
       <p className="mt-1 max-w-prose text-sm text-ink-soft">
         Een link met het weekrooster van elke klas, zonder aan te melden: om op de website van de school, in de nieuwsbrief of in
-        een bericht aan de ouders te zetten. Er staan alleen het gepubliceerde rooster en de vrije dagen op, geen afwezigheden,
-        vervangingen of leerlingen.
+        een bericht aan de ouders te zetten. Er staan alleen het gepubliceerde rooster, de vrije dagen en de toetsen en taken uit
+        de toetsenkalender op, geen afwezigheden, vervangingen of leerlingen.
       </p>
       {token ? (
         <div className="mt-4 flex flex-col gap-3">

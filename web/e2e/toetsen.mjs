@@ -127,6 +127,29 @@ await ria.getByRole("status").getByText("Bewaard.").waitFor();
 await ria.getByText("Een klas krijgt hoogstens 3 toetsen per dag en 6 per week. Taken tellen niet mee.").waitFor();
 await shot(ria, "toetsen-2-roostermaker");
 
+// 5b. De toetsen staan op het weekrooster voor ouders en op het digibord van die dag, zonder leerkracht.
+await ria.goto(`${schoolUrl}/team`);
+const shared = ria.locator("[data-public-timetable]");
+await shared.getByRole("button", { name: "Link maken" }).click();
+await shared.getByRole("status").getByText("De link is klaar.").waitFor();
+const publicLink = await ria.getByLabel("Link voor ouders en leerlingen").inputValue();
+const visitor = await (await browser.newContext({ viewport: { width: 1280, height: 1000 } })).newPage();
+await visitor.goto(`${publicLink}?klas=${encodeURIComponent(classId)}&week=${date}`);
+const publicTests = visitor.locator("[data-public-tests]");
+await publicTests.getByText("Toets Wiskunde: breuken", { exact: false }).waitFor();
+await publicTests.getByText("Taak Wiskunde: werkblad", { exact: false }).waitFor();
+assert.ok(!(await publicTests.innerText()).includes("Peeters"), "geen leerkracht bij de toetsen");
+await shot(visitor, "toetsen-3-ouders");
+await ria.goto(`${schoolUrl}/dagplanning`);
+await ria.locator("[data-class-screen-link] summary").click();
+await ria.getByRole("button", { name: "Link maken" }).click();
+const boardLink = (await ria.getByLabel("Link voor het digibord").inputValue()).replace(/\?.*$/, "");
+await visitor.goto(`${boardLink}?klas=${encodeURIComponent(classId)}&datum=${date}`);
+const boardTests = visitor.locator("[data-class-tests]");
+await boardTests.getByText("Toets Wiskunde: hoofdstuk 3", { exact: false }).waitFor();
+assert.match(await boardTests.innerText(), /Taak Wiskunde: werkblad/);
+await shot(visitor, "toetsen-4-digibord");
+
 // 6. Katrien haalt een van haar toetsen weg; de toets van de roostermaker kan ze niet weghalen.
 await kp.goto(`${schoolUrl}/toetsen?week=${date}&klas=${classId}`);
 const mine = kp.locator(`[data-test-row="${className}"] td[data-date="${date}"] [data-test="toets"]`);

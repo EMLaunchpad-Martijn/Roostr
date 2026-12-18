@@ -186,7 +186,7 @@ export const helpTopics: HelpTopic[] = [
       "Bij Toets of taak plannen kies je een klas, de datum, eventueel het lesuur, het vak en of het een toets of een taak is. Als leerkracht plan je alleen voor je eigen klassen, vanaf vandaag.",
       "Heeft de klas die dag al genoeg toetsen, dan zegt Roostr dat en wordt de toets niet gepland. De roostermaker kan dan Toch plannen kiezen. Taken tellen niet mee.",
       "De roostermaker kiest bij Hoeveel toetsen per klas? de grens per dag en per week en bewaart met Grenzen bewaren.",
-      "Je eigen toetsen en taken staan ook op Mijn dag en in je agenda-abonnement.",
+      "Je eigen toetsen en taken staan ook op Mijn dag en in je agenda-abonnement. De toetsen van een klas staan op het digibord van die dag en op het weekrooster voor ouders en leerlingen.",
     ],
   },
   {
@@ -311,7 +311,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Bij Team, Rooster voor ouders en leerlingen, maak je een link met het weekrooster van elke klas, zonder aan te melden.",
       "Zet de link op de website van de school of in een bericht aan de ouders. Je kiest of de namen van de leerkrachten erop staan.",
-      "Er staan geen afwezigheden of vervangingen op. Nieuwe link maken zet de oude meteen uit.",
+      "Er staan geen afwezigheden of vervangingen op. Wel de toetsen en taken van de klas uit de toetsenkalender. Nieuwe link maken zet de oude meteen uit.",
     ],
   },
   {

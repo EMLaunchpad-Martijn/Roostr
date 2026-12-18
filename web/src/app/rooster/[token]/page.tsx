@@ -6,6 +6,8 @@ import { HeaderLogo, SchoolLogo } from "@/components/Brand";
 import { ClassWeekGrid } from "@/components/ClassWeekGrid";
 import { PictoIcon } from "@/components/Picto";
 import { clock } from "@/lib/class-day";
+import { testsOf, testText } from "@/lib/class-tests";
+import { listClassTests } from "@/lib/server/class-tests";
 import { longDate, parseIsoDate } from "@/lib/holidays";
 import { periodTimes } from "@/lib/ical";
 import { defaultMonday, mondayIso, publicWeek, shiftWeek, type PublicWeek } from "@/lib/public-week";
@@ -52,7 +54,7 @@ async function PublicTimetable({ params, searchParams }: { params: Promise<{ tok
   );
   const footer = (
     <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-6 text-sm text-ink-soft print:hidden">
-      <p className="max-w-prose">Dit is het rooster zoals het gepland is. Een les die uitvalt of vervangen wordt, staat hier niet.</p>
+      <p className="max-w-prose">Dit is het rooster zoals het gepland is. Een les die uitvalt of vervangen wordt, staat hier niet. Toetsen en taken komen uit de toetsenkalender van de school.</p>
       <div className="flex items-center gap-2">
         <HeaderLogo />
       </div>
@@ -82,6 +84,9 @@ async function PublicTimetable({ params, searchParams }: { params: Promise<{ tok
   const asked = typeof query.week === "string" && parseIsoDate(query.week) ? mondayIso(query.week, today) : null;
   const monday = asked ?? defaultMonday(today);
   const week = publicWeek(data, await listSchedules(school.organizationId), klass.id, monday, { showTeachers: school.showTeachers, pictos: school.pictos ?? null });
+  // Toetsen en taken uit de toetsenkalender, per dag (zonder leerkracht en zonder gegevens van leerlingen).
+  const weekTests = await listClassTests(school.organizationId, week.days[0]?.date ?? monday, week.days.at(-1)?.date ?? monday);
+  const tests = week.days.map((d) => testsOf(weekTests, klass.id, d.date).map(testText));
   const base = `/rooster/${token}?klas=${encodeURIComponent(klass.id)}`;
   const nav = "rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-rule)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]";
 
@@ -122,7 +127,23 @@ async function PublicTimetable({ params, searchParams }: { params: Promise<{ tok
           <div className="hidden md:block print:block">
             <ClassWeekGrid days={week.days.map((d) => d.label)} periods={data.grid.periods} cells={week.cells} closed={data.grid.closed} notes={week.days.map((d) => d.note)} />
           </div>
-          <DayList week={week} periods={data.grid.periods} />
+          {tests.some((t) => t.length > 0) && (
+            <section className="hidden rounded-xl bg-paper p-5 md:block print:block" aria-labelledby="toetsen" data-public-tests>
+              <h2 id="toetsen" className="text-lg font-semibold">
+                Toetsen en taken
+              </h2>
+              <ul className="mt-2 flex flex-col gap-1">
+                {week.days.map((d, i) =>
+                  tests[i].length > 0 ? (
+                    <li key={d.date}>
+                      <span className="inline-block font-medium first-letter:uppercase">{d.label}</span>: {tests[i].join(", ")}
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </section>
+          )}
+          <DayList week={week} periods={data.grid.periods} tests={tests} />
         </>
       )}
       {footer}
@@ -131,7 +152,7 @@ async function PublicTimetable({ params, searchParams }: { params: Promise<{ tok
 }
 
 /** Op een telefoon: de dagen onder elkaar, met alleen de lesuren waarop er les is. */
-function DayList({ week, periods }: { week: PublicWeek; periods: string[] }) {
+function DayList({ week, periods, tests }: { week: PublicWeek; periods: string[]; tests: string[][] }) {
   const times = periodTimes(periods);
   return (
     <div className="flex flex-col gap-4 md:hidden print:hidden" data-public-days>
@@ -143,6 +164,11 @@ function DayList({ week, periods }: { week: PublicWeek; periods: string[] }) {
               {day.label}
             </h2>
             {day.note && <p className="text-sm text-ink-soft">{day.note}</p>}
+            {tests[d].length > 0 && (
+              <p className="mt-1 text-sm" data-public-day-tests>
+                <span className="font-medium">Toetsen en taken:</span> {tests[d].join(", ")}
+              </p>
+            )}
             {hours.length === 0 ? (
               <p className="mt-2 text-sm text-ink-soft">Geen les</p>
             ) : (

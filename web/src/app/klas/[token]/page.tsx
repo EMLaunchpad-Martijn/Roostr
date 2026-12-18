@@ -10,6 +10,8 @@ import { ScreenRefresh } from "@/components/ScreenRefresh";
 import { pruneActivityPlan } from "@/lib/activities";
 import { scheduleOn } from "@/lib/approval";
 import { classDay } from "@/lib/class-day";
+import { testsOf, testText } from "@/lib/class-tests";
+import { listClassTests } from "@/lib/server/class-tests";
 import { pruneExamPlan } from "@/lib/exams";
 import { longDate, parseIsoDate } from "@/lib/holidays";
 import { occupied, roomDay, roomNow, type RoomDayItem } from "@/lib/room-day";
@@ -107,6 +109,8 @@ async function ClassScreen({ params, searchParams }: { params: Promise<{ token: 
         klass.id,
       )
     : null;
+  // Toetsen en taken van vandaag uit de toetsenkalender (geen gegevens van leerlingen).
+  const tests = day && !day.reason ? testsOf(await listClassTests(school.organizationId, date, date), klass.id, date) : [];
 
   return (
     <div className="flex min-h-screen flex-col gap-[2vw] px-[4vw] py-[2.5vw] text-[clamp(1rem,1.5vw,2.2rem)]" data-class-screen>
@@ -134,6 +138,11 @@ async function ClassScreen({ params, searchParams }: { params: Promise<{ token: 
         </p>
       ) : (
         <>
+          {tests.length > 0 && (
+            <p className="rounded-2xl bg-warn-bg px-[2vw] py-[1vw] text-[1.2em]" data-class-tests>
+              <span className="font-semibold">{date === today ? "Vandaag" : "Deze dag"}:</span> {tests.map(testText).join(", ")}
+            </p>
+          )}
           <ClassDayList items={day.items} big />
           <NowMarker today={date === today} />
         </>

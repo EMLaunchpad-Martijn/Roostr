@@ -20,7 +20,7 @@ export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
     title: "Toetsenkalender",
-    text: "Plan toetsen en taken per klas. Roostr waarschuwt als een klas die dag al genoeg toetsen heeft.",
+    text: "Plan toetsen en taken per klas. Roostr waarschuwt als een klas die dag al genoeg toetsen heeft. Leerlingen zien ze op het digibord en op het weekrooster voor ouders.",
     path: "/toetsen",
   },
   {
