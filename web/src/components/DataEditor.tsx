@@ -15,6 +15,7 @@ import {
   removeClass,
   removeRoom,
   removeTeacher,
+  transferLessons,
   clearSchoolData,
   roomsForClasses,
   roomTypeLabels,
@@ -650,6 +651,9 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
 }) {
   const [openId, setOpenId] = useState<string | null>(openFirst);
   const open = data.teachers.find((t) => t.id === openId);
+  // De leerkracht van wie je de lessen overdraagt (bv. aan een interim).
+  const [transferId, setTransferId] = useState<string | null>(null);
+  const transferFrom = data.teachers.find((t) => t.id === transferId) ?? null;
   const hoursOf = useMemo(() => {
     const own = new Map<string, Lesson[]>();
     for (const l of data.lessons) for (const t of l.teacher_ids) own.set(t, [...(own.get(t) ?? []), l]);
@@ -706,7 +710,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                 </Th>
                 <Th className="w-44">Eigen lokaal</Th>
                 <Th>Beschikbaarheid</Th>
-                <Th className="w-8" />
+                <Th className="w-28" />
               </tr>
             </thead>
             <tbody>
@@ -826,7 +830,18 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                             .join(", ")}
                     </button>
                   </td>
-                  <td>
+                  <td className="whitespace-nowrap text-right">
+                    {(hoursOf.get(t.id) ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTransferId(t.id)}
+                        aria-label={`Lessen van ${t.name || "deze leerkracht"} overdragen`}
+                        title="Alle lesopdrachten aan een andere leerkracht geven, bv. een interim"
+                        className="rounded-md px-2 py-1 text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
+                      >
+                        Overdragen
+                      </button>
+                    )}
                     <RemoveButton
                       label={`${t.name || "Leerkracht"} verwijderen`}
                       onClick={() => {
@@ -842,6 +857,19 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
             </tbody>
           </table>
         </div>
+      )}
+
+      {transferFrom && (
+        <TransferDialog
+          key={transferFrom.id}
+          data={data}
+          from={transferFrom}
+          onClose={() => setTransferId(null)}
+          onTransfer={(to, remove) => {
+            update((d) => transferLessons(d, transferFrom.id, to, remove).data);
+            setTransferId(null);
+          }}
+        />
       )}
 
       {open && (
@@ -872,6 +900,77 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
         </dialog>
       )}
     </>
+  );
+}
+
+/** Alle lesopdrachten van één leerkracht naar een andere of een nieuwe leerkracht. Het rooster blijft gelijk. */
+function TransferDialog({ data, from, onClose, onTransfer }: {
+  data: SchoolData;
+  from: Teacher;
+  onClose: () => void;
+  onTransfer: (to: { id: string } | { name: string }, remove: boolean) => void;
+}) {
+  const others = data.teachers.filter((t) => t.id !== from.id);
+  const [target, setTarget] = useState<string>(others[0]?.id ?? "nieuw");
+  const [name, setName] = useState("");
+  const [remove, setRemove] = useState(false);
+  const own = data.lessons.filter((l) => l.teacher_ids.includes(from.id));
+  const hours = busiestWeekHours(own);
+  const fromName = from.name || "deze leerkracht";
+  const ready = target !== "nieuw" || name.trim().length > 0;
+  return (
+    <dialog
+      open
+      className="fixed inset-0 z-20 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink-deep/40 p-4"
+      aria-labelledby="overdragen-title"
+      data-transfer
+    >
+      <form
+        className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) onTransfer(target === "nieuw" ? { name } : { id: target }, remove);
+        }}
+      >
+        <h3 id="overdragen-title" className="text-xl font-semibold">
+          Lessen van {fromName} overdragen
+        </h3>
+        <p className="text-sm leading-relaxed text-ink-soft">
+          {own.length === 1 ? "1 lesopdracht" : `${own.length} lesopdrachten`} ({hours} {hours === 1 ? "lesuur" : "lesuren"} per week) gaan naar een andere
+          leerkracht, bv. een interim of wie de opdracht overneemt. Het rooster blijft hetzelfde; heeft die leerkracht dan al les,
+          dan toont Roostr dat bij het rooster.
+        </p>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Naar
+          <select value={target} onChange={(e) => setTarget(e.target.value)} className="rounded-md border border-rule bg-paper px-2 py-2 font-normal">
+            {others.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name || "Naamloze leerkracht"}
+              </option>
+            ))}
+            <option value="nieuw">Een nieuwe leerkracht…</option>
+          </select>
+        </label>
+        {target === "nieuw" && (
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Naam van de nieuwe leerkracht
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="rounded-md border border-rule px-2 py-2 font-normal" />
+          </label>
+        )}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} />
+          {fromName} daarna uit de lijst halen
+        </label>
+        <div className="flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium underline underline-offset-2">
+            Annuleren
+          </button>
+          <button type="submit" disabled={!ready} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+            Overdragen
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 

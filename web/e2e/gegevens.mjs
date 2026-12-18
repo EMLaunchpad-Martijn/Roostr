@@ -83,6 +83,24 @@ await shot("2-beschikbaarheid");
 await page.getByRole("button", { name: "Klaar" }).click();
 await page.getByRole("button", { name: "1 u niet" }).waitFor();
 
+// Lessen overdragen: alles van Willems naar een nieuwe interim, en daarna weer terug.
+const transfer = page.locator("[data-transfer]");
+const teacherRow = (name) => page.locator(`input[aria-label="Naam"][value="${name}"]`);
+await page.getByRole("button", { name: "Lessen van Dhr. Willems overdragen" }).click();
+await transfer.getByText("2 lesopdrachten (4 lesuren per week)").waitFor();
+await transfer.getByLabel("Naar").selectOption({ label: "Een nieuwe leerkracht…" });
+await transfer.getByLabel("Naam van de nieuwe leerkracht").fill("Mevr. Interim");
+await transfer.getByRole("button", { name: "Overdragen" }).click();
+await teacherRow("Mevr. Interim").waitFor();
+assert.equal(await page.getByRole("button", { name: "Lessen van Dhr. Willems overdragen" }).count(), 0, "Willems heeft geen lessen meer");
+await page.getByRole("button", { name: "Lessen van Mevr. Interim overdragen" }).click();
+await transfer.getByLabel("Naar").selectOption({ label: "Dhr. Willems" });
+await transfer.getByLabel("Mevr. Interim daarna uit de lijst halen").check();
+await shot("2b-overdragen");
+await transfer.getByRole("button", { name: "Overdragen" }).click();
+await teacherRow("Mevr. Interim").waitFor({ state: "detached" });
+await page.getByRole("button", { name: "Lessen van Dhr. Willems overdragen" }).waitFor();
+
 // Dagindeling: woensdag lesuur 5 is al gesloten; een 9de lesuur erbij en weer weg.
 await page.getByRole("button", { name: "Dagindeling" }).click();
 await page.getByRole("button", { name: "Woensdag, lesuur 5: geen les" }).waitFor();

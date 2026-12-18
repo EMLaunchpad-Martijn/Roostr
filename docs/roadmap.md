@@ -244,6 +244,9 @@ pull request.
    stond staan, met een rode balk "Niet bijgewerkt sinds …"; daarna werkt het scherm zich vanzelf weer bij (voordien
    toonde de browser een foutpagina tot iemand de pagina opnieuw laadde). Na vijf minuten zonder verversing laadt een
    scherm met internet de pagina helemaal opnieuw, bv. na een nieuwe versie van Roostr.
+46. **Lessen overdragen (klaar, na de MVP).** Bij Leerkrachten geeft "Overdragen" alle lesopdrachten van een leerkracht
+   in één keer aan een andere of een nieuwe leerkracht (bv. een interim of wie de opdracht overneemt), eventueel met de
+   vorige leerkracht uit de lijst. De lessen blijven op hun plaats in het rooster.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

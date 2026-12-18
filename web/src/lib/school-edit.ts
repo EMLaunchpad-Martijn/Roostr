@@ -49,6 +49,34 @@ export function removeTeacher(data: SchoolData, id: string): SchoolData {
 }
 
 /**
+ * Draagt alle lesopdrachten van een leerkracht over aan een andere (bv. een interim of wie de
+ * opdracht overneemt). De lessen houden hun id, dus het rooster blijft gelijk. Met `name` komt er
+ * eerst een nieuwe leerkracht bij. Met `remove` verdwijnt de vorige leerkracht uit de lijst.
+ */
+export function transferLessons(
+  data: SchoolData,
+  fromId: string,
+  to: { id: string } | { name: string },
+  remove = false,
+): { data: SchoolData; toId: string; moved: number } {
+  let teachers = data.teachers;
+  let toId: string;
+  if ("name" in to) {
+    const fresh = blankTeacher(to.name.trim());
+    teachers = [...teachers, fresh];
+    toId = fresh.id;
+  } else toId = to.id;
+  let moved = 0;
+  const lessons = data.lessons.map((l) => {
+    if (!l.teacher_ids.includes(fromId)) return l;
+    moved++;
+    return { ...l, teacher_ids: [...new Set(l.teacher_ids.map((t) => (t === fromId ? toId : t)))] };
+  });
+  const next = { ...data, teachers, lessons };
+  return { data: remove ? removeTeacher(next, fromId) : next, toId, moved };
+}
+
+/**
  * Geeft elke klas zonder vast lokaal een eigen klaslokaal ("Lokaal 1A") met genoeg plaatsen. Handig
  * voor een school die vanaf nul begint: zo heeft elke gewone les meteen een lokaal.
  */
