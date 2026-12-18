@@ -105,11 +105,32 @@ type Engine = {
   dispose: () => void;
 };
 
+/**
+ * Tekent de browser zonder grafische kaart (oude schoolcomputers, servers)? Dan rekent de processor elk
+ * beeld uit en kiezen we een lichtere weergave, zodat de rest van de pagina vlot blijft reageren.
+ */
+function softwareRendering(): boolean {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (!gl) return true;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(name);
+  } catch {
+    return false;
+  }
+}
+
+const FLIGHT_MS = 700;
+
 function createEngine(el: HTMLDivElement, onPick: (pick: MapPick) => void): Engine {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const light = softwareRendering();
+  el.dataset.quality = light ? "licht" : "volledig";
+  const renderer = new THREE.WebGLRenderer({ antialias: !light, preserveDrawingBuffer: !light });
+  renderer.setPixelRatio(light ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = light ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor("#eef1f8");
   el.appendChild(renderer.domElement);
@@ -153,7 +174,7 @@ function createEngine(el: HTMLDivElement, onPick: (pick: MapPick) => void): Engi
   let firstBuild = true;
   let dirty = true;
   let frame = 0;
-  let flight: { from: THREE.Vector3; to: THREE.Vector3; camFrom: THREE.Vector3; camTo: THREE.Vector3; t: number } | null = null;
+  let flight: { from: THREE.Vector3; to: THREE.Vector3; camFrom: THREE.Vector3; camTo: THREE.Vector3; start: number } | null = null;
   let hovered: THREE.Mesh | null = null;
 
   controls.addEventListener("change", () => (dirty = true));
@@ -176,11 +197,12 @@ function createEngine(el: HTMLDivElement, onPick: (pick: MapPick) => void): Engi
   function loop() {
     frame = requestAnimationFrame(loop);
     if (flight) {
-      flight.t = Math.min(1, flight.t + 1 / 40);
-      const k = 1 - Math.pow(1 - flight.t, 3);
+      // Op tijd, niet per beeld: op een trage computer duurt de vlucht even lang, met minder beelden.
+      const t = Math.min(1, (performance.now() - flight.start) / FLIGHT_MS);
+      const k = 1 - Math.pow(1 - t, 3);
       controls.target.lerpVectors(flight.from, flight.to, k);
       camera.position.lerpVectors(flight.camFrom, flight.camTo, k);
-      if (flight.t >= 1) flight = null;
+      if (t >= 1) flight = null;
       dirty = true;
     }
     if (controls.update()) dirty = true;
@@ -507,7 +529,7 @@ function createEngine(el: HTMLDivElement, onPick: (pick: MapPick) => void): Engi
       dir.y = 0.55;
       dir.normalize();
     }
-    flight = { from: controls.target.clone(), to: target.clone(), camFrom: camera.position.clone(), camTo: target.clone().add(dir.multiplyScalar(distance)), t: 0 };
+    flight = { from: controls.target.clone(), to: target.clone(), camFrom: camera.position.clone(), camTo: target.clone().add(dir.multiplyScalar(distance)), start: performance.now() };
   }
 
   function focus(buildingId: string | null) {

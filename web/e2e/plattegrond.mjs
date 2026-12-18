@@ -104,5 +104,6 @@ assert.equal(await page.getByText("Deze plattegrond is een schets").count(), 0, 
 await page.locator("[data-site-rooms] button", { hasText: "Techniekklas" }).getByText("Praktijkgebouw").waitFor();
 
 assert.deepEqual(errors, []);
+const quality = await page.locator("[data-site-map]").getAttribute("data-quality");
 await browser.close();
-console.log("plattegrond: alles in orde");
+console.log(`plattegrond: alles in orde (weergave ${quality})`);
