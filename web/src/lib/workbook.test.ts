@@ -57,6 +57,7 @@ function shape(data: SchoolData) {
       away: slots(c.unavailable ?? []),
       wishes: slots((c.wishes ?? []).map((w) => w.slot)),
       titular: c.titular_id ? teacher.get(c.titular_id) : null,
+      bus: c.full_days ?? false,
     })),
     rooms: data.rooms.map((r) => ({ name: r.name, type: r.type, capacity: r.capacity, closed: slots(r.unavailable ?? []) })),
     lessons: data.lessons.map((l) => ({
@@ -216,7 +217,7 @@ test("de demoschool gaat naar Excel en komt er ongeschonden uit terug", async ()
   const data = demoData();
   data.teachers[0] = { ...data.teachers[0], role: "begeleider", max_days_per_week: 4, target_hours: 20, home_room_id: data.rooms[0].id, unavailable: [{ day: 0, period: 0 }, { day: 0, period: 1 }, { day: 3, period: 4 }] };
   data.teachers[1] = { ...data.teachers[1], max_consecutive: 3, free_half_days: 2, wishes: [{ slot: { day: 4, period: 6 }, weight: 3 }] };
-  data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }], wishes: [{ slot: { day: 0, period: 7 }, weight: 3 }, { slot: { day: 1, period: 7 }, weight: 3 }], titular_id: data.teachers[1].id };
+  data.classes[0] = { ...data.classes[0], max_periods_per_day: 7, home_room_id: data.rooms[1].id, unavailable: [{ day: 3, period: 0 }, { day: 3, period: 1 }, { day: 3, period: 2 }], wishes: [{ slot: { day: 0, period: 7 }, weight: 3 }, { slot: { day: 1, period: 7 }, weight: 3 }], titular_id: data.teachers[1].id, full_days: true };
   data.rooms[2] = { ...data.rooms[2], unavailable: [{ day: 4, period: 0 }, { day: 4, period: 1 }] };
   data.lessons[0] = { ...data.lessons[0], room_ids: [data.rooms[0].id], cluster: "keuze", size: 12 };
   data.lessons[1] = { ...data.lessons[1], moment: "voormiddag", day_group: "sport" };

@@ -163,9 +163,9 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
     {
       name: "Klassen",
       frozenRows: 1,
-      widths: [16, 12, 22, 16, 18, 22],
+      widths: [16, 12, 22, 16, 18, 22, 12],
       rows: [
-        kop(["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus", "Klastitularis"]),
+        kop(["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus", "Klastitularis", "Busvervoer"]),
         ...data.classes.map((c): SheetCell[] => [
           c.name,
           c.size,
@@ -173,6 +173,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
           (c.home_room_id && rooms.get(c.home_room_id)) || null,
           c.campus || null,
           (c.titular_id && teachers.get(c.titular_id)) || null,
+          c.full_days ? "ja" : null,
         ]),
       ],
     },

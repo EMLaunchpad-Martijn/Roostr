@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyImport, guessMapping, normalizeRoomType, parseTable } from "./import";
+import { applyImport, guessMapping, normalizeRoomType, parseTable, parseYes } from "./import";
 import { parseSchoolData, type SchoolData } from "./school-schema";
 import type { SchoolClass, Teacher } from "./types";
 import { cycleAvailability, cycleClassSlot, availabilityOf, removeClass, removeTeacher, setDays, setPeriods } from "./school-edit";
@@ -205,4 +205,16 @@ test("klassen importeren met hun klastitularis", () => {
   // Een leerkracht verwijderen haalt haar weg als klastitularis.
   const without = removeTeacher(result.data, claes.id);
   assert.equal(without.classes[0].titular_id, null);
+});
+
+test("klassen importeren met busvervoer", () => {
+  assert.ok(parseYes(" Ja ") && parseYes("x") && parseYes("1"));
+  assert.ok(!parseYes("") && !parseYes("nee") && !parseYes("0"));
+  const data: SchoolData = { grid: { days: ["Ma"], periods: ["1"], closed: [] }, teachers: [], classes: [], rooms: [], lessons: [] };
+  const table = parseTable("Klas\tBusvervoer\n1A\tja\n2B\tnee\n3C\t");
+  const { mapping, hasHeader } = guessMapping(table, "klassen");
+  assert.equal(mapping.bus, 1);
+  const result = applyImport(data, "klassen", table, mapping, hasHeader);
+  assert.deepEqual(result.data.classes.map((c) => c.full_days ?? false), [true, false, false]);
+  assert.ok(parseSchoolData(result.data).ok);
 });

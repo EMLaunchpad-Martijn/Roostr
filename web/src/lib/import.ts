@@ -48,6 +48,7 @@ export const importFields: Record<ImportKind, Field[]> = {
     { key: "lokaal", label: "Vast lokaal", synonyms: ["vast lokaal", "eigen lokaal", "lokaal", "klaslokaal"] },
     { key: "campus", label: "Campus", synonyms: ["campus", "vestiging", "vestigingsplaats", "site", "locatie"] },
     { key: "titularis", label: "Klastitularis", synonyms: ["klastitularis", "titularis", "klasleerkracht", "klasleraar", "klasverantwoordelijke"] },
+    { key: "bus", label: "Busvervoer", synonyms: ["busvervoer", "bus", "schoolbus", "hele dag", "volledige dag"] },
   ],
   lokalen: [
     { key: "naam", label: "Naam", required: true, synonyms: ["naam", "lokaal", "lokaalnaam", "nummer", "name"] },
@@ -72,6 +73,11 @@ export const importFields: Record<ImportKind, Field[]> = {
 };
 
 /** Splitst geplakte tekst of CSV in rijen en cellen. Herkent tab, puntkomma en komma. */
+/** "ja", "x", "1", "waar"... = ja (bv. de kolom Busvervoer). Al de rest, ook leeg, is nee. */
+export function parseYes(text: string): boolean {
+  return ["ja", "j", "x", "1", "waar", "true", "yes", "y", "v"].includes(text.trim().toLowerCase());
+}
+
 export function parseTable(text: string): string[][] {
   const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const firstLine = clean.split("\n", 1)[0] ?? "";
@@ -538,6 +544,7 @@ export function applyImport(
         ...(room ? { home_room_id: room } : {}),
         ...(campus ? { campus } : {}),
         ...(titular ? { titular_id: titular.id } : {}),
+        ...(parseYes(get(row, "bus")) ? { full_days: true } : {}),
       };
       if (get(row, "titularis") && !titular) warn(`klastitularis "${get(row, "titularis")}" is geen leerkracht, dus zonder ingelezen`);
       next.classes.push(c);

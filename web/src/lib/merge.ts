@@ -229,6 +229,7 @@ const fieldNames: Record<string, string> = {
   max_per_day: "hoogstens per dag",
   home_room_id: "vast lokaal",
   titular_id: "klastitularis",
+  full_days: "busvervoer",
   target_hours: "opdracht",
   role: "functie",
   code: "code",
@@ -278,6 +279,7 @@ export function conflictValue(c: MergeConflict, side: "mine" | "theirs", data: S
   }
   if (c.field === "home_room_id" && typeof v === "string") return nameOf(data.rooms, v);
   if (c.field === "titular_id" && typeof v === "string") return nameOf(data.teachers, v);
+  if (typeof v === "boolean") return v ? "ja" : "nee";
   if (typeof v === "object") return "gewijzigd";
   return String(v);
 }

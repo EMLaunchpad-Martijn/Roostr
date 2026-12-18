@@ -19,6 +19,7 @@ export type Proposal = { id: string; reason: string } & (
   | { kind: "klas_max_per_dag"; classId: string; max: number | null }
   | { kind: "klas_wens"; classId: string; slots: Slot[]; weight: number }
   | { kind: "klas_titularis"; classId: string; teacherId: string | null }
+  | { kind: "klas_busvervoer"; classId: string; on: boolean }
   | { kind: "blokuren"; lessonId: string; count: number; size?: number }
   | { kind: "les_max_per_dag"; lessonId: string; max: number | null }
   | { kind: "les_week"; lessonId: string; week: "A" | "B" | null }
@@ -83,6 +84,8 @@ export function describeProposal(school: SchoolData, p: Proposal): string {
     }
     case "klas_max_per_dag":
       return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${max(p.max)}.`;
+    case "klas_busvervoer":
+      return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${p.on ? "komt met de bus, dus elke dag les van het eerste tot het laatste lesuur" : "geen busvervoer meer, de dag mag later beginnen of vroeger stoppen"}.`;
     case "klas_titularis":
       return `Klas ${school.classes.find((c) => c.id === p.classId)?.name ?? "?"}: ${p.teacherId ? `${teacher(p.teacherId)} wordt klastitularis` : "geen klastitularis meer"}.`;
     case "klas_wens":
@@ -154,6 +157,8 @@ export function applyDataProposal(data: SchoolData, p: Proposal): SchoolData {
       return { ...data, classes: data.classes.map((c) => (c.id === p.ownerId ? { ...c, home_room_id: p.roomId } : c)) };
     case "klas_max_per_dag":
       return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, max_periods_per_day: p.max } : c)) };
+    case "klas_busvervoer":
+      return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, full_days: p.on || undefined } : c)) };
     case "klas_titularis":
       return { ...data, classes: data.classes.map((c) => (c.id === p.classId ? { ...c, titular_id: p.teacherId } : c)) };
     case "klas_wens":

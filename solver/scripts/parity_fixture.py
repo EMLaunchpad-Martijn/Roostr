@@ -73,14 +73,15 @@ def scenarios() -> list[tuple[str, Problem]]:
     ))
 
     # Klassen die niet altijd op school zijn: 1A heeft stage op maandagvoormiddag, 1B
-    # gaat dinsdag het 3de en 4de uur zwemmen. Die lesuren zijn geen springuren.
+    # gaat dinsdag het 3de en 4de uur zwemmen. Die lesuren zijn geen springuren. 1A komt met de bus: elke dag
+    # les van het eerste tot het laatste lesuur waarop ze op school is.
     out.append((
         "stage",
         Problem.model_validate({
             "grid": {"days": ["Ma", "Di"], "periods": ["1", "2", "3", "4", "5", "6"], "lunch_after": 3},
             "teachers": [{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert", "unavailable": [{"day": 1, "period": 0}]}],
             "classes": [
-                {"id": "1a", "name": "1A", "size": 10, "unavailable": [{"day": 0, "period": p} for p in range(3)]},
+                {"id": "1a", "name": "1A", "size": 10, "unavailable": [{"day": 0, "period": p} for p in range(3)], "full_days": True},
                 {"id": "1b", "name": "1B", "size": 8, "unavailable": [{"day": 1, "period": 2}, {"day": 1, "period": 3}]},
             ],
             "rooms": [{"id": "k1", "name": "K1", "type": "klas", "capacity": 12}, {"id": "k2", "name": "K2", "type": "klas", "capacity": 12}],

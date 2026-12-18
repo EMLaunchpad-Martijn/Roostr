@@ -139,6 +139,17 @@ def assert_valid(problem: Problem, solution: Solution) -> None:
                     groups[(lesson.day_group.strip().lower(), week, p.day)].add(lesson.cluster or lesson.id)
         for key, members in groups.items():
             assert len(members) <= 1, f"{cls.id}: {sorted(members)} staan op dezelfde dag ({key})"
+    # Busvervoer: elke dag les op het eerste en het laatste lesuur waarop de klas op school is (per week).
+    for cls in problem.classes:
+        if not cls.full_days:
+            continue
+        away = {s.key() for s in cls.unavailable}
+        open_slots = [(d, q) for d in range(len(problem.grid.days)) for q in range(len(problem.grid.periods)) if (d, q) not in closed and (d, q) not in away]
+        for week in ("A", "B"):
+            taken = {(p.day, p.period) for p in solution.placements if cls.id in lessons[p.lesson_id].class_ids and lessons[p.lesson_id].week in (None, week)}
+            for d in {d for d, _ in open_slots}:
+                day = sorted(s for s in open_slots if s[0] == d)
+                assert day[0] in taken and day[-1] in taken, f"{cls.id} week {week}: dag {d} niet van {day[0]} tot {day[-1]}"
 
 
 def test_tiny_school_gets_valid_timetable():
@@ -1863,3 +1874,48 @@ def test_day_starts_with_the_class_teacher_when_the_school_wants_it():
     problem.classes[0].titular_id = "niemand"
     assert score_of(problem, placements).titular_misses == 0
     assert solve(problem).status in (Status.OPTIMAL, Status.FEASIBLE)
+
+
+def test_class_with_bus_transport_stays_the_whole_day():
+    # Vier lesuren op twee dagen van drie: zonder regel mag een dag later beginnen of vroeger stoppen.
+    problem = tiny(
+        grid={"days": ["Ma", "Di"], "periods": ["1", "2", "3"], "closed": [{"day": 1, "period": 2}]},
+        weights={"class_late_start": 0, "class_gap": 0},
+    )
+    problem.lessons[0].hours = 2
+    problem.lessons[1].hours = 2
+    problem.classes[0].full_days = True
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    # Maandag het 1ste en 3de lesuur, dinsdag het 1ste en 2de (het 3de is dicht).
+    taken = {(p.day, p.period) for p in solution.placements}
+    assert {(0, 0), (0, 2), (1, 0), (1, 1)} <= taken
+    # Niet op school op maandag het 1ste lesuur: dan begint de dag pas het 2de.
+    problem.classes[0].unavailable = [Slot(day=0, period=0)]
+    solution = solve(problem)
+    assert_valid(problem, solution)
+
+
+def test_bus_transport_is_checked_and_explained():
+    from roostr_solver.feasibility import check_feasibility
+
+    # Drie lesuren voor twee dagen: elke dag het eerste en laatste lesuur vullen vraagt er vier.
+    problem = tiny()
+    problem.lessons[0].hours = 2
+    problem.lessons[1].hours = 1
+    problem.classes[0].full_days = True
+    issues = check_feasibility(problem)
+    assert "hele_dag_te_weinig_uren" in {i.code for i in issues}, issues
+    assert "minstens 4" in next(i.message for i in issues if i.code == "hele_dag_te_weinig_uren")
+    # Genoeg uren, maar geen enkele les mag op het 3de lesuur: het laatste lesuur vullen kan dan niet.
+    problem = tiny()
+    problem.lessons[0].hours = 2
+    problem.lessons[1].hours = 2
+    problem.lessons[0].not_periods = [0, 2]
+    problem.lessons[1].not_periods = [2]
+    problem.classes[0].full_days = True
+    assert check_feasibility(problem) == []
+    solution = solve(problem)
+    assert solution.status == Status.INFEASIBLE
+    rules = [r for i in solution.issues for r in i.rules]
+    assert any(r.code == "regel_hele_dag" for r in rules), solution.issues

@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Klassen met busvervoer",
+    text: "Vink bij Gegevens, Klassen \"Busvervoer\" aan: die klas heeft dan elke dag les van het eerste tot het laatste lesuur waarop ze op school is.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "De dag begint bij de klastitularis",
     text: "Kies bij Gegevens, Klassen de klastitularis. Zet bij Voorkeuren \"Dag begint niet bij de klastitularis\" hoger dan 0: elke klas begint dan liefst bij haar titularis.",
     path: "",

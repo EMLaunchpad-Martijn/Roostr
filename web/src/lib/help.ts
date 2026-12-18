@@ -80,6 +80,7 @@ export const helpTopics: HelpTopic[] = [
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
       "Mag een vak nooit op een bepaald lesuur, zoals LO meteen na de middag? Vink bij Gegevens, Lesopdrachten in de kolom Niet op die lesuren aan. Dat geldt voor elke dag.",
       "Mag een vak op een bepaalde dag nooit, zoals zwemmen op maandag omdat het zwembad dan niet vrij is? Vink in dezelfde kolom Niet op die dag aan.",
+      "Komt een klas met de bus, zodat ze niet later kan beginnen of vroeger stoppen? Vink bij Gegevens, Klassen \"Busvervoer\" aan. Roostr zet dan elke dag een les op het eerste en het laatste lesuur waarop de klas op school is.",
       "Moeten twee vakken van een klas op een andere dag staan, zoals LO en zwemmen? Geef ze bij Gegevens, Lesopdrachten in de kolom Aparte dag dezelfde naam (bv. sport). Ze komen dan nooit samen op één dag.",
       "Hebben je leerlingen nood aan een voorspelbaar rooster? Zet bij Gegevens, Voorkeuren \"Vak niet elke dag op hetzelfde lesuur\" hoger dan 0. Roostr zet een vak dan zoveel mogelijk elke dag op hetzelfde lesuur.",
       "Begint een klas haar dag liefst bij de klastitularis? Kies bij Gegevens, Klassen de klastitularis en zet bij Voorkeuren \"Dag begint niet bij de klastitularis\" hoger dan 0. Roostr laat de dag van de klas dan zoveel mogelijk beginnen met een les van die leerkracht. In de demoschool voor het buitengewoon secundair staat dat al aan.",

@@ -79,6 +79,8 @@ export type SchoolClass = {
   wishes?: Wish[];
   // De klastitularis (een leerkracht): elke lesdag begint liefst met een les van hem of haar (Weights.titular_first).
   titular_id?: string | null;
+  // Busvervoer (harde regel): elke dag les van het eerste tot het laatste lesuur waarop de klas op school is.
+  full_days?: boolean;
 };
 
 // campus: de vestiging waar het lokaal ligt; leeg als de school maar één campus heeft.

@@ -56,6 +56,20 @@ def titular_lessons(problem: Problem, cls: SchoolClass, week: str | None) -> lis
     return [lesson for lesson in problem.lessons if cls.id in lesson.class_ids and tid in lesson.teacher_ids and in_week(lesson, week)]
 
 
+def full_day_ends(problem: Problem, cls: SchoolClass) -> list[tuple[int, int]]:
+    """De lesuren die bezet moeten zijn voor een klas met busvervoer (`full_days`): per dag het eerste
+    en het laatste lesuur waarop de klas op school is. Leeg zonder busvervoer."""
+    if not cls.full_days:
+        return []
+    away = {s.key() for s in cls.unavailable}
+    present = sorted(s for s in open_slots(problem) if s not in away)
+    ends: list[tuple[int, int]] = []
+    for d in sorted({d for d, _ in present}):
+        day = [s for s in present if s[0] == d]
+        ends += [day[0]] if len(day) == 1 else [day[0], day[-1]]
+    return ends
+
+
 def week_label(week: str | None) -> str:
     return f" in week {week}" if week else ""
 
@@ -523,6 +537,34 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                         refs=[cls.id, *(m.id for m in active)],
                     ))
                     break
+
+    # Busvervoer: genoeg lesuren om elke dag het eerste en het laatste lesuur te vullen.
+    for cls in problem.classes:
+        ends = full_day_ends(problem, cls)
+        if not ends:
+            continue
+        for week in weeks:
+            seen_clusters: set[str] = set()
+            hours = 0
+            for lesson in problem.lessons:
+                if cls.id not in lesson.class_ids or not in_week(lesson, week):
+                    continue
+                if lesson.cluster:
+                    if lesson.cluster in seen_clusters:
+                        continue
+                    seen_clusters.add(lesson.cluster)
+                hours += lesson.hours
+            if hours < len(ends):
+                n_days = len({d for d, _ in ends})
+                issues.append(Issue(
+                    code="hele_dag_te_weinig_uren",
+                    message=(
+                        f"Klas {cls.name} blijft elke dag tot het laatste lesuur (busvervoer), maar heeft{week_label(week)} "
+                        f"maar {hours} lesuren voor {n_days} {'dag' if n_days == 1 else 'dagen'}: daarvoor zijn er minstens {len(ends)} nodig."
+                    ),
+                    refs=[cls.id],
+                ))
+                break
 
     # Lesopdrachten: lokaal nodig, en genoeg gemeenschappelijke vrije slots.
     for lesson in problem.lessons:

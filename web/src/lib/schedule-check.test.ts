@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { bannedText, checkAllMoves, dayGroups, titularLessons, samePeriodFloor, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
+import { bannedText, checkAllMoves, dayGroups, fullDayEnds, titularLessons, samePeriodFloor, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -531,4 +531,26 @@ test("de dag begint liefst bij de klastitularis, alleen als de school het wil", 
   assert.equal(report.classes[0].titularMisses, expected);
   assert.equal(report.score.titular_misses, expected);
   assert.equal(report.score.penalty, plain.score.penalty + 5 * expected);
+});
+
+test("busvervoer: elke dag les op het eerste en het laatste lesuur waarop de klas op school is", () => {
+  const school = structuredClone(demoSchool);
+  const cls = school.classes[0];
+  assert.deepEqual(fullDayEnds(school.grid, cls), []);
+  cls.full_days = true;
+  cls.unavailable = [{ day: 0, period: 0 }];
+  const ends = fullDayEnds(school.grid, cls);
+  const last = school.grid.periods.length - 1;
+  // Maandag begint de klas pas het 2de lesuur; woensdagnamiddag is dicht.
+  assert.deepEqual(ends.filter((s) => s.day === 0), [{ day: 0, period: 1 }, { day: 0, period: last }]);
+  const wednesday = ends.filter((s) => s.day === 2);
+  const closedWed = school.grid.closed.filter((s) => s.day === 2).map((s) => s.period);
+  assert.equal(wednesday[1].period, Math.max(...school.grid.periods.map((_, p) => p).filter((p) => !closedWed.includes(p))));
+  // Het voorbeeldrooster laat 1A op sommige dagen later beginnen of vroeger stoppen: dat botst nu.
+  const ofClass = (d: number) => demoRoster.filter((p) => p.day === d && school.lessons.find((l) => l.id === p.lesson_id)!.class_ids.includes(cls.id));
+  const expected = school.grid.days.filter((_, d) => ends.some((s) => s.day === d && !ofClass(d).some((p) => p.period === s.period))).length;
+  const withAway = findConflicts(school, demoRoster).filter((c) => c.code === "hele_dag");
+  assert.ok(expected > 0);
+  assert.equal(withAway.length, expected, "één melding per dag die niet klopt");
+  assert.match(withAway[0].message, /^Klas 1A komt met de bus en blijft de hele dag, maar heeft op \w+ geen les het \d+(ste|de) (en het \d+(ste|de) )?lesuur\.$/);
 });

@@ -244,6 +244,23 @@ function periodChangesOf(lesson: Lesson, placed: Placement[]): number {
   return Math.max(0, new Set(placed.map((p) => p.period)).size - floor);
 }
 
+/**
+ * De lesuren die bezet moeten zijn voor een klas met busvervoer (full_days): per dag het eerste en het laatste
+ * lesuur waarop de klas op school is. Leeg zonder busvervoer. Zelfde regel als full_day_ends in de rekendienst.
+ */
+export function fullDayEnds(grid: TimeGrid, cls: Pick<SchoolClass, "full_days" | "unavailable">): Slot[] {
+  if (!cls.full_days) return [];
+  const away = new Set([...(cls.unavailable ?? []), ...grid.closed].map((s) => slotKey(s.day, s.period)));
+  const ends: Slot[] = [];
+  grid.days.forEach((_, day) => {
+    const present = grid.periods.map((_, period) => period).filter((period) => !away.has(slotKey(day, period)));
+    if (present.length === 0) return;
+    ends.push({ day, period: present[0] });
+    if (present.length > 1) ends.push({ day, period: present[present.length - 1] });
+  });
+  return ends;
+}
+
 /** De lessen van een klas (in deze week) die haar klastitularis geeft; leeg zonder (bestaande) titularis. */
 export function titularLessons(school: Pick<SchoolData, "teachers" | "lessons">, cls: Pick<SchoolClass, "id" | "titular_id">, week: Week | null): Lesson[] {
   const tid = cls.titular_id;
@@ -708,6 +725,19 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       addPerWeek("klas_max_per_dag", (week) => {
         const n = perDay("class", c.id, week)[d];
         return n > c.max_periods_per_day! ? `Klas ${c.name} heeft op ${dayName.toLowerCase()} ${n} lesuren, maar maximaal ${c.max_periods_per_day} per dag.` : null;
+      }),
+    );
+  }
+  // Busvervoer: elke dag les op het eerste en het laatste lesuur waarop de klas op school is.
+  for (const c of school.classes) {
+    const ends = fullDayEnds(grid, c);
+    if (ends.length === 0) continue;
+    grid.days.forEach((dayName, d) =>
+      addPerWeek("hele_dag", (week) => {
+        const busy = busyGrid(school, index, "class", c.id, week)[d] ?? [];
+        const empty = ends.filter((s) => s.day === d && !busy[s.period]).map((s) => `het ${ordinal(s.period + 1)}`);
+        if (empty.length === 0) return null;
+        return `Klas ${c.name} komt met de bus en blijft de hele dag, maar heeft op ${dayName.toLowerCase()} geen les ${empty.join(" en ")} lesuur.`;
       }),
     );
   }

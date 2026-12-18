@@ -252,7 +252,7 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
         ? (() => {
             const c = school.classes.find((x) => x.id === entity.id)!;
             const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
-            return `\nNiet op school: ${slots(c.unavailable ?? []) || "nooit"}. Liever geen les: ${slots((c.wishes ?? []).map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${c.max_periods_per_day ?? "geen"}. Klastitularis: ${school.teachers.find((t) => t.id === c.titular_id)?.name ?? "geen"}.`;
+            return `\nNiet op school: ${slots(c.unavailable ?? []) || "nooit"}. Liever geen les: ${slots((c.wishes ?? []).map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${c.max_periods_per_day ?? "geen"}. Klastitularis: ${school.teachers.find((t) => t.id === c.titular_id)?.name ?? "geen"}.${c.full_days ? " Busvervoer: elke dag les van het eerste tot het laatste lesuur." : ""}`;
           })()
         : "";
   return `Rooster van ${entity.name} (lesuur, vak, wie, waar):\n${lines.join("\n")}${extra}`;
@@ -401,6 +401,7 @@ export type ProposalInput = {
     | "les_niet_op_dag"
     | "les_aparte_dag"
     | "klas_titularis"
+    | "klas_busvervoer"
     | "regel_gewicht"
     | "les_verplaatsen"
     | "les_vastzetten";
@@ -422,6 +423,7 @@ export type ProposalInput = {
   moment?: LessonMoment | null;
   naar_dag?: string;
   naar_lesuur?: number;
+  aan?: boolean;
 };
 
 /** Legt een voorstel klaar. Geeft de tekst voor het model terug en, als het lukt, het voorstel zelf. */
@@ -599,6 +601,14 @@ export function propose(ctx: AssistantContext, input: ProposalInput, id: string)
       }
       if ((c.titular_id ?? null) === teacherId) return { text: `Dat is al zo voor klas ${c.name}.` };
       return done({ ...base, kind: "klas_titularis", classId: c.id, teacherId });
+    }
+    case "klas_busvervoer": {
+      if (!input.klas) return need("de klas");
+      const c = findByName(school.classes, input.klas, "klas");
+      if (isError(c)) return { text: c.error };
+      if (input.aan === undefined) return need("aan (true) of uit (false)");
+      if ((c.full_days ?? false) === input.aan) return { text: `Dat is al zo voor klas ${c.name}.` };
+      return done({ ...base, kind: "klas_busvervoer", classId: c.id, on: input.aan });
     }
     case "les_aparte_dag": {
       if (!input.vak || !input.klas) return need("het vak en de klas");

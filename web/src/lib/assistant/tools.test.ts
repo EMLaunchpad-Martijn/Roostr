@@ -172,6 +172,20 @@ test("voorstel: een klastitularis kiezen en weghalen", () => {
   assert.match(propose(ctx, { soort: "klas_titularis", uitleg: "", klas: "1A" }, "t4").text, /ontbreekt: de leerkracht/);
 });
 
+test("voorstel: busvervoer voor een klas", () => {
+  const p = propose(ctx, { soort: "klas_busvervoer", uitleg: "", klas: "1A", aan: true }, "b1").proposal;
+  assert.ok(p && p.kind === "klas_busvervoer");
+  assert.match(describeProposal(ctx.school, p), /Klas 1A: komt met de bus/);
+  const next = applyDataProposal(ctx.school, p);
+  assert.equal(next.classes.find((c) => c.name === "1A")!.full_days, true);
+  assert.equal(parseSchoolData(next).ok, true);
+  assert.match(viewTimetable({ ...ctx, school: next }, { soort: "klas", naam: "1A" }), /Busvervoer: elke dag les/);
+  assert.match(propose({ ...ctx, school: next }, { soort: "klas_busvervoer", uitleg: "", klas: "1A", aan: true }, "b2").text, /al zo/);
+  const off = propose({ ...ctx, school: next }, { soort: "klas_busvervoer", uitleg: "", klas: "1A", aan: false }, "b3").proposal!;
+  assert.equal(applyDataProposal(next, off).classes.find((c) => c.name === "1A")!.full_days, undefined);
+  assert.match(propose(ctx, { soort: "klas_busvervoer", uitleg: "", klas: "1A" }, "b4").text, /ontbreekt: aan/);
+});
+
 test("voorstellen voor maxima en blokuren", () => {
   const max = propose(ctx, { soort: "leerkracht_max_per_dag", uitleg: "", leerkracht: "Janssens", aantal: 5 }, "v1").proposal;
   assert.ok(max);

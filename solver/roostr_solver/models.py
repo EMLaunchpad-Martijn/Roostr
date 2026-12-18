@@ -123,6 +123,13 @@ class SchoolClass(BaseModel):
             "liefst met een les van de klastitularis."
         ),
     )
+    full_days: bool = Field(
+        default=False,
+        description=(
+            "Harde regel (busvervoer): op elke dag dat de klas op school is, heeft ze les op het eerste en "
+            "het laatste lesuur waarop ze op school is. Springuren ertussen mogen (opvang)."
+        ),
+    )
     campus: str | None = Field(
         default=None,
         description=(

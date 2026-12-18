@@ -325,6 +325,10 @@ pull request.
    klastitularis" bij Voorkeuren (standaard 0, in de BuSO-demo 3): elke lesdag van de klas begint dan liefst met een les
    van de titularis, zoals in het buitengewoon onderwijs vaak gewenst is. Een leerkracht verwijderen haalt de titularis
    weg; lessen overdragen geeft de klas ook de nieuwe titularis.
+68. **Klassen met busvervoer (klaar, na de MVP).** Vinkje "Busvervoer" per klas (Gegevens, Klassen; ook in Excel en
+   plakken, en als voorstel van de assistent): elke dag les op het eerste en het laatste lesuur waarop de klas op school
+   is, omdat de bus op een vast uur komt. Harde regel in de solver met voorcontrole (te weinig lesuren) en uitleg bij
+   botsende regels; zelf plannen meldt een botsing.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

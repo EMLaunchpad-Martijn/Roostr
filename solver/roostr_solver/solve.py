@@ -35,6 +35,7 @@ from .feasibility import (
     consecutive_windows,
     day_groups,
     free_half_days_wanted,
+    full_day_ends,
     half_days,
     heavy_spread_limit,
     in_moment,
@@ -488,6 +489,12 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             for s in away:
                 for lesson in reps:
                     add(x[(lesson.id, s)] == 0, away_lit)
+        ends = full_day_ends(problem, cls)
+        ends_lit = (
+            switch(Issue(code="regel_hele_dag", message=f"Klas {cls.name} blijft elke dag tot het laatste lesuur (busvervoer)", refs=[cls.id]))
+            if ends
+            else None
+        )
         class_weeks, repeat = own_weeks(reps)
         class_busy[cls.id] = []
         campus_lits: list = []
@@ -502,6 +509,9 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 model.Add(sum(x[(lesson.id, s)] for lesson in active) == b)
                 busy[s] = b
             class_busy[cls.id].append((busy, repeat, tag))
+            if ends:
+                for s in ends:
+                    add(busy[s] == 1, ends_lit)
             for w in cls.wishes:
                 if w.slot.key() in busy:
                     built.wish_terms.append((busy[w.slot.key()], w.weight * repeat))

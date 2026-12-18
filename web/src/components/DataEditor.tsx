@@ -1122,7 +1122,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
       {data.classes.length === 0 ? (
         <Empty>Nog geen klassen. Typ hierboven hun namen, met een komma ertussen.</Empty>
       ) : (
-        <table className={`w-full ${withCampus ? "max-w-5xl" : "max-w-4xl"} text-sm`}>
+        <table className={`w-full ${withCampus ? "max-w-6xl" : "max-w-5xl"} text-sm`}>
           <thead>
             <tr>
               <Th>Naam</Th>
@@ -1135,6 +1135,9 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               <Th className="w-44">Vast lokaal</Th>
               {withCampus && <Th className="w-40">Campus</Th>}
               <Th className="w-40">Op school</Th>
+              <Th className="w-24 text-center">
+                <span title="De klas komt met de bus: elke dag les van het eerste tot het laatste lesuur waarop ze op school is. Springuren ertussen mogen.">Busvervoer</span>
+              </Th>
               <Th className="w-8" />
             </tr>
           </thead>
@@ -1213,6 +1216,16 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
                     >
                       {awayText(present, c)}
                     </button>
+                  </td>
+                  <td className="text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`${c.name || "Deze klas"} komt met de bus: elke dag tot het laatste lesuur`}
+                      checked={c.full_days ?? false}
+                      onChange={(e) => patch(c.id, { full_days: e.target.checked || undefined })}
+                      className="size-4 accent-ink"
+                      data-full-days={c.full_days ? "ja" : "nee"}
+                    />
                   </td>
                   <td>
                     <RemoveButton

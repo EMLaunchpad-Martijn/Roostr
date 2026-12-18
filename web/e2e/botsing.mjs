@@ -132,6 +132,31 @@ assert.equal(days.filter((d) => d === 0).length, 8, "maandag zit vol");
 assert.equal(days.filter((d) => d === 1).length, 2, "twee lesuren op dinsdag");
 await shot("3-rooster-gevonden");
 
+// 5. Busvervoer: 1A blijft elke dag tot het laatste lesuur. De leerkrachten kunnen alleen maandag en dinsdag,
+// dus dat botst, en de uitleg wijst naar de klas.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: /^Klassen/ }).click();
+const bus = page.getByLabel("1A komt met de bus: elke dag tot het laatste lesuur");
+await bus.check();
+assert.equal(await bus.getAttribute("data-full-days"), "ja");
+await save();
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+// Het rooster op het scherm botst nu met de nieuwe regel.
+await page.getByText(/Klas 1A komt met de bus en blijft de hele dag, maar heeft op (woensdag|donderdag|vrijdag) geen les/).first().waitFor();
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await page.getByText("Geen rooster mogelijk").waitFor({ timeout: 90_000 });
+const busRule = page.locator('[data-clash-rule="regel_hele_dag"]');
+await busRule.waitFor();
+await busRule.getByText("Klas 1A blijft elke dag tot het laatste lesuur (busvervoer)").waitFor();
+await busRule.getByText(/Zet het vinkje Busvervoer van deze klas uit/).waitFor();
+await shot("4-busvervoer");
+await busRule.getByRole("button", { name: "Bekijken in de gegevens" }).click();
+const classRow = page.locator("tr[data-highlight]");
+await classRow.waitFor();
+assert.equal(await classRow.getByLabel("Naam").inputValue(), "1A");
+await classRow.getByLabel("1A komt met de bus: elke dag tot het laatste lesuur").uncheck();
+await save();
+
 await browser.close();
 await stub.close();
 console.log("Alle controles geslaagd.");

@@ -77,6 +77,7 @@ export const schoolDataSchema = z.object({
         size: z.number().int().min(0).max(500),
         max_periods_per_day: z.number().int().min(1).max(16).nullish(),
         titular_id: id.nullish(),
+        full_days: z.boolean().optional(),
         home_room_id: id.nullish(),
         campus: campus.nullish(),
         // Lesuren waarop de klas niet op school is (stage, zwemmen elders).
