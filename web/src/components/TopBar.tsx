@@ -1,9 +1,9 @@
 import { HeaderLogo } from "./Brand";
 import Link from "next/link";
-import { signOut } from "@/app/scholen/actions";
 import { schoolPages } from "@/lib/quick-nav";
 import { NotificationBell } from "./NotificationBell";
 import { QuickNav } from "./QuickNav";
+import { SignOutForm } from "./SignOutForm";
 
 type Props = {
   userName?: string;
@@ -57,7 +57,7 @@ export function TopBar({ userName, school, active, children }: Props) {
           Hulp
         </NavLink>
         {userName && (
-          <form action={signOut} className="flex items-center gap-3 text-sm">
+          <SignOutForm className="flex items-center gap-3 text-sm">
             <Link
               href="/account"
               aria-current={active === "account" ? "page" : undefined}
@@ -69,7 +69,7 @@ export function TopBar({ userName, school, active, children }: Props) {
             <button type="submit" className="font-medium underline underline-offset-2">
               Afmelden
             </button>
-          </form>
+          </SignOutForm>
         )}
       </div>
     </header>

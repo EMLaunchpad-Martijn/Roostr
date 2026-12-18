@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { PrintButton } from "@/components/PrintButton";
+import { OfflineReady } from "@/components/OfflineReady";
 import { TopBar } from "@/components/TopBar";
 import { longDate, parseIsoDate, weekdayNames } from "@/lib/holidays";
 import { daySummary, type DayEntry, type MyDay } from "@/lib/my-day";
@@ -64,6 +65,7 @@ async function MyWeek({ params, searchParams }: { params: Promise<{ id: string }
     <>
       <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="mijn-dag" />
       <main id="inhoud" className="mx-auto w-full max-w-7xl p-6" data-my-week data-dates={dates.join(",")}>
+        <OfflineReady renderedAt={new Date().toISOString()} what="Mijn week" />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight">{!teacher || isOwn ? "Mijn week" : `De week van ${teacher.name}`}</h1>

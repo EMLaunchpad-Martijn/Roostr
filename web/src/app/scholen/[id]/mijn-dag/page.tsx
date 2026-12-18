@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { MyDayView } from "@/components/MyDayView";
+import { OfflineReady } from "@/components/OfflineReady";
 import { TopBar } from "@/components/TopBar";
 import { parseIsoDate } from "@/lib/holidays";
 import { myDay } from "@/lib/my-day";
@@ -260,6 +261,7 @@ async function MyDayContent({
         active="mijn-dag"
       />
       <main id="inhoud" className="mx-auto w-full max-w-3xl p-6">
+        <OfflineReady renderedAt={new Date().toISOString()} what="Mijn dag" />
         <MyDayView
           key={`${date}-${teacherId ?? ""}`}
           organizationId={id}

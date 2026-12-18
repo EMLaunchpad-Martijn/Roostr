@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Mijn dag zonder internet",
+    text: "Geen wifi in het lokaal? Mijn dag en Mijn week tonen dan wat je het laatst opende, met erbij wanneer dat was.",
+    path: "mijn-dag",
+  },
+  {
+    date: "2026-12-18",
     title: "Alles met het toetsenbord",
     text: "Lessen verplaatsen kan nu ook met Tab en Enter, vensters sluiten met Escape en houden de focus vast, en \"Naar de inhoud\" springt voorbij de navigatie.",
     path: "",

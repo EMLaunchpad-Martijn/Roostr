@@ -76,6 +76,11 @@ export default function PrivacyPage() {
             In je browser staat een cookie om aangemeld te blijven. Daarnaast onthoudt je browser of je de gids
             &quot;Aan de slag&quot; verborgen hebt. Roostr gebruikt geen cookies om je te volgen of voor reclame.
           </p>
+          <p>
+            Om Mijn dag en Mijn week ook zonder internet te tonen, bewaart je browser de laatste twintig versies van
+            die pagina&apos;s die je opende, en de bestanden die ze nodig hebben, alleen op dat toestel. Andere pagina&apos;s
+            bewaart hij niet. Afmelden wist ze meteen; meld je dus af op een toestel dat je met anderen deelt.
+          </p>
         </Part>
 
         <Part title="Wie het ziet">

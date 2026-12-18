@@ -155,8 +155,8 @@ pull request.
    laatste 50), met wie ze bewaarde en wanneer, en in gewone taal wat er veranderde ("2 lesopdrachten erbij, de
    dagindeling gewijzigd"). Een vorige versie terugzetten is zelf een nieuwe versie, dus ook dat kan weer ongedaan.
 24. **Als app op het startscherm (klaar, na de MVP).** Roostr heeft een webapp-manifest met pictogrammen: op een telefoon
-   of laptop zet je het met "Zet op beginscherm" of "Installeren" als app neer, die opent bij je scholen. (Nog niet
-   offline.)
+   of laptop zet je het met "Zet op beginscherm" of "Installeren" als app neer, die opent bij je scholen. Mijn dag en
+   Mijn week werken ook offline (punt 76).
 25. **Deurbordje per lokaal (klaar, na de MVP).** Dezelfde geheime link als het digibord toont voor een lokaal wat er
    vandaag gebeurt: welke klas er les heeft en bij wie (met de vervanger), een examen met de toezichter, een reservatie,
    en wanneer het lokaal vrij is. Bovenaan groot of het nu bezet of vrij is en wat daarna komt. Voor een scherm of
@@ -357,6 +357,10 @@ pull request.
    overdragen …) houden de focus vast, sluiten met Escape en geven de focus terug aan de knop; een leeg lesuur is bij
    het verplaatsen met Tab en Enter te kiezen; een link "Naar de inhoud" springt voorbij de navigatie; en na het
    wisselen van pagina begint de focus weer bovenaan.
+76. **Mijn dag zonder internet (klaar, na de MVP).** Een leerkracht die Mijn dag of Mijn week een keer opende, ziet die
+   ook zonder verbinding (een lokaal zonder wifi, de bus), met bovenaan dat het een bewaarde versie is en van wanneer.
+   Een andere datum toont de laatst bewaarde dag; een pagina die nooit geopend werd, zegt dat eerlijk. Alleen die twee
+   pagina's worden op het toestel bewaard (de laatste twintig), en afmelden wist ze.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
