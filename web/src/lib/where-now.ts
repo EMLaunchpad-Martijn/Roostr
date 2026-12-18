@@ -36,6 +36,13 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
  * Het lesuur dat nu bezig is (of het eerstvolgende), uit het uur in minuten sinds middernacht. Na het laatste
  * lesuur: het laatste. `during` is waar als het lesuur echt bezig is (niet in een pauze of voor de school).
  */
+/** De minuten sinds middernacht in België (voor "welk lesuur is het nu"). */
+export function brusselsMinutes(now: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return get("hour") * 60 + get("minute");
+}
+
 export function periodAt(grid: Pick<SchoolData["grid"], "periods">, minutes: number): { period: number; during: boolean } {
   const times = periodTimes(grid.periods);
   for (let p = 0; p < times.length; p++) {

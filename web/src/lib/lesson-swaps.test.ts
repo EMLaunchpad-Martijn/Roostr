@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { movesOfSwap, swapAnsweredText, swapAskedText, swapText, swapViews, type LessonSwap } from "./lesson-swaps";
+import { firstSwappablePeriod, movesOfSwap, swapAnsweredText, swapAskedText, swapText, swapViews, type LessonSwap } from "./lesson-swaps";
 import type { SchoolData } from "./school-schema";
 
 const data = {
@@ -34,4 +34,14 @@ test("een aanvaarde ruil zonder haar verschuivingen heet teruggezet", () => {
   assert.deepEqual([asAn.status, asAn.incoming, asAn.otherName], ["aanvaard", false, "Cas"]);
   const [asCas] = swapViews(data, [swap], "cas", () => [moves[0]]);
   assert.deepEqual([asCas.status, asCas.incoming, asCas.otherName], ["ongedaan", true, "An"]);
+});
+
+test("vandaag ruil je alleen lesuren die nog niet begonnen zijn", () => {
+  const periods = ["8.30", "9.20", "10.10", "11.00"];
+  assert.equal(firstSwappablePeriod(periods, "2027-01-05", "2027-01-04", 600), 0);
+  assert.equal(firstSwappablePeriod(periods, "2027-01-04", "2027-01-04", 8 * 60), 0);
+  // 9.30: het 2de lesuur is begonnen, het 3de nog niet.
+  assert.equal(firstSwappablePeriod(periods, "2027-01-04", "2027-01-04", 9 * 60 + 30), 2);
+  assert.equal(firstSwappablePeriod(periods, "2027-01-04", "2027-01-04", 15 * 60), 4);
+  assert.equal(firstSwappablePeriod(periods, "2027-01-03", "2027-01-04", 0), 4);
 });

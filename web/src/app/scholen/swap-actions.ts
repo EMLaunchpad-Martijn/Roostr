@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { scheduleOn } from "@/lib/approval";
 import { parseIsoDate } from "@/lib/holidays";
 import { swapOptions } from "@/lib/lesson-moves";
-import { MAX_OPEN_SWAPS, movesOfSwap, swapAnsweredText, swapAskedText, swapText } from "@/lib/lesson-swaps";
+import { firstSwappablePeriod, MAX_OPEN_SWAPS, movesOfSwap, swapAnsweredText, swapAskedText, swapText } from "@/lib/lesson-swaps";
+import { brusselsMinutes } from "@/lib/where-now";
 import { pruneCarePlan } from "@/lib/care";
 import { meetingBusy } from "@/lib/meetings";
 import { can } from "@/lib/permissions";
@@ -62,9 +63,11 @@ export async function requestSwap(
   if (date < dayOf(new Date())) return { ok: false, error: "Ruilen kan alleen voor vandaag of later." };
   const ctx = await dayContext(organizationId, date);
   if (!ctx || dayIndexOf(ctx.data.grid, date) === null) return { ok: false, error: "Op die dag is er geen gepubliceerd rooster." };
+  const from = firstSwappablePeriod(ctx.data.grid.periods, date, dayOf(new Date()), brusselsMinutes());
   const option = swapOptions(ctx.data, ctx.placements, date, ctx.day, teacherId, ctx.busy).find(
     (o) => o.mine.lessonId === input.lessonId && o.mine.period === input.period && o.theirs.lessonId === input.otherLessonId && o.theirs.period === input.otherPeriod,
   );
+  if (option && Math.min(option.mine.period, option.theirs.period) < from) return { ok: false, error: "Een van die lesuren is al begonnen." };
   if (!option) return { ok: false, error: "Deze ruil kan niet (meer): een van jullie heeft dan al les, of een les is al verschoven." };
   const toTeacherId = option.theirs.teacherIds[0];
   const open = (await listSwapsOf(organizationId, teacherId, date)).filter((s) => s.date === date && s.status === "gevraagd");
@@ -107,7 +110,8 @@ export async function answerSwap(organizationId: string, id: string, accept: boo
   const option = swapOptions(ctx.data, ctx.placements, swap.date, ctx.day, swap.fromTeacherId, ctx.busy).find(
     (o) => o.mine.lessonId === swap.fromLessonId && o.mine.period === swap.fromPeriod && o.theirs.lessonId === swap.toLessonId && o.theirs.period === swap.toPeriod,
   );
-  if (!option) {
+  const from = firstSwappablePeriod(ctx.data.grid.periods, swap.date, dayOf(new Date()), brusselsMinutes());
+  if (!option || Math.min(swap.fromPeriod, swap.toPeriod) < from) {
     await setSwapStatus(organizationId, id, "gevraagd", "vervallen", ok.session.user.id);
     revalidatePath(`/scholen/${organizationId}/mijn-dag`);
     return { ok: false, error: "Deze ruil kan niet meer: intussen heeft een van jullie op dat uur iets anders, of een les is verschoven." };

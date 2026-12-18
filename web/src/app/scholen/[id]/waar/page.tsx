@@ -22,7 +22,7 @@ import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
-import { periodAt, whereAt, type WhereRow } from "@/lib/where-now";
+import { brusselsMinutes, periodAt, whereAt, type WhereRow } from "@/lib/where-now";
 import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Waar is wie? · Roostr" };
@@ -33,12 +33,6 @@ export default function WherePage({ params, searchParams }: PageProps<"/scholen/
       <Where params={params} searchParams={searchParams} />
     </Suspense>
   );
-}
-
-function brusselsMinutes(): number {
-  const parts = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return get("hour") * 60 + get("minute");
 }
 
 async function Where({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {

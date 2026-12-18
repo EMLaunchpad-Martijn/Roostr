@@ -5,6 +5,7 @@
  * swapOptions (lesson-moves.ts).
  */
 import { longDate } from "./holidays";
+import { periodTimes } from "./ical";
 import type { SchoolData } from "./school-schema";
 import type { LessonMove } from "./substitutions";
 
@@ -82,4 +83,21 @@ export function swapViews(
     const incoming = s.toTeacherId === teacherId;
     return { ...s, status, incoming, text: swapText(data, s), otherName: name(incoming ? s.fromTeacherId : s.toTeacherId) };
   });
+}
+
+/**
+ * Het eerste lesuur dat nog kan ruilen: op een latere dag het eerste, vandaag het eerste dat nog niet begonnen is
+ * (een lesuur zonder uur in de dagindeling telt als begonnen zodra een later uur begonnen is).
+ */
+export function firstSwappablePeriod(periods: string[], date: string, today: string, minutes: number): number {
+  if (date > today) return 0;
+  if (date < today) return periods.length;
+  const times = periodTimes(periods);
+  let first = periods.length;
+  for (let p = periods.length - 1; p >= 0; p--) {
+    const t = times[p];
+    if (t && t.start <= minutes) break;
+    first = p;
+  }
+  return first;
 }
