@@ -133,9 +133,14 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
   const staffSlots = plan.slots.filter((s) => items.get(s.itemId)?.staffId === item.staffId);
   const missedBefore = new Map<string, number>();
   const lessonsAt = (day: number, period: number) => item.classIds.flatMap((c) => index.classAt.get(`${c}@${day}@${period}`) ?? []);
-  for (const s of mine) {
+  // Wat dezelfde leerling al mist, ook bij een andere begeleider (bv. kine en logo), behalve begeleiding in de klas.
+  const sameKid = new Set(plan.items.filter((i) => !i.inClass && sameStudent(i, item)).map((i) => i.id));
+  for (const s of plan.slots.filter((x) => sameKid.has(x.itemId))) {
     for (const l of lessonsAt(s.day, s.period)) missedBefore.set(norm(l.subject), (missedBefore.get(norm(l.subject)) ?? 0) + 1);
   }
+  // Hoeveel lesuren per week de klas van een vak heeft.
+  const subjectHours = (subject: string) =>
+    Math.max(0, ...item.classIds.map((c) => data.lessons.filter((l) => norm(l.subject) === norm(subject) && l.class_ids.includes(c)).reduce((n, l) => n + l.hours * (l.week ? 0.5 : 1), 0)));
   const out: CareOption[] = [];
   data.grid.days.forEach((_, day) => {
     data.grid.periods.forEach((_, period) => {
@@ -165,6 +170,15 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
       if (repeats > 0) {
         score -= 2 * repeats;
         reasons.push("mist dat vak al");
+      }
+      // De leerling zou dan de helft of meer van een vak missen: liever niet.
+      const half = !item.inClass && lessons.some((l) => {
+        const total = subjectHours(l.subject);
+        return total > 0 && ((missedBefore.get(norm(l.subject)) ?? 0) + 1) * 2 >= total;
+      });
+      if (half) {
+        score -= 3;
+        reasons.push("mist dan de helft van dat vak");
       }
       if (staff?.wishes.some((w) => sameSlot(w.slot, slot))) {
         score -= 2;

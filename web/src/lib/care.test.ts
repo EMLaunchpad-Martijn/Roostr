@@ -156,3 +156,14 @@ test("begeleiding in de klas: elk lesuur van de klas kan (geen vak om te vermijd
   assert.ok(clean.ok);
   assert.deepEqual([clean.value.items[0].inClass, clean.value.items[0].avoid, clean.value.items[0].roomId], [true, [], undefined]);
 });
+
+test("wat de leerling al mist bij een andere begeleider telt mee, en de helft van een vak missen liever niet", () => {
+  const data = school();
+  // J.D. mist PAV al op maandag bij Kim; voor Lien weegt PAV dan minder.
+  const plan: CarePlan = { items: [item("k", "kine"), item("l", "logo")], slots: [{ itemId: "k", day: 0, period: 1 }] };
+  const options = careOptions(data, placements, plan, "l");
+  const pav = options.find((o) => o.day === 1 && o.period === 1);
+  assert.ok(pav?.reasons.includes("mist dat vak al"));
+  assert.ok(pav?.reasons.includes("mist dan de helft van dat vak"), "PAV heeft 1 lesuur per week");
+  assert.ok(options.indexOf(pav!) > 0, "een ander uur gaat voor");
+});

@@ -430,7 +430,8 @@ pull request.
    mist niets, dus elk lesuur van de klas kan. De leerkracht ziet bij Mijn dag wie er in de les komt (zonder de leerling).
 94. **Welke lessen een leerling mist (klaar, na de MVP).** Per leerling en op het weekrooster: per vak hoeveel lesuren
    de leerling per week mist door begeleiding buiten de klas, tegenover de lesuren van de klas. De helft of meer is
-   gemarkeerd, om met het MDO te bespreken.
+   gemarkeerd, om met het MDO te bespreken. Plan alles in vermijdt dat een leerling de helft van een vak mist en telt
+   wat de leerling al mist bij een andere begeleider mee.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
