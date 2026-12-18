@@ -4,7 +4,7 @@
 //   node e2e/vervangingen.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { openData } from "./lib.mjs";
+import { downloadWorkbook, openData } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -122,6 +122,11 @@ assert.equal(taken, count - 1, "de les die wegvalt, telt niet");
 assert.equal(await tally.getByText("Mevr. Peeters").count(), 0, "wie afwezig is, staat er niet");
 await shot(ria, "vervangingen-1b-telling");
 
+// Als Excel-werkmap: elk lesuur met wat er gebeurt, en de afwezigen met hun opmerking.
+const subsBook = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
+assert.match(subsBook.name, new RegExp(`-vervangingen-${date}\\.xlsx$`));
+assert.deepEqual(subsBook.sheets, ["Vervangingen", "Afwezig"]);
+assert.ok(subsBook.text.includes("Les valt weg") && subsBook.text.includes("Taak in de map") && subsBook.text.includes("Nascholing"), subsBook.text.slice(0, 400));
 // Afdrukken: alleen de lijst, zonder knoppen en keuzelijsten.
 await ria.emulateMedia({ media: "print" });
 await rows.first().locator("[data-summary]").getByText("Les valt weg").waitFor();

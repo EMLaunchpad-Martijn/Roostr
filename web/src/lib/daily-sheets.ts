@@ -1,0 +1,179 @@
+// Excel-bladen voor de dagelijkse werking: het toezichtrooster, de begeleiding van leerlingen en de
+// vervangingen van één dag. Telkens een lijst (goed om te filteren en te sorteren in Excel) en waar
+// het helpt een overzicht per persoon.
+import type { CarePlan } from "./care";
+import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
+import { longDate } from "./holidays";
+import type { SchoolData } from "./school-schema";
+import {
+  absencePartLabels,
+  affectedDuties,
+  affectedLessons,
+  relevantDutySubstitutions,
+  relevantSubstitutions,
+  substitutionKindLabels,
+  type SubstitutionDay,
+} from "./substitutions";
+import type { Placement } from "./types";
+import { brandSheet, kop, type SheetBrand } from "./workbook";
+import type { SheetCell, SheetSpec } from "./xlsx-write";
+
+const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
+
+function namesOf(data: SchoolData) {
+  const teachers = new Map(data.teachers.map((t) => [t.id, t.name]));
+  const classes = new Map(data.classes.map((c) => [c.id, c.name]));
+  const rooms = new Map(data.rooms.map((r) => [r.id, r.name]));
+  return {
+    teacher: (id: string | null) => (id ? (teachers.get(id) ?? "") : ""),
+    teachers: (ids: string[]) => ids.map((id) => teachers.get(id) ?? "").join(", "),
+    classes: (ids: string[]) => ids.map((id) => classes.get(id) ?? "").join(", "),
+    room: (id: string) => rooms.get(id) ?? "",
+  };
+}
+
+const withBrand = (sheets: SheetSpec[], brand?: SheetBrand) => (brand ? sheets.map((s) => brandSheet(s, brand)) : sheets);
+
+/** Het toezichtrooster: elke pauze met de plaats en wie er staat, en een telling per leerkracht. */
+export function dutySheets(data: SchoolData, plan: DutyPlan, brand?: SheetBrand): SheetSpec[] {
+  const name = namesOf(data);
+  const lines: { day: number; after: number; post: string; row: SheetCell[] }[] = [];
+  for (const post of plan.posts) {
+    for (const b of breaksOfPost(data.grid, post)) {
+      const ids = plan.assignments.find((a) => a.postId === post.id && a.day === b.day && a.after === b.after)?.teacherIds ?? [];
+      lines.push({
+        day: b.day,
+        after: b.after,
+        post: post.name,
+        row: [data.grid.days[b.day] ?? "", breakName(data.grid, b.after), post.name, name.teachers(ids), ids.length < post.needed ? `nog ${post.needed - ids.length} nodig` : ""],
+      });
+    }
+  }
+  lines.sort((x, y) => x.day - y.day || x.after - y.after || x.post.localeCompare(y.post, "nl"));
+  const counts = dutyCounts(plan);
+  const perTeacher = data.teachers
+    .map((t) => ({ t, n: counts.get(t.id) ?? 0 }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.t.name.localeCompare(b.t.name, "nl"));
+  return withBrand(
+    [
+      { name: "Toezichten", frozenRows: 1, landscape: true, widths: [12, 26, 20, 40, 16], rows: [kop(["Dag", "Pauze", "Plaats", "Toezicht", "Nog open"]), ...lines.map((x) => x.row)] },
+      {
+        name: "Per leerkracht",
+        frozenRows: 1,
+        widths: [26, 12],
+        rows: [kop(["Leerkracht", "Toezichten per week"]), ...perTeacher.map((x): SheetCell[] => [x.t.name, x.n])],
+      },
+    ],
+    brand,
+  );
+}
+
+/** De begeleiding van leerlingen: elk ingepland uur, en wat nog niet ingepland is. */
+export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand): SheetSpec[] {
+  const name = namesOf(data);
+  const items = new Map(plan.items.map((i) => [i.id, i]));
+  const slots = plan.slots
+    .filter((s) => items.has(s.itemId))
+    .map((s) => ({ s, item: items.get(s.itemId)! }))
+    .sort(
+      (a, b) =>
+        name.teacher(a.item.staffId).localeCompare(name.teacher(b.item.staffId), "nl") ||
+        a.s.day - b.s.day ||
+        a.s.period - b.s.period ||
+        a.item.label.localeCompare(b.item.label, "nl"),
+    );
+  const missing = plan.items
+    .map((item) => ({ item, left: item.sessions - plan.slots.filter((s) => s.itemId === item.id).length }))
+    .filter((x) => x.left > 0);
+  return withBrand(
+    [
+      {
+        name: "Begeleiding",
+        frozenRows: 1,
+        landscape: true,
+        widths: [24, 18, 14, 12, 10, 10, 34],
+        rows: [
+          kop(["Begeleider", "Leerling of groepje", "Klas", "Dag", "Lesuur", "Tijd", "Niet tijdens"]),
+          ...slots.map(({ s, item }): SheetCell[] => [
+            name.teacher(item.staffId),
+            item.label,
+            name.classes(item.classIds),
+            data.grid.days[s.day] ?? "",
+            ord(s.period + 1),
+            data.grid.periods[s.period] ?? "",
+            item.avoid.join(", "),
+          ]),
+          ...missing.map(({ item, left }): SheetCell[] => [
+            name.teacher(item.staffId),
+            item.label,
+            name.classes(item.classIds),
+            `nog ${left} ${left === 1 ? "uur" : "uren"} in te plannen`,
+            "",
+            "",
+            item.avoid.join(", "),
+          ]),
+        ],
+      },
+    ],
+    brand,
+  );
+}
+
+/** De vervangingen van één dag: wie afwezig is, wat er met elk lesuur en elk toezicht gebeurt. */
+export function substitutionSheets(
+  data: SchoolData,
+  placements: Placement[],
+  date: string,
+  day: SubstitutionDay,
+  duties: DutyPlan | null,
+  brand?: SheetBrand,
+): SheetSpec[] {
+  const name = namesOf(data);
+  const affected = affectedLessons(data, placements, date, day.absences);
+  const decided = relevantSubstitutions(affected, day.substitutions);
+  const rows: SheetCell[][] = affected.map((a) => {
+    const s = decided.find((x) => x.lessonId === a.lesson.id && x.period === a.period);
+    return [
+      ord(a.period + 1),
+      data.grid.periods[a.period] ?? "",
+      a.lesson.subject,
+      name.classes(a.lesson.class_ids),
+      name.room(a.roomId),
+      name.teachers(a.absent),
+      s ? substitutionKindLabels[s.kind] : a.othersPresent.length > 0 ? `${name.teachers(a.othersPresent)} is er wel` : "Nog niet geregeld",
+      s && s.kind !== "vervalt" ? name.teacher(s.substituteId) : "",
+      s?.note ?? "",
+    ];
+  });
+  const hitDuties = duties ? affectedDuties(data, duties, date, day.absences) : [];
+  const dutyDecided = relevantDutySubstitutions(hitDuties, day.duties);
+  for (const d of hitDuties) {
+    const x = dutyDecided.find((y) => y.postId === d.post.id && y.after === d.after);
+    rows.push([
+      breakName(data.grid, d.after),
+      "",
+      `Toezicht ${d.post.name}`,
+      "",
+      "",
+      name.teachers(d.absent),
+      x ? (x.substituteId ? "Toezicht overgenomen" : "Niemand nodig") : "Nog niet geregeld",
+      name.teacher(x?.substituteId ?? null),
+      "",
+    ]);
+  }
+  const absent: SheetCell[][] = day.absences.map((a) => [name.teacher(a.teacherId), absencePartLabels[a.part ?? "dag"], a.note]);
+  return withBrand(
+    [
+      {
+        name: "Vervangingen",
+        frozenRows: 1,
+        landscape: true,
+        widths: [22, 8, 22, 12, 12, 22, 20, 22, 30],
+        rows: [kop(["Lesuur", "Tijd", "Vak", "Klas", "Lokaal", "Afwezig", "Wat", "Wie", "Opmerking"]), ...rows],
+      },
+      { name: "Afwezig", frozenRows: 1, widths: [26, 18, 40], rows: [kop(["Leerkracht", "Wanneer", "Opmerking"]), ...absent] },
+    ],
+    brand && { ...brand, title: `${brand.title}, ${longDate(date)}` },
+  );
+}

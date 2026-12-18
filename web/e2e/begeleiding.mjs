@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { downloadWorkbook } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -86,6 +87,11 @@ await ria.locator('[data-care-open="0"]').waitFor();
 assert.equal(await ria.locator("[data-care-slot]").count(), 3);
 assert.ok(await ria.locator('[data-care-item="J.D."]').getByLabel("J.D. mist geen Wiskunde").isChecked());
 
+// Als Excel-werkmap: elk ingepland uur met begeleider, leerling, klas en wat de leerling niet mag missen.
+const careBook = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
+assert.match(careBook.name, /-begeleiding\.xlsx$/);
+assert.deepEqual(careBook.sheets, ["Begeleiding"]);
+assert.ok(careBook.text.includes("J.D.") && careBook.text.includes("Mevr. Peeters") && careBook.text.includes("Wiskunde"), careBook.text.slice(0, 300));
 // Afdrukken: alleen het weekoverzicht.
 await ria.emulateMedia({ media: "print" });
 assert.equal(await ria.getByRole("button", { name: "Plan alles in" }).isVisible(), false);

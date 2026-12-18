@@ -10,7 +10,7 @@ import type { Placement } from "./types";
 import type { WorkbookSheet } from "./xlsx-read";
 import type { SheetCell, SheetImage, SheetSpec } from "./xlsx-write";
 
-const kop = (labels: string[]): SheetCell[] => labels.map((value) => ({ value, style: "kop" as const }));
+export const kop = (labels: string[]): SheetCell[] => labels.map((value) => ({ value, style: "kop" as const }));
 
 /**
  * De volgorde waarin een werkmap wordt ingelezen: lokalen eerst, zodat klassen,
@@ -377,22 +377,26 @@ type View = "klas" | "leerkracht" | "lokaal";
  * Het rooster als werkmap: een lijst van alle lessen, en per klas, leerkracht en
  * lokaal een weekrooster onder elkaar (dagen als kolommen, lesuren als rijen).
  */
+export type SheetBrand = { title: string; logo?: SheetImage | null };
+
+/** Een hoofding van drie rijen boven het blad: ruimte voor het logo, de titel en een lege rij. */
+export function brandSheet(sheet: SheetSpec, brand: SheetBrand): SheetSpec {
+  return {
+    ...sheet,
+    rows: [[], [{ value: brand.title, style: "titel" }], [], ...sheet.rows],
+    rowHeights: { 0: 48 },
+    image: brand.logo ?? undefined,
+    frozenRows: sheet.frozenRows ? sheet.frozenRows + 3 : undefined,
+  };
+}
+
 export function rosterSheets(
   school: SchoolData,
   placements: Placement[],
   // Met een titel (en logo) begint elk blad met een hoofding van drie rijen.
-  brand?: { title: string; logo?: SheetImage | null },
+  brand?: SheetBrand,
 ): SheetSpec[] {
-  const branded = (sheet: SheetSpec): SheetSpec =>
-    brand
-      ? {
-          ...sheet,
-          rows: [[], [{ value: brand.title, style: "titel" }], [], ...sheet.rows],
-          rowHeights: { 0: 48 },
-          image: brand.logo ?? undefined,
-          frozenRows: sheet.frozenRows ? sheet.frozenRows + 3 : undefined,
-        }
-      : sheet;
+  const branded = (sheet: SheetSpec): SheetSpec => (brand ? brandSheet(sheet, brand) : sheet);
   const lessons = new Map(school.lessons.map((l) => [l.id, l]));
   const teachers = new Map(school.teachers.map((t) => [t.id, t.name]));
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));

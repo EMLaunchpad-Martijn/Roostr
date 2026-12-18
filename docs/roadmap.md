@@ -79,6 +79,8 @@ pull request.
    wat wegvalt (zelf afwezig, de klas op uitstap) en wie overneemt, lessen en toezichten die erbij komen, de eigen
    toezichten, begeleiding van leerlingen en reservaties van lokalen. Afdrukbaar. Beheerder, roostermaker en
    directie bekijken de dag van elke leerkracht.
+   Het toezichtrooster, de begeleiding en de vervangingen van een dag gaan ook naar een Excel-werkmap (met logo),
+   voor wie verder in Excel werkt.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

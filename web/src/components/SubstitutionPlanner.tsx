@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { substitutionSheets } from "@/lib/daily-sheets";
+import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
+import { sheetLogo } from "@/lib/workbook";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { extendAbsence, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
@@ -170,6 +174,12 @@ export function SubstitutionPlanner(props: Props) {
 
   const absentIds = new Set(day.absences.map((a) => a.teacherId));
   const present = school.teachers.filter((t) => !absentIds.has(t.id)).sort((a, b) => a.name.localeCompare(b.name, "nl"));
+
+  const exportExcel = async () => {
+    const logo = await fetchLogo();
+    const sheets = substitutionSheets(school, placements, date, day, props.dutyPlan, { title: `Vervangingen ${school.name}`, logo: logo && sheetLogo(logo) });
+    downloadBlob(`${fileSlug(school.name)}-vervangingen-${date}.xlsx`, new Blob([writeWorkbook(sheets)], { type: xlsxMime }));
+  };
 
   return (
     <div data-substitutions data-date={date}>
@@ -466,6 +476,11 @@ export function SubstitutionPlanner(props: Props) {
             {day.absences.length > 0 && (
               <button type="button" onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
                 Afdrukken
+              </button>
+            )}
+            {day.absences.length > 0 && (
+              <button type="button" onClick={exportExcel} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+                Naar Excel
               </button>
             )}
             {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}

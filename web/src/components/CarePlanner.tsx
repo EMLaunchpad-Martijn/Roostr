@@ -18,7 +18,10 @@ import {
   type CarePlan,
   type CareSlot,
 } from "@/lib/care";
-import { downloadText, fileSlug } from "@/lib/export";
+import { careSheets } from "@/lib/daily-sheets";
+import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
+import { sheetLogo } from "@/lib/workbook";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { careIcs } from "@/lib/ical";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
@@ -103,6 +106,12 @@ export function CarePlanner(props: Props) {
     else downloadText(`${fileSlug(`begeleiding ${staffName(staffId)}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
   };
   const staffWithItems = staff.filter((t) => plan.items.some((i) => i.staffId === t.id));
+
+  const exportExcel = async () => {
+    const logo = await fetchLogo();
+    const bytes = writeWorkbook(careSheets(school, plan, { title: `Begeleiding ${school.name}`, logo: logo && sheetLogo(logo) }));
+    downloadBlob(`${fileSlug(school.name)}-begeleiding.xlsx`, new Blob([bytes], { type: xlsxMime }));
+  };
 
   return (
     <div data-care>
@@ -326,6 +335,11 @@ export function CarePlanner(props: Props) {
         {seesAll && plan.slots.length > 0 && published && (
           <button type="button" onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
             Afdrukken
+          </button>
+        )}
+        {seesAll && plan.items.length > 0 && published && (
+          <button type="button" onClick={exportExcel} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+            Naar Excel
           </button>
         )}
         {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}

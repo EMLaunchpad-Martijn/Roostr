@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { downloadWorkbook } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -81,6 +82,11 @@ assert.equal(await ria.getByRole("button", { name: "Verdeel eerlijk" }).isVisibl
 assert.ok(await ria.locator("[data-duty-names]").first().isVisible());
 await shot(ria, "toezichten-2-afdruk");
 await ria.emulateMedia({ media: "screen" });
+// Het toezichtrooster als Excel-werkmap: elke pauze met wie er staat, en een telling per leerkracht.
+const dutyBook = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
+assert.equal(dutyBook.name, "sint-jozefscollege-toezichten.xlsx");
+assert.deepEqual(dutyBook.sheets, ["Toezichten", "Per leerkracht"]);
+assert.ok(dutyBook.logo && dutyBook.text.includes("Toezichten Sint-Jozefscollege") && dutyBook.text.includes("Speelplaats"), dutyBook.text.slice(0, 300));
 
 // 4. Katrien (Mevr. Peeters) ziet haar eigen toezichten en kan niets wijzigen.
 await ria.goto(`${schoolUrl}/team`);

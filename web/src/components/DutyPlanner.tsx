@@ -24,7 +24,10 @@ import {
   type DutyPlan,
   type DutyPost,
 } from "@/lib/duties";
-import { downloadText, fileSlug } from "@/lib/export";
+import { dutySheets } from "@/lib/daily-sheets";
+import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
+import { sheetLogo } from "@/lib/workbook";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { dutyIcs } from "@/lib/ical";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
@@ -105,6 +108,12 @@ export function DutyPlanner(props: Props) {
     else downloadText(`${fileSlug(`toezichten ${name(teacherId)}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
   };
   const postName = (id: string) => plan.posts.find((p) => p.id === id)?.name ?? "";
+
+  const exportExcel = async () => {
+    const logo = await fetchLogo();
+    const bytes = writeWorkbook(dutySheets(school, plan, { title: `Toezichten ${school.name}`, logo: logo && sheetLogo(logo) }));
+    downloadBlob(`${fileSlug(school.name)}-toezichten.xlsx`, new Blob([bytes], { type: xlsxMime }));
+  };
 
   return (
     <div data-duties>
@@ -386,6 +395,11 @@ export function DutyPlanner(props: Props) {
           {plan.posts.length > 0 && published && (
             <button type="button" onClick={() => window.print()} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
               Afdrukken
+            </button>
+          )}
+          {plan.posts.length > 0 && published && (
+            <button type="button" onClick={exportExcel} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              Naar Excel
             </button>
           )}
           {canEdit && dirty && !pending && <span className="text-sm text-ink-soft">Nog niet bewaard.</span>}
