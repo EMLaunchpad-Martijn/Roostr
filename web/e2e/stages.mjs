@@ -69,7 +69,7 @@ const addStage = async (label, place, visits, length) => {
 await addStage("L.V.", "Bakkerij Smet", 2, 2);
 await addStage("K.P.", "Garage Peeters", 2, 1);
 await page.locator('[data-stage-open="4"]').waitFor();
-assert.match(await page.locator('[data-stage="L.V."]').innerText(), /elke donderdag\. Begeleider: Mevr\. Wouters\. 0 van 2 bezoeken gepland/);
+assert.match(await page.locator('[data-stage="L.V."]').innerText(), /elke donderdag \(\d+ stagedagen\)\. Begeleider: Mevr\. Wouters\. 0 van 2 bezoeken gepland/);
 
 // 3. Bezoeken voorstellen: vier bezoeken, die van Garage Peeters aansluitend op een bezoek bij Bakkerij Smet.
 await page.getByRole("button", { name: "Stel bezoeken voor" }).click();

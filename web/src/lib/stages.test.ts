@@ -202,7 +202,7 @@ test("stages en bezoeken naar Excel", async () => {
   const plan: StagePlan = { placements: [stage("s")], visits: [{ id: "v", placementId: "s", date: "2027-02-16", from: 2, to: 3, teacherId: "an" }] };
   const [stages, visits] = stageSheets(school(), plan);
   assert.equal(stages.name, "Stages");
-  assert.deepEqual(stages.rows[1], ["L.V.", "OV3 A", "Bakkerij Smet", "Brugge", "van maandag 1 februari 2027 tot en met vrijdag 26 februari 2027, elke dinsdag", "An", "1 van 2"]);
+  assert.deepEqual(stages.rows[1], ["L.V.", "OV3 A", "Bakkerij Smet", "Brugge", "van maandag 1 februari 2027 tot en met vrijdag 26 februari 2027, elke dinsdag", 3, "An", "1 van 2"]);
   assert.deepEqual(visits.rows[1], ["dinsdag 16 februari 2027", "3de tot 4de lesuur", "An", "L.V.", "OV3 A", "Bakkerij Smet", "Brugge"]);
 });
 

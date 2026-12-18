@@ -393,6 +393,8 @@ pull request.
    van die leerling weg (bij Vervangingen, Mijn dag en Waar is wie?) en is de begeleider vrij om te vervangen of te
    ruilen. Bij Begeleiding staat de stage bij de leerling, en Plan alles in stelt geen uur voor op een stagedag; een
    uur dat er al staat, blijft staan (een stage duurt vaak maar enkele weken).
+83. **Stagedagen tellen (klaar, na de MVP).** Bij elke stage staat hoeveel stagedagen er zijn (zonder vakanties en
+   dagen zonder school) en hoeveel daarvan nog komen; ook als kolom "Stagedagen" in Excel.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

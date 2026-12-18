@@ -2,7 +2,7 @@
 // vervangingen van één dag. Telkens een lijst (goed om te filteren en te sorteren in Excel) en waar
 // het helpt een overzicht per persoon.
 import type { CarePlan } from "./care";
-import { sortedVisits, stageWhen, visitHours, type StagePlan } from "./stages";
+import { sortedVisits, stageDates, stageWhen, visitHours, type StagePlan } from "./stages";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
 import { longDate } from "./holidays";
@@ -155,15 +155,16 @@ export function stageSheets(data: SchoolData, plan: StagePlan, brand?: SheetBran
         name: "Stages",
         frozenRows: 1,
         landscape: true,
-        widths: [12, 12, 28, 18, 50, 24, 12],
+        widths: [12, 12, 28, 18, 50, 12, 24, 12],
         rows: [
-          kop(["Leerling", "Klas", "Stageplaats", "Gemeente", "Wanneer", "Stagebegeleider", "Bezoeken"]),
+          kop(["Leerling", "Klas", "Stageplaats", "Gemeente", "Wanneer", "Stagedagen", "Stagebegeleider", "Bezoeken"]),
           ...stages.map((p): SheetCell[] => [
             p.label,
             name.classes([p.classId]),
             p.place,
             p.town,
             stageWhen(p),
+            stageDates(data, p).length,
             name.teacher(p.mentorId),
             `${plan.visits.filter((v) => v.placementId === p.id).length} van ${p.visits}`,
           ]),

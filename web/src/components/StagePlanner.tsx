@@ -73,6 +73,13 @@ export function StagePlanner(props: Props) {
   const teachers = useMemo(() => [...school.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")), [school.teachers]);
   const issues = useMemo(() => stageIssues(school, input, plan), [school, input, plan]);
   const dirty = JSON.stringify(plan) !== saved;
+  // Hoeveel stagedagen met school (zonder vakanties), en hoeveel daarvan nog komen.
+  const dayCount = (p: StagePlacement) => {
+    const dates = stageDates(school, p);
+    const left = dates.filter((d) => d >= today).length;
+    const total = dates.length === 1 ? "1 stagedag" : `${dates.length} stagedagen`;
+    return left === dates.length || left === 0 ? total : `${total}, nog ${left}`;
+  };
   // Het weekrooster van een leerling gaat over wat bewaard is.
   const savedIds = useMemo(() => new Set((JSON.parse(saved) as StagePlan).placements.map((p) => p.id)), [saved]);
   const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
@@ -383,7 +390,7 @@ export function StagePlanner(props: Props) {
                             </div>
                           </div>
                           <p className="mt-1 text-sm text-ink-soft">
-                            {stageWhen(p)}. Begeleider: {teacherName(p.mentorId)}. {visits.length} van {p.visits} {p.visits === 1 ? "bezoek" : "bezoeken"} gepland.
+                            {stageWhen(p)} ({dayCount(p)}). Begeleider: {teacherName(p.mentorId)}. {visits.length} van {p.visits} {p.visits === 1 ? "bezoek" : "bezoeken"} gepland.
                           </p>
                           {visits.length > 0 && (
                             <ul className="mt-2 flex flex-col gap-1 text-sm">
