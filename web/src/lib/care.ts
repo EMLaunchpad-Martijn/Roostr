@@ -100,15 +100,21 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
 
 const othersThan = (plan: CarePlan, slot: CareSlot) => plan.slots.filter((s) => s !== slot);
 
+/**
+ * Per begeleiding de weekdagen waarop de leerling er niet is (bv. op stage): daar stelt Roostr geen uur
+ * voor. Een uur dat er al staat, blijft staan (een stage duurt vaak maar enkele weken).
+ */
+export type CareAway = Map<string, Set<number>>;
+
 /** De uren die nog kunnen voor deze begeleiding, de beste eerst. */
-export function careOptions(data: SchoolData, placements: Placement[], plan: CarePlan, itemId: string): CareOption[] {
+export function careOptions(data: SchoolData, placements: Placement[], plan: CarePlan, itemId: string, away?: CareAway): CareOption[] {
   const item = plan.items.find((i) => i.id === itemId);
   if (!item) return [];
   const index = weekIndex(data, placements);
-  return optionsWith(data, index, plan, item);
+  return optionsWith(data, index, plan, item, away);
 }
 
-function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareItem): CareOption[] {
+function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareItem, away?: CareAway): CareOption[] {
   const staff = data.teachers.find((t) => t.id === item.staffId);
   const mine = plan.slots.filter((s) => s.itemId === item.id);
   const items = new Map(plan.items.map((i) => [i.id, i]));
@@ -122,6 +128,7 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
   data.grid.days.forEach((_, day) => {
     data.grid.periods.forEach((_, period) => {
       const slot = { day, period };
+      if (away?.get(item.id)?.has(day)) return;
       if (blocked(data, index, plan, item, slot, plan.slots)) return;
       const lessons = lessonsAt(day, period);
       const reasons: string[] = [];
@@ -180,7 +187,7 @@ export function careIssues(data: SchoolData, placements: Placement[], plan: Care
  * Vult elke begeleiding aan tot haar aantal uren per week: eerst de begeleidingen met de minste
  * mogelijkheden. Uren die al staan en nog kunnen, blijven staan; uren die niet meer kunnen, vallen weg.
  */
-export function planCare(data: SchoolData, placements: Placement[], plan: CarePlan): CarePlan {
+export function planCare(data: SchoolData, placements: Placement[], plan: CarePlan, away?: CareAway): CarePlan {
   const index = weekIndex(data, placements);
   const { slots: bad } = careIssues(data, placements, plan);
   let next: CarePlan = { ...plan, slots: plan.slots.filter((s) => !bad.has(s) && plan.items.some((i) => i.id === s.itemId)) };
@@ -195,7 +202,7 @@ export function planCare(data: SchoolData, placements: Placement[], plan: CarePl
   const missing = () => plan.items.filter((i) => next.slots.filter((s) => s.itemId === i.id).length < i.sessions);
   for (let guard = 0; guard < MAX_ITEMS * MAX_SESSIONS; guard++) {
     const open = missing()
-      .map((item) => ({ item, options: optionsWith(data, index, next, item) }))
+      .map((item) => ({ item, options: optionsWith(data, index, next, item, away) }))
       .filter((x) => x.options.length > 0)
       .sort((a, b) => a.options.length - b.options.length || a.item.label.localeCompare(b.item.label, "nl"));
     if (open.length === 0) break;

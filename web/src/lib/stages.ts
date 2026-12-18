@@ -76,6 +76,35 @@ export function stageWhen(p: Pick<StagePlacement, "start" | "end" | "weekdays">)
   return `van ${longDate(p.start)} tot en met ${longDate(p.end)}, ${stageDaysLabel(p)}`;
 }
 
+/** Dezelfde leerling: dezelfde initialen (hoofdletters tellen niet) in een van deze klassen. */
+const sameStudentAs = (p: Pick<StagePlacement, "label" | "classId">, label: string, classIds: string[]) => norm(p.label) === norm(label) && classIds.includes(p.classId);
+
+/** De stage waarop deze leerling op deze datum is (een stagedag tussen begin en einde), of null. */
+export function onStage(data: Pick<SchoolData, "grid">, plan: StagePlan | null, label: string, classIds: string[], date: string): StagePlacement | null {
+  if (!plan) return null;
+  const day = dayIndexOf(data.grid, date);
+  if (day === null) return null;
+  return (
+    plan.placements.find((p) => sameStudentAs(p, label, classIds) && p.start <= date && date <= p.end && (p.weekdays.length === 0 || p.weekdays.includes(day))) ?? null
+  );
+}
+
+/**
+ * De stages van deze leerling die nog niet voorbij zijn (een stage die nog moet beginnen telt mee), en per
+ * weekdag de eerste daarvan. Voor het weekrooster van de leerling en de vaste uren van de begeleiding.
+ */
+export function studentStages(data: Pick<SchoolData, "grid">, plan: StagePlan | null, label: string, classIds: string[], today: string) {
+  const own = (plan?.placements ?? [])
+    .filter((p) => sameStudentAs(p, label, classIds) && p.end >= today)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+  const byDay = new Map<number, StagePlacement>();
+  for (const p of own) {
+    const days = p.weekdays.length ? p.weekdays : data.grid.days.map((_, d) => d);
+    for (const d of days) if (!byDay.has(d)) byDay.set(d, p);
+  }
+  return { own, byDay };
+}
+
 /** De dagen van de stage waarop er school is (een bezoek tijdens een vakantie plant Roostr niet). */
 export function stageDates(data: Pick<SchoolData, "grid">, p: Pick<StagePlacement, "start" | "end" | "weekdays">): string[] {
   const start = parseIsoDate(p.start);

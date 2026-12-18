@@ -389,6 +389,10 @@ pull request.
    klas met op de stagedagen de stage (stageplaats en gemeente) in de plaats van de lessen, die doorstreept staan.
    De begeleiding van dezelfde leerling staat er ook in, behalve op een stagedag. Een stage die nog moet beginnen
    telt mee, een voorbije niet. De stagebegeleider mag het weekrooster zien, net als wie de begeleiding regelt.
+82. **Begeleiding en stage samen (klaar, na de MVP).** Op een dag waarop een leerling op stage is, valt de begeleiding
+   van die leerling weg (bij Vervangingen, Mijn dag en Waar is wie?) en is de begeleider vrij om te vervangen of te
+   ruilen. Bij Begeleiding staat de stage bij de leerling, en Plan alles in stelt geen uur voor op een stagedag; een
+   uur dat er al staat, blijft staan (een stage duurt vaak maar enkele weken).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

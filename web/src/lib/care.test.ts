@@ -102,3 +102,13 @@ test("een groepje uit twee klassen: alleen uren waarop beide klassen les hebben,
   assert.deepEqual(old.value.items[0].classIds, ["1a"]);
   assert.deepEqual(pruneCarePlan({ ...data, classes: data.classes.filter((c) => c.id !== "1b") }, plan).items[0].classIds, ["1a"], "een verwijderde klas valt uit het groepje");
 });
+
+test("een stagedag van de leerling: geen uur voorgesteld, een uur dat er al staat blijft", () => {
+  const data = school();
+  const away = new Map([["k", new Set([0])]]);
+  const plan: CarePlan = { items: [item("k", "kine")], slots: [] };
+  assert.ok(careOptions(data, placements, plan, "k", away).every((o) => o.day !== 0));
+  assert.ok(planCare(data, placements, plan, away).slots.every((s) => s.day !== 0));
+  const kept = planCare(data, placements, { ...plan, slots: [{ itemId: "k", day: 0, period: 1 }] }, away);
+  assert.deepEqual(kept.slots, [{ itemId: "k", day: 0, period: 1 }]);
+});

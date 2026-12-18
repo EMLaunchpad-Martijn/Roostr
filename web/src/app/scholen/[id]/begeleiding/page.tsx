@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { CarePlanner } from "@/components/CarePlanner";
+import { getStagePlan } from "@/lib/server/stages";
+import { pruneStagePlan } from "@/lib/stages";
+import { dayOf } from "@/lib/wish-period";
 import { TopBar } from "@/components/TopBar";
 import { onlyStaff, pruneCarePlan } from "@/lib/care";
 import { can } from "@/lib/permissions";
@@ -50,6 +53,8 @@ async function Care({ params }: { params: Promise<{ id: string }> }) {
           canEdit={can(membership.role, "gegevens", "bewerken")}
           seesAll={seesAll}
           myTeacherId={myTeacherId}
+          stagePlan={pruneStagePlan(school, await getStagePlan(id))}
+          today={dayOf(new Date())}
         />
       </main>
       <div className="print:hidden">

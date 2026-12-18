@@ -250,6 +250,7 @@ export const helpTopics: HelpTopic[] = [
       "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week.",
       "Duid aan welke vakken de leerling niet mag missen. Plan alles in zoekt uren waarop de klas les heeft en de begeleider vrij is.",
       "Bij elk bewaard item toont Weekrooster het rooster van de leerling met de begeleiding erin.",
+      "Staat de leerling bij Stages, dan stelt Plan alles in geen uur voor op een stagedag. Op een dag dat de leerling op stage is, valt de begeleiding weg en is de begeleider vrij om te vervangen.",
     ],
   },
   {

@@ -32,7 +32,7 @@ async function dayContext(organizationId: string, date: string) {
   const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return null;
   const [day, meetings, care, stages] = await Promise.all([getSubstitutionDay(organizationId, date), getMeetingPlan(organizationId), getCarePlan(organizationId), getStagePlan(organizationId)]);
-  const busy = new Set([...careOn(stored.data, pruneCarePlan(stored.data, care), date, day.absences).busy, ...meetingBusy(stored.data, meetings, date), ...visitBusy(stages, date)]);
+  const busy = new Set([...careOn(stored.data, pruneCarePlan(stored.data, care), date, day.absences, stages).busy, ...meetingBusy(stored.data, meetings, date), ...visitBusy(stages, date)]);
   return { data: stored.data, placements: published.placements, day, busy };
 }
 

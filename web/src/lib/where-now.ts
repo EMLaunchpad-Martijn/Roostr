@@ -114,7 +114,7 @@ export function whereAt(
   // Zonder de initialen van de leerling: die ziet alleen de begeleider zelf en wie het rooster maakt.
   const care = plans.care ?? null;
   const dayIndex = dayIndexOf(data.grid, date);
-  const cancelledCare = new Set(careOn(data, care, date, day.absences).cancelled.map((c) => c.slot));
+  const cancelledCare = new Set(careOn(data, care, date, day.absences, plans.stages ?? null).cancelled.map((c) => c.slot));
   const careItems = new Map((care?.items ?? []).map((i) => [i.id, i]));
   const careNow = open && care ? care.slots.filter((s) => s.day === dayIndex && s.period === period && careItems.has(s.itemId) && !cancelledCare.has(s)) : [];
 

@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Begeleiding en stage samen",
+    text: "Is een leerling op stage, dan valt de begeleiding die dag weg en is de begeleider vrij om te vervangen. Plan alles in kiest geen stagedag.",
+    path: "begeleiding",
+  },
+  {
+    date: "2026-12-18",
     title: "Weekrooster van een leerling op stage",
     text: "Bij Stages opent Weekrooster het rooster van de klas met de stagedagen erin, en de begeleiding van die leerling. Om af te drukken voor de leerling of de ouders.",
     path: "stages",

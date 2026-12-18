@@ -141,7 +141,7 @@ export function SubstitutionPlanner(props: Props) {
   };
   const dirty = JSON.stringify(day) !== saved;
   const recent = useMemo(() => new Map(Object.entries(props.recent)), [props.recent]);
-  const care = useMemo(() => careOn(school, props.carePlan, date, day.absences), [school, props.carePlan, date, day.absences]);
+  const care = useMemo(() => careOn(school, props.carePlan, date, day.absences, props.stagePlan ?? null), [school, props.carePlan, date, day.absences, props.stagePlan]);
   const stageAway = useMemo(() => absentVisits(school, props.stagePlan ?? null, date, day.absences), [school, props.stagePlan, date, day.absences]);
   const standby = useMemo(() => standbyOn(school, props.meetingPlan ?? null, date), [school, props.meetingPlan, date]);
   const busy = useMemo(
@@ -888,7 +888,7 @@ export function SubstitutionPlanner(props: Props) {
               <h2 id="care-title" className="text-lg font-semibold">
                 Begeleiding die vervalt
               </h2>
-              <p className="mt-1 text-sm text-ink-soft">Deze leerlingen blijven dan in de klas.</p>
+              <p className="mt-1 text-sm text-ink-soft">De begeleider is dan vrij; de leerling blijft in de klas of is op stage.</p>
               <ul className="mt-3 flex flex-col gap-1 text-sm">
                 {care.cancelled.map(({ item, slot, why }) => (
                   <li key={`${item.id}-${slot.period}`} data-cancelled-care-item={item.label}>

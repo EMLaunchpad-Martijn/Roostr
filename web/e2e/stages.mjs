@@ -127,6 +127,20 @@ await shot(page, "stages-1b-weekrooster");
 await page.getByRole("link", { name: "Terug naar de stages" }).click();
 await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
 
+// Begeleiding voor L.V.: Begeleiding zegt dat L.V. op donderdag op stage is en stelt die dag geen uur voor.
+await page.goto(`${schoolUrl}/begeleiding`);
+await page.getByLabel("Leerling of groepje").fill("L.V.");
+await page.getByLabel("Klas", { exact: true }).selectOption({ label: "3VZ" });
+await page.getByLabel("Keer per week", { exact: true }).fill("1");
+await page.getByRole("button", { name: "Toevoegen" }).click();
+const careLv = page.locator('[data-care-item="L.V."]');
+await careLv.locator("[data-care-stage]").waitFor();
+assert.match(await careLv.locator("[data-care-stage]").innerText(), /Op stage bij Bakkerij Smet, van .* elke donderdag\./);
+const careChoices = await careLv.getByLabel("Uur toevoegen voor L.V.").locator("option").allInnerTexts();
+assert.ok(careChoices.length > 1 && careChoices.every((t) => !/^donderdag/i.test(t)), "geen uur op de stagedag");
+await page.goto(`${schoolUrl}/stages`);
+await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
+
 // 5. Bij Mijn dag van Mevr. Wouters staat het stagebezoek.
 await page.goto(`${schoolUrl}/mijn-dag?datum=${visitDate}`);
 await page.getByLabel("Leerkracht").selectOption({ label: "Mevr. Wouters" });

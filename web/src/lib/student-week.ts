@@ -6,7 +6,7 @@ import { sameStudent, type CarePlan } from "./care";
 import { classWeek, type ClassWeekCell } from "./class-day";
 import type { PictoChoices } from "./pictos";
 import type { SchoolData } from "./school-schema";
-import { stageWhen, type StagePlacement, type StagePlan } from "./stages";
+import { stageWhen, studentStages, type StagePlan } from "./stages";
 import type { Placement } from "./types";
 
 /** Welke leerling: via een begeleiding of via een stage. */
@@ -23,24 +23,6 @@ export type StudentWeek = {
   stages: StudentStage[];
   cells: ClassWeekCell[][][];
 };
-
-const norm = (s: string) => s.trim().toLowerCase();
-
-/**
- * De stages van deze leerling die nog niet voorbij zijn, per weekdag de eerste. Een stage die nog moet
- * beginnen telt mee: het weekrooster wordt vaak vooraf afgedrukt voor de leerling of de ouders.
- */
-function stagesOf(data: SchoolData, plan: StagePlan, label: string, classId: string, today: string) {
-  const own = plan.placements
-    .filter((p) => norm(p.label) === norm(label) && p.classId === classId && p.end >= today)
-    .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
-  const byDay = new Map<number, StagePlacement>();
-  for (const p of own) {
-    const days = p.weekdays.length ? p.weekdays : data.grid.days.map((_, d) => d);
-    for (const d of days) if (!byDay.has(d)) byDay.set(d, p);
-  }
-  return { own, byDay };
-}
 
 /** Het weekrooster van een leerling, of null als die begeleiding of stage niet (meer) bestaat. */
 export function studentWeek(
@@ -77,7 +59,7 @@ export function studentWeek(
   const closed = new Set(data.grid.closed.map((s) => `${s.day}-${s.period}`));
 
   // Eerst de stage: op een stagedag is de leerling er niet, dus ook de begeleiding van die dag gaat niet door.
-  const stages = stage ? stagesOf(data, stage.plan, label, classId, stage.today) : { own: [], byDay: new Map<number, StagePlacement>() };
+  const stages = studentStages(data, stage?.plan ?? null, label, [classId], stage?.today ?? "");
   for (const [day, p] of stages.byDay) {
     cells[day]?.forEach((cell, period) => {
       if (closed.has(`${day}-${period}`)) return;

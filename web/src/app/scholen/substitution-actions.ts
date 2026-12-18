@@ -367,6 +367,7 @@ export async function startInterim(
   const schedules = await listSchedules(organizationId);
   const plan = await getDutyPlan(organizationId);
   const carePlan = pruneCarePlan(school, await getCarePlan(organizationId));
+  const stagePlan = pruneStagePlan(school, await getStagePlan(organizationId));
   let filled = 0;
   let open = 0;
   const lost: LostDays = new Map();
@@ -378,7 +379,7 @@ export async function startInterim(
       await storeSubstitutionDay(organizationId, d, withInterim(school, [], d, day, { teacherId: absent.id, note }, interim.id).day, ok.session.user.id);
       continue;
     }
-    const busy = careOn(school, carePlan, d, day.absences).busy;
+    const busy = careOn(school, carePlan, d, day.absences, stagePlan).busy;
     const r = withInterim(school, published.placements, d, day, { teacherId: absent.id, note }, interim.id, plan, busy);
     filled += r.filled;
     open += r.open;

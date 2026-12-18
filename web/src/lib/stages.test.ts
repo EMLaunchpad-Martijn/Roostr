@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanStagePlan, onlyMentor, planVisits, pruneStagePlan, stageDates, stageIssues, stageWhen, visitHours, visitOptions, visitsOn, type StagePlan, type StagePlacement } from "./stages";
+import { cleanStagePlan, onStage, onlyMentor, studentStages, planVisits, pruneStagePlan, stageDates, stageIssues, stageWhen, visitHours, visitOptions, visitsOn, type StagePlan, type StagePlacement } from "./stages";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -219,4 +219,20 @@ test("een afwezige begeleider: geen bezoek die dag, en het bezoek moet verzet wo
   assert.equal(absentVisits(data, plan, "2027-02-16", absences["2027-02-16"]).length, 1);
   assert.equal(absentVisits(data, plan, "2027-02-16", morning["2027-02-16"]).length, 0);
   assert.equal(absentVisits(data, plan, "2027-02-16", [{ teacherId: "bert", part: null }]).length, 0);
+});
+
+test("op stage: dezelfde leerling op een stagedag tussen begin en einde, en de stages per weekdag", () => {
+  const data = school();
+  const plan: StagePlan = { placements: [stage("a"), stage("b", { start: "2027-03-01", end: "2027-03-26", weekdays: [1, 3], place: "Garage" })], visits: [] };
+  // Dinsdag 2 februari 2027: op stage (hoofdletters tellen niet), maandag niet, in een andere klas niet.
+  assert.equal(onStage(data, plan, "l.v.", ["ov3"], "2027-02-02")?.id, "a");
+  assert.equal(onStage(data, plan, "L.V.", ["ov3"], "2027-02-01"), null);
+  assert.equal(onStage(data, plan, "L.V.", ["andere"], "2027-02-02"), null);
+  assert.equal(onStage(data, plan, "L.V.", ["ov3"], "2027-03-04")?.id, "b");
+  assert.equal(onStage(data, null, "L.V.", ["ov3"], "2027-02-02"), null);
+  // Per weekdag de eerste stage die nog niet voorbij is.
+  const now = studentStages(data, plan, "L.V.", ["ov3"], "2027-01-15");
+  assert.deepEqual(now.own.map((p) => p.id), ["a", "b"]);
+  assert.deepEqual([...now.byDay].map(([d, p]) => [d, p.id]), [[1, "a"], [3, "b"]]);
+  assert.deepEqual([...studentStages(data, plan, "L.V.", ["ov3"], "2027-03-01").byDay].map(([d, p]) => [d, p.id]), [[1, "b"], [3, "b"]]);
 });

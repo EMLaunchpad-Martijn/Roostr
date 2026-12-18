@@ -252,7 +252,8 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
 
   // Begeleiding van leerlingen door deze leerkracht.
   if (input.care) {
-    const { cancelled } = careOn(data, input.care, date, absences);
+    const careNote = { "begeleider afwezig": "Je bent afwezig gemeld.", "klas niet op school": "De klas is niet op school.", "leerling op stage": "De leerling is op stage." };
+    const { cancelled } = careOn(data, input.care, date, absences, input.stages ?? null);
     const items = new Map(input.care.items.map((i) => [i.id, i]));
     for (const slot of input.care.slots) {
       const item = items.get(slot.itemId);
@@ -266,7 +267,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         title: `Begeleiding ${item.label}`,
         place: classNames(item.classIds),
         status: off ? "vervalt" : "gewoon",
-        note: off ? (off.why === "begeleider afwezig" ? "Je bent afwezig gemeld." : "De klas is niet op school.") : "",
+        note: off ? careNote[off.why] : "",
       });
     }
   }

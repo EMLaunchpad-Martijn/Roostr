@@ -169,7 +169,7 @@ async function MyDayContent({
         school.teachers.find((t) => t.id === id)?.name ?? "?";
       if (date >= today) {
         const busy = new Set([
-          ...careOn(school, pruneCarePlan(school, care), date, day.absences)
+          ...careOn(school, pruneCarePlan(school, care), date, day.absences, pruneStagePlan(school, stages))
             .busy,
           ...meetingBusy(school, meetings, date),
           ...visitsOn(pruneStagePlan(school, stages), date, teacherId).flatMap(({ visit }) =>

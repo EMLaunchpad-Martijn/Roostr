@@ -14,6 +14,7 @@ import {
   planCare,
   subjectsOfClasses,
   MAX_CLASSES,
+  type CareAway,
   type CareItem,
   type CarePlan,
   type CareSlot,
@@ -25,6 +26,7 @@ import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { careIcs } from "@/lib/ical";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
+import { stageWhen, studentStages, type StagePlacement, type StagePlan } from "@/lib/stages";
 import type { Placement } from "@/lib/types";
 
 type Props = {
@@ -37,6 +39,9 @@ type Props = {
   // Beheerder, roostermaker en directie zien alle begeleidingen; de anderen alleen hun eigen.
   seesAll: boolean;
   myTeacherId: string | null;
+  // De stages van de school, om de stagedagen van een leerling over te slaan.
+  stagePlan: StagePlan;
+  today: string;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -65,6 +70,12 @@ export function CarePlanner(props: Props) {
   };
   const slotName = (s: { day: number; period: number }) => `${school.grid.days[s.day]} ${ordinal(String(s.period + 1))} lesuur`;
   const issues = useMemo(() => careIssues(school, placements, plan), [school, placements, plan]);
+  // De stages van elke leerling met begeleiding (die nog niet voorbij zijn), per weekdag.
+  const stagesOf = useMemo(
+    () => new Map(plan.items.map((i) => [i.id, studentStages(school, props.stagePlan, i.label, i.classIds, props.today).byDay])),
+    [school, plan.items, props.stagePlan, props.today],
+  );
+  const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
   const dirty = JSON.stringify(plan) !== saved;
   const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
 
@@ -245,7 +256,7 @@ export function CarePlanner(props: Props) {
                 </div>
                 {canEdit && (
                   <div className="mt-3 flex flex-wrap gap-3">
-                    <button type="button" onClick={() => update(planCare(school, placements, plan))} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+                    <button type="button" onClick={() => update(planCare(school, placements, plan, away))} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
                       Plan alles in
                     </button>
                     {plan.slots.length > 0 && (
@@ -275,6 +286,8 @@ export function CarePlanner(props: Props) {
                       onRemoveSlot={removeSlot}
                       onAddSlot={(value) => addSlot(item.id, value)}
                       weekHref={savedIds.has(item.id) ? weekHref(item.id) : null}
+                      stages={stagesOf.get(item.id) ?? new Map()}
+                      away={away}
                     />
                   ))}
                 </ul>
@@ -384,11 +397,14 @@ function ItemRow(props: {
   onRemoveSlot: (slot: CareSlot) => void;
   onAddSlot: (value: string) => void;
   weekHref: string | null;
+  stages: Map<number, StagePlacement>;
+  away: CareAway;
 }) {
   const { item, plan, school, canEdit } = props;
+  const stageList = [...new Set(props.stages.values())];
   const slots = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
   const subjects = subjectsOfClasses(school, item.classIds);
-  const options = canEdit && slots.length < item.sessions ? careOptions(school, props.placements, plan, item.id) : [];
+  const options = canEdit && slots.length < item.sessions ? careOptions(school, props.placements, plan, item.id, props.away) : [];
   const missed = (s: CareSlot) => {
     const ids = new Set(props.placements.filter((p) => p.day === s.day && p.period === s.period).map((p) => p.lesson_id));
     return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
@@ -488,18 +504,28 @@ function ItemRow(props: {
         </fieldset>
       )}
 
+      {stageList.length > 0 && (
+        <p className="text-sm text-ink-soft" data-care-stage>
+          {stageList.map((p) => `Op stage bij ${p.place}, ${stageWhen(p)}.`).join(" ")} Op een stagedag stelt Roostr geen uur voor; een uur dat er al staat,
+          valt op de stagedagen weg.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {slots.map((s) => {
           const why = props.bad.get(s);
+          const stage = props.stages.get(s.day);
           return (
             <span
               key={`${s.day}-${s.period}`}
-              className={`flex items-center gap-2 rounded-md px-2.5 py-1 ${why ? "bg-alarm-bg text-alarm" : "bg-mist"}`}
+              className={`flex items-center gap-2 rounded-md px-2.5 py-1 ${why ? "bg-alarm-bg text-alarm" : stage ? "bg-warn-bg" : "bg-mist"}`}
               data-care-slot={`${s.day}-${s.period}`}
+              data-care-slot-stage={!why && stage ? "" : undefined}
               title={why}
             >
               {props.slotName(s)}
-              {!why && missed(s) && <span className="text-ink-soft">(mist {missed(s)})</span>}
+              {!why && !stage && missed(s) && <span className="text-ink-soft">(mist {missed(s)})</span>}
+              {!why && stage && <span>(valt weg tijdens de stage)</span>}
               {why && <span>: {why}</span>}
               {canEdit && (
                 <button type="button" onClick={() => props.onRemoveSlot(s)} aria-label={`Uur weghalen: ${props.slotName(s)} voor ${item.label}`} className="font-semibold">

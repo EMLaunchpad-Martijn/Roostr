@@ -448,6 +448,17 @@ test("begeleiding op een dag: vervalt als de begeleider afwezig of de klas weg i
   const trip = careOn({ ...data, grid: { ...data.grid, holidays: [{ name: "Uitstap", start: monday, end: monday, class_ids: ["1a"] }] } }, carePlan, monday, []);
   assert.equal(trip.cancelled[0].why, "klas niet op school");
   assert.equal(careOn(data, carePlan, "2027-03-02", []).busy.size, 0, "op dinsdag geen begeleiding");
+  // J.D. is op maandag op stage: de begeleiding vervalt en Els is vrij. Een andere leerling of een andere klas telt niet.
+  const stage = (label: string, classId: string, start: string, weekdays: number[]) => ({
+    placements: [{ id: "s", label, classId, place: "Bakkerij", town: "Gent", start, end: "2027-06-30", weekdays, mentorId: null, visits: 0, length: 1 }],
+    visits: [],
+  });
+  const onStage = careOn(data, carePlan, monday, [], stage("j.d.", "1a", "2027-01-04", [0]));
+  assert.equal(onStage.cancelled[0].why, "leerling op stage");
+  assert.equal(onStage.busy.size, 0);
+  assert.deepEqual([...careOn(data, carePlan, monday, [], stage("K.L.", "1a", "2027-01-04", [0])).busy], ["els@1"]);
+  assert.deepEqual([...careOn(data, carePlan, monday, [], stage("J.D.", "1a", "2027-01-04", [1])).busy], ["els@1"], "stage op dinsdag");
+  assert.deepEqual([...careOn(data, carePlan, monday, [], stage("J.D.", "1a", "2027-06-01", [0])).busy], ["els@1"], "stage begint later");
   // Els kent 1A; met begeleiding op dat uur staat ze niet bij de kandidaten.
   const absences = [{ teacherId: "an", part: null, note: "" }];
   const [wisk] = affectedLessons(data, placements, monday, absences);

@@ -4,7 +4,7 @@
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import type { CareItem, CarePlan, CareSlot } from "./care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "./meetings";
-import { visitBusy, type StagePlan } from "./stages";
+import { onStage, visitBusy, type StagePlan } from "./stages";
 import {
   breakAfter,
   breakName,
@@ -867,14 +867,20 @@ export function schoolYearStart(date: string): string {
   return `${m >= 9 ? y : y - 1}-09-01`;
 }
 
-export type CareOnDay = { item: CareItem; slot: CareSlot; why: "begeleider afwezig" | "klas niet op school" };
+export type CareOnDay = { item: CareItem; slot: CareSlot; why: "begeleider afwezig" | "klas niet op school" | "leerling op stage" };
 
 /**
  * Begeleiding van leerlingen op een datum: welke uren vervallen (de begeleider is afwezig of de klas
  * is vrij), en wie op welk lesuur bezig is met begeleiding (`teacherId@lesuur`), zodat die niet ook
  * als vervanger voorgesteld wordt.
  */
-export function careOn(data: SchoolData, plan: CarePlan | null, date: string, absences: Absence[]): { cancelled: CareOnDay[]; busy: Set<string> } {
+export function careOn(
+  data: SchoolData,
+  plan: CarePlan | null,
+  date: string,
+  absences: Absence[],
+  stages: StagePlan | null = null,
+): { cancelled: CareOnDay[]; busy: Set<string> } {
   const cancelled: CareOnDay[] = [];
   const busy = new Set<string>();
   const day = dayIndexOf(data.grid, date);
@@ -890,6 +896,8 @@ export function careOn(data: SchoolData, plan: CarePlan | null, date: string, ab
       item.classIds.every((id) => (data.classes.find((c) => c.id === id)?.unavailable ?? []).some((u) => u.day === day && u.period === slot.period));
     if (absentAt(data.grid, absences, item.staffId, slot.period)) cancelled.push({ item, slot, why: "begeleider afwezig" });
     else if (classAway) cancelled.push({ item, slot, why: "klas niet op school" });
+    // Een leerling op stage is die dag niet op school: de begeleider is dan vrij (bv. om te vervangen).
+    else if (onStage(data, stages, item.label, item.classIds, date)) cancelled.push({ item, slot, why: "leerling op stage" });
     else busy.add(`${item.staffId}@${slot.period}`);
   }
   cancelled.sort((a, b) => a.slot.period - b.slot.period || a.item.label.localeCompare(b.item.label, "nl"));
@@ -1017,7 +1025,7 @@ export function suggestForDays(
   for (const { date, day } of ordered) {
     const before = openOnDay(data, placements, date, day, plan);
     const earlier = recentCounts(done, date);
-    const busy = new Set([...careOn(data, carePlan, date, day.absences).busy, ...meetingBusy(data, meetingPlan, date), ...visitBusy(stagePlan, date)]);
+    const busy = new Set([...careOn(data, carePlan, date, day.absences, stagePlan).busy, ...meetingBusy(data, meetingPlan, date), ...visitBusy(stagePlan, date)]);
     const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy, standbyOn(data, meetingPlan, date));
     const open = openOnDay(data, placements, date, next, plan);
     out.push({ date, day: next, filled: before - open, open });
