@@ -190,7 +190,9 @@ const activity = kp.locator('[data-entry="activiteit"]');
 await activity.getByText("Sportdag").waitFor();
 assert.match(await activity.innerText(), /Je begeleidt 1A\./);
 
-// 7. Lessen tellen: standaard de eigen lessen tot het einde van het schooljaar, met snelle keuzes.
+// 7. Lessen tellen (via de jaarkalender): standaard de eigen lessen tot het einde van het schooljaar, met snelle keuzes.
+await kp.getByRole("link", { name: "Jaarkalender", exact: true }).click();
+await kp.waitForURL(/\/kalender$/);
 await kp.getByRole("link", { name: "Lessen tellen", exact: true }).click();
 await kp.waitForURL(/\/lessen$/);
 await kp.getByLabel("Voor wie").and(kp.locator("select")).waitFor();

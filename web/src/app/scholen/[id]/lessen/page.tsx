@@ -80,7 +80,7 @@ async function LessonCountContent({ params, searchParams }: { params: Promise<{ 
 
   return (
     <>
-      <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="lessen" />
+      <TopBar userName={session.user.name} school={{ id, name: membership.schoolName }} active="kalender" />
       <main id="inhoud" className="mx-auto w-full max-w-6xl p-6 print:max-w-none print:p-0" data-lesson-count>
         <h1 className="text-3xl font-semibold tracking-tight">Lessen tellen</h1>
         <p className="mt-2 max-w-prose text-ink-soft print:hidden">

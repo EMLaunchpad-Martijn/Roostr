@@ -8,7 +8,7 @@ import { SignOutForm } from "./SignOutForm";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account" | "hulp" | "meldingen";
+  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "stages" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account" | "hulp" | "meldingen";
   children?: React.ReactNode;
 };
 

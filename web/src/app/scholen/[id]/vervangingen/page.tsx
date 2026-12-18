@@ -1,3 +1,5 @@
+import { pruneStagePlan } from "@/lib/stages";
+import { getStagePlan } from "@/lib/server/stages";
 import type { Metadata } from "next";
 import { scheduleOn } from "@/lib/approval";
 import { notFound } from "next/navigation";
@@ -76,6 +78,7 @@ async function Substitutions({
   }
   const carePlan = canEdit ? pruneCarePlan(school, await getCarePlan(id)) : null;
   const meetingPlan = canEdit ? pruneMeetingPlan(school, await getMeetingPlan(id)) : null;
+  const stagePlan = canEdit ? pruneStagePlan(school, await getStagePlan(id)) : null;
 
   // De hele week in één oogopslag: wie afwezig is en wat nog open staat.
   const dates = weekDates(school, date);
@@ -109,6 +112,7 @@ async function Substitutions({
           yearStart={yearStart}
           carePlan={carePlan}
           meetingPlan={meetingPlan}
+          stagePlan={stagePlan}
           week={week}
           screenToken={canEdit ? (stored.screenToken ?? null) : null}
           activities={activitiesOn(stored.activities, date)}

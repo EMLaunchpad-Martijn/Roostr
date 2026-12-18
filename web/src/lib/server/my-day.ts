@@ -15,6 +15,8 @@ import { listSchedules } from "./schools";
 import { getSubstitutionDay } from "./substitutions";
 import { listClassTests } from "./class-tests";
 import { listTeacherLinks } from "./teachers";
+import { getStagePlan } from "./stages";
+import { pruneStagePlan } from "@/lib/stages";
 
 /**
  * De dag van één leerkracht op elk van deze datums, met het rooster dat op die datum geldt (ook na een
@@ -28,7 +30,7 @@ export async function myDays(
   dates: string[],
 ): Promise<Map<string, MyDay | null>> {
   const sorted = [...dates].sort();
-  const [schedules, links, duties, care, councils, parentEvening, exams, meetings, tests] = await Promise.all([
+  const [schedules, links, duties, care, councils, parentEvening, exams, meetings, tests, stages] = await Promise.all([
     listSchedules(organizationId),
     listTeacherLinks(organizationId),
     getDutyPlan(organizationId),
@@ -38,9 +40,11 @@ export async function myDays(
     getExamPlan(organizationId),
     getMeetingPlan(organizationId),
     sorted.length ? listClassTests(organizationId, sorted[0], sorted[sorted.length - 1]) : Promise.resolve([]),
+    getStagePlan(organizationId),
   ]);
   const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
   const prunedMeetings = pruneMeetingPlan(school, meetings);
+  const prunedStages = pruneStagePlan(school, stages);
   const out = new Map<string, MyDay | null>();
   await Promise.all(
     dates.map(async (date) => {
@@ -61,6 +65,7 @@ export async function myDays(
         activities,
         meetings: prunedMeetings,
         tests,
+        stages: prunedStages,
       });
       out.set(date, day);
     }),

@@ -115,6 +115,8 @@ const restored = ria.locator("[data-restored]");
 await restored.waitFor({ timeout: 30_000 });
 assert.match(await restored.innerText(), /Sint-Jozefscollege \(teruggezet\) is teruggezet: \d+ klassen, \d+ leerkrachten, 1 roosterversie en 2 leden van het team\./);
 await shot(ria, "backup-2-teruggezet");
+// De lijst van scholen ververst na het terugzetten (router.refresh): wacht op de extra school.
+await ria.locator("main ul li").nth(before).waitFor();
 assert.equal(await ria.locator("main ul li").count(), before + 1, "er staat een school bij");
 await restored.getByRole("link", { name: "Naar Sint-Jozefscollege (teruggezet)" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);

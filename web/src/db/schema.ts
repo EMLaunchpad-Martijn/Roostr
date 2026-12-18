@@ -3,6 +3,7 @@ import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timest
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
 import type { CareItem, CareSlot } from "@/lib/care";
+import type { StagePlacement, StageVisit } from "@/lib/stages";
 import type { Meeting } from "@/lib/meetings";
 import type { CouncilPlan } from "@/lib/councils";
 import type { DutyAssignment, DutyPost } from "@/lib/duties";
@@ -199,6 +200,17 @@ export const carePlan = pgTable("care_plan", {
     .references(() => organization.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<CareItem[]>().notNull().default([]),
   slots: jsonb("slots").$type<CareSlot[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
+// Stages en stagebezoeken: één rij per school. Leerlingen alleen met initialen of een code.
+export const stagePlan = pgTable("stage_plan", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  placements: jsonb("placements").$type<StagePlacement[]>().notNull().default([]),
+  visits: jsonb("visits").$type<StageVisit[]>().notNull().default([]),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

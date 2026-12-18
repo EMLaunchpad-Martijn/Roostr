@@ -12,6 +12,7 @@ export type SchoolPage =
   | "vervangingen"
   | "toezichten"
   | "begeleiding"
+  | "stages"
   | "lokalen"
   | "klassenraden"
   | "overleg"
@@ -29,17 +30,18 @@ export const schoolPages: { key: SchoolPage; label: string; path: string; words:
   { key: "vervangingen", label: "Vervangingen", path: "/vervangingen", words: "afwezigheid interim ziek opvang" },
   { key: "toezichten", label: "Toezichten", path: "/toezichten", words: "speeltijd middag" },
   { key: "begeleiding", label: "Begeleiding", path: "/begeleiding", words: "kine logo therapie zorg leerling" },
+  { key: "stages", label: "Stages", path: "/stages", words: "stagebezoek stageplaats ov3 werkplek duaal" },
   { key: "lokalen", label: "Lokalen", path: "/lokalen", words: "reserveren turnzaal" },
   { key: "klassenraden", label: "Klassenraden", path: "/klassenraden", words: "deliberatie" },
   { key: "overleg", label: "Overleg", path: "/overleg", words: "mdo permanentie vergadering" },
   { key: "oudercontact", label: "Oudercontact", path: "/oudercontact", words: "ouders gesprekken" },
   { key: "examens", label: "Examens", path: "/examens", words: "toetsen toezicht" },
   { key: "kalender", label: "Jaarkalender", path: "/kalender", words: "vakantie vrije dagen activiteiten uitstap" },
-  { key: "lessen", label: "Lessen tellen", path: "/lessen", words: "aantal lessen" },
 ];
 
 /** Pagina's die niet in de rij van de bovenbalk staan. */
 const otherPages: { label: string; path: string; words: string }[] = [
+  { label: "Lessen tellen", path: "/lessen", words: "aantal lessen jaarplanning" },
   { label: "Mijn week", path: "/mijn-dag/week", words: "weekoverzicht deze week" },
   { label: "Toetsenkalender", path: "/toetsen", words: "toetsen taken overhoring grenzen per dag" },
   { label: "Meldingen", path: "/meldingen", words: "pushberichten belletje" },

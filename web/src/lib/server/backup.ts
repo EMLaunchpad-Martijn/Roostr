@@ -5,6 +5,7 @@ import { db } from "@/db";
 import {
   activityPlan,
   carePlan,
+  stagePlan,
   classDisplay,
   classTest,
   classTestLimit,
@@ -44,7 +45,7 @@ export async function buildBackup(organizationId: string): Promise<Backup | null
   const [stored] = await db.select().from(schoolData).where(where(schoolData)).limit(1);
   if (!org || !stored) return null;
 
-  const [members, links, schedules, comments, wishes, days, duty, care, meetings, council, evening, exams, activities, display, limits, logo, bookings, swaps, tests] =
+  const [members, links, schedules, comments, wishes, days, duty, care, stages, meetings, council, evening, exams, activities, display, limits, logo, bookings, swaps, tests] =
     await Promise.all([
       db.select({ userId: member.userId, role: member.role }).from(member).where(where(member)),
       db.select({ userId: teacherLink.userId, teacherId: teacherLink.teacherId }).from(teacherLink).where(where(teacherLink)),
@@ -54,6 +55,7 @@ export async function buildBackup(organizationId: string): Promise<Backup | null
       db.select().from(substitutionDay).where(where(substitutionDay)),
       db.select().from(dutyPlan).where(where(dutyPlan)),
       db.select().from(carePlan).where(where(carePlan)),
+      db.select().from(stagePlan).where(where(stagePlan)),
       db.select().from(meetingPlan).where(where(meetingPlan)),
       db.select().from(councilPlan).where(where(councilPlan)),
       db.select().from(parentEvening).where(where(parentEvening)),
@@ -117,6 +119,7 @@ export async function buildBackup(organizationId: string): Promise<Backup | null
     days: days.map((d) => ({ date: d.date, absences: d.absences, substitutions: d.substitutions, duties: d.duties, covers: d.covers, moves: d.moves })),
     duty: duty[0] ? { posts: duty[0].posts, assignments: duty[0].assignments, covers: duty[0].covers } : null,
     care: care[0] ? { items: care[0].items, slots: care[0].slots } : null,
+    stages: stages[0] ? { placements: stages[0].placements, visits: stages[0].visits } : null,
     meetings: meetings[0] ? { meetings: meetings[0].meetings } : null,
     council: council[0]?.plan ?? null,
     parentEvening: evening[0]?.plan ?? null,
@@ -270,6 +273,7 @@ export async function restoreBackupInto(organizationId: string, backup: Backup, 
       );
     }
     if (backup.duty) await tx.insert(dutyPlan).values({ organizationId, posts: backup.duty.posts, assignments: backup.duty.assignments, covers: backup.duty.covers ?? [], updatedBy: restorerId });
+    if (backup.stages) await tx.insert(stagePlan).values({ organizationId, placements: backup.stages.placements, visits: backup.stages.visits, updatedBy: restorerId });
     if (backup.care) await tx.insert(carePlan).values({ organizationId, items: backup.care.items, slots: backup.care.slots, updatedBy: restorerId });
     if (backup.meetings) await tx.insert(meetingPlan).values({ organizationId, meetings: backup.meetings.meetings, updatedBy: restorerId });
     if (backup.council) await tx.insert(councilPlan).values({ organizationId, plan: backup.council, updatedBy: restorerId });

@@ -67,7 +67,11 @@ export function YearCalendar(props: Props) {
       <p className="mt-2 max-w-prose text-ink-soft print:hidden">
         Vakanties en vrije dagen, uitstappen en activiteiten, klassenraden, het oudercontact en de examens van het hele schooljaar.
         Wat hier staat, komt uit de dagindeling, de activiteiten onderaan en de planningen van klassenraden, oudercontact en examens.
-        {isTeacher && " Wat jou aangaat, heeft een rand."}
+        {isTeacher && " Wat jou aangaat, heeft een rand."} Hoeveel lessen er nog zijn tot de examens of het einde van het schooljaar, zie je bij{" "}
+        <Link href={`/scholen/${props.organizationId}/lessen`} className="font-medium underline underline-offset-2">
+          Lessen tellen
+        </Link>
+        .
       </p>
       <p className="mt-2 text-sm" data-school-days={props.schoolDays}>
         {props.schoolDays} lesdagen voor de hele school, van 1 september tot 30 juni.

@@ -376,6 +376,12 @@ pull request.
    een geheime link niet via de Referer naar een andere site lekt. Alleen het scherm voor de leraarskamer, het
    digibord of deurbordje en het rooster voor ouders mogen in een kader, zodat een school ze in haar eigen
    website of schermsoftware kan tonen. Op de server (HTTPS) ook HSTS.
+80. **Stagebezoeken (klaar, na de MVP).** Bij Stages staat per leerling (initialen of een code) de stageplaats met
+   gemeente, de periode, de stagedagen en de stagebegeleider. Roostr stelt bezoeken voor op momenten waarop de
+   begeleider lang genoeg vrij is (geen les, geen activiteit, niet onbeschikbaar), verspreid over de stage, met
+   bezoeken in dezelfde gemeente op dezelfde dag na elkaar. Een gepland rooster vanaf een datum telt mee. De
+   bezoeken staan bij Mijn dag en in het agenda-abonnement, en wie op bezoek is, krijgt geen vervanging of ruil
+   voorgesteld. Zit in de back-up.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

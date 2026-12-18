@@ -8,6 +8,8 @@ import { firstSwappablePeriod, MAX_OPEN_SWAPS, movesOfSwap, swapAnsweredText, sw
 import { brusselsMinutes } from "@/lib/where-now";
 import { pruneCarePlan } from "@/lib/care";
 import { meetingBusy } from "@/lib/meetings";
+import { visitBusy } from "@/lib/stages";
+import { getStagePlan } from "@/lib/server/stages";
 import { can } from "@/lib/permissions";
 import { careOn, dayIndexOf } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
@@ -29,8 +31,8 @@ async function dayContext(organizationId: string, date: string) {
   if (!stored) return null;
   const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return null;
-  const [day, meetings, care] = await Promise.all([getSubstitutionDay(organizationId, date), getMeetingPlan(organizationId), getCarePlan(organizationId)]);
-  const busy = new Set([...careOn(stored.data, pruneCarePlan(stored.data, care), date, day.absences).busy, ...meetingBusy(stored.data, meetings, date)]);
+  const [day, meetings, care, stages] = await Promise.all([getSubstitutionDay(organizationId, date), getMeetingPlan(organizationId), getCarePlan(organizationId), getStagePlan(organizationId)]);
+  const busy = new Set([...careOn(stored.data, pruneCarePlan(stored.data, care), date, day.absences).busy, ...meetingBusy(stored.data, meetings, date), ...visitBusy(stages, date)]);
   return { data: stored.data, placements: published.placements, day, busy };
 }
 

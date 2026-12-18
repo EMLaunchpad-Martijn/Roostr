@@ -1,0 +1,118 @@
+// End-to-end controle van de stages: twee leerlingen van 3VZ (BuSO-demo) op stage in dezelfde gemeente, bezoeken
+// laten voorstellen (aansluitend op dezelfde dag), bewaren, een bezoek zelf verzetten, en het bezoek bij Mijn dag
+// van de stagebegeleider.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/stages.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const browser = await chromium.launch();
+const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+const iso = (d) => d.toISOString().slice(0, 10);
+const inDays = (n) => iso(new Date(Date.now() + n * 864e5));
+
+const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+const page = await context.newPage();
+await page.goto(`${base}/login?mode=registreren&next=${encodeURIComponent("/scholen")}`);
+await page.getByLabel("Naam").fill("Ria Roostermaker");
+await page.getByLabel("E-mailadres").fill(`ria-stage-${stamp}@example.com`);
+await page.getByLabel("Wachtwoord").fill("geheim-wachtwoord-1");
+await page.getByRole("button", { name: "Account maken" }).click();
+await page.getByLabel("Naam van de school").waitFor();
+
+// 1. Een BuSO-school met een gepubliceerd rooster.
+await page.getByLabel("Naam van de school").fill("BuSO De Linde");
+await page.getByLabel(/Begin met de gegevens van de demoschool/).check();
+await page.getByLabel("Welke demoschool").selectOption("buso");
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+const schoolUrl = page.url();
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByRole("button", { name: "Bewaren" }).click();
+await page.getByRole("button", { name: "Publiceren" }).click();
+await page.getByText("Gepubliceerd", { exact: true }).waitFor();
+
+// De navigatie past nog op een scherm van 1280 pixels breed, ook met Stages erbij.
+const nav = page.locator('nav[aria-label="School"]');
+const overflow = await nav.evaluate((el) => el.scrollWidth - el.clientWidth);
+assert.ok(overflow <= 0, `de navigatie schuift ${overflow} pixels`);
+
+// 2. Twee stages in Brugge, op donderdag, met dezelfde begeleider.
+await nav.getByRole("link", { name: "Stages", exact: true }).click();
+await page.waitForURL(/\/stages$/);
+await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
+const start = inDays(21);
+const end = inDays(77);
+const addStage = async (label, place, visits, length) => {
+  await page.getByLabel("Leerling", { exact: true }).fill(label);
+  await page.getByLabel("Klas", { exact: true }).selectOption({ label: "3VZ" });
+  await page.getByLabel("Stageplaats", { exact: true }).fill(place);
+  await page.getByLabel("Gemeente", { exact: true }).fill("Brugge");
+  await page.getByLabel("Van", { exact: true }).fill(start);
+  await page.getByLabel("Tot en met", { exact: true }).fill(end);
+  const thursday = page.getByRole("checkbox", { name: "donderdag" });
+  if (!(await thursday.isChecked())) await thursday.check();
+  await page.getByLabel("Stagebegeleider", { exact: true }).selectOption({ label: "Mevr. Wouters" });
+  await page.getByLabel("Bezoeken", { exact: true }).fill(String(visits));
+  await page.getByLabel("Lesuren per bezoek", { exact: true }).fill(String(length));
+  await page.getByRole("button", { name: "Toevoegen", exact: true }).click();
+  await page.locator(`[data-stage="${label}"]`).waitFor();
+};
+await addStage("L.V.", "Bakkerij Smet", 2, 2);
+await addStage("K.P.", "Garage Peeters", 2, 1);
+await page.locator('[data-stage-open="4"]').waitFor();
+assert.match(await page.locator('[data-stage="L.V."]').innerText(), /elke donderdag\. Begeleider: Mevr\. Wouters\. 0 van 2 bezoeken gepland/);
+
+// 3. Bezoeken voorstellen: vier bezoeken, die van Garage Peeters aansluitend op een bezoek bij Bakkerij Smet.
+await page.getByRole("button", { name: "Stel bezoeken voor" }).click();
+await page.getByRole("status").filter({ hasText: "4 bezoeken voorgesteld" }).waitFor();
+await page.locator('[data-stage-open="0"]').waitFor();
+const datesOf = async (label) => page.locator(`[data-stage="${label}"] [data-visit]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-visit")));
+const lv = await datesOf("L.V.");
+const kp = await datesOf("K.P.");
+assert.equal(lv.length, 2);
+assert.equal(kp.length, 2);
+for (const d of kp) assert.ok(lv.includes(d), `het bezoek bij Garage Peeters op ${d} staat niet op een dag met Bakkerij Smet`);
+for (const d of [...lv, ...kp]) {
+  assert.ok(d >= start && d <= end, d);
+  assert.equal(new Date(`${d}T12:00:00Z`).getUTCDay(), 4, `${d} is geen donderdag`);
+}
+assert.equal(await page.locator("[data-visit-problem]").count(), 0);
+assert.equal(await page.locator("[data-visit-table] tbody tr").count(), 4);
+await shot(page, "stages-1-voorgesteld");
+await page.getByRole("button", { name: "Stages bewaren" }).click();
+await page.getByRole("status").filter({ hasText: "De stages zijn bewaard." }).waitFor();
+
+// 4. Na herladen staan ze er nog; een bezoek zelf verzetten.
+await page.reload();
+await page.locator('[data-stage-open="0"]').waitFor();
+assert.equal(await page.locator("[data-visit-table] tbody tr").count(), 4);
+const first = page.locator('[data-stage="L.V."] [data-visit]').first();
+await first.getByRole("button", { name: /weghalen/ }).click();
+await page.locator('[data-stage-open="1"]').waitFor();
+const picker = page.getByLabel("Bezoek toevoegen voor L.V.");
+const choice = (await picker.locator("option").evaluateAll((els) => els.map((e) => e.value).filter(Boolean)))[0];
+assert.ok(choice, "er is een ander moment voor een bezoek");
+await picker.selectOption(choice);
+await page.locator('[data-stage-open="0"]').waitFor();
+await page.getByRole("button", { name: "Stages bewaren" }).click();
+await page.getByRole("status").filter({ hasText: "De stages zijn bewaard." }).waitFor();
+const visitDate = (await datesOf("K.P."))[0];
+
+// 5. Bij Mijn dag van Mevr. Wouters staat het stagebezoek.
+await page.goto(`${schoolUrl}/mijn-dag?datum=${visitDate}`);
+await page.getByLabel("Leerkracht").selectOption({ label: "Mevr. Wouters" });
+const entry = page.locator('[data-entry="stagebezoek"]').filter({ hasText: "K.P." });
+await entry.waitFor();
+assert.match(await entry.innerText(), /Stagebezoek K\.P\. \(3VZ\)/);
+assert.match(await entry.innerText(), /Garage Peeters, Brugge/);
+await shot(page, "stages-2-mijn-dag");
+
+await browser.close();
+console.log("Alle controles geslaagd.");

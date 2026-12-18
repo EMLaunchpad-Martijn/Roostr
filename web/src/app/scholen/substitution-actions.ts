@@ -22,6 +22,8 @@ import { pruneCarePlan } from "@/lib/care";
 import { getCarePlan } from "@/lib/server/care";
 import { getMeetingPlan } from "@/lib/server/meetings";
 import { meetingBusy, pruneMeetingPlan } from "@/lib/meetings";
+import { pruneStagePlan, visitBusy } from "@/lib/stages";
+import { getStagePlan } from "@/lib/server/stages";
 import type { DutyPlan } from "@/lib/duties";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
@@ -85,8 +87,8 @@ export async function saveSubstitutionDay(
   const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return { ok: false, error: "Publiceer eerst een rooster: vervangingen gaan over het gepubliceerde rooster." };
   // Verschoven lessen eerst: daarna rekent alles met de lessen op hun nieuwe uur.
-  const meetings = await getMeetingPlan(organizationId);
-  const moves = cleanMoves(school, published.placements, date, clean.value, (input as { moves?: unknown } | null)?.moves, meetingBusy(school, meetings, date));
+  const [meetings, stages] = await Promise.all([getMeetingPlan(organizationId), getStagePlan(organizationId)]);
+  const moves = cleanMoves(school, published.placements, date, clean.value, (input as { moves?: unknown } | null)?.moves, new Set([...meetingBusy(school, meetings, date), ...visitBusy(stages, date)]));
   const placements = withMoves(school, published.placements, date, moves);
   const affected = affectedLessons(school, placements, date, clean.value.absences);
   const plan = await getDutyPlan(organizationId);
@@ -297,7 +299,7 @@ export async function fillSubstitutionDays(
       return { date, day: row ? { absences: row.absences, substitutions: row.substitutions, duties: row.duties ?? [], covers: row.covers ?? [] } : null };
     })
     .filter((d): d is { date: string; day: SubstitutionDay } => d.day !== null && d.day.absences.length > 0);
-  const result = suggestForDays(school, published.placements, days, history, plan, carePlan, pruneMeetingPlan(school, await getMeetingPlan(organizationId)));
+  const result = suggestForDays(school, published.placements, days, history, plan, carePlan, pruneMeetingPlan(school, await getMeetingPlan(organizationId)), pruneStagePlan(school, await getStagePlan(organizationId)));
   let mailed = 0;
   for (const r of result) {
     if (r.filled === 0) continue;

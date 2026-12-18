@@ -54,6 +54,10 @@ export default function PrivacyPage() {
               uur ziet, en welke vakken de leerling niet mag missen. De leerling staat daar alleen met initialen of een
               code. Een naam of een diagnose hoort daar niet in;
             </li>
+            <li>
+              stages: de initialen of code van de leerling, de klas, de naam en gemeente van de stageplaats, de periode en
+              de stagebegeleider, en wanneer die op bezoek gaat. Geen adres, geen contactpersoon en geen evaluatie;
+            </li>
             <li>overleg (zoals het MDO van een klasteam) en permanentie: een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
             <li>het logo van de school, als de beheerder er een kiest;</li>
             <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>

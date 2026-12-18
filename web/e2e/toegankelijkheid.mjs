@@ -96,6 +96,7 @@ for (const [label, path] of [
   ["lesuitval", "vervangingen/overzicht"],
   ["toezichten", "toezichten"],
   ["begeleiding", "begeleiding"],
+  ["stages", "stages"],
   ["overleg", "overleg"],
   ["lokalen", "lokalen"],
   ["klassenraden", "klassenraden"],

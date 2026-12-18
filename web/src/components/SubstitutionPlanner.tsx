@@ -16,6 +16,7 @@ import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import type { CarePlan } from "@/lib/care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "@/lib/meetings";
+import { visitBusy, type StagePlan } from "@/lib/stages";
 import { breakName, type DutyPlan } from "@/lib/duties";
 import { moveOptions, moveText, roomChanges, roomOnly, type MoveOption } from "@/lib/lesson-moves";
 import {
@@ -77,6 +78,8 @@ type Props = {
   carePlan: CarePlan | null;
   // Overleg: wie dan vergadert, krijgt geen vervanging voorgesteld.
   meetingPlan?: MeetingPlan | null;
+  // Stagebezoeken: wie dan op bezoek is, krijgt geen vervanging voorgesteld.
+  stagePlan?: StagePlan | null;
   // De lesdagen van deze week met het aantal afwezigen en wat nog open is.
   week: WeekDaySummary[];
   // De geheime link voor het scherm in de leraarskamer (alleen voor wie vervangingen regelt).
@@ -141,8 +144,8 @@ export function SubstitutionPlanner(props: Props) {
   const care = useMemo(() => careOn(school, props.carePlan, date, day.absences), [school, props.carePlan, date, day.absences]);
   const standby = useMemo(() => standbyOn(school, props.meetingPlan ?? null, date), [school, props.meetingPlan, date]);
   const busy = useMemo(
-    () => new Set([...care.busy, ...meetingBusy(school, props.meetingPlan ?? null, date), ...coverBusy(school, placements, props.dutyPlan, date, day)]),
-    [care.busy, school, props.meetingPlan, date, placements, props.dutyPlan, day],
+    () => new Set([...care.busy, ...meetingBusy(school, props.meetingPlan ?? null, date), ...visitBusy(props.stagePlan ?? null, date), ...coverBusy(school, placements, props.dutyPlan, date, day)]),
+    [care.busy, school, props.meetingPlan, props.stagePlan, date, placements, props.dutyPlan, day],
   );
   const open =
     affected.filter((a) => !decisions.has(keyOf(a))).length +

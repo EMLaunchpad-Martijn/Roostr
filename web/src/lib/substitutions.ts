@@ -4,6 +4,7 @@
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
 import type { CareItem, CarePlan, CareSlot } from "./care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "./meetings";
+import { visitBusy, type StagePlan } from "./stages";
 import {
   breakAfter,
   breakName,
@@ -1007,6 +1008,7 @@ export function suggestForDays(
   plan: DutyPlan | null,
   carePlan: CarePlan | null,
   meetingPlan: MeetingPlan | null = null,
+  stagePlan: StagePlan | null = null,
 ): FilledDay[] {
   const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
   const touched = new Set(ordered.map((d) => d.date));
@@ -1015,7 +1017,7 @@ export function suggestForDays(
   for (const { date, day } of ordered) {
     const before = openOnDay(data, placements, date, day, plan);
     const earlier = recentCounts(done, date);
-    const busy = new Set([...careOn(data, carePlan, date, day.absences).busy, ...meetingBusy(data, meetingPlan, date)]);
+    const busy = new Set([...careOn(data, carePlan, date, day.absences).busy, ...meetingBusy(data, meetingPlan, date), ...visitBusy(stagePlan, date)]);
     const next = before === 0 ? day : suggestSubstitutions(data, placements, date, day, earlier, plan, busy, standbyOn(data, meetingPlan, date));
     const open = openOnDay(data, placements, date, next, plan);
     out.push({ date, day: next, filled: before - open, open });

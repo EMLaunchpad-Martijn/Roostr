@@ -10,6 +10,8 @@ import { parseIsoDate } from "@/lib/holidays";
 import { myDay } from "@/lib/my-day";
 import { can } from "@/lib/permissions";
 import { listBookings } from "@/lib/server/bookings";
+import { getStagePlan } from "@/lib/server/stages";
+import { pruneStagePlan, visitsOn } from "@/lib/stages";
 import { getCarePlan } from "@/lib/server/care";
 import { getMeetingPlan } from "@/lib/server/meetings";
 import { pruneMeetingPlan } from "@/lib/meetings";
@@ -129,6 +131,7 @@ async function MyDayContent({
       exams,
       meetings,
       tests,
+      stages,
     ] = await Promise.all([
       getSubstitutionDay(id, date),
       getDutyPlan(id),
@@ -139,6 +142,7 @@ async function MyDayContent({
       getExamPlan(id),
       getMeetingPlan(id),
       listClassTests(id, date, date),
+      getStagePlan(id),
     ]);
     result = myDay(school, published.placements, teacherId, date, {
       day,
@@ -151,6 +155,7 @@ async function MyDayContent({
       activities: stored.activities,
       meetings: pruneMeetingPlan(school, meetings),
       tests,
+      stages: pruneStagePlan(school, stages),
     });
     // Lesuren ruilen: alleen op de eigen dag, vandaag of later.
     if (teacherId === own) {
@@ -167,6 +172,9 @@ async function MyDayContent({
           ...careOn(school, pruneCarePlan(school, care), date, day.absences)
             .busy,
           ...meetingBusy(school, meetings, date),
+          ...visitsOn(pruneStagePlan(school, stages), date, teacherId).flatMap(({ visit }) =>
+            Array.from({ length: visit.to - visit.from + 1 }, (_, i) => `${teacherId}@${visit.from + i}`),
+          ),
         ]);
         const from = firstSwappablePeriod(
           school.grid.periods,

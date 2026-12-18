@@ -2,6 +2,7 @@ import { cleanAbout, cleanComment, type CommentAbout, type CommentKind, type Sch
 import { cleanActivityPlan, type ActivityPlan } from "./activities";
 import { MAX_BOOKING_NOTE } from "./bookings";
 import { cleanCarePlan, type CarePlan } from "./care";
+import { cleanStagePlan, type StagePlan } from "./stages";
 import { cleanLimits, cleanTestInput, type ClassTest, type TestLimits } from "./class-tests";
 import { cleanCouncilPlan, type CouncilPlan } from "./councils";
 import { cleanDutyPlan, type DutyPlan } from "./duties";
@@ -91,6 +92,8 @@ export type Backup = {
   days: BackupDay[];
   duty: DutyPlan | null;
   care: CarePlan | null;
+  // Stages en stagebezoeken (sinds stap 132; een oudere back-up heeft ze niet).
+  stages: StagePlan | null;
   meetings: MeetingPlan | null;
   council: CouncilPlan | null;
   parentEvening: ParentEvening | null;
@@ -294,6 +297,7 @@ export function readBackup(text: string): ReadBackup {
     else if (covers.length > 0) duty = { ...duty, covers };
   }
   const care = plan(raw.care, "de begeleiding van leerlingen", (v) => cleanCarePlan(data, v));
+  const stages = plan(raw.stages, "de stages", (v) => cleanStagePlan(data, v));
   const meetings = plan(raw.meetings, "het overleg", (v) => cleanMeetingPlan(data, v));
   const council = plan(raw.council, "de klassenraden", (v) => cleanCouncilPlan(data, v));
   const parentEvening = plan(raw.parentEvening, "het oudercontact", (v) => cleanParentEvening(data, v));
@@ -383,6 +387,7 @@ export function readBackup(text: string): ReadBackup {
     days,
     duty,
     care,
+    stages,
     meetings,
     council,
     parentEvening,

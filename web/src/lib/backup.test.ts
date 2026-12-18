@@ -52,6 +52,10 @@ function sample(): Backup {
     days: [],
     duty: null,
     care: null,
+    stages: {
+      placements: [{ id: "p1", label: "L.V.", classId: data.classes[0].id, place: "Bakkerij Smet", town: "Brugge", start: "2027-02-01", end: "2027-02-26", weekdays: [1], mentorId: data.teachers[0].id, visits: 2, length: 2 }],
+      visits: [{ id: "v1", placementId: "p1", date: "2027-02-02", from: 2, to: 3, teacherId: data.teachers[0].id }],
+    },
     meetings: null,
     council: null,
     parentEvening: null,

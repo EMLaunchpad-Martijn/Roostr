@@ -253,6 +253,19 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "stages",
+    group: "Buitengewoon onderwijs",
+    title: "Stages en stagebezoeken",
+    path: "stages",
+    page: "Stages",
+    steps: [
+      "Bij Stages voeg je per leerling een stage toe: initialen of een code, de klas, de stageplaats en de gemeente, van wanneer tot wanneer, de stagedagen en de stagebegeleider.",
+      "Kies hoeveel bezoeken er nodig zijn en hoeveel lesuren één bezoek duurt (met de verplaatsing). Stel bezoeken voor zoekt momenten waarop de begeleider geen les heeft, verspreid over de stage, met bezoeken in dezelfde gemeente na elkaar.",
+      "Een ander moment? Haal het bezoek weg en kies er een bij Bezoek toevoegen. Vergeet niet op Stages bewaren te klikken.",
+      "De begeleider ziet de bezoeken bij Mijn dag en in het agenda-abonnement, en krijgt op dat moment geen vervanging voorgesteld.",
+    ],
+  },
+  {
     id: "dagplanning",
     group: "Buitengewoon onderwijs",
     title: "Dagplanning met pictogrammen en het digibord",
@@ -320,7 +333,7 @@ export const helpTopics: HelpTopic[] = [
       "Klassenraden: maak de momenten en klik op Klassenraden verdelen. Niemand zit in twee klassenraden tegelijk.",
       "Oudercontact: voeg de gezinnen toe met een korte naam of code, en Gesprekken verdelen maakt per gezin een tijdstip.",
       "Examens: Examens uit de lessentabel maakt de examens, Examens verdelen plant ze met toezichten en lokalen.",
-      "Lessen tellen toont hoeveel lessen van elk vak er echt zijn tussen twee datums.",
+      "Lessen tellen (bij de Jaarkalender, of zoek het met Snel naar) toont hoeveel lessen van elk vak er echt zijn tussen twee datums.",
     ],
   },
   {

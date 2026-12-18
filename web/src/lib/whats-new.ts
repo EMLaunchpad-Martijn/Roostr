@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Stagebezoeken plannen",
+    text: "Bij Stages zet je wie stage loopt, waar en wanneer. Roostr stelt bezoeken voor op momenten dat de stagebegeleider vrij is, met bezoeken in dezelfde gemeente na elkaar.",
+    path: "stages",
+  },
+  {
+    date: "2026-12-18",
     title: "Back-up van de school",
     text: "Bij Team downloadt een beheerder alles van de school in één bestand. Bij Mijn scholen zet je het terug als een nieuwe school.",
     path: "team",

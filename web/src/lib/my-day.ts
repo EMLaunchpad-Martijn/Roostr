@@ -8,6 +8,7 @@ import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breakNeedsPeriod, breaksOf, type DutyPlan } from "./duties";
 import { activitiesOn, type ActivityPlan } from "./activities";
+import { visitsOn, type StagePlan } from "./stages";
 import { examRoomOf, teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
@@ -33,7 +34,7 @@ import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
 
-export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit" | "toets";
+export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit" | "toets" | "stagebezoek";
 
 /** Hoe een onderdeel van de dag ervoor staat: zoals gepland, valt weg, of komt er vandaag bij. */
 export type DayEntryStatus = "gewoon" | "vervalt" | "erbij";
@@ -75,6 +76,8 @@ export type MyDayInput = {
   meetings?: MeetingPlan | null;
   // Toetsen en taken die deze leerkracht op deze dag zette (de toetsenkalender).
   tests?: ClassTest[];
+  // Stages: de stagebezoeken van deze leerkracht op deze dag.
+  stages?: StagePlan | null;
 };
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
@@ -397,6 +400,20 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     });
   }
 
+  // Stagebezoeken: op de lesuren waarop de leerkracht vrij is om op bezoek te gaan.
+  for (const { visit, placement } of visitsOn(input.stages ?? null, date, teacherId)) {
+    entries.push({
+      key: `stagebezoek:${visit.id}`,
+      at: visit.from * 2,
+      when: visit.from === visit.to ? periodWhen(visit.from) : `${ord(visit.from + 1)} tot ${ord(visit.to + 1)} lesuur`,
+      kind: "stagebezoek",
+      title: `Stagebezoek ${placement.label} (${classNames([placement.classId])})`,
+      place: [placement.place, placement.town].filter(Boolean).join(", "),
+      status: "erbij",
+      note: "",
+    });
+  }
+
   // De eigen toetsen en taken van die dag: bij het lesuur, of bovenaan als het lesuur niet vastligt.
   for (const t of input.tests ?? []) {
     if (t.date !== date || t.teacherId !== teacherId) continue;
@@ -412,7 +429,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     });
   }
 
-  const order: Record<DayEntryKind, number> = { activiteit: -1, toets: 9, les: 0, overname: 1, begeleiding: 2, overleg: 3, permanentie: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8 };
+  const order: Record<DayEntryKind, number> = { activiteit: -1, toets: 9, les: 0, overname: 1, begeleiding: 2, overleg: 3, permanentie: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8, stagebezoek: 2 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
 }
