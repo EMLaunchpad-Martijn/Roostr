@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import demo from "../data/demo-school.json";
 import cases from "./fixtures/solver-parity.json";
-import { bannedText, checkAllMoves, dayGroups, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
+import { bannedText, checkAllMoves, dayGroups, samePeriodFloor, checkMove, findConflicts, moveLesson, nextDayApplies, ordinal, preferredRoom, qualityReport, scoreOf } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 
@@ -479,4 +479,27 @@ test("lessen op een aparte dag: samen op één dag geeft een botsing, op andere 
     assert.equal(findConflicts(school, demoRoster).filter((c) => c.code === "aparte_dag").length, 0);
   }
   assert.equal(dayGroups(school, cls).size, apart ? 1 : 0);
+});
+
+test("een vak elke dag op hetzelfde lesuur telt alleen als de school het wil", () => {
+  assert.equal(samePeriodFloor({ hours: 1, double_periods: 0 }), null);
+  assert.equal(samePeriodFloor({ hours: 4, double_periods: 0 }), 1);
+  assert.equal(samePeriodFloor({ hours: 4, double_periods: 1, block_size: 3 }), 3);
+  const plain = qualityReport(demoSchool, demoRoster);
+  assert.equal(plain.samePeriod, false);
+  assert.equal(plain.score.period_changes, 0);
+  const school = { ...structuredClone(demoSchool), weights: { lesson_same_period: 3 } };
+  const report = qualityReport(school, demoRoster);
+  assert.equal(report.samePeriod, true);
+  // Met de hand nagerekend: per les het aantal verschillende lesuren min het minimum.
+  let expected = 0;
+  for (const lesson of school.lessons) {
+    const floor = samePeriodFloor(lesson);
+    const periods = new Set(demoRoster.filter((p) => p.lesson_id === lesson.id).map((p) => p.period));
+    if (floor !== null && periods.size > 0) expected += Math.max(0, periods.size - floor);
+  }
+  assert.ok(expected > 0);
+  assert.equal(report.score.period_changes, expected);
+  assert.equal(report.score.penalty, plain.score.penalty + 3 * expected);
+  assert.ok(report.classes.some((c) => c.periodChanges > 0));
 });

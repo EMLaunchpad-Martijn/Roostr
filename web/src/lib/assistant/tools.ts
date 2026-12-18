@@ -192,7 +192,7 @@ export function overview(ctx: AssistantContext): string {
     lines.push(
       `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, dagen met één lesuur voor een leerkracht ${score.single_days ?? 0}${(score.free_half_days_missing ?? 0) > 0 ? `, vrije halve dagen die leerkrachten niet krijgen ${score.free_half_days_missing}` : ""}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, vak op twee dagen na elkaar ${score.next_days ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
         usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
-      }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
+      }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}${(score.period_changes ?? 0) > 0 ? `, extra lesuren waarop een vak staat (een vak liefst elke dag op hetzelfde lesuur) ${score.period_changes}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
     );
   }
@@ -297,7 +297,7 @@ export function quality(ctx: AssistantContext): string {
     (t) => `${t.name}: ${t.hours} lesuren op ${t.days} dagen, ${t.gaps} springuren, ${t.singleDays} dagen met één lesuur${t.halfDaysWanted ? `, vrije halve dagen niet gekregen ${t.halfDaysMissing} van ${t.halfDaysWanted}` : ""}, langste dag ${t.longestDay} u, wensen niet gehaald ${t.wishesBroken} van ${t.wishes}${report.homeRooms ? `, niet in eigen lokaal ${t.roomMisses}` : ""}`,
   );
   const classes = report.classes.map(
-    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}${c.wishes ? `, wensen niet gehaald ${c.wishesBroken} van ${c.wishes}` : ""}`,
+    (c) => `${c.name}: ${c.hours} lesuren, ${c.gaps} springuren, begint ${c.lateStarts} lesuren later, langste dag ${c.longestDay} u, vak twee keer op een dag ${c.repeats}, derde lesuur van een vak op een dag ${c.triples}, vak op twee dagen na elkaar ${c.nextDays}${report.homeRooms ? `, niet in vast lokaal ${c.roomMisses}` : ""}${report.moments ? `, niet in het gekozen deel van de dag ${c.momentMisses}` : ""}${c.wishes ? `, wensen niet gehaald ${c.wishesBroken} van ${c.wishes}` : ""}${report.samePeriod ? `, vak op een ander lesuur ${c.periodChanges}` : ""}`,
   );
   const rooms = report.rooms.map((r) => `${r.name}: ${r.used} van ${r.open} lesuren bezet`);
   return `Leerkrachten:\n${teachers.join("\n")}\n\nKlassen:\n${classes.join("\n")}\n\nLokalen:\n${rooms.join("\n")}`;
@@ -375,6 +375,7 @@ export const ruleKeys = {
   eigen_lokaal: "home_room",
   verplaatsing_campus: "campus_trip",
   les_buiten_dagdeel: "lesson_moment",
+  vak_ander_lesuur: "lesson_same_period",
 } as const satisfies Record<string, WeightKey>;
 export type RuleName = keyof typeof ruleKeys;
 

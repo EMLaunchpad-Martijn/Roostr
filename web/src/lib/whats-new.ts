@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Een voorspelbaar rooster",
+    text: "Zet bij Gegevens, Voorkeuren \"Vak niet elke dag op hetzelfde lesuur\" hoger dan 0: Roostr zet een vak dan zoveel mogelijk elke dag op hetzelfde lesuur.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Lessen op een aparte dag",
     text: "LO en zwemmen liever niet op dezelfde dag? Geef ze bij Gegevens, Lesopdrachten in de kolom Aparte dag dezelfde naam, bv. sport. Roostr zet ze dan elk op een andere dag.",
     path: "",

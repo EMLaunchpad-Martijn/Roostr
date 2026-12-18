@@ -49,6 +49,7 @@ from .feasibility import (
     open_slots,
     preferred_room,
     room_closed,
+    same_period_floor,
     subjects_text,
     suitable_rooms,
     uses_campuses,
@@ -144,6 +145,8 @@ class _Built:
     single_days: list[cp_model.IntVar] = field(default_factory=list)
     # Per les en paar dagen na elkaar: 1 als de les op beide dagen staat.
     next_days: list[cp_model.IntVar] = field(default_factory=list)
+    # Per les: hoeveel lesuren meer dan nodig het vak in de week gebruikt (zie Weights.lesson_same_period).
+    period_changes: list[cp_model.IntVar] = field(default_factory=list)
     # Per leerkracht en week: hoeveel vrije halve dagen er ontbreken (zie Teacher.free_half_days).
     half_days_missing: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
@@ -653,6 +656,26 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 model.Add(both >= a + b - 1)
                 built.next_days += [both] * week_count(problem, lesson)
 
+    # Een vak liefst elke dag op hetzelfde lesuur: elk lesuur van de dag dat het vak in de week gebruikt,
+    # boven het minimum (1, of de lengte van een blok), telt.
+    if problem.weights.lesson_same_period > 0:
+        for lesson in problem.lessons:
+            floor = same_period_floor(lesson)
+            if floor is None:
+                continue
+            used = []
+            for p in range(len(problem.grid.periods)):
+                at_p = [x[(lesson.id, s)] for s in slots if s[1] == p]
+                if not at_p:
+                    continue
+                u = model.NewBoolVar(f"sp_{lesson.id}_{p}")
+                for v in at_p:
+                    model.AddImplication(v, u)
+                used.append(u)
+            extra = model.NewIntVar(0, max(0, len(used) - floor), f"spx_{lesson.id}")
+            model.Add(extra >= sum(used) - floor)
+            built.period_changes += [extra] * week_count(problem, lesson)
+
     # Eigen lokaal: een les staat liefst in het lokaal van haar leerkracht of klas.
     for lesson in problem.lessons:
         home = preferred_room(problem, lesson) if rooms_too else None
@@ -685,6 +708,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.lesson_moment * sum(built.moment_misses)
         + w.teacher_single_day * sum(built.single_days)
         + w.lesson_next_day * sum(built.next_days)
+        + w.lesson_same_period * sum(built.period_changes)
         + w.teacher_free_half_day * sum(built.half_days_missing)
     )
     return built

@@ -22,6 +22,7 @@ from .feasibility import (
     next_day_applies,
     open_slots,
     preferred_room,
+    same_period_floor,
     uses_campuses,
     week_count,
     weeks_of,
@@ -164,6 +165,15 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             on = {p.day for p in by_lesson[lesson.id]}
             next_days += week_count(problem, lesson) * sum(1 for d in on if d + 1 in on)
 
+    # Een vak liefst elke dag op hetzelfde lesuur: lesuren boven het minimum. Alleen als de school de regel
+    # laat meetellen (standaard niet), anders zou het cijfer overal opduiken zonder dat iemand erom vroeg.
+    period_changes = 0
+    for lesson in problem.lessons if problem.weights.lesson_same_period > 0 else []:
+        floor = same_period_floor(lesson)
+        if floor is not None and by_lesson[lesson.id]:
+            used = {p.period for p in by_lesson[lesson.id]}
+            period_changes += week_count(problem, lesson) * max(0, len(used) - floor)
+
     room_misses = 0
     for lesson in problem.lessons:
         home = preferred_room(problem, lesson)
@@ -202,6 +212,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.lesson_moment * moment_misses
             + w.teacher_single_day * single_days
             + w.lesson_next_day * next_days
+            + w.lesson_same_period * period_changes
             + w.teacher_free_half_day * free_half_days_missing
         ),
         class_gaps=class_gaps,
@@ -215,6 +226,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         moment_misses=moment_misses,
         single_days=single_days,
         next_days=next_days,
+        period_changes=period_changes,
         free_half_days_missing=free_half_days_missing,
         changes=changes,
     )

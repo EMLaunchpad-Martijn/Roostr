@@ -166,6 +166,8 @@ export type Score = {
   free_half_days_missing?: number;
   // Keren dat een les van 2 of 3 lesuren per week op twee dagen na elkaar staat.
   next_days?: number;
+  // Extra lesuren van de dag waarop een vak in de week staat (een vak liefst elke dag op hetzelfde lesuur).
+  period_changes?: number;
   // Verplaatsingen: elke extra campus waar een leerkracht op één dag les geeft.
   campus_trips?: number;
   // Lesuren van een les met een voorkeur voor de voormiddag of namiddag die in het andere deel staan.

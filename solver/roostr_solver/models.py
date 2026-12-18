@@ -275,6 +275,14 @@ class Weights(BaseModel):
         ge=0,
         description="Per lesuur van een les met een voorkeur voor de voormiddag of de namiddag dat in het andere deel staat.",
     )
+    lesson_same_period: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Per extra lesuur waarop een vak in de week staat: liefst staat een vak elke dag op hetzelfde lesuur "
+            "(een voorspelbaar rooster, bv. voor leerlingen met autisme). Standaard telt dit niet mee."
+        ),
+    )
     stability: int = Field(
         default=4,
         ge=0,
@@ -353,6 +361,7 @@ class Score(BaseModel):
     single_days: int = 0
     free_half_days_missing: int = 0
     next_days: int = 0
+    period_changes: int = 0
     changes: int = 0
 
 

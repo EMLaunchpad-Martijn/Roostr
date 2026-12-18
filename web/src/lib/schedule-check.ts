@@ -231,6 +231,19 @@ function nextDaysOf(school: SchoolData, lesson: Lesson, placed: Placement[]): nu
   return [...on].filter((d) => on.has(d + 1)).length;
 }
 
+/** Hoeveel verschillende lesuren een les minstens nodig heeft voor "elke dag op hetzelfde lesuur", of null (één uur per week). */
+export function samePeriodFloor(lesson: Pick<Lesson, "hours" | "double_periods" | "block_size">): number | null {
+  if (lesson.hours < 2) return null;
+  return (lesson.double_periods ?? 0) > 0 ? (lesson.block_size ?? 2) : 1;
+}
+
+/** Extra lesuren van de dag waarop de les in de week staat, boven het minimum. */
+function periodChangesOf(lesson: Lesson, placed: Placement[]): number {
+  const floor = samePeriodFloor(lesson);
+  if (floor === null || placed.length === 0) return 0;
+  return Math.max(0, new Set(placed.map((p) => p.period)).size - floor);
+}
+
 // ── Kwaliteit ───────────────────────────────────────────────────────────────
 
 export type TeacherReport = {
@@ -269,6 +282,8 @@ export type ClassReport = {
   momentMisses: number;
   // Keren dat een vak van 2 of 3 lesuren per week op twee dagen na elkaar staat.
   nextDays: number;
+  // Extra lesuren van de dag waarop de vakken van deze klas staan (een vak liefst elke dag op hetzelfde lesuur).
+  periodChanges: number;
   // Lesuren waarop de klas liever geen les heeft, en hoeveel daarvan toch les hebben.
   wishes: number;
   wishesBroken: number;
@@ -293,6 +308,8 @@ export type QualityReport = {
   freeHalfDays: boolean;
   // Minstens één klas heeft lesuren waarop ze liever geen les heeft.
   classWishes: boolean;
+  // Telt "een vak elke dag op hetzelfde lesuur" mee (gewicht groter dan 0)?
+  samePeriod: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -309,6 +326,11 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
   );
   const nextDays = new Map(
     school.lessons.map((l) => [l.id, weekCount(school, l) * nextDaysOf(school, l, index.byLesson.get(l.id) ?? [])]),
+  );
+  // Alleen als de school "een vak elke dag op hetzelfde lesuur" laat meetellen (standaard niet).
+  const samePeriod = weightsOf(school).lesson_same_period > 0;
+  const periodChanges = new Map(
+    school.lessons.map((l) => [l.id, samePeriod ? weekCount(school, l) * periodChangesOf(l, index.byLesson.get(l.id) ?? []) : 0]),
   );
   const roomMisses = new Map<string, number>();
   for (const lesson of school.lessons) {
@@ -412,6 +434,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       roomMisses: roomMisses.get(`class:${c.id}`) ?? 0,
       momentMisses: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (momentMisses.get(l.id) ?? 0), 0),
       nextDays: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (nextDays.get(l.id) ?? 0), 0),
+      periodChanges: school.lessons.filter((l) => l.class_ids.includes(c.id)).reduce((sum, l) => sum + (periodChanges.get(l.id) ?? 0), 0),
       wishes: (c.wishes ?? []).length,
       wishesBroken: total(perWeek.map((w) => w.wishesBroken)),
       wishPenalty: total(perWeek.map((w) => w.wishPenalty)),
@@ -449,6 +472,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     single_days: sum(teachers, (t) => t.singleDays),
     free_half_days_missing: sum(teachers, (t) => t.halfDaysMissing),
     next_days: [...nextDays.values()].reduce((a, b) => a + b, 0),
+    period_changes: [...periodChanges.values()].reduce((a, b) => a + b, 0),
     penalty: 0,
   };
   // De gewichten die de school koos, anders de standaard van de solver.
@@ -465,8 +489,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.lesson_moment * (score.moment_misses ?? 0) +
     weights.teacher_single_day * (score.single_days ?? 0) +
     weights.lesson_next_day * (score.next_days ?? 0) +
+    weights.lesson_same_period * (score.period_changes ?? 0) +
     weights.teacher_free_half_day * (score.free_half_days_missing ?? 0);
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0) };
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0), samePeriod };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -868,6 +893,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["single_days", "dag met één lesuur voor een leerkracht", "dagen met één lesuur voor leerkrachten"],
   ["free_half_days_missing", "vrije halve dag die een leerkracht niet krijgt", "vrije halve dagen die leerkrachten niet krijgen"],
   ["next_days", "vak op twee dagen na elkaar", "keer een vak op twee dagen na elkaar"],
+  ["period_changes", "extra lesuur waarop een vak staat", "extra lesuren waarop een vak staat"],
   ["wishes_broken", "wens van een leerkracht of klas niet gehaald", "wensen van leerkrachten of klassen niet gehaald"],
   ["spread", "vak twee keer op dezelfde dag", "keer een vak twee keer op dezelfde dag"],
   ["spread_heavy", "derde lesuur van een vak op dezelfde dag", "keer een derde lesuur van een vak op dezelfde dag"],

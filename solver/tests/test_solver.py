@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from roostr_solver.api import app
 from roostr_solver.feasibility import in_moment, morning_periods
 from roostr_solver.models import Placement, Problem, Slot, Solution, Status, Wish
+from roostr_solver.scoring import score_of
 from roostr_solver.solve import solve
 
 DEMO = Path(__file__).resolve().parents[2] / "web" / "src" / "data" / "demo-school.json"
@@ -1802,3 +1803,30 @@ def test_day_group_is_checked_and_explained():
         lesson.not_days = [1]
     solution = solve(problem)
     assert_valid(problem, solution)
+
+
+def test_same_period_every_day_when_the_school_wants_it():
+    # Een voorspelbaar rooster: wiskunde elke dag op hetzelfde lesuur, NW ook.
+    problem = tiny(grid={"days": ["Ma", "Di", "Wo"], "periods": ["1", "2", "3"]})
+    problem.weights.lesson_same_period = 10
+    solution = solve(problem)
+    assert_valid(problem, solution)
+    for lid in ("wis", "nw"):
+        assert len({p.period for p in solution.placements if p.lesson_id == lid}) == 1, solution.placements
+    assert solution.score.period_changes == 0
+    assert solution.score == score_of(problem, solution.placements)
+    # Een blokuur gebruikt twee lesuren: dat telt niet als extra.
+    from roostr_solver.feasibility import same_period_floor
+
+    problem.lessons[0].double_periods = 1
+    assert same_period_floor(problem.lessons[0]) == 2
+    problem.lessons[0].hours = 1
+    assert same_period_floor(problem.lessons[0]) is None
+    # Standaard telt de regel niet mee (en staat hij niet in de score); met een gewicht wel.
+    problem = tiny()
+    placements = [Placement(lesson_id="wis", day=0, period=0, room_id="k1"), Placement(lesson_id="wis", day=1, period=1, room_id="k1"), Placement(lesson_id="wis", day=1, period=2, room_id="k1")]
+    score = score_of(problem, placements)
+    assert score.period_changes == 0
+    problem.weights.lesson_same_period = 3
+    assert score_of(problem, placements).period_changes == 2
+    assert score_of(problem, placements).penalty == score.penalty + 6

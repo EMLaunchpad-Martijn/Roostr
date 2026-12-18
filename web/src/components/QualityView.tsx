@@ -61,6 +61,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
           {report.campuses && <Total label="Verplaatsingen tussen campussen" value={score.campus_trips ?? 0} />}
           {report.moments && <Total label="Niet in het gekozen dagdeel" value={score.moment_misses ?? 0} />}
           {report.freeHalfDays && <Total label="Vrije halve dagen niet gekregen" value={score.free_half_days_missing ?? 0} />}
+          {report.samePeriod && <Total label="Vak op een ander lesuur" value={score.period_changes ?? 0} />}
         </dl>
         {conflicts.length > 0 && (
           <div className="mt-6">
@@ -136,6 +137,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
               {report.homeRooms && <Th right>Niet in vast lokaal</Th>}
               {report.moments && <Th right>Niet in het gekozen dagdeel</Th>}
               {report.classWishes && <Th right>Wensen niet gehaald</Th>}
+              {report.samePeriod && <Th right>Vak op een ander lesuur</Th>}
             </tr>
           </thead>
           <tbody>
@@ -160,6 +162,11 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
                         {c.wishesBroken} van {c.wishes}
                       </span>
                     )}
+                  </td>
+                )}
+                {report.samePeriod && (
+                  <td className="px-3 py-2 text-right" data-period-changes={c.periodChanges}>
+                    <span className={c.periodChanges > 0 ? "font-semibold" : "text-ink-soft"}>{c.periodChanges}</span>
                   </td>
                 )}
               </tr>

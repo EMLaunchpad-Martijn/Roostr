@@ -81,7 +81,8 @@ assert.equal(await page.locator("[data-own-weights]").count(), 0);
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();
 await page.getByRole("button", { name: "Voorkeuren" }).click();
 const rule = (key) => page.locator(`[data-weight="${key}"]`);
-assert.equal(await page.locator("[data-weight]").count(), 11, "zonder campussen elf regels");
+assert.equal(await page.locator("[data-weight]").count(), 12, "zonder campussen twaalf regels");
+assert.equal(await page.getByLabel("Vak niet elke dag op hetzelfde lesuur").inputValue(), "0", "telt standaard niet mee");
 assert.equal(await page.getByLabel("Springuur voor een klas").inputValue(), "10");
 assert.equal(await page.getByRole("button", { name: "Standaardwaarden terugzetten" }).count(), 0);
 await page.getByLabel("Klas begint later").fill("0");
@@ -127,6 +128,38 @@ assert.equal(await figure("Vrije halve dagen niet gekregen"), 2);
 assert.equal(await figure("Strafpunten"), 5 * 4 + 2 * 5);
 await page.locator("tr", { hasText: "Peeters" }).getByRole("cell").last().waitFor();
 await shot("4-vrije-halve-dagen");
+
+// 5c. Een voorspelbaar rooster: wiskunde liefst elke dag op hetzelfde lesuur (30 per extra lesuur). Opnieuw
+// berekenen verschuift liefst zo weinig mogelijk (4 per lesuur), dus het gewicht moet daar boven liggen.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: "Voorkeuren" }).click();
+await page.getByLabel("Vak niet elke dag op hetzelfde lesuur").fill("30");
+await save();
+await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
+const extra = new Set(later).size - 1;
+assert.equal(await figure("Vak op een ander lesuur"), extra);
+assert.equal(await page.locator("tr", { hasText: "1A" }).locator("[data-period-changes]").getAttribute("data-period-changes"), String(extra));
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+const again = page.waitForRequest((r) => r.method() === "POST" && /\/api\/solve\/jobs$/.test(new URL(r.url()).pathname));
+await page.getByRole("button", { name: "Opnieuw berekenen" }).click();
+assert.equal((await again).postDataJSON().problem.weights.lesson_same_period, 30);
+await page.getByText(/^(Beste rooster|Rooster) gevonden$/).waitFor({ timeout: 90_000 });
+await page
+  .waitForFunction(() => {
+    const periods = [...document.querySelectorAll("[role=gridcell]")].filter((c) => c.querySelector("[data-lesson]")).map((c) => c.dataset.slot?.split("-")[1]);
+    return periods.length === 5 && new Set(periods).size === 1;
+  })
+  .catch(async (error) => {
+    console.log("lesuren van wiskunde:", (await firstPeriods()).join(","), "eerder:", later.join(","));
+    throw error;
+  });
+await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
+assert.equal(await figure("Vak op een ander lesuur"), 0, "wiskunde staat nu elke dag op hetzelfde lesuur");
+await shot("5-zelfde-lesuur");
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: "Voorkeuren" }).click();
+await page.getByLabel("Vak niet elke dag op hetzelfde lesuur").fill("0");
+await save();
 
 // 6. De keuze blijft bewaard, en terugzetten geeft de standaardwaarden.
 await page.reload();

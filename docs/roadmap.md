@@ -316,6 +316,10 @@ pull request.
    dag" (bv. sport voor LO en zwemmen) staan nooit op dezelfde dag. Harde regel in de solver, met voorcontrole (te veel
    lessen voor het aantal dagen, vastgezet op dezelfde dag) en uitleg bij botsende regels; zelf plannen meldt een
    botsing; kolom in Excel en plakken; voorstel van de assistent.
+66. **Een voorspelbaar rooster (klaar, na de MVP).** Nieuwe zachte regel "Vak niet elke dag op hetzelfde lesuur" bij
+   Voorkeuren (standaard 0, in de BuSO-demo 2): een vak staat dan zoveel mogelijk elke dag op hetzelfde lesuur, zoals
+   leerlingen met autisme het best kunnen volgen. In de solver, het narekenen, Kwaliteit, varianten, vergelijken en de
+   assistent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

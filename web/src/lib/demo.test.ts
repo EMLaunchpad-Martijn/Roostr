@@ -34,4 +34,5 @@ test("de BuSO-demo heeft ateliers in blokken van vier, een opvoeder, therapeuten
   assert.ok(demoBuso.teachers.some((t) => t.role === "begeleider"));
   assert.equal(demoBuso.teachers.filter((t) => t.role === "therapeut").length, 2);
   assert.ok(demoBuso.classes.some((c) => (c.unavailable?.length ?? 0) === 8), "een klas is een hele dag op stage");
+  assert.equal(demoBuso.weights?.lesson_same_period, 2, "een voorspelbaar rooster: een vak liefst elke dag op hetzelfde lesuur");
 });

@@ -694,5 +694,8 @@
       "double_periods": 1,
       "block_size": 4
     }
-  ]
+  ],
+  "weights": {
+    "lesson_same_period": 2
+  }
 }

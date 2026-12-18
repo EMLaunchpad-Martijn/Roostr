@@ -39,6 +39,14 @@ def next_day_applies(problem: Problem, lesson: Lesson) -> bool:
     return n_days >= 3 and 2 <= loose_units(lesson) <= (n_days + 1) // 2
 
 
+def same_period_floor(lesson: Lesson) -> int | None:
+    """Voor "een vak elke dag op hetzelfde lesuur": hoeveel verschillende lesuren een les minstens nodig heeft
+    (1, of de lengte van een blok), of None als de regel niet telt (een les van één uur per week)."""
+    if lesson.hours < 2:
+        return None
+    return lesson.block_size if lesson.double_periods > 0 else 1
+
+
 def week_label(week: str | None) -> str:
     return f" in week {week}" if week else ""
 
