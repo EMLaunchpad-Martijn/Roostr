@@ -3,6 +3,7 @@
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/toezichten.mjs [map voor screenshots]
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -98,6 +99,14 @@ await kp.locator(`[data-my-duties="${mine}"]`).getByRole("heading", { name: "Jou
 assert.equal(await kp.getByRole("button", { name: "Verdeel eerlijk" }).count(), 0);
 assert.equal(await kp.locator("[data-duty] select").count(), 0);
 await shot(kp, "toezichten-3-leerkracht");
+// In de eigen agenda: elke week, zonder vakanties.
+const calendar = kp.waitForEvent("download");
+await kp.getByRole("button", { name: "Zet in je agenda" }).click();
+const ics = await calendar;
+assert.equal(ics.suggestedFilename(), "toezichten-mevr-peeters.ics");
+const icsText = await readFile(await ics.path(), "utf8");
+assert.ok(icsText.startsWith("BEGIN:VCALENDAR") && icsText.includes("RRULE:FREQ=WEEKLY") && icsText.includes("SUMMARY:Toezicht "), icsText.slice(0, 400));
+
 
 // 5. Mevr. Peeters is afwezig op een dag met een toezicht: het staat bij de vervangingen.
 await ria.goto(`${schoolUrl}/vervangingen`);

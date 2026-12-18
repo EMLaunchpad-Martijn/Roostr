@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import cases from "./fixtures/solver-parity.json";
 import { compareSchedules } from "./compare";
-import { parseTime, periodTimes, rosterIcs, schoolYearEnd } from "./ical";
+import { careIcs, dutyIcs, parseTime, periodTimes, rosterIcs, schoolYearEnd } from "./ical";
 import { moveLesson } from "./schedule-check";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
@@ -79,4 +79,57 @@ test("twee roosters vergelijken", () => {
   assert.equal(engels.before.length, 1);
   assert.match(engels.after[0], /het \d(ste|de) uur$/);
   assert.equal(diff.before.penalty, 0);
+});
+
+test("toezichten en begeleiding in de agenda: tijdens de pauze en het lesuur, zonder vakanties", () => {
+  const school = {
+    grid: {
+      days: ["ma", "di"],
+      periods: ["8.25", "9.15", "10.20"],
+      closed: [],
+      breaks_after: [1],
+      lunch_after: 2,
+      holidays: [
+        { name: "Kerstvakantie", start: "2026-12-21", end: "2027-01-01" },
+        { name: "Uitstap 1A", start: "2027-01-05", end: "2027-01-05", class_ids: ["1a"] },
+      ],
+    },
+    teachers: [{ id: "an", name: "An", unavailable: [], wishes: [] }],
+    classes: [{ id: "1a", name: "1A", size: 8, unavailable: [] }],
+    rooms: [],
+    lessons: [],
+  } as unknown as SchoolData;
+  const duties = dutyIcs(
+    school,
+    {
+      posts: [{ id: "sp", name: "Speelplaats", needed: 1, breaks: [] }],
+      assignments: [
+        { postId: "sp", day: 0, after: -1, teacherIds: ["an"] },
+        { postId: "sp", day: 1, after: 1, teacherIds: ["an"] },
+        { postId: "sp", day: 1, after: -1, teacherIds: ["bert"] },
+      ],
+    },
+    "an",
+    today,
+  );
+  assert.ok(duties.ok);
+  assert.equal(duties.events, 2);
+  assert.match(duties.ics, /X-WR-CALNAME:Toezichten An/);
+  assert.match(duties.ics, /DTSTART;TZID=Europe\/Brussels:\d{8}T081000\r\nDTEND;TZID=Europe\/Brussels:\d{8}T082500/);
+  assert.match(duties.ics, /DTSTART;TZID=Europe\/Brussels:\d{8}T100500\r\nDTEND;TZID=Europe\/Brussels:\d{8}T102000/);
+  assert.match(duties.ics, /SUMMARY:Toezicht Speelplaats/);
+  assert.match(duties.ics, /EXDATE;TZID=Europe\/Brussels:20261221T081000/, "geen toezicht in de kerstvakantie");
+
+  const care = careIcs(
+    school,
+    { items: [{ id: "k", staffId: "an", label: "J.D.", classId: "1a", sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 1, period: 0 }] },
+    "an",
+    today,
+  );
+  assert.ok(care.ok);
+  assert.match(care.ics, /SUMMARY:Begeleiding J\.D\. \(1A\)/);
+  assert.match(care.ics, /T082500\r\nDTEND;TZID=Europe\/Brussels:\d{8}T091500/);
+  assert.match(care.ics, /EXDATE;TZID=Europe\/Brussels:20270105T082500/, "1A is dan op uitstap");
+  const noTimes = careIcs({ ...school, grid: { ...school.grid, periods: ["1", "2", "3"] } }, { items: [{ id: "k", staffId: "an", label: "J.D.", classId: "1a", sessions: 1, avoid: [] }], slots: [{ itemId: "k", day: 1, period: 0 }] }, "an", today);
+  assert.equal(noTimes.ok, false);
 });

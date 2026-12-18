@@ -24,6 +24,8 @@ import {
   type DutyPlan,
   type DutyPost,
 } from "@/lib/duties";
+import { downloadText, fileSlug } from "@/lib/export";
+import { dutyIcs } from "@/lib/ical";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
 
@@ -97,6 +99,11 @@ export function DutyPlanner(props: Props) {
     });
 
   const mine = props.myTeacherId ? dutiesOf(plan, props.myTeacherId) : [];
+  const toCalendar = (teacherId: string) => {
+    const result = dutyIcs(school, plan, teacherId);
+    if (!result.ok) setMessage({ ok: false, text: result.error });
+    else downloadText(`${fileSlug(`toezichten ${name(teacherId)}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
+  };
   const postName = (id: string) => plan.posts.find((p) => p.id === id)?.name ?? "";
 
   return (
@@ -122,6 +129,11 @@ export function DutyPlanner(props: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {mine.length > 0 && (
+            <button type="button" onClick={() => toCalendar(props.myTeacherId!)} className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              Zet in je agenda
+            </button>
           )}
         </section>
       )}
@@ -326,7 +338,10 @@ export function DutyPlanner(props: Props) {
                   <th className="pr-6 font-medium">Leerkracht</th>
                   <th className="pr-6 font-medium">Lesuren</th>
                   <th className="pr-6 font-medium">Toezichten</th>
-                  <th className="font-medium">Eerlijk deel</th>
+                  <th className="pr-6 font-medium">Eerlijk deel</th>
+                  <th className="font-medium">
+                    <span className="sr-only">Agenda</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -341,7 +356,14 @@ export function DutyPlanner(props: Props) {
                         <td className="pr-6">{t.name}</td>
                         <td className="pr-6">{hours.get(t.id) ?? 0}</td>
                         <td className={`pr-6 ${count > Math.ceil(share) + 1 ? "font-semibold text-alarm" : ""}`}>{count}</td>
-                        <td>ongeveer {Math.round(share)}</td>
+                        <td className="pr-6">ongeveer {Math.round(share)}</td>
+                        <td>
+                          {count > 0 && (
+                            <button type="button" onClick={() => toCalendar(t.id)} className="underline underline-offset-2" aria-label={`Toezichten van ${t.name} naar agenda`}>
+                              Naar agenda
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}

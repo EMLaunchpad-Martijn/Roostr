@@ -17,6 +17,8 @@ import {
   type CarePlan,
   type CareSlot,
 } from "@/lib/care";
+import { downloadText, fileSlug } from "@/lib/export";
+import { careIcs } from "@/lib/ical";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
@@ -90,6 +92,11 @@ export function CarePlanner(props: Props) {
     });
 
   const mine = props.myTeacherId ? careOf(plan, props.myTeacherId) : [];
+  const toCalendar = (staffId: string) => {
+    const result = careIcs(school, plan, staffId);
+    if (!result.ok) setMessage({ ok: false, text: result.error });
+    else downloadText(`${fileSlug(`begeleiding ${staffName(staffId)}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
+  };
   const staffWithItems = staff.filter((t) => plan.items.some((i) => i.staffId === t.id));
 
   return (
@@ -115,6 +122,11 @@ export function CarePlanner(props: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {mine.length > 0 && (
+            <button type="button" onClick={() => toCalendar(props.myTeacherId!)} className="mt-3 rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              Zet in je agenda
+            </button>
           )}
         </section>
       )}
@@ -247,7 +259,14 @@ export function CarePlanner(props: Props) {
                 </h2>
                 {staffWithItems.map((t) => (
                   <div key={t.id} className="mt-4 break-inside-avoid" data-care-week={t.name}>
-                    <h3 className="font-medium">{t.name}</h3>
+                    <div className="flex flex-wrap items-baseline gap-3">
+                      <h3 className="font-medium">{t.name}</h3>
+                      {careOf(plan, t.id).length > 0 && (
+                        <button type="button" onClick={() => toCalendar(t.id)} className="text-sm underline underline-offset-2 print:hidden" aria-label={`Begeleiding van ${t.name} naar agenda`}>
+                          Naar agenda
+                        </button>
+                      )}
+                    </div>
                     <div className="mt-2 overflow-x-auto">
                       <table className="w-full min-w-[40rem] table-fixed border-collapse text-left text-sm">
                         <thead>

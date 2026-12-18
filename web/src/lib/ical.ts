@@ -4,6 +4,8 @@ import type { Lesson, Placement } from "./types";
 import { usesCampuses } from "./campuses";
 import { addDays, freeFor, hasHalfDays, holidaysOf, lastMorningPeriod, partOfPeriod } from "./holidays";
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
+import { breakName, type DutyPlan } from "./duties";
+import type { CarePlan } from "./care";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
 
@@ -214,4 +216,128 @@ export function rosterIcs(
   }
   lines.push("END:VCALENDAR");
   return { ok: true, ics: lines.map(fold).join("\r\n") + "\r\n", events };
+}
+
+/** Een wekelijkse afspraak buiten de lessen: een toezicht of een uur begeleiding. */
+export type WeeklyEvent = {
+  uid: string;
+  day: number;
+  // Het lesuur waarbij de afspraak hoort (na een pauze: het lesuur erna), voor halve vrije dagen.
+  period: number;
+  start: number;
+  end: number;
+  summary: string;
+  location?: string;
+  description?: string;
+  // Valt weg als deze klassen allemaal vrij zijn (uitstap); leeg = alleen vakanties van de hele school.
+  classIds?: string[];
+};
+
+/**
+ * Wekelijkse afspraken van deze week tot 30 juni, zonder vakanties en vrije dagen. Elke week,
+ * ook met A- en B-weken: toezichten en begeleiding wisselen niet mee.
+ */
+export function weeklyIcs(school: SchoolData, calendarName: string, events: WeeklyEvent[], today: Date = new Date()): CalendarResult {
+  const holidays = holidaysOf(school.grid);
+  const end = schoolYearEnd(today);
+  const mondays: Date[] = [];
+  for (let monday = mondayOf(today); monday.getTime() <= end.getTime(); monday = addDays(monday, 7)) mondays.push(monday);
+  const stamp = `${ymd(new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())))}T000000Z`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Roostr//Lesrooster//NL",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${text(calendarName)}`,
+    "X-WR-TIMEZONE:Europe/Brussels",
+    ...timezone,
+  ];
+  let count = 0;
+  const sorted = [...events].sort((a, b) => a.day - b.day || a.start - b.start);
+  for (const e of sorted) {
+    const part = partOfPeriod(school.grid, e.period);
+    // Zonder klassen telt alleen een vrije dag van de hele school.
+    const dates = mondays
+      .map((m) => addDays(m, e.day))
+      .filter((date) => date.getTime() <= end.getTime() && !freeFor(holidays, date, part, e.classIds ?? []));
+    if (dates.length === 0) continue;
+    count++;
+    toSeries(dates, 7).forEach((series, index) => {
+      const first = series.dates[0];
+      const last = series.dates.at(-1)!;
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:${e.uid}${index ? `-${index + 1}` : ""}@roostr`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=Europe/Brussels:${ymd(first)}T${hm(e.start)}`,
+        `DTEND;TZID=Europe/Brussels:${ymd(first)}T${hm(e.end)}`,
+      );
+      if (series.dates.length > 1) lines.push(`RRULE:FREQ=WEEKLY;UNTIL=${ymd(last)}T215959Z`);
+      for (const skipped of series.skipped) lines.push(`EXDATE;TZID=Europe/Brussels:${ymd(skipped)}T${hm(e.start)}`);
+      lines.push(`SUMMARY:${text(e.summary)}`);
+      if (e.location) lines.push(`LOCATION:${text(e.location)}`);
+      if (e.description) lines.push(`DESCRIPTION:${text(e.description)}`);
+      lines.push("END:VEVENT");
+    });
+  }
+  lines.push("END:VCALENDAR");
+  return { ok: true, ics: lines.map(fold).join("\r\n") + "\r\n", events: count };
+}
+
+const NO_TIMES = "Voor de agenda heeft elk lesuur een beginuur nodig, bv. 8.25. Vul dat in bij Gegevens, Dagindeling.";
+// Toezicht voor de eerste les begint zoveel minuten voor het eerste lesuur.
+const BEFORE_FIRST = 15;
+
+/** De toezichten van één leerkracht als agenda: elke week, tijdens de pauze. */
+export function dutyIcs(school: SchoolData, plan: DutyPlan, teacherId: string, today: Date = new Date()): CalendarResult {
+  const times = periodTimes(school.grid.periods);
+  const name = school.teachers.find((t) => t.id === teacherId)?.name ?? "";
+  const events: WeeklyEvent[] = [];
+  for (const a of plan.assignments) {
+    if (!a.teacherIds.includes(teacherId)) continue;
+    const post = plan.posts.find((p) => p.id === a.postId)?.name ?? "";
+    const next = times[a.after + 1];
+    if (!next) return { ok: false, error: NO_TIMES };
+    const before = a.after >= 0 ? times[a.after] : null;
+    if (a.after >= 0 && !before) return { ok: false, error: NO_TIMES };
+    const start = before ? before.end : next.start - BEFORE_FIRST;
+    // Volgen twee lesuren elkaar zonder pauze op, dan toch een kort blok.
+    const end = Math.max(next.start, start + 10);
+    events.push({
+      uid: `toezicht-${a.postId}-${a.day}-${a.after}-${teacherId}`,
+      day: a.day,
+      period: a.after + 1,
+      start,
+      end,
+      summary: `Toezicht ${post}`,
+      location: post,
+      description: breakName(school.grid, a.after),
+    });
+  }
+  return weeklyIcs(school, `Toezichten ${name}`.trim(), events, today);
+}
+
+/** De begeleidingen van één begeleider als agenda: elke week, tijdens het lesuur. */
+export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, today: Date = new Date()): CalendarResult {
+  const times = periodTimes(school.grid.periods);
+  const name = school.teachers.find((t) => t.id === staffId)?.name ?? "";
+  const classes = new Map(school.classes.map((c) => [c.id, c.name]));
+  const events: WeeklyEvent[] = [];
+  for (const slot of plan.slots) {
+    const item = plan.items.find((i) => i.id === slot.itemId);
+    if (!item || item.staffId !== staffId) continue;
+    const time = times[slot.period];
+    if (!time) return { ok: false, error: NO_TIMES };
+    events.push({
+      uid: `begeleiding-${item.id}-${slot.day}-${slot.period}`,
+      day: slot.day,
+      period: slot.period,
+      start: time.start,
+      end: time.end,
+      summary: `Begeleiding ${item.label} (${classes.get(item.classId) ?? ""})`,
+      classIds: [item.classId],
+    });
+  }
+  return weeklyIcs(school, `Begeleiding ${name}`.trim(), events, today);
 }

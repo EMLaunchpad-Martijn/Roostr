@@ -3,6 +3,7 @@
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/begeleiding.mjs [map voor screenshots]
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -110,6 +111,14 @@ assert.equal(await kp.getByText("K.L.").count(), 0, "een leerling van een colleg
 assert.equal(await kp.getByRole("button", { name: "Plan alles in" }).count(), 0);
 assert.equal(await kp.getByLabel("Leerling (initialen of code)").count(), 0);
 await shot(kp, "begeleiding-3-begeleider");
+// In de eigen agenda: elke week, zonder vakanties.
+const calendar = kp.waitForEvent("download");
+await kp.getByRole("button", { name: "Zet in je agenda" }).click();
+const ics = await calendar;
+assert.equal(ics.suggestedFilename(), "begeleiding-mevr-peeters.ics");
+const icsText = await readFile(await ics.path(), "utf8");
+assert.ok(icsText.startsWith("BEGIN:VCALENDAR") && icsText.includes("RRULE:FREQ=WEEKLY") && icsText.includes("SUMMARY:Begeleiding J.D. (1A)"), icsText.slice(0, 400));
+
 
 // 5. Mevr. Peeters is afwezig op een dag met begeleiding: bij de vervangingen staat dat die vervalt.
 await ria.goto(`${schoolUrl}/vervangingen`);
