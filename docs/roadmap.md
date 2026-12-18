@@ -110,6 +110,11 @@ pull request.
    tegelijk, niet wie dan niet op school is); met de hand te wijzigen, in Excel en bij "Mijn dag" van de
    toezichter. Lokalen: elke klas haar eigen lokaal, anders een gewoon klaslokaal waar ze in past, liefst
    telkens hetzelfde; twee klassen samen in een groot lokaal kan met de hand, Roostr kijkt na of ze erin passen.
+17. **Jaarkalender (klaar, na de MVP).** Eén pagina met het hele schooljaar per maand (september tot juni):
+   vakanties en vrije dagen (gearceerd als de hele school vrij is), klassenraden, het oudercontact en de
+   examendagen, met een lijst eronder en het aantal lesdagen. Een leerkracht ziet met een rand wat haar of hem
+   aangaat (eigen klassenraden, gesprekken, examens en toezichten) en kan de rest verbergen. Alles in één keer
+   naar de eigen agenda (vakanties als hele dagen), afdrukken, en vorige of volgende schooljaren bekijken.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

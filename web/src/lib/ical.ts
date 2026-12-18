@@ -2,12 +2,13 @@
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 import { usesCampuses } from "./campuses";
-import { addDays, freeFor, hasHalfDays, holidaysOf, lastMorningPeriod, partOfPeriod } from "./holidays";
+import { addDays, freeFor, hasHalfDays, holidaysOf, lastMorningPeriod, parseIsoDate, partOfPeriod } from "./holidays";
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
 import { breakName, type DutyPlan } from "./duties";
 import type { CarePlan } from "./care";
 import { councilMembers, teacherCouncils, type CouncilPlan } from "./councils";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
+import type { YearAgendaItem, YearEvent } from "./year-calendar";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
 
@@ -345,7 +346,8 @@ export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, tod
 }
 
 /** Een afspraak op één datum, met begin- en einduur als "17:30". */
-export type OneOffEvent = { uid: string; date: string; start: string; end: string; summary: string; location?: string; description?: string };
+/** Een losse afspraak. Zonder begin- en einduur duurt ze de hele dag, met `until` meerdere dagen (tot en met). */
+export type OneOffEvent = { uid: string; date: string; start: string; end: string; until?: string; summary: string; location?: string; description?: string };
 
 const hhmm = (time: string) => `${time.replace(":", "")}00`;
 
@@ -365,14 +367,14 @@ export function oneOffIcs(calendarName: string, events: OneOffEvent[], today: Da
   const sorted = [...events].filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
   for (const e of sorted) {
     const day = e.date.replaceAll("-", "");
-    lines.push(
-      "BEGIN:VEVENT",
-      `UID:${e.uid}@roostr`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART;TZID=Europe/Brussels:${day}T${hhmm(e.start)}`,
-      `DTEND;TZID=Europe/Brussels:${day}T${hhmm(e.end)}`,
-      `SUMMARY:${text(e.summary)}`,
-    );
+    lines.push("BEGIN:VEVENT", `UID:${e.uid}@roostr`, `DTSTAMP:${stamp}`);
+    if (e.start && e.end) lines.push(`DTSTART;TZID=Europe/Brussels:${day}T${hhmm(e.start)}`, `DTEND;TZID=Europe/Brussels:${day}T${hhmm(e.end)}`);
+    else {
+      // Een hele dag: het einde is de dag na de laatste dag (zo wil de norm het).
+      const last = parseIsoDate(e.until && e.until >= e.date ? e.until : e.date)!;
+      lines.push(`DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${ymd(addDays(last, 1))}`);
+    }
+    lines.push(`SUMMARY:${text(e.summary)}`);
     if (e.location) lines.push(`LOCATION:${text(e.location)}`);
     if (e.description) lines.push(`DESCRIPTION:${text(e.description)}`);
     lines.push("END:VEVENT");
@@ -426,4 +428,17 @@ export function parentEveningIcs(school: SchoolData, e: ParentEvening, teacherId
           },
         ];
   return oneOffIcs(`${e.name || "Oudercontact"} ${name}`.trim(), events, today);
+}
+
+/** De jaarkalender als agendabestand: vakanties als hele dagen (één afspraak per periode), de rest op zijn uur. */
+export function yearIcs(calendarName: string, agenda: YearAgendaItem[], events: YearEvent[], today: Date = new Date()): CalendarResult {
+  const out: OneOffEvent[] = [];
+  for (const item of agenda) {
+    if (item.kind === "vrij") out.push({ uid: `jaar-${item.key}-${item.from}`, date: item.from, until: item.until, start: "", end: "", summary: item.title, description: item.detail });
+  }
+  for (const e of events) {
+    if (e.kind === "vrij") continue;
+    out.push({ uid: `jaar-${e.key}`, date: e.date, start: e.start ?? "", end: e.end ?? "", summary: e.title, description: e.detail });
+  }
+  return oneOffIcs(calendarName, out, today);
 }
