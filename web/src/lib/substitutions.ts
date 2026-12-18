@@ -624,3 +624,25 @@ export function careOn(data: SchoolData, plan: CarePlan | null, date: string, ab
   cancelled.sort((a, b) => a.slot.period - b.slot.period || a.item.label.localeCompare(b.item.label, "nl"));
   return { cancelled, busy };
 }
+
+/** Hoogstens zoveel lesdagen in één keer afwezig melden. */
+export const MAX_EXTEND_DAYS = 30;
+
+/** De lesdagen na `from` tot en met `until` (vakanties en weekends overgeslagen), hoogstens MAX_EXTEND_DAYS. */
+export function schoolDaysAfter(data: Pick<SchoolData, "grid">, from: string, until: string): string[] {
+  const out: string[] = [];
+  let current = from;
+  for (let i = 0; i < MAX_EXTEND_DAYS; i++) {
+    const next = nextSchoolDay(data, current);
+    if (next === current || next > until) break;
+    out.push(next);
+    current = next;
+  }
+  return out;
+}
+
+/** Zet een afwezigheid op een dag; wie er al stond, blijft zoals hij of zij stond. */
+export function withAbsence(day: SubstitutionDay, absence: Absence): SubstitutionDay {
+  if (day.absences.some((a) => a.teacherId === absence.teacherId)) return day;
+  return { ...day, absences: [...day.absences, absence] };
+}

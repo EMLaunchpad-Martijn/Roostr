@@ -19,7 +19,9 @@ import {
   nextSchoolDay,
   recentCounts,
   relevantSubstitutions,
+  schoolDaysAfter,
   schoolYearStart,
+  withAbsence,
   substitutionTally,
   schoolOpen,
   substitutionClashes,
@@ -440,4 +442,15 @@ test("begeleiding op een dag: vervalt als de begeleider afwezig of de klas weg i
   assert.ok(candidatesFor(data, placements, monday, wisk, absences, []).some((c) => c.teacher.id === "els"));
   const busy = new Set([`els@${wisk.period}`]);
   assert.ok(!candidatesFor(data, placements, monday, wisk, absences, [], new Map(), busy).some((c) => c.teacher.id === "els"));
+});
+
+test("meerdere dagen afwezig: de lesdagen erna tot en met de einddatum, zonder weekend", () => {
+  const data = school();
+  // Vrijdag 5 maart tot dinsdag 9 maart: maandag 8 en dinsdag 9.
+  assert.deepEqual(schoolDaysAfter(data, "2027-03-05", "2027-03-09"), ["2027-03-08", "2027-03-09"]);
+  assert.deepEqual(schoolDaysAfter(data, "2027-03-05", "2027-03-07"), [], "alleen weekend");
+  assert.equal(schoolDaysAfter(data, "2027-03-01", "2027-12-31").length, 30, "hoogstens 30 lesdagen");
+  const day = { absences: [{ teacherId: "an", part: "voormiddag" as const, note: "" }], substitutions: [] };
+  assert.equal(withAbsence(day, { teacherId: "an", part: null, note: "x" }), day, "wie er al staat, blijft zoals hij stond");
+  assert.equal(withAbsence(day, { teacherId: "bert", part: null, note: "" }).absences.length, 2);
 });

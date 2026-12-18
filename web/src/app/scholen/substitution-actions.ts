@@ -15,7 +15,10 @@ import {
   affectedLessons,
   cleanSubstitutionDay,
   dayIndexOf,
+  MAX_EXTEND_DAYS,
   newSubstitutes,
+  schoolDaysAfter,
+  withAbsence,
   relevantDutySubstitutions,
   relevantSubstitutions,
   substituteItems,
@@ -78,4 +81,32 @@ export async function saveSubstitutionDay(
   }
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true, mailed };
+}
+
+/**
+ * Meldt een leerkracht ook afwezig op de volgende lesdagen tot en met `until` (de hele dag, met
+ * dezelfde opmerking). Op die dagen zijn de lessen nog niet geregeld: dat gebeurt per dag.
+ */
+export async function extendAbsence(
+  organizationId: string,
+  date: string,
+  input: { teacherId: string; note: string },
+  until: string,
+): Promise<ActionResult & { days?: string[]; limited?: boolean }> {
+  const ok = await authorize(organizationId, "rooster", "publiceren");
+  if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
+  if (!parseIsoDate(date) || !parseIsoDate(until) || until <= date) return { ok: false, error: "Kies een einddatum na deze dag." };
+  const stored = await getSchoolData(organizationId);
+  if (!stored) return { ok: false, error: "Deze school heeft nog geen gegevens." };
+  if (!stored.data.teachers.some((t) => t.id === input.teacherId)) return { ok: false, error: "Die leerkracht bestaat niet meer." };
+  const note = typeof input.note === "string" ? input.note.trim().slice(0, 200) : "";
+  const days = schoolDaysAfter(stored.data, date, until);
+  if (days.length === 0) return { ok: false, error: "Tussen deze dag en die einddatum is er geen lesdag." };
+  for (const d of days) {
+    const day = await getSubstitutionDay(organizationId, d);
+    await storeSubstitutionDay(organizationId, d, withAbsence(day, { teacherId: input.teacherId, part: null, note }), ok.session.user.id);
+  }
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  // Langer dan MAX_EXTEND_DAYS lesdagen: de rest meldt de roostermaker later.
+  return { ok: true, days, limited: days.length === MAX_EXTEND_DAYS && days.at(-1)! < until };
 }

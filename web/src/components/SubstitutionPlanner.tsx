@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { saveSubstitutionDay } from "@/app/scholen/substitution-actions";
+import { extendAbsence, saveSubstitutionDay } from "@/app/scholen/substitution-actions";
 import { longDate, shortDate } from "@/lib/holidays";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
@@ -71,6 +71,8 @@ export function SubstitutionPlanner(props: Props) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [notify, setNotify] = useState(true);
+  const [extending, setExtending] = useState<string | null>(null);
+  const [until, setUntil] = useState("");
 
   const teacherName = useMemo(() => new Map(school.teachers.map((t) => [t.id, t.name])), [school.teachers]);
   const className = useMemo(() => new Map(school.classes.map((c) => [c.id, c.name])), [school.classes]);
@@ -125,6 +127,24 @@ export function SubstitutionPlanner(props: Props) {
     if (merged.kind === "vervalt") merged.substituteId = null;
     update({ ...day, substitutions: [...rest, merged] });
   };
+
+  const extend = (teacherId: string, note: string) =>
+    startTransition(async () => {
+      const result = await extendAbsence(organizationId, date, { teacherId, note }, until);
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      const days = result.days ?? [];
+      setExtending(null);
+      setMessage({
+        ok: true,
+        text: `${name(teacherId)} staat ook afwezig op ${days.length === 1 ? "1 lesdag" : `${days.length} lesdagen`}, tot en met ${longDate(days.at(-1)!)}.${
+          result.limited ? " Meer dagen in één keer kan niet: meld de rest later." : ""
+        } Regel hun lessen per dag met Volgende lesdag.${dirty ? " Vergeet deze dag niet te bewaren." : ""}`,
+      });
+      router.refresh();
+    });
 
   const save = () =>
     startTransition(async () => {
@@ -241,6 +261,40 @@ export function SubstitutionPlanner(props: Props) {
                       >
                         Toch aanwezig
                       </button>
+                      {extending === a.teacherId ? (
+                        <span className="flex flex-wrap items-center gap-2 text-sm print:hidden">
+                          <label className="flex items-center gap-2">
+                            tot en met
+                            <input
+                              type="date"
+                              value={until}
+                              min={props.next}
+                              onChange={(e) => setUntil(e.target.value)}
+                              className={field}
+                              aria-label={`${name(a.teacherId)} afwezig tot en met`}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={!until || pending}
+                            onClick={() => extend(a.teacherId, a.note)}
+                            className="rounded-lg bg-ink px-3 py-1.5 font-medium text-paper disabled:opacity-60"
+                          >
+                            Ook die dagen afwezig melden
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExtending(a.teacherId);
+                            setUntil("");
+                          }}
+                          className="text-sm font-medium underline underline-offset-2 print:hidden"
+                        >
+                          Meerdere dagen
+                        </button>
+                      )}
                     </>
                   ) : (
                     <span className="text-sm text-ink-soft">

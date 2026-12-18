@@ -181,5 +181,23 @@ const left = affectedClasses.filter((c) => c !== away).length;
 assert.equal(await rows.count(), left, `de lessen van ${away} vallen weg door de uitstap`);
 for (let i = 0; i < left; i++) assert.notEqual(await classOfRow(i), away);
 
+// 8. Meerdere dagen: Dhr. Janssens is ook de twee lesdagen erna afwezig.
+await ria.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Dhr. Janssens" });
+const janssens = ria.locator('[data-absent="Dhr. Janssens"]');
+await janssens.getByLabel(/^Opmerking bij de afwezigheid/).fill("Nascholing");
+await janssens.getByRole("button", { name: "Meerdere dagen" }).click();
+const next1 = await ria.getByRole("link", { name: "Volgende lesdag" }).getAttribute("href");
+const day1 = new URL(next1, schoolUrl).searchParams.get("datum");
+// Twee lesdagen verder: de lesdag na day1 (weekend overgeslagen).
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+let day2 = plusDays(day1, 1);
+while ([0, 6].includes(new Date(`${day2}T12:00:00Z`).getUTCDay())) day2 = plusDays(day2, 1);
+await janssens.getByLabel("Dhr. Janssens afwezig tot en met").fill(day2);
+await janssens.getByRole("button", { name: "Ook die dagen afwezig melden" }).click();
+await ria.getByRole("status").getByText(/^Dhr\. Janssens staat ook afwezig op 2 lesdagen, tot en met /).waitFor();
+await ria.goto(`${schoolUrl}/vervangingen?datum=${day2}`);
+await ria.locator('[data-absent="Dhr. Janssens"]').waitFor();
+assert.equal(await ria.getByLabel(/^Opmerking bij de afwezigheid van Dhr\. Janssens/).inputValue(), "Nascholing");
+
 await browser.close();
 console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}; met ${away} op uitstap nog ${left}.`);
