@@ -14,7 +14,7 @@ import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getSubstitutionDay } from "@/lib/server/substitutions";
 import { getTeacherLink, listTeacherLinks } from "@/lib/server/teachers";
-import { dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
+import { canWithdrawOwnAbsence, dayIndexOf, nextSchoolDay, schoolOpen } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Mijn dag · Roostr" };
@@ -50,6 +50,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
 
   const published = (await listSchedules(id)).find((s) => s.status === "gepubliceerd") ?? null;
   let result = null;
+  let withdrawable = false;
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
@@ -60,6 +61,7 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       care,
       bookings: bookings.filter((b) => userIds.has(b.userId)),
     });
+    withdrawable = teacherId === own && canWithdrawOwnAbsence(school, published.placements, date, day, teacherId, duties) === null;
   }
 
   return (
@@ -68,6 +70,9 @@ async function MyDayContent({ params, searchParams }: { params: Promise<{ id: st
       <main className="mx-auto w-full max-w-3xl p-6">
         <MyDayView
           key={`${date}-${teacherId ?? ""}`}
+          organizationId={id}
+          withdrawable={withdrawable}
+          canReport={teacherId !== null && teacherId === own && !!published && date >= today && isSchoolDay(date)}
           date={date}
           today={today}
           prev={nextSchoolDay(school, date, -1)}

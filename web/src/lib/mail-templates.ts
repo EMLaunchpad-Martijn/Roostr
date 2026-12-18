@@ -196,3 +196,18 @@ export function substitutionMail(input: { name?: string | null; schoolName: stri
     footer: `Je krijgt deze mail omdat de roostermaker van ${input.schoolName} je als vervanger koos.`,
   });
 }
+
+export function absenceReportedMail(input: { name?: string | null; teacherName: string; schoolName: string; dateText: string; partText: string; note: string; url: string }): Mail {
+  return layout({
+    subject: `${input.teacherName} is afwezig op ${input.dateText}`,
+    greeting: hello(input.name),
+    lines: [
+      `${input.teacherName} meldde zich afwezig op ${input.dateText} (${input.partText}) in ${input.schoolName}.`,
+      ...(input.note ? [`Opmerking: ${input.note}`] : []),
+      "Kies wie de lessen en toezichten overneemt.",
+    ],
+    button: "Vervangingen regelen",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat je in ${input.schoolName} vervangingen regelt.`,
+  });
+}

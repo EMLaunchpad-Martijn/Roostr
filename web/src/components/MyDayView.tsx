@@ -2,10 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { reportOwnAbsence, withdrawOwnAbsence } from "@/app/scholen/substitution-actions";
 import { longDate } from "@/lib/holidays";
 import { daySummary, type DayEntry, type DayEntryKind, type MyDay } from "@/lib/my-day";
 
 type Props = {
+  organizationId: string;
+  // Mag deze leerkracht zich op deze dag zelf afwezig melden (eigen dag, vandaag of later, lesdag)?
+  canReport: boolean;
+  // Kan de leerkracht de eigen, zelf gemelde afwezigheid nog intrekken?
+  withdrawable: boolean;
   date: string;
   today: string;
   prev: string;
@@ -97,7 +104,10 @@ export function MyDayView(props: Props) {
           Er is nog geen gepubliceerd rooster. Zodra het rooster gepubliceerd is, zie je hier wat er op een dag te doen is.
         </p>
       ) : day ? (
-        <DayList day={day} own={props.own} name={teacher.name} />
+        <>
+          {props.canReport && <OwnAbsence organizationId={props.organizationId} date={date} absence={day.absence} withdrawable={props.withdrawable} />}
+          <DayList day={day} own={props.own} name={teacher.name} />
+        </>
       ) : null}
     </div>
   );
@@ -160,5 +170,88 @@ function Entry({ entry: e }: { entry: DayEntry }) {
         )}
       </div>
     </li>
+  );
+}
+
+/** Zichzelf afwezig melden voor deze dag, of een zelf gemelde afwezigheid intrekken. */
+function OwnAbsence({ organizationId, date, absence, withdrawable }: { organizationId: string; date: string; absence: MyDay["absence"]; withdrawable: boolean }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [part, setPart] = useState("");
+  const [note, setNote] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const report = () =>
+    startTransition(async () => {
+      const result = await reportOwnAbsence(organizationId, date, { part: part || null, note });
+      if (!result.ok) {
+        setMessage({ ok: false, text: result.error });
+        return;
+      }
+      setOpen(false);
+      setMessage({ ok: true, text: result.mailed ? "Je afwezigheid is gemeld. De roostermaker kreeg een mail." : "Je afwezigheid is gemeld. De roostermaker ziet ze bij de vervangingen." });
+      router.refresh();
+    });
+  const withdraw = () =>
+    startTransition(async () => {
+      const result = await withdrawOwnAbsence(organizationId, date);
+      setMessage(result.ok ? { ok: true, text: "Je afwezigheid is ingetrokken." } : { ok: false, text: result.error });
+      if (result.ok) router.refresh();
+    });
+
+  return (
+    <div className="mt-4 print:hidden" data-own-absence>
+      {!absence && !open && (
+        <button type="button" onClick={() => setOpen(true)} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]">
+          Afwezig melden
+        </button>
+      )}
+      {absence?.self && !withdrawable && (
+        <p className="text-sm text-ink-soft" data-arranged>
+          De roostermaker regelde je lessen al. Klopt je afwezigheid niet meer? Vraag het aan de roostermaker.
+        </p>
+      )}
+      {absence?.self && withdrawable && (
+        <button type="button" onClick={withdraw} disabled={pending} className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-60">
+          Afwezigheid intrekken
+        </button>
+      )}
+      {!absence && open && (
+        <div className="flex flex-col gap-3 rounded-xl bg-paper p-6" data-own-absence-form>
+          <p className="max-w-prose text-sm text-ink-soft">
+            De roostermaker ziet je afwezigheid meteen bij de vervangingen. Een reden zoals een ziekte hoeft niet: vul alleen in wat
+            nuttig is voor wie je lessen overneemt.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-sm">
+              Wanneer
+              <select value={part} onChange={(e) => setPart(e.target.value)} className={field} aria-label="Wanneer afwezig">
+                <option value="">De hele dag</option>
+                <option value="voormiddag">Voormiddag</option>
+                <option value="namiddag">Namiddag</option>
+              </select>
+            </label>
+            <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">
+              Opmerking voor de vervanger (mag leeg)
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className={field} aria-label="Opmerking voor de vervanger" placeholder="Bv. taken liggen in de map op mijn bureau" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={report} disabled={pending} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
+              {pending ? "Bezig…" : "Afwezigheid melden"}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-4 py-2 text-sm font-medium">
+              Annuleren
+            </button>
+          </div>
+        </div>
+      )}
+      {message && (
+        <p role={message.ok ? "status" : "alert"} className={`mt-3 rounded-md px-3 py-2 text-sm ${message.ok ? "bg-mist" : "bg-alarm-bg text-alarm"}`}>
+          {message.text}
+        </p>
+      )}
+    </div>
   );
 }

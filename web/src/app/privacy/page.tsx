@@ -46,7 +46,7 @@ export default function PrivacyPage() {
             <li>de beschikbaarheid en de wensen van leerkrachten, ook de wensen die ze zelf doorgeven;</li>
             <li>de roosters en hun bewaarde versies, met wie ze bewaarde en goedkeurde, en het toezichtrooster;</li>
             <li>
-              afwezige leerkrachten per dag, met een korte opmerking als de school die invult, en wie hun lessen
+              afwezige leerkrachten per dag (gemeld door de school of door de leerkracht zelf), met een korte opmerking als die ingevuld is, en wie hun lessen
               overneemt. Een reden zoals een ziekte hoort daar niet in, en Roostr vraagt er ook niet naar;
             </li>
             <li>

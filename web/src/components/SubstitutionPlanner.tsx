@@ -248,7 +248,14 @@ export function SubstitutionPlanner(props: Props) {
             <ul className="mt-3 flex flex-col gap-2">
               {day.absences.map((a) => (
                 <li key={a.teacherId} className="flex flex-wrap items-center gap-3 rounded-lg bg-mist px-3 py-2 print:bg-transparent print:p-0" data-absent={name(a.teacherId)}>
-                  <span className="min-w-32 font-medium">{name(a.teacherId)}</span>
+                  <span className="min-w-32 font-medium">
+                    {name(a.teacherId)}
+                    {a.self && (
+                      <span className="ml-2 text-xs font-normal text-ink-soft" data-self-reported>
+                        zelf gemeld
+                      </span>
+                    )}
+                  </span>
                   {canEdit ? (
                     <>
                       <select

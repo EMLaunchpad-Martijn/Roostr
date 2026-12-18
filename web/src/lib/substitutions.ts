@@ -32,6 +32,8 @@ export type Absence = {
   // null: de hele dag.
   part: DayPart | null;
   note: string;
+  // De leerkracht meldde dit zelf (via "Mijn dag"), niet de roostermaker.
+  self?: boolean;
 };
 
 /** Alles wat voor één dag beslist is: wie afwezig is en wat er met hun lessen gebeurt. */
@@ -269,7 +271,7 @@ export function cleanSubstitutionDay(data: SchoolData, input: unknown): Clean<Su
     const part = a.part === "voormiddag" || a.part === "namiddag" ? a.part : null;
     const note = text(a.note);
     if (note.length > MAX_NOTE) return { ok: false, error: `Een opmerking is langer dan ${MAX_NOTE} tekens.` };
-    absences.push({ teacherId, part, note });
+    absences.push({ teacherId, part, note, ...(a.self === true ? { self: true } : {}) });
   }
 
   const substitutions: Substitution[] = [];
@@ -685,4 +687,20 @@ export function weekSummary(
       openDuties: duties.length - relevantDutySubstitutions(duties, row.duties ?? []).length,
     };
   });
+}
+
+/**
+ * Mag een leerkracht deze zelf gemelde afwezigheid nog intrekken? Niet meer als de roostermaker al
+ * iets beslist heeft voor haar lessen of toezichten; dan regelt de roostermaker het verder.
+ */
+export function canWithdrawOwnAbsence(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, teacherId: string, plan: DutyPlan | null): string | null {
+  const own = day.absences.find((a) => a.teacherId === teacherId);
+  if (!own) return "Je staat die dag niet afwezig.";
+  if (!own.self) return "De roostermaker meldde deze afwezigheid. Vraag het aan de roostermaker als ze niet klopt.";
+  const affected = affectedLessons(data, placements, date, day.absences).filter((a) => a.absent.includes(teacherId));
+  const decided = relevantSubstitutions(affected, day.substitutions);
+  const duties = plan ? affectedDuties(data, plan, date, day.absences).filter((d) => d.absent.includes(teacherId)) : [];
+  const dutyDecided = relevantDutySubstitutions(duties, day.duties ?? []);
+  if (decided.length > 0 || dutyDecided.length > 0) return "De roostermaker heeft je lessen al geregeld. Vraag het aan de roostermaker om dat terug te draaien.";
+  return null;
 }

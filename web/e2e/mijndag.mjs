@@ -74,11 +74,26 @@ assert.equal(await kp.locator('[data-entry="les"][data-status="gewoon"]').count(
 await kp.locator("[data-day-summary]").getByText(/^\d+ less?en?\.$/).waitFor();
 await shot(kp, "mijndag-1-leerkracht");
 
-// 4. Ria meldt Mevr. Peeters die dag afwezig en laat de vervangers invullen.
+// 4. Katrien meldt zich zelf afwezig, trekt dat in (er is nog niets geregeld) en meldt het opnieuw.
+await kp.getByRole("button", { name: "Afwezig melden" }).click();
+await kp.getByLabel("Opmerking voor de vervanger").fill("Taken in de map");
+await kp.getByRole("button", { name: "Afwezigheid melden" }).click();
+await kp.getByRole("status").getByText(/^Je afwezigheid is gemeld\./).waitFor();
+await kp.locator("[data-absent]").getByText("Je bent afwezig gemeld voor de hele dag (Taken in de map).").waitFor();
+await kp.getByRole("button", { name: "Afwezigheid intrekken" }).click();
+await kp.getByRole("status").getByText("Je afwezigheid is ingetrokken.").waitFor();
+await kp.getByRole("button", { name: "Afwezig melden" }).waitFor();
+assert.equal(await kp.locator("[data-absent]").count(), 0);
+await kp.getByRole("button", { name: "Afwezig melden" }).click();
+await kp.getByLabel("Opmerking voor de vervanger").fill("Taken in de map");
+await kp.getByRole("button", { name: "Afwezigheid melden" }).click();
+await kp.locator("[data-absent]").waitFor();
+
+// Ria ziet de afwezigheid bij de vervangingen, met "zelf gemeld", en laat de vervangers invullen.
 await ria.goto(`${schoolUrl}/vervangingen?datum=${date}`);
 await ria.locator("[data-substitutions]").waitFor();
-await ria.getByLabel("Afwezige leerkracht toevoegen").selectOption({ label: "Mevr. Peeters" });
-await ria.locator('[data-absent="Mevr. Peeters"]').waitFor();
+await ria.locator('[data-absent="Mevr. Peeters"] [data-self-reported]').getByText("zelf gemeld").waitFor();
+assert.equal(await ria.getByLabel(/^Opmerking bij de afwezigheid van Mevr\. Peeters/).inputValue(), "Taken in de map");
 await ria.getByRole("button", { name: "Vul de beste vervangers in" }).click();
 await ria.locator('[data-open-count="0"]').getByText("Alles is geregeld.").waitFor();
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
@@ -86,7 +101,10 @@ await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor
 
 // 5. Katrien ziet dat ze afwezig staat en wie haar lessen overneemt.
 await kp.goto(`${schoolUrl}/mijn-dag?datum=${date}`);
-await kp.locator("[data-absent]").getByText("Je bent afwezig gemeld voor de hele dag.").waitFor();
+await kp.locator("[data-absent]").getByText("Je bent afwezig gemeld voor de hele dag (Taken in de map).").waitFor();
+// Nu de lessen geregeld zijn, trekt ze de afwezigheid niet meer zelf in.
+await kp.locator("[data-arranged]").getByText(/regelde je lessen al/).waitFor();
+assert.equal(await kp.getByRole("button", { name: "Afwezigheid intrekken" }).count(), 0);
 assert.equal(await kp.locator('[data-entry="les"][data-status="vervalt"]').count(), lessons, "al haar lessen vallen weg");
 const note = await kp.locator('[data-entry="les"][data-status="vervalt"]').first().innerText();
 const substitute = /Vervangen door ([^\n]+)\.$/m.exec(note)?.[1];

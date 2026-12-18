@@ -12,6 +12,7 @@ import {
   relevantDutySubstitutions,
   substituteItems,
   candidatesFor,
+  canWithdrawOwnAbsence,
   careOn,
   cleanSubstitutionDay,
   dayIndexOf,
@@ -471,4 +472,20 @@ test("de week in één oogopslag: afwezigen en wat nog open is per lesdag", () =
   assert.deepEqual(week[1], { date: "2027-03-02", school: true, absent: 1, openLessons: 0, openDuties: 0 });
   assert.equal(week[3].school, false, "studiedag");
   assert.deepEqual(weekDates(data, "2027-03-07"), weekDates(data, monday), "zondag hoort bij de week ervoor");
+});
+
+test("zelf gemeld: blijft bewaard, en intrekken kan zolang de roostermaker niets regelde", () => {
+  const data = school();
+  const clean = cleanSubstitutionDay(data, { absences: [{ teacherId: "an", part: null, note: "", self: true }, { teacherId: "bert", part: null, note: "", self: "ja" }], substitutions: [] });
+  assert.ok(clean.ok);
+  assert.equal(clean.value.absences[0].self, true);
+  assert.equal(clean.value.absences[1].self, undefined, "alleen true telt");
+
+  const own = { absences: [{ teacherId: "an", part: null, note: "", self: true }], substitutions: [], duties: [] };
+  assert.equal(canWithdrawOwnAbsence(data, placements, monday, own, "an", null), null);
+  assert.match(canWithdrawOwnAbsence(data, placements, monday, own, "bert", null) ?? "", /niet afwezig/);
+  const byPlanner = { ...own, absences: [{ teacherId: "an", part: null, note: "" }] };
+  assert.match(canWithdrawOwnAbsence(data, placements, monday, byPlanner, "an", null) ?? "", /roostermaker meldde/);
+  const arranged = { ...own, substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervalt" as const, substituteId: null, note: "" }] };
+  assert.match(canWithdrawOwnAbsence(data, placements, monday, arranged, "an", null) ?? "", /al geregeld/);
 });

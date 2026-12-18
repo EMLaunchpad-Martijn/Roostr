@@ -79,7 +79,9 @@ pull request.
 13. **Mijn dag (klaar, na de MVP).** Een leerkracht ziet op één pagina alles van een dag: de eigen lessen met lokaal,
    wat wegvalt (zelf afwezig, de klas op uitstap) en wie overneemt, lessen en toezichten die erbij komen, de eigen
    toezichten, begeleiding van leerlingen en reservaties van lokalen. Afdrukbaar. Beheerder, roostermaker en
-   directie bekijken de dag van elke leerkracht.
+   directie bekijken de dag van elke leerkracht. Een leerkracht meldt zich daar ook zelf afwezig (vandaag of later,
+   zonder reden); de roostermaker ziet "zelf gemeld" bij de vervangingen en krijgt een mail. Intrekken kan zolang er nog
+   niets geregeld is.
    Het toezichtrooster, de begeleiding en de vervangingen van een dag gaan ook naar een Excel-werkmap (met logo),
    voor wie verder in Excel werkt.
 
