@@ -45,6 +45,7 @@ const visit = async (label, url, ready) => {
 await visit("startpagina", `${base}/`);
 await visit("aanmelden", `${base}/login`);
 await visit("privacy", `${base}/privacy`);
+await visit("hulp", `${base}/hulp`);
 
 await page.goto(`${base}/login?mode=registreren&next=/scholen`);
 await page.getByLabel("Naam").fill(owner.name);

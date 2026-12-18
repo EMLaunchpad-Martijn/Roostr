@@ -202,6 +202,9 @@ pull request.
    ouders. Vorige en volgende week, de vrije dagen erbij, een roosterwissel telt vanaf zijn datum; op een telefoon
    staan de dagen onder elkaar. De school kiest of de namen van de leerkrachten erop staan. Er staan geen
    afwezigheden, vervangingen, opmerkingen of leerlingen op.
+36. **Hulp (klaar, na de MVP).** Een hulppagina (/hulp, ook zonder account) met korte uitleg per onderdeel in de
+   woorden die op de knoppen staan, per thema en met een zoekveld. Vanuit een school brengt elke uitleg je naar de
+   juiste pagina. De link "Hulp" staat in de bovenbalk.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.

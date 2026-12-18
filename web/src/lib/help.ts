@@ -1,0 +1,301 @@
+/**
+ * De hulppagina: korte uitleg per onderdeel, in de woorden die op de knoppen staan. `path` is de pagina binnen een
+ * school (leeg = het rooster); zonder school staat er alleen de naam van de pagina.
+ */
+
+export type HelpTopic = {
+  id: string;
+  group: string;
+  title: string;
+  /** De pagina binnen de school, na /scholen/[id]. Leeg voor het rooster zelf, null als er geen eigen pagina is. */
+  path: string | null;
+  /** De naam van die pagina zoals ze in de bovenbalk staat. */
+  page: string;
+  steps: string[];
+};
+
+export const helpGroups = ["Aan de slag", "Het rooster", "Elke dag", "Buitengewoon onderwijs", "Het schooljaar", "Delen", "Je account en de school"] as const;
+
+export const helpTopics: HelpTopic[] = [
+  {
+    id: "vanaf-nul",
+    group: "Aan de slag",
+    title: "Beginnen vanaf nul",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Maak bij Mijn scholen een school aan. Laat het vinkje voor de demoschool uit als je met je eigen gegevens begint.",
+      "Open het tabblad Gegevens. Een lege school opent in de Lessentabel: typ je klassen en je vakken, en vul per klas de lesuren in.",
+      "Kies per vak wie het geeft. Weet je dat nog niet, laat het dan open: Roostr plant de les toch, met \"geen leerkracht\".",
+      "Met \"Ook voor\" kopieer je de lesuren van een klas naar de andere klassen van hetzelfde leerjaar.",
+      "Bij Lokalen maakt \"Geef elke klas een eigen klaslokaal\" in één keer een lokaal per klas.",
+      "Klik op Wijzigingen bewaren. De gids \"Aan de slag\" bovenaan toont telkens de volgende stap.",
+    ],
+  },
+  {
+    id: "excel",
+    group: "Aan de slag",
+    title: "Lijsten uit Excel overnemen",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Bij Gegevens kan je bij elk onderdeel een lijst plakken met \"Plakken uit Excel\": kopieer de kolommen in Excel en plak ze.",
+      "Met \"Importeren uit Excel of CSV\" lees je een hele werkmap in: leerkrachten, klassen, lokalen en lesopdrachten in één keer.",
+      "Roostr toont eerst wat het las en wat het overslaat. Pas na \"importeren\" verandert er iets.",
+    ],
+  },
+  {
+    id: "overstappen",
+    group: "Aan de slag",
+    title: "Overstappen van Untis of aSc Timetables",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Kies bij Gegevens \"Overstappen van Untis of aSc\" en lees het exportbestand in.",
+      "Met \"Rooster overnemen\" neem je ook het bestaande rooster mee, zodat je niet opnieuw moet beginnen.",
+    ],
+  },
+  {
+    id: "rooster-maken",
+    group: "Het rooster",
+    title: "Een rooster laten berekenen",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Klik op Rooster maken. Roostr zoekt een rooster dat alle harde regels volgt (niemand op twee plaatsen tegelijk, beschikbaarheid, lokalen).",
+      "Lukt het niet, dan toont Roostr welke regels niet samen kunnen en wat je kan loslaten.",
+      "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag.",
+      "Varianten vergelijken legt drie roosters met een andere nadruk naast elkaar.",
+      "Het tabblad Kwaliteit toont per leerkracht, klas en lokaal de springuren en andere aandachtspunten.",
+    ],
+  },
+  {
+    id: "zelf-plannen",
+    group: "Het rooster",
+    title: "Zelf lessen verplaatsen",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Sleep een les naar een ander lesuur, of klik op de les en daarna op het nieuwe uur.",
+      "Roostr kijkt meteen na of dat kan en legt uit waarom niet. Een les die vastligt, blijft staan bij een nieuwe berekening.",
+      "Met Ongedaan maken zet je een verplaatsing terug. Opnieuw berekenen houdt zoveel mogelijk van wat je al had.",
+    ],
+  },
+  {
+    id: "publiceren",
+    group: "Het rooster",
+    title: "Bewaren, goedkeuren en publiceren",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Klik op Bewaren om een versie te bewaren. Zo kan je later vergelijken of terugkeren.",
+      "Moet de directie goedkeuren (in te stellen bij Team), kies dan Goedkeuring vragen. De directie kan opmerkingen geven, ook bij één les.",
+      "Met Publiceren zien alle leerkrachten het rooster. Wie een account heeft, krijgt in Mijn rooster en in de mail te zien wat er voor hem of haar verandert.",
+      "Een nieuw rooster vanaf een latere datum (bv. na de krokusvakantie) publiceer je met een begindatum; tot dan blijft het huidige gelden.",
+    ],
+  },
+  {
+    id: "afdrukken",
+    group: "Het rooster",
+    title: "Afdrukken en naar Excel",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Afdrukken maakt een blad per klas, leerkracht of lokaal, met het logo van de school als je er een koos.",
+      "Exporteren geeft een Excel-werkmap met de weekroosters, een agendabestand, of de bestanden in het formaat van Untis voor een schoolplatform.",
+    ],
+  },
+  {
+    id: "wensen",
+    group: "Het rooster",
+    title: "Wensen van leerkrachten",
+    path: "team",
+    page: "Team",
+    steps: [
+      "Nodig collega's uit bij Team en koppel hun account aan hun naam in het rooster.",
+      "Een leerkracht met een account kiest bij Mijn rooster \"Mijn wensen doorgeven\": wanneer hij of zij niet kan of liever geen les heeft.",
+      "De roostermaker neemt een wens over of niet; de leerkracht krijgt dat te horen. Bij Team kan je een vaste periode kiezen om wensen door te geven.",
+    ],
+  },
+  {
+    id: "vervangingen",
+    group: "Elke dag",
+    title: "Vervangingen bij afwezigheid",
+    path: "vervangingen",
+    page: "Vervangingen",
+    steps: [
+      "Kies bij Afwezige leerkracht toevoegen wie afwezig is (de hele dag of een halve dag). Roostr vraagt nooit naar een reden.",
+      "Vul de beste vervangers in stelt per les een collega voor die dan vrij is, eerlijk gespreid over het schooljaar. Je kan ook kiezen voor opvang of de les laten vervallen.",
+      "Klik op Vervangingen bewaren. Wie een vervanging krijgt, ziet ze bij Mijn dag en krijgt een mail als de school mail gebruikt.",
+      "Een leerkracht kan zelf afwezig melden bij Mijn dag en opdrachten voor de vervanger achterlaten.",
+    ],
+  },
+  {
+    id: "mijn-dag",
+    group: "Elke dag",
+    title: "Mijn dag en Waar is wie?",
+    path: "mijn-dag",
+    page: "Mijn dag",
+    steps: [
+      "Mijn dag toont voor een leerkracht alles van een dag: lessen met lokaal, vervangingen, toezichten, begeleiding en overleg.",
+      "Met Naar agenda maak je een geheime link voor je eigen agenda (Outlook, Google Agenda, iPhone).",
+      "Waar is wie? toont per lesuur waar elke klas en elke leerkracht is.",
+    ],
+  },
+  {
+    id: "toezichten",
+    group: "Elke dag",
+    title: "Toezichten",
+    path: "toezichten",
+    page: "Toezichten",
+    steps: [
+      "Voeg de plaatsen toe (speelplaats, refter, poort) met hoeveel toezichters er nodig zijn.",
+      "Toezichten verdelen verdeelt ze over wie dan vrij is. Pas aan waar nodig en klik op Toezichten bewaren.",
+    ],
+  },
+  {
+    id: "lokalen",
+    group: "Elke dag",
+    title: "Lokalen reserveren",
+    path: "lokalen",
+    page: "Lokalen",
+    steps: ["Per dag zie je welk lokaal wanneer vrij is. Klik op een vrij uur en kies Reserveren, met een korte reden."],
+  },
+  {
+    id: "begeleiding",
+    group: "Buitengewoon onderwijs",
+    title: "Begeleiding van leerlingen (kine, logo, zorg)",
+    path: "begeleiding",
+    page: "Begeleiding",
+    steps: [
+      "Voeg per leerling een item toe met alleen initialen of een code, de begeleider, de klas en hoeveel keer per week.",
+      "Duid aan welke vakken de leerling niet mag missen. Plan alles in zoekt uren waarop de klas les heeft en de begeleider vrij is.",
+      "Bij elk bewaard item toont Weekrooster het rooster van de leerling met de begeleiding erin.",
+    ],
+  },
+  {
+    id: "dagplanning",
+    group: "Buitengewoon onderwijs",
+    title: "Dagplanning met pictogrammen en het digibord",
+    path: "dagplanning",
+    page: "Dagplanning",
+    steps: [
+      "De dagplanning toont de dag van een klas met een pictogram per vak; Week toont de hele week om op te hangen.",
+      "Kies zelf een ander pictogram per vak en klik op Pictogrammen bewaren.",
+      "Bij \"Op het digibord in de klas\" maak je een link voor het digibord, zonder aan te melden. Dezelfde link werkt als deurbordje voor een lokaal.",
+    ],
+  },
+  {
+    id: "stage",
+    group: "Buitengewoon onderwijs",
+    title: "Stage en klassen die niet op school zijn",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Bij Gegevens, Klassen duid je per klas de lesuren aan waarop ze niet op school is (stage, zwemmen). Daar komt geen les.",
+      "Stage in blokken van een paar weken of elke donderdag: voeg bij Dagindeling een vrije periode toe voor alleen die klassen, eventueel op een vaste weekdag.",
+    ],
+  },
+  {
+    id: "overleg",
+    group: "Buitengewoon onderwijs",
+    title: "Overleg (MDO) en permanentie",
+    path: "overleg",
+    page: "Overleg",
+    steps: [
+      "Voeg een overleg toe, kies een klasteam of zelf de collega's, en hoeveel lesuren per week.",
+      "Roostr stelt uren voor waarop iedereen vrij is. Klik op Overleg bewaren: die uren blijven vrij in elk nieuw rooster.",
+      "Bij Permanentie kies je collega's die klaarstaan om te vervangen. Verdeel de permanenties spreidt ze over de week; bij vervangingen komen zij eerst.",
+    ],
+  },
+  {
+    id: "keuzevakken",
+    group: "Het rooster",
+    title: "Keuzevakken in blokken",
+    path: "",
+    page: "Rooster",
+    steps: [
+      "Kies bij Gegevens, Lesopdrachten de knop Keuzevakken indelen en plak per leerling een code, de klas en de gekozen vakken.",
+      "Roostr maakt blokken zodat geen leerling twee keuzes tegelijk heeft, en voegt ze toe als lesopdrachten. De keuzes zelf worden niet bewaard.",
+    ],
+  },
+  {
+    id: "kalender",
+    group: "Het schooljaar",
+    title: "Vakanties, jaarkalender en activiteiten",
+    path: "kalender",
+    page: "Jaarkalender",
+    steps: [
+      "Bij Gegevens, Dagindeling zet je de Vlaamse schoolvakanties er in één keer in, en voeg je eigen vrije dagen toe (ook halve dagen of voor enkele klassen).",
+      "De Jaarkalender toont het hele schooljaar. Met Activiteit toevoegen plan je een uitstap of sportdag: de lessen van de klassen die meegaan vallen weg, en wie begeleidt, staat bij de vervangingen voor zijn of haar andere lessen.",
+    ],
+  },
+  {
+    id: "klassenraden",
+    group: "Het schooljaar",
+    title: "Klassenraden, oudercontact en examens",
+    path: "klassenraden",
+    page: "Klassenraden",
+    steps: [
+      "Klassenraden: maak de momenten en klik op Klassenraden verdelen. Niemand zit in twee klassenraden tegelijk.",
+      "Oudercontact: voeg de gezinnen toe met een korte naam of code, en Gesprekken verdelen maakt per gezin een tijdstip.",
+      "Examens: Examens uit de lessentabel maakt de examens, Examens verdelen plant ze met toezichten en lokalen.",
+      "Lessen tellen toont hoeveel lessen van elk vak er echt zijn tussen twee datums.",
+    ],
+  },
+  {
+    id: "ouders",
+    group: "Delen",
+    title: "Rooster voor ouders en leerlingen",
+    path: "team",
+    page: "Team",
+    steps: [
+      "Bij Team, Rooster voor ouders en leerlingen, maak je een link met het weekrooster van elke klas, zonder aan te melden.",
+      "Zet de link op de website van de school of in een bericht aan de ouders. Je kiest of de namen van de leerkrachten erop staan.",
+      "Er staan geen afwezigheden of vervangingen op. Nieuwe link maken zet de oude meteen uit.",
+    ],
+  },
+  {
+    id: "scherm",
+    group: "Delen",
+    title: "Scherm in de leraarskamer",
+    path: "vervangingen",
+    page: "Vervangingen",
+    steps: [
+      "Onderaan bij Vervangingen maak je een link voor een scherm in de leraarskamer: wie afwezig is, de vervangingen en de activiteiten van vandaag en morgen.",
+      "Het scherm werkt zich elke minuut bij. Er staat geen reden of opmerking bij een afwezigheid.",
+    ],
+  },
+  {
+    id: "team",
+    group: "Je account en de school",
+    title: "Collega's uitnodigen en rollen",
+    path: "team",
+    page: "Team",
+    steps: [
+      "Bij Team maak je een uitnodiging per collega en kies je een rol: beheerder, roostermaker, directie of leerkracht.",
+      "Een roostermaker maakt het rooster, de directie keurt goed, een leerkracht ziet het rooster en geeft wensen door.",
+      "Een beheerder kan het logo van de school kiezen, de school hernoemen of verwijderen.",
+    ],
+  },
+  {
+    id: "vergissing",
+    group: "Je account en de school",
+    title: "Een vergissing terugdraaien",
+    path: "gegevens/geschiedenis",
+    page: "Vorige versies",
+    steps: [
+      "Bij elke keer bewaren houdt Roostr de vorige versie van de gegevens bij (de laatste 50).",
+      "Kies bij Gegevens Vorige versies en zet een oudere versie terug. Bewaarde roosters blijven bewaard.",
+    ],
+  },
+];
+
+/** Past een onderwerp bij de zoekterm? Hoofdletters en accenten tellen niet. */
+export function matchesHelp(topic: HelpTopic, query: string): boolean {
+  const norm = (s: string) => s.toLocaleLowerCase("nl").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = norm([topic.title, topic.group, topic.page, ...topic.steps].join(" "));
+  return words.every((w) => text.includes(w));
+}

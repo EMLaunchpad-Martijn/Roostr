@@ -5,7 +5,7 @@ import { signOut } from "@/app/scholen/actions";
 type Props = {
   userName?: string;
   school?: { id: string; name: string };
-  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account";
+  active?: "rooster" | "mijn-dag" | "waar" | "dagplanning" | "vervangingen" | "toezichten" | "begeleiding" | "lokalen" | "klassenraden" | "overleg" | "oudercontact" | "examens" | "kalender" | "lessen" | "team" | "account" | "hulp";
   children?: React.ReactNode;
 };
 
@@ -78,6 +78,9 @@ export function TopBar({ userName, school, active, children }: Props) {
             Team
           </NavLink>
         )}
+        <NavLink href={school ? `/hulp?school=${encodeURIComponent(school.id)}` : "/hulp"} current={active === "hulp"}>
+          Hulp
+        </NavLink>
         {userName && (
           <form action={signOut} className="flex items-center gap-3 text-sm">
             <Link

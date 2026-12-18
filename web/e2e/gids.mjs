@@ -111,5 +111,19 @@ await page.getByText("Gepubliceerd", { exact: true }).first().waitFor();
 await page.waitForTimeout(500);
 assert.equal(await page.locator("[data-next-steps]").count(), 0, "verborgen blijft verborgen");
 
+// De hulp: vanuit de school zoeken, en de link brengt je naar de juiste pagina van die school.
+await page.getByRole("banner").getByRole("link", { name: "Hulp", exact: true }).click();
+await page.waitForURL(/\/hulp\?school=/);
+await page.getByLabel("Zoeken in de hulp").fill("vervanger");
+const topic = page.locator('[data-help-topic="vervangingen"]');
+await topic.waitFor();
+assert.equal(await page.locator('[data-help-topic="keuzevakken"]').count(), 0, "de rest is weggefilterd");
+await shot("gids-6-hulp");
+await topic.getByRole("link", { name: "Naar Vervangingen" }).click();
+await page.waitForURL(/\/scholen\/[^/]+\/vervangingen$/);
+await page.goto(`${base}/hulp`);
+await page.getByLabel("Zoeken in de hulp").fill("xyzzy");
+await page.locator("[data-help-empty]").waitFor();
+
 await browser.close();
 console.log("Alle controles geslaagd.");
