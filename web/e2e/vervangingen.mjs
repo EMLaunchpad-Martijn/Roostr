@@ -201,6 +201,30 @@ assert.equal(await kp.getByRole("button", { name: "Vervangingen bewaren" }).coun
 assert.equal(await kp.locator("[data-summary]").count(), count);
 await shot(kp, "vervangingen-3-leerkracht");
 
+// 5b. Lessen verschuiven: vallen al haar lessen weg, dan kan het eerste of laatste lesuur van een klas
+// naar een uur dat midden op de dag wegvalt. Of dat kan, hangt af van het berekende rooster.
+for (let i = 0; i < count; i++) await rows.nth(i).getByLabel(/^Wat gebeurt er met /).selectOption("vervalt");
+const moveOption = ria.locator("[data-move-option]").first();
+if ((await moveOption.count()) > 0) {
+  const moveLabel = await moveOption.getAttribute("data-move-option");
+  assert.match(await moveOption.innerText(), /(is dan na het \d+(ste|de) lesuur klaar|begint dan pas het \d+(ste|de) lesuur)/);
+  await moveOption.getByRole("button", { name: /^Verschuiven/ }).click();
+  const moved = ria.locator(`[data-move="${moveLabel}"]`);
+  await moved.waitFor();
+  await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+  await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+  await shot(ria, "vervangingen-1b-verschuiven");
+  await ria.reload();
+  await moved.waitFor();
+  // Terugzetten: de les staat weer op haar gewone uur.
+  await moved.getByRole("button", { name: "Terugzetten" }).click();
+  await moved.waitFor({ state: "detached" });
+  await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();
+  await ria.getByRole("status").getByText("De vervangingen zijn bewaard.").waitFor();
+} else {
+  console.log("Geen les om te verschuiven op deze dag (hangt af van het berekende rooster).");
+}
+
 // 6. Afwezigheid weghalen en bewaren: de dag is weer leeg.
 await ria.getByRole("button", { name: "Mevr. Peeters is toch aanwezig" }).click();
 await ria.getByRole("button", { name: "Vervangingen bewaren" }).click();

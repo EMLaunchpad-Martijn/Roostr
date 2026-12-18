@@ -217,6 +217,23 @@ export function substitutionMail(input: { name?: string | null; schoolName: stri
   });
 }
 
+export function lessonMovedMail(input: { name?: string | null; schoolName: string; dateText: string; items: string[]; url: string }): Mail {
+  return layout({
+    subject: `Je les verschuift op ${input.dateText}`,
+    greeting: hello(input.name),
+    lines: [
+      input.items.length === 1
+        ? `Op ${input.dateText} staat deze les van je in ${input.schoolName} op een ander lesuur:`
+        : `Op ${input.dateText} staan deze ${input.items.length} lessen van je in ${input.schoolName} op een ander lesuur:`,
+      ...input.items.map((item) => `- ${item}`),
+      "Dat is alleen voor die dag, omdat een collega afwezig is.",
+    ],
+    button: "Mijn dag bekijken",
+    url: input.url,
+    footer: `Je krijgt deze mail omdat de roostermaker van ${input.schoolName} je les verschoof.`,
+  });
+}
+
 export function absenceReportedMail(input: { name?: string | null; teacherName: string; schoolName: string; dateText: string; partText: string; note: string; url: string }): Mail {
   return layout({
     subject: `${input.teacherName} is afwezig op ${input.dateText}`,

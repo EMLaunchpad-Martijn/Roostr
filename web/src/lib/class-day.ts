@@ -8,10 +8,10 @@ import { classesOf, freeDay, freeFor, holidaysOf, lastMorningPeriod, onWeekday, 
 import { periodTimes } from "./ical";
 import { autoPicto, pictoFor, type PictoChoices, type PictoKey } from "./pictos";
 import type { SchoolData } from "./school-schema";
-import { absentAt, affectedLessons, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay } from "./substitutions";
+import { absentAt, affectedLessons, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay, withMoves } from "./substitutions";
 import type { DayPart, Placement } from "./types";
 
-export type ClassLessonStatus = "gewoon" | "vervanger" | "opvang" | "vervalt" | "open";
+export type ClassLessonStatus = "gewoon" | "vervanger" | "opvang" | "vervalt" | "open" | "verschoven";
 
 export type ClassDayLesson = {
   lessonId: string;
@@ -63,6 +63,7 @@ export function classDay(
   plans: { activities: ActivityPlan | null; exams: ExamPlan | null; pictos: PictoChoices | null },
   classId: string,
 ): ClassDay {
+  placements = withMoves(data, placements, date, day.moves);
   const d = parseIsoDate(date);
   const dayIndex = dayIndexOf(data.grid, date);
   if (!d || dayIndex === null) return { date, schoolDay: false, reason: "Op deze dag is er geen school.", items: [] };
@@ -114,7 +115,8 @@ export function classDay(
       const away = lesson.teacher_ids.filter((t) => absentAt(data.grid, day.absences, t, p));
       const present = lesson.teacher_ids.filter((t) => !away.includes(t)).map(teacher);
       const s = away.length > 0 ? decided.find((x) => x.lessonId === lesson.id && x.period === p) : undefined;
-      const status: ClassLessonStatus = away.length === 0 ? "gewoon" : !s ? (present.length > 0 ? "gewoon" : "open") : s.kind;
+      const moved = (day.moves ?? []).some((m) => m.lessonId === lesson.id && m.to === p);
+      const status: ClassLessonStatus = away.length === 0 ? (moved ? "verschoven" : "gewoon") : !s ? (present.length > 0 ? "gewoon" : "open") : s.kind;
       const picto = pictoFor(lesson.subject, plans.pictos);
       const extra = s && s.kind !== "vervalt" ? teacher(s.substituteId) : "";
       const entry: ClassDayLesson = {
@@ -130,6 +132,10 @@ export function classDay(
       const slot = slots.get(p);
       if (slot?.kind === "les") slot.lessons.push(entry);
       else slots.set(p, { kind: "les", lessons: [entry] });
+    }
+    // Schoof een les naar een uur dat wegviel, dan tonen we alleen die les (niet ook wat wegvalt).
+    for (const slot of slots.values()) {
+      if (slot.kind === "les" && slot.lessons.some((l) => l.status === "verschoven")) slot.lessons = slot.lessons.filter((l) => l.status !== "vervalt" && l.status !== "open");
     }
   }
 

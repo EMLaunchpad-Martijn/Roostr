@@ -6,7 +6,7 @@ import { examDaysOf } from "./lesson-count";
 import type { ExamPlan } from "./exams";
 import { addDays, isoDate, parseIsoDate } from "./holidays";
 import type { SchoolData } from "./school-schema";
-import { affectedLessons, lessonsOn, relevantSubstitutions, type Absence, type Substitution } from "./substitutions";
+import { affectedLessons, lessonsOn, relevantSubstitutions, type Absence, type LessonMove, type Substitution, withMoves } from "./substitutions";
 import type { Placement } from "./types";
 import { brandSheet, kop, type SheetBrand } from "./workbook";
 import type { SheetCell, SheetSpec } from "./xlsx-write";
@@ -37,7 +37,7 @@ export type LessonLoss = {
   daysWithAbsences: number;
 };
 
-type StoredDay = { date: string; absences: Absence[]; substitutions: Substitution[] };
+type StoredDay = { date: string; absences: Absence[]; substitutions: Substitution[]; moves?: LessonMove[] | null };
 
 export const MAX_LOSS_DAYS = 400;
 
@@ -88,7 +88,7 @@ export function lessonLoss(
 
   for (let d = start, n = 0; d <= end && n < MAX_LOSS_DAYS; d = addDays(d, 1), n++) {
     const date = isoDate(d);
-    const placements = placementsOn(date);
+    const placements = withMoves(data, placementsOn(date), date, byDate.get(date)?.moves ?? undefined);
     if (placements.length === 0) continue;
     const month = date.slice(0, 7);
     const examClasses = examDays.get(date);

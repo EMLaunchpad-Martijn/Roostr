@@ -31,6 +31,13 @@ export function substitutionText(dateText: string, items: string[]): string {
   return clipText(`Je vervangt op ${dateText}: ${shown}${more}.`);
 }
 
+/** "Op maandag 5 januari verschuift je les: Wiskunde 1A van het 8ste naar het 3de lesuur." */
+export function movedText(dateText: string, items: string[]): string {
+  const shown = items.slice(0, 3).join("; ");
+  const more = items.length > 3 ? ` en nog ${items.length - 3}` : "";
+  return clipText(`Op ${dateText} ${items.length === 1 ? "verschuift je les" : "verschuiven je lessen"}: ${shown}${more}.`);
+}
+
 /** Alleen een link binnen deze school; anders de startpagina van de school. */
 export function safeHref(organizationId: string, href: string): string {
   const root = `/scholen/${organizationId}`;

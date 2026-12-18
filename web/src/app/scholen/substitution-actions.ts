@@ -4,7 +4,7 @@ import { scheduleOn } from "@/lib/approval";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { longDate, parseIsoDate } from "@/lib/holidays";
-import { absenceReportedMail, substitutionMail } from "@/lib/mail-templates";
+import { absenceReportedMail, lessonMovedMail, substitutionMail } from "@/lib/mail-templates";
 import { can } from "@/lib/permissions";
 import { membersWho } from "@/lib/server/approval";
 import { getTeacherLink } from "@/lib/server/teachers";
@@ -13,14 +13,15 @@ import { authorize } from "@/lib/server/authorize";
 import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { notify } from "@/lib/server/notifications";
-import { substitutionText } from "@/lib/notifications";
+import { movedText, substitutionText } from "@/lib/notifications";
+import { cleanMoves, moveItems } from "@/lib/lesson-moves";
 import { listSchedules } from "@/lib/server/schools";
 import { getDailySchoolData } from "@/lib/server/activities";
 import { getSubstitutionDay, listSubstitutionDays, storeSubstitutionDay } from "@/lib/server/substitutions";
 import { pruneCarePlan } from "@/lib/care";
 import { getCarePlan } from "@/lib/server/care";
 import { getMeetingPlan } from "@/lib/server/meetings";
-import { pruneMeetingPlan } from "@/lib/meetings";
+import { meetingBusy, pruneMeetingPlan } from "@/lib/meetings";
 import type { DutyPlan } from "@/lib/duties";
 import type { SchoolData } from "@/lib/school-schema";
 import type { Placement } from "@/lib/types";
@@ -45,7 +46,9 @@ import {
   cleanTasks,
   ownAffected,
   withTasks,
+  withMoves,
   type FilledDay,
+  type LessonMove,
   type SubstitutionDay,
 } from "@/lib/substitutions";
 import type { ActionResult } from "./actions";
@@ -62,7 +65,7 @@ export async function saveSubstitutionDay(
   date: string,
   input: unknown,
   notify = false,
-): Promise<ActionResult & { mailed?: number }> {
+): Promise<ActionResult & { mailed?: number; moves?: LessonMove[] }> {
   const ok = await authorize(organizationId, "rooster", "publiceren");
   if (!ok) return { ok: false, error: "Je mag in deze school geen vervangingen plannen." };
   const d = parseIsoDate(date);
@@ -75,7 +78,11 @@ export async function saveSubstitutionDay(
   if (!clean.ok) return clean;
   const published = scheduleOn(await listSchedules(organizationId), date);
   if (!published) return { ok: false, error: "Publiceer eerst een rooster: vervangingen gaan over het gepubliceerde rooster." };
-  const affected = affectedLessons(school, published.placements, date, clean.value.absences);
+  // Verschoven lessen eerst: daarna rekent alles met de lessen op hun nieuwe uur.
+  const meetings = await getMeetingPlan(organizationId);
+  const moves = cleanMoves(school, published.placements, date, clean.value, (input as { moves?: unknown } | null)?.moves, meetingBusy(school, meetings, date));
+  const placements = withMoves(school, published.placements, date, moves);
+  const affected = affectedLessons(school, placements, date, clean.value.absences);
   const plan = await getDutyPlan(organizationId);
   const duties = affectedDuties(school, plan, date, clean.value.absences);
   // De opdrachten voor de vervanger zijn van de afwezige leerkracht zelf: die komen uit wat bewaard is,
@@ -86,12 +93,15 @@ export async function saveSubstitutionDay(
     absences: clean.value.absences.map((a) => withTasks(a, tasksOf(a.teacherId) ?? [])),
     substitutions: relevantSubstitutions(affected, clean.value.substitutions),
     duties: relevantDutySubstitutions(duties, clean.value.duties),
+    moves,
   };
   const before = notify ? substituteItems(school, published.placements, date, current, plan) : null;
   await storeSubstitutionDay(organizationId, date, day, ok.session.user.id);
-  const mailed = before ? await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date, before, day }) : 0;
+  const mailed = before
+    ? await mailNewSubstitutes({ organizationId, schoolName: ok.membership.schoolName, userId: ok.session.user.id, school, placements: published.placements, plan, date, before, beforeMoves: moveItems(school, current), day })
+    : 0;
   revalidatePath(`/scholen/${organizationId}`, "layout");
-  return { ok: true, mailed };
+  return { ok: true, mailed, moves };
 }
 
 /** Stuurt een mail aan wie op deze dag iets nieuws overneemt (niet aan wie zelf bewaart). Geeft terug hoeveel. */
@@ -104,11 +114,35 @@ async function mailNewSubstitutes(input: {
   plan: DutyPlan | null;
   date: string;
   before: ReturnType<typeof substituteItems>;
+  beforeMoves?: ReturnType<typeof moveItems>;
   day: SubstitutionDay;
 }): Promise<number> {
   const { organizationId, schoolName, date } = input;
   const items = substituteItems(input.school, input.placements, date, input.day, input.plan);
   const fresh = new Set(newSubstitutes(input.before, items));
+  // Wie een eigen les ziet verschuiven, krijgt daar apart bericht van.
+  const moved = moveItems(input.school, input.day);
+  const freshMoves = new Set(newSubstitutes(input.beforeMoves ?? new Map(), moved));
+  const movers = (await listLinkedTeachers(organizationId)).filter((t) => freshMoves.has(t.teacherId) && t.userId !== input.userId);
+  for (const r of movers) {
+    await notify(organizationId, [r.userId], {
+      kind: "vervanging",
+      text: movedText(longDate(date), (moved.get(r.teacherId) ?? []).map((i) => i.text)),
+      href: `/scholen/${organizationId}/mijn-dag?datum=${date}`,
+    });
+  }
+  if (mailEnabled() && movers.length > 0) {
+    const url = `${origin()}/scholen/${organizationId}/mijn-dag?datum=${date}`;
+    after(async () => {
+      for (const r of movers) {
+        try {
+          await sendMail(r.email, lessonMovedMail({ name: r.userName, schoolName, dateText: longDate(date), items: (moved.get(r.teacherId) ?? []).map((i) => i.text), url }));
+        } catch (e) {
+          console.error("Een leerkracht verwittigen over een verschoven les lukte niet:", e);
+        }
+      }
+    });
+  }
   const receivers = (await listLinkedTeachers(organizationId)).filter((t) => fresh.has(t.teacherId) && t.userId !== input.userId);
   // Een melding in Roostr voor elke nieuwe vervanger, ook zonder mailserver.
   for (const r of receivers) {
@@ -285,7 +319,10 @@ export async function withdrawOwnAbsence(organizationId: string, date: string): 
   const day = await getSubstitutionDay(organizationId, date);
   const refusal = canWithdrawOwnAbsence(stored.data, published?.placements ?? [], date, day, teacherId, await getDutyPlan(organizationId));
   if (refusal) return { ok: false, error: refusal };
-  await storeSubstitutionDay(organizationId, date, { ...day, absences: day.absences.filter((a) => a.teacherId !== teacherId) }, ok.session.user.id);
+  const without = { ...day, absences: day.absences.filter((a) => a.teacherId !== teacherId) };
+  // Een verschoven les die zonder deze afwezigheid niet meer past, schuift terug.
+  const moves = cleanMoves(stored.data, published?.placements ?? [], date, without, day.moves ?? []);
+  await storeSubstitutionDay(organizationId, date, { ...without, moves }, ok.session.user.id);
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true };
 }

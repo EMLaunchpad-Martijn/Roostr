@@ -6,7 +6,7 @@ import type { DutyPlan } from "../duties";
 import { addDays, isoDate, longDate, parseIsoDate } from "../holidays";
 import { screenActivities, screenBoard, screenStatusLabels } from "../screen";
 import type { SchoolData } from "../school-schema";
-import { absencePartLabels, careOn, dayIndexOf, nextSchoolDay, schoolOpen, type SubstitutionDay } from "../substitutions";
+import { absencePartLabels, careOn, dayIndexOf, nextSchoolDay, schoolOpen, type SubstitutionDay, withMoves } from "../substitutions";
 import type { Placement } from "../types";
 
 /** "vandaag", "morgen", "overmorgen" of een datum (2027-03-01 of 1/3/2027) als ISO-datum, of null. */
@@ -37,6 +37,7 @@ export function dailySummary(
   care: CarePlan | null,
   activities: ActivityPlan | null = null,
 ): string {
+  placements = withMoves(data, placements, date, day.moves);
   const open = dayIndexOf(data.grid, date) !== null && data.grid.periods.some((_, p) => schoolOpen(data, date, p));
   if (!open) return `Op ${longDate(date)} is er geen les. De eerstvolgende lesdag is ${longDate(nextSchoolDay(data, date))}.`;
   const name = (id: string) => data.teachers.find((t) => t.id === id)?.name ?? "?";

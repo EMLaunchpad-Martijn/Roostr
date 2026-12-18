@@ -72,7 +72,31 @@ export function cleanTasks(data: Pick<SchoolData, "lessons">, input: unknown): C
 }
 
 /** Alles wat voor één dag beslist is: wie afwezig is en wat er met hun lessen gebeurt. */
-export type SubstitutionDay = { absences: Absence[]; substitutions: Substitution[]; duties?: DutySubstitution[] };
+export type SubstitutionDay = { absences: Absence[]; substitutions: Substitution[]; duties?: DutySubstitution[]; moves?: LessonMove[] };
+
+/**
+ * Een les die alleen op deze dag op een ander lesuur staat: bv. het laatste lesuur van een klas
+ * naar een uur dat wegvalt door een afwezige leerkracht, zodat de klas vroeger naar huis kan.
+ * Met `roomId` in een ander lokaal (als het eigen lokaal dan bezet is).
+ */
+export type LessonMove = { lessonId: string; from: number; to: number; roomId?: string | null };
+
+/**
+ * De lesuren van het rooster met de verschoven lessen van deze dag op hun nieuwe plaats. Alleen de
+ * weekdag van `date` verandert. Twee keer toepassen geeft hetzelfde: een les verschuift nooit naar een uur
+ * waar een andere verschuiving van dezelfde les begint (zie cleanMoves).
+ */
+export function withMoves(data: Pick<SchoolData, "grid">, placements: Placement[], date: string, moves: LessonMove[] | undefined): Placement[] {
+  if (!moves || moves.length === 0) return placements;
+  const day = dayIndexOf(data.grid, date);
+  if (day === null) return placements;
+  return placements.map((p) => {
+    if (p.day !== day) return p;
+    const m = moves.find((x) => x.lessonId === p.lesson_id && x.from === p.period);
+    if (!m) return p;
+    return { ...p, period: m.to, room_id: m.roomId ?? p.room_id };
+  });
+}
 
 /** Wie het toezicht van een afwezige overneemt op een pauze (null: er is niemand nodig). */
 export type DutySubstitution = { postId: string; after: number; substituteId: string | null };
@@ -363,6 +387,7 @@ export function checkSubstitution(data: SchoolData, s: Substitution): string | n
  * of op dat uur lesgeeft: dat zijn botsingen die de roostermaker moet zien.
  */
 export function substitutionClashes(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay): Map<string, string> {
+  placements = withMoves(data, placements, date, day.moves);
   const out = new Map<string, string>();
   const today = lessonsOn(data, placements, date);
   const name = (id: string) => data.teachers.find((t) => t.id === id)?.name ?? "Deze leerkracht";
@@ -422,6 +447,7 @@ export function suggestSubstitutions(
   careBusy: ReadonlySet<string> = new Set(),
   standby: ReadonlySet<string> = new Set(),
 ): SubstitutionDay {
+  placements = withMoves(data, placements, date, day.moves);
   const affected = affectedLessons(data, placements, date, day.absences);
   const decided = relevantSubstitutions(affected, day.substitutions);
   const out = [...decided];
@@ -469,7 +495,7 @@ export function mineFrom(
         });
       }
     }
-    const affected = affectedLessons(data, placements, row.date, row.absences);
+    const affected = affectedLessons(data, withMoves(data, placements, row.date, row.moves), row.date, row.absences);
     for (const { affected: a, decision } of substitutionsFor(teacherId, affected, row)) {
       out.push({
         date: row.date,
@@ -525,6 +551,7 @@ export function dutySubstituteCandidates(
   duty: AffectedDuty,
   day: SubstitutionDay,
 ): DutyCandidate[] {
+  placements = withMoves(data, placements, date, day.moves);
   const index = dayIndexOf(data.grid, date);
   if (index === null) return [];
   const taken = new Set(
@@ -555,6 +582,7 @@ export function substituteItems(
   day: SubstitutionDay,
   plan: DutyPlan | null,
 ): Map<string, { key: string; text: string }[]> {
+  placements = withMoves(data, placements, date, day.moves);
   const out = new Map<string, { key: string; text: string }[]>();
   const add = (id: string, key: string, text: string) => out.set(id, [...(out.get(id) ?? []), { key, text }]);
   const className = (ids: string[]) => ids.map((c) => data.classes.find((x) => x.id === c)?.name ?? "?").join(", ");
@@ -592,7 +620,7 @@ const RECENT_MAX_PENALTY = 4;
 
 export type TallyRow = { teacherId: string; lessons: number; opvang: number; duties: number; days: number };
 
-type StoredDay = { date: string; substitutions: Substitution[]; duties?: DutySubstitution[] | null };
+type StoredDay = { date: string; substitutions: Substitution[]; duties?: DutySubstitution[] | null; moves?: LessonMove[] | null };
 
 /**
  * Wat elke leerkracht over een reeks bewaarde dagen overnam: lessen, opvang en toezichten, en op
@@ -721,7 +749,7 @@ export function weekSummary(
     const school = data.grid.periods.some((_, p) => schoolOpen(data, d, p));
     const row = days.find((x) => x.date === d);
     if (!school || !row || row.absences.length === 0) return { date: d, school, absent: 0, openLessons: 0, openDuties: 0 };
-    const affected = affectedLessons(data, placements, d, row.absences);
+    const affected = affectedLessons(data, withMoves(data, placements, d, row.moves), d, row.absences);
     const duties = plan ? affectedDuties(data, plan, d, row.absences) : [];
     return {
       date: d,
@@ -738,6 +766,7 @@ export function weekSummary(
  * iets beslist heeft voor haar lessen of toezichten; dan regelt de roostermaker het verder.
  */
 export function canWithdrawOwnAbsence(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, teacherId: string, plan: DutyPlan | null): string | null {
+  placements = withMoves(data, placements, date, day.moves);
   const own = day.absences.find((a) => a.teacherId === teacherId);
   if (!own) return "Je staat die dag niet afwezig.";
   if (!own.self) return "De roostermaker meldde deze afwezigheid. Vraag het aan de roostermaker als ze niet klopt.";
@@ -751,6 +780,7 @@ export function canWithdrawOwnAbsence(data: SchoolData, placements: Placement[],
 
 /** Hoeveel lessen en toezichten op een dag nog geen beslissing hebben. */
 export function openOnDay(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, plan: DutyPlan | null): number {
+  placements = withMoves(data, placements, date, day.moves);
   const affected = affectedLessons(data, placements, date, day.absences);
   const decided = relevantSubstitutions(affected, day.substitutions);
   const duties = plan ? affectedDuties(data, plan, date, day.absences) : [];
@@ -799,6 +829,7 @@ export function ownAffected(
   day: SubstitutionDay,
   teacherId: string,
 ): { lessonId: string; period: number; subject: string; classIds: string[]; task: string }[] {
+  placements = withMoves(data, placements, date, day.moves);
   return affectedLessons(data, placements, date, day.absences)
     .filter((a) => a.absent.includes(teacherId))
     .map((a) => ({ lessonId: a.lesson.id, period: a.period, subject: a.lesson.subject, classIds: a.lesson.class_ids, task: taskFor(day, a.lesson.id, a.period) }));

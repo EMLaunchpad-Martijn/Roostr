@@ -17,6 +17,7 @@ import {
   substitutionKindLabels,
   taskFor,
   type SubstitutionDay,
+  withMoves,
 } from "./substitutions";
 import type { Placement } from "./types";
 import { brandSheet, kop, type SheetBrand } from "./workbook";
@@ -133,6 +134,7 @@ export function substitutionSheets(
   duties: DutyPlan | null,
   brand?: SheetBrand,
 ): SheetSpec[] {
+  placements = withMoves(data, placements, date, day.moves);
   const name = namesOf(data);
   const affected = affectedLessons(data, placements, date, day.absences);
   const decided = relevantSubstitutions(affected, day.substitutions);

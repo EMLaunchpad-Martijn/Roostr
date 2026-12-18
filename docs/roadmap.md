@@ -222,6 +222,11 @@ pull request.
    per leerkracht, klas, lokaal en lesopdracht (en daarbinnen per veld). Alleen wat jullie allebei anders wijzigden,
    vraagt een keuze, standaard de eigen versie. Wie zelf niets gewijzigd heeft, ziet de wijzigingen van een collega
    binnen de 20 seconden verschijnen, met wat er veranderde. Ook een tweede tabblad van jezelf wordt zo samengevoegd.
+41. **Lessen verschuiven bij een afwezigheid (klaar, na de MVP).** Valt bij Vervangingen een lesuur van een klas
+   midden op de dag weg, dan stelt Roostr voor om het eerste of laatste lesuur van die klas naar dat uur te schuiven
+   (met een leerkracht die dan vrij is en een vrij lokaal): de klas begint later of is vroeger klaar in plaats van een
+   uur studie. Alleen voor die dag; Mijn dag, het digibord, het scherm in de leraarskamer, Waar is wie?, de lokalen,
+   het agenda-abonnement en de lesuitval tonen de les op haar nieuwe uur, en de leerkracht krijgt bericht.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

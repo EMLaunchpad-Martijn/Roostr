@@ -128,6 +128,7 @@ export const helpTopics: HelpTopic[] = [
       "Vul de beste vervangers in stelt per les een collega voor die dan vrij is, eerlijk gespreid over het schooljaar. Je kan ook kiezen voor opvang of de les laten vervallen.",
       "Klik op Vervangingen bewaren. Wie een vervanging krijgt, ziet ze bij Mijn dag en krijgt een mail als de school mail gebruikt.",
       "Een leerkracht kan zelf afwezig melden bij Mijn dag en opdrachten voor de vervanger achterlaten.",
+      "Valt een les midden op de dag weg, dan stelt Roostr bij Lessen verschuiven voor om het eerste of laatste lesuur van die klas naar dat uur te zetten. Klik op Verschuiven: de klas begint later of is vroeger klaar, alleen die dag.",
     ],
   },
   {

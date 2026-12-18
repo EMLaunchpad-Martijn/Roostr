@@ -24,6 +24,7 @@ import {
   type Absence,
   type SubstitutionDay,
   weekOn,
+  withMoves,
 } from "./substitutions";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
@@ -75,6 +76,7 @@ const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`
 
 /** Alles van één leerkracht op één datum. `bookings` zijn de reservaties van het account dat bij die leerkracht hoort. */
 export function myDay(data: SchoolData, placements: Placement[], teacherId: string, date: string, input: MyDayInput): MyDay {
+  placements = withMoves(data, placements, date, input.day.moves);
   const index = dayIndexOf(data.grid, date);
   const d = parseIsoDate(date);
   if (index === null || !d) return { closed: "Op deze dag is er geen les.", absence: null, entries: [] };
@@ -128,7 +130,9 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       continue;
     }
     const away = lesson.teacher_ids.filter((t) => t !== teacherId && absentAt(data.grid, absences, t, p.period));
-    entries.push({ ...base, status: "gewoon", note: away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : "" });
+    const moved = (input.day.moves ?? []).find((m) => m.lessonId === lesson.id && m.to === p.period);
+    const notes = [moved ? `Vandaag verschoven van het ${ord(moved.from + 1)} lesuur.` : "", away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : ""].filter(Boolean);
+    entries.push({ ...base, status: moved ? "erbij" : "gewoon", note: notes.join(" ") });
   }
 
   // Lessen die deze leerkracht vandaag overneemt.

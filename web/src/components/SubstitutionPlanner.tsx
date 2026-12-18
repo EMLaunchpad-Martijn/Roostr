@@ -16,6 +16,7 @@ import type { SchoolData } from "@/lib/school-schema";
 import type { CarePlan } from "@/lib/care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "@/lib/meetings";
 import { breakName, type DutyPlan } from "@/lib/duties";
+import { moveOptions, moveText, type MoveOption } from "@/lib/lesson-moves";
 import {
   absencePartLabels,
   affectedDuties,
@@ -29,6 +30,7 @@ import {
   substitutionKindLabels,
   taskFor,
   suggestSubstitutions,
+  withMoves,
   RECENT_WEEKS,
   type AffectedLesson,
   type TallyRow,
@@ -82,9 +84,11 @@ const keyOf = (s: { lessonId: string; period: number } | AffectedLesson) =>
   "lesson" in s ? `${s.lesson.id}@${s.period}` : `${s.lessonId}@${s.period}`;
 
 export function SubstitutionPlanner(props: Props) {
-  const { organizationId, school, placements, published, date, today, canEdit } = props;
+  const { organizationId, school, published, date, today, canEdit } = props;
   const router = useRouter();
   const [day, setDay] = useState<SubstitutionDay>(props.initial);
+  // Het rooster van vandaag met de verschoven lessen op hun nieuwe uur.
+  const placements = useMemo(() => withMoves(school, props.placements, date, day.moves), [school, props.placements, date, day.moves]);
   const [saved, setSaved] = useState(() => JSON.stringify(props.initial));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -151,6 +155,17 @@ export function SubstitutionPlanner(props: Props) {
     update({ ...day, substitutions: [...rest, merged] });
   };
 
+  const moves = day.moves ?? [];
+  const options = useMemo(() => (canEdit ? moveOptions(school, props.placements, date, day, busy) : []), [canEdit, school, props.placements, date, day, busy]);
+  const addMove = (o: MoveOption) => {
+    // De les van de afwezige op het nieuwe uur valt dan weg voor deze klas.
+    const replaced = new Set(o.replaces.map((r) => `${r.lessonId}@${r.period}`));
+    const rest = day.substitutions.filter((x) => !replaced.has(keyOf(x)));
+    const dropped = o.replaces.map((r) => ({ lessonId: r.lessonId, period: r.period, kind: "vervalt" as const, substituteId: null, note: "" }));
+    update({ ...day, substitutions: [...rest, ...dropped], moves: [...moves, o.move] });
+  };
+  const removeMove = (index: number) => update({ ...day, moves: moves.filter((_, i) => i !== index) });
+
   const extend = (teacherId: string, note: string) =>
     startTransition(async () => {
       const result = await extendAbsence(organizationId, date, { teacherId, note }, until);
@@ -216,6 +231,7 @@ export function SubstitutionPlanner(props: Props) {
         absences: day.absences,
         substitutions: relevantSubstitutions(affected, day.substitutions),
         duties: relevantDutySubstitutions(duties, day.duties),
+        moves: result.moves ?? [],
       };
       setDay(clean);
       setSaved(JSON.stringify(clean));
@@ -492,6 +508,55 @@ export function SubstitutionPlanner(props: Props) {
                     </table>
                   </div>
                 </>
+              )}
+            </section>
+          )}
+
+          {(moves.length > 0 || options.length > 0) && (
+            <section className="mt-6 rounded-xl bg-paper p-6 print:mt-6 print:p-0" aria-labelledby="moves-title" data-moves={moves.length}>
+              <h2 id="moves-title" className="text-lg font-semibold">
+                Lessen verschuiven
+              </h2>
+              <p className="mt-1 text-sm text-ink-soft">
+                Valt er een lesuur weg midden op de dag, dan kan het eerste of laatste lesuur van de klas naar dat uur. De klas begint dan later of is
+                vroeger klaar. Alleen voor deze dag; de leerkracht krijgt bericht.
+              </p>
+              {moves.length > 0 && (
+                <ul className="mt-3 flex flex-col gap-2 text-sm">
+                  {moves.map((m, i) => (
+                    <li key={`${m.lessonId}@${m.from}`} className="flex flex-wrap items-center gap-3" data-move={moveText(school, m)}>
+                      <span className="font-medium">{moveText(school, m)}</span>
+                      {canEdit && (
+                        <button type="button" onClick={() => removeMove(i)} className="text-ink-soft underline underline-offset-2 hover:text-ink print:hidden">
+                          Terugzetten
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {options.length > 0 && (
+                <div className="mt-4 print:hidden">
+                  <h3 className="text-sm font-semibold">Kan schuiven</h3>
+                  <ul className="mt-2 flex flex-col gap-2 text-sm">
+                    {options.map((o) => (
+                      <li key={`${o.move.lessonId}@${o.move.from}>${o.move.to}`} className="flex flex-wrap items-center gap-3" data-move-option={moveText(school, o.move)}>
+                        <span>
+                          <span className="font-medium">{moveText(school, o.move)}</span>
+                          <span className="text-ink-soft">: {o.gain}.</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => addMove(o)}
+                          className="rounded-lg px-3 py-1 font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]"
+                          aria-label={`Verschuiven: ${moveText(school, o.move)}`}
+                        >
+                          Verschuiven
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
           )}

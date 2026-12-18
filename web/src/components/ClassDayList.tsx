@@ -13,6 +13,8 @@ function lessonLine(l: ClassDayLesson): { text: string; changed: boolean } {
       return { text: "Deze les valt vandaag weg", changed: true };
     case "open":
       return { text: `Vandaag een andere leerkracht${where}`, changed: true };
+    case "verschoven":
+      return { text: `Vandaag op dit uur, bij ${l.teacher}${where}`, changed: true };
     default:
       return { text: `${l.teacher}${where}`, changed: false };
   }

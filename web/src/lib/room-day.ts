@@ -9,7 +9,7 @@ import { freeDay, holidaysOf, lastMorningPeriod, parseIsoDate, partOfPeriod } fr
 import { periodTimes } from "./ical";
 import { pictoFor, type PictoChoices, type PictoKey } from "./pictos";
 import type { SchoolData } from "./school-schema";
-import { absentAt, affectedLessons, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay } from "./substitutions";
+import { absentAt, affectedLessons, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay, withMoves } from "./substitutions";
 import type { Placement } from "./types";
 
 export type RoomLessonStatus = "gewoon" | "vervanger" | "opvang" | "vervalt" | "open";
@@ -49,6 +49,7 @@ export function roomDay(
   plans: { activities: ActivityPlan | null; exams: ExamPlan | null; pictos: PictoChoices | null; bookings: Booking[] },
   roomId: string,
 ): RoomDay {
+  placements = withMoves(data, placements, date, day.moves);
   const roomName = data.rooms.find((r) => r.id === roomId)?.name ?? "";
   const d = parseIsoDate(date);
   if (!d || dayIndexOf(data.grid, date) === null) return { date, room: roomName, reason: "Op deze dag is er geen school.", items: [] };

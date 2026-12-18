@@ -10,7 +10,7 @@ import type { ParentEvening } from "@/lib/parent-evening";
 import type { ExamPlan } from "@/lib/exams";
 import type { ActivityPlan } from "@/lib/activities";
 import type { PictoChoices } from "@/lib/pictos";
-import type { Absence, DutySubstitution, Substitution } from "@/lib/substitutions";
+import type { Absence, DutySubstitution, LessonMove, Substitution } from "@/lib/substitutions";
 import type { Pin, Placement, Score, School, Slot, Wish } from "@/lib/types";
 
 // Tabellen van Better Auth (gebruikers, sessies, scholen = "organization", leden, uitnodigingen).
@@ -160,6 +160,8 @@ export const substitutionDay = pgTable(
     substitutions: jsonb("substitutions").$type<Substitution[]>().notNull().default([]),
     // Wie de toezichten van de afwezigen overneemt.
     duties: jsonb("duties").$type<DutySubstitution[]>().notNull().default([]),
+    // Lessen die alleen op deze dag op een ander lesuur staan (bv. zodat een klas vroeger naar huis kan).
+    moves: jsonb("moves").$type<LessonMove[]>().notNull().default([]),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },

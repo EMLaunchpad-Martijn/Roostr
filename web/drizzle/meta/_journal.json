@@ -155,6 +155,13 @@
       "when": 1797578232157,
       "tag": "0021_samen_bewerken",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797580527340,
+      "tag": "0022_lessen_verschuiven",
+      "breakpoints": true
     }
   ]
 }

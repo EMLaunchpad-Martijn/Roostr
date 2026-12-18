@@ -11,7 +11,7 @@ import type { Placement } from "@/lib/types";
 /** De vervangingen van één dag, of een lege dag. */
 export async function getSubstitutionDay(organizationId: string, date: string): Promise<SubstitutionDay> {
   const rows = await db
-    .select({ absences: substitutionDay.absences, substitutions: substitutionDay.substitutions, duties: substitutionDay.duties })
+    .select({ absences: substitutionDay.absences, substitutions: substitutionDay.substitutions, duties: substitutionDay.duties, moves: substitutionDay.moves })
     .from(substitutionDay)
     .where(and(eq(substitutionDay.organizationId, organizationId), eq(substitutionDay.date, date)))
     .limit(1);
@@ -21,7 +21,7 @@ export async function getSubstitutionDay(organizationId: string, date: string): 
 /** De dagen met afwezigen tussen `from` en `until` (beide inbegrepen), vroegste eerst. */
 export async function listSubstitutionDays(organizationId: string, from: string, until: string) {
   return db
-    .select({ date: substitutionDay.date, absences: substitutionDay.absences, substitutions: substitutionDay.substitutions, duties: substitutionDay.duties })
+    .select({ date: substitutionDay.date, absences: substitutionDay.absences, substitutions: substitutionDay.substitutions, duties: substitutionDay.duties, moves: substitutionDay.moves })
     .from(substitutionDay)
     .where(and(eq(substitutionDay.organizationId, organizationId), gte(substitutionDay.date, from), lte(substitutionDay.date, until)))
     .orderBy(asc(substitutionDay.date));
@@ -35,10 +35,10 @@ export async function storeSubstitutionDay(organizationId: string, date: string,
   }
   await db
     .insert(substitutionDay)
-    .values({ organizationId, date, absences: day.absences, substitutions: day.substitutions, duties: day.duties ?? [], updatedBy: userId })
+    .values({ organizationId, date, absences: day.absences, substitutions: day.substitutions, duties: day.duties ?? [], moves: day.moves ?? [], updatedBy: userId })
     .onConflictDoUpdate({
       target: [substitutionDay.organizationId, substitutionDay.date],
-      set: { absences: day.absences, substitutions: day.substitutions, duties: day.duties ?? [], updatedBy: userId, updatedAt: new Date() },
+      set: { absences: day.absences, substitutions: day.substitutions, duties: day.duties ?? [], moves: day.moves ?? [], updatedBy: userId, updatedAt: new Date() },
     });
 }
 

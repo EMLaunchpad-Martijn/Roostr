@@ -10,6 +10,7 @@ import {
   relevantDutySubstitutions,
   relevantSubstitutions,
   type SubstitutionDay,
+  withMoves,
 } from "./substitutions";
 import type { Placement } from "./types";
 
@@ -21,7 +22,7 @@ export type ScreenRow = {
   room: string;
   absent: string;
   // "vervanger", "opvang", "vervalt", "toezicht" of "open" (nog niets beslist).
-  status: "vervanger" | "opvang" | "vervalt" | "toezicht" | "open";
+  status: "vervanger" | "opvang" | "vervalt" | "toezicht" | "open" | "verschoven";
   who: string;
 };
 
@@ -35,10 +36,12 @@ export const screenStatusLabels: Record<ScreenRow["status"], string> = {
   vervalt: "Valt weg",
   toezicht: "Toezicht door",
   open: "Nog te regelen",
+  verschoven: "Verschoven, bij",
 };
 
 /** Wat er op het scherm staat voor deze dag, in de volgorde van de dag. */
 export function screenBoard(data: SchoolData, placements: Placement[], date: string, day: SubstitutionDay, plan: DutyPlan | null): ScreenBoard {
+  placements = withMoves(data, placements, date, day.moves);
   const teacher = (id: string | null) => data.teachers.find((t) => t.id === id)?.name ?? "";
   const classes = (ids: string[]) => ids.map((id) => data.classes.find((c) => c.id === id)?.name ?? "?").join(", ");
   const room = (id: string) => data.rooms.find((r) => r.id === id)?.name ?? "";
@@ -58,6 +61,22 @@ export function screenBoard(data: SchoolData, placements: Placement[], date: str
       who: s && s.kind !== "vervalt" ? teacher(s.substituteId) : "",
     };
   });
+  // Lessen die vandaag op een ander uur staan (zodat een klas later begint of vroeger klaar is).
+  for (const m of day.moves ?? []) {
+    const lesson = data.lessons.find((l) => l.id === m.lessonId);
+    const placed = placements.find((p) => p.lesson_id === m.lessonId && p.period === m.to);
+    if (!lesson || !placed) continue;
+    rows.push({
+      key: `verschoven:${m.lessonId}@${m.to}`,
+      at: m.to * 2,
+      when: `${ord(m.to + 1)} lesuur${data.grid.periods[m.to] ? ` (${data.grid.periods[m.to]})` : ""}`,
+      what: `${classes(lesson.class_ids)} ${lesson.subject}`,
+      room: room(placed.room_id),
+      absent: `in plaats van het ${ord(m.from + 1)} lesuur`,
+      status: "verschoven",
+      who: lesson.teacher_ids.map(teacher).filter(Boolean).join(", "),
+    });
+  }
   if (plan) {
     const duties = affectedDuties(data, plan, date, day.absences);
     const dutyDecided = relevantDutySubstitutions(duties, day.duties ?? []);

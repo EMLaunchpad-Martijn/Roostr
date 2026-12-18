@@ -9,7 +9,7 @@ import { examRoomOf, type ExamPlan } from "./exams";
 import { partOfPeriod } from "./holidays";
 import { periodTimes } from "./ical";
 import type { SchoolData } from "./school-schema";
-import { absentAt, affectedLessons, careOn, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay } from "./substitutions";
+import { absentAt, affectedLessons, careOn, dayIndexOf, lessonsOn, relevantSubstitutions, schoolOpen, type SubstitutionDay, withMoves } from "./substitutions";
 import type { Placement } from "./types";
 
 export type WhereKind = "les" | "vervanging" | "examen" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "activiteit" | "vrij" | "geen-les" | "afwezig";
@@ -56,6 +56,7 @@ export function whereAt(
   plans: { activities: ActivityPlan | null; exams: ExamPlan | null; care?: CarePlan | null; meetings?: MeetingPlan | null },
   period: number,
 ): WhereAt {
+  placements = withMoves(data, placements, date, day.moves);
   const roomName = (id: string | null) => data.rooms.find((r) => r.id === id)?.name ?? "";
   const className = (id: string) => data.classes.find((c) => c.id === id)?.name ?? "?";
   const classList = (ids: string[]) => [...new Set(ids)].map(className).sort((a, b) => a.localeCompare(b, "nl", { numeric: true })).join(", ");
