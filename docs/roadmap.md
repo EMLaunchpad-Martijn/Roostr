@@ -415,6 +415,9 @@ pull request.
 89. **Een leeg Excel-blad om in te vullen (klaar, na de MVP).** Bij Stages en Begeleiding geeft "Leeg Excel-blad" een
    werkmap met de kolommen die het plakken herkent en een blad Uitleg per kolom. Invullen in Excel, kopiëren met de
    kopregel en plakken in Roostr.
+90. **Per leerling (klaar, na de MVP).** Bij Begeleiding staat elke leerling (of elk groepje) één keer, met alle
+   begeleiding (bij wie, hoeveel keer per week) en de stages die nog niet voorbij zijn, en een link naar het
+   weekrooster. Dezelfde initialen in dezelfde klas horen samen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -131,6 +131,11 @@ await ria.locator('[data-care-item="Sova"] [data-care-class]').nth(1).waitFor();
 await ria.locator('[data-care-week="Dhr. Willems"]').getByText("Sova (1A en 1B)").waitFor();
 assert.equal(await ria.locator('[data-care-item="Sova"] [data-care-class]').count(), 2);
 await shot(ria, "begeleiding-2b-groepje");
+// Per leerling: J.D. met haar twee uren bij Mevr. Peeters, het groepje Sova uit 1A en 1B, met een weekrooster.
+const jdRow = ria.locator('[data-student-list] [data-student="J.D."]');
+assert.match(await jdRow.innerText(), /J\.D\. \(1A\)\s+bij Mevr\. Peeters 2 keer per week/);
+await jdRow.getByRole("link", { name: "Weekrooster van J.D. (1A)" }).waitFor();
+assert.match(await ria.locator('[data-student-list] [data-student="Sova"]').innerText(), /Sova \(1A en 1B\)/);
 
 // 3c. Het weekrooster van J.D.: het rooster van 1A met de twee begeleidingen, de gemiste les doorstreept.
 const klHref = await ria.locator('[data-care-item="K.L."]').getByRole("link", { name: "Weekrooster van K.L." }).getAttribute("href");

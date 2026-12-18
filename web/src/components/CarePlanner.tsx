@@ -31,6 +31,7 @@ import { careIcs } from "@/lib/ical";
 import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import { stageWhen, studentStages, type StagePlacement, type StagePlan } from "@/lib/stages";
+import { studentSummaries } from "@/lib/student-week";
 import type { Placement } from "@/lib/types";
 
 type Props = {
@@ -79,6 +80,7 @@ export function CarePlanner(props: Props) {
     () => new Map(plan.items.map((i) => [i.id, studentStages(school, props.stagePlan, i.label, i.classIds, props.today).byDay])),
     [school, plan.items, props.stagePlan, props.today],
   );
+  const students = useMemo(() => studentSummaries(school, plan, props.stagePlan, props.today), [school, plan, props.stagePlan, props.today]);
   const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
   const dirty = JSON.stringify(plan) !== saved;
   const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
@@ -343,6 +345,39 @@ export function CarePlanner(props: Props) {
                       away={away}
                     />
                   ))}
+                </ul>
+              </section>
+            )}
+
+            {students.length > 0 && (
+              <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="care-students" data-student-list={students.length}>
+                <h2 id="care-students" className="text-lg font-semibold">
+                  Per leerling
+                </h2>
+                <p className="mt-1 text-sm text-ink-soft">Begeleiding en stages van elke leerling samen, met het weekrooster om af te drukken voor de leerling of de ouders.</p>
+                <ul className="mt-3 flex flex-col divide-y divide-rule text-sm">
+                  {students.map((s) => {
+                    const savedItem = s.care.find((i) => savedIds.has(i.id));
+                    const href = savedItem ? weekHref(savedItem.id) : s.stages[0] ? `/scholen/${organizationId}/begeleiding/weekrooster?stage=${encodeURIComponent(s.stages[0].id)}` : null;
+                    return (
+                      <li key={s.key} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2" data-student={s.label}>
+                        <span className="font-medium">
+                          {s.label} ({classesName(s.classIds)})
+                        </span>
+                        <span className="text-ink-soft">
+                          {[
+                            ...s.care.map((i) => `bij ${staffName(i.staffId)} ${i.sessions === 1 ? "1 keer" : `${i.sessions} keer`} per week`),
+                            ...s.stages.map((p) => `op stage bij ${p.place}, ${stageWhen(p)}`),
+                          ].join("; ")}
+                        </span>
+                        {href && (
+                          <Link href={href} className="font-medium underline underline-offset-2" aria-label={`Weekrooster van ${s.label} (${classesName(s.classIds)})`}>
+                            Weekrooster
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             )}

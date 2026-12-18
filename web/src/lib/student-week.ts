@@ -84,3 +84,38 @@ export function studentWeek(
     cells,
   };
 }
+
+export type StudentSummary = {
+  key: string;
+  label: string;
+  classIds: string[];
+  care: CarePlan["items"];
+  stages: StagePlan["placements"];
+};
+
+/**
+ * Elke leerling (of elk groepje) met begeleiding of een stage die nog niet voorbij is, één keer: dezelfde
+ * initialen in dezelfde klas horen samen. Gesorteerd op klas en initialen. Voor het overzicht per leerling.
+ */
+export function studentSummaries(data: Pick<SchoolData, "classes" | "grid">, care: CarePlan, stages: StagePlan | null, today: string): StudentSummary[] {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const out: StudentSummary[] = [];
+  const find = (label: string, classIds: string[]) => out.find((s) => norm(s.label) === norm(label) && s.classIds.some((c) => classIds.includes(c)));
+  for (const item of care.items) {
+    const found = find(item.label, item.classIds);
+    if (found) {
+      found.care.push(item);
+      for (const c of item.classIds) if (!found.classIds.includes(c)) found.classIds.push(c);
+    } else out.push({ key: item.id, label: item.label, classIds: [...item.classIds], care: [item], stages: [] });
+  }
+  for (const p of stages?.placements ?? []) {
+    if (p.end < today) continue;
+    const found = find(p.label, [p.classId]);
+    if (found) found.stages.push(p);
+    else out.push({ key: p.id, label: p.label, classIds: [p.classId], care: [], stages: [p] });
+  }
+  const classOrder = new Map(data.classes.map((c, i) => [c.id, i]));
+  const rank = (s: StudentSummary) => Math.min(...s.classIds.map((c) => classOrder.get(c) ?? Infinity));
+  for (const s of out) s.stages.sort((a, b) => a.start.localeCompare(b.start));
+  return out.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "nl"));
+}

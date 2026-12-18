@@ -97,3 +97,18 @@ test("het weekrooster van een leerling via de stage, ook zonder begeleiding", ()
   assert.deepEqual(later.cells[1][1].map((c) => c.subject), ["Wiskunde"]);
   assert.equal(studentWeek(data, placements, plan, { stage: "weg" }, null, null, { plan: stagePlan, today: "2026-12-18" }), null);
 });
+
+test("per leerling: begeleiding en stages van dezelfde leerling samen, voorbije stages niet", async () => {
+  const { studentSummaries } = await import("./student-week");
+  const list = studentSummaries(data, plan, stagePlan, "2026-12-18");
+  assert.deepEqual(
+    list.map((s) => [s.label, s.classIds, s.care.map((i) => i.id), s.stages.map((p) => p.id)]),
+    [
+      ["J.D.", ["1a"], ["k", "l"], ["st"]],
+      ["J.D.", ["1b"], ["x"], ["ander"]],
+    ],
+  );
+  // Een leerling met alleen een stage staat er ook.
+  const only = studentSummaries(data, { items: [], slots: [] }, stagePlan, "2026-12-18");
+  assert.deepEqual(only.map((s) => [s.label, s.stages.length]), [["j.d.", 1], ["J.D.", 1]]);
+});
