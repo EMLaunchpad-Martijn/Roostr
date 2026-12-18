@@ -168,10 +168,23 @@ await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 await page.locator("tbody tr", { has: page.locator('input[value="Claes"]') }).getByRole("button", { name: "8 u niet" }).waitFor();
 await save();
 
-// 5. Het voorbeeldbestand downloaden.
+// 5. Een sjabloon en een voorbeeld downloaden.
 await page.getByRole("button", { name: "Hele school inlezen uit Excel" }).click();
+const blankDownload = page.waitForEvent("download");
+await dialog.getByRole("button", { name: "Leeg sjabloon downloaden" }).click();
+const blank = await blankDownload;
+assert.equal(blank.suggestedFilename(), "roostr-sjabloon.xlsx");
+const blankParts = unzipSync(new Uint8Array(await readFile(await blank.path())));
+const blankBook = strFromU8(blankParts["xl/workbook.xml"]);
+assert.ok(blankBook.indexOf('name="Uitleg"') < blankBook.indexOf('name="Lesopdrachten"'));
+// Het logo van Roostr staat op het tabblad Uitleg, en elke kolom van de lesopdrachten heeft uitleg.
+assert.ok(Object.keys(blankParts).some((name) => name.startsWith("xl/media/")));
+assert.match(strFromU8(blankParts["xl/worksheets/sheet2.xml"]), /promptTitle="Klas"/);
+const busoDownload = page.waitForEvent("download");
+await dialog.getByRole("button", { name: "Voorbeeld buitengewoon secundair" }).click();
+assert.equal((await busoDownload).suggestedFilename(), "roostr-voorbeeld-buso.xlsx");
 const exampleDownload = page.waitForEvent("download");
-await dialog.getByRole("button", { name: "Voorbeeldbestand downloaden" }).click();
+await dialog.getByRole("button", { name: "Voorbeeld secundair" }).click();
 const example = await exampleDownload;
 assert.equal(example.suggestedFilename(), "roostr-voorbeeld.xlsx");
 await dialog.getByLabel("Excel-werkmap").setInputFiles(await example.path());

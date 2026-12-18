@@ -343,6 +343,11 @@ pull request.
 72. **Oude Excel-bestanden (klaar, na de MVP).** Bij Gegevens kan je naast een .xlsx ook een oud .xls-bestand (Excel 97
    tot 2003) kiezen, voor één tabel of de hele school. Roostr leest het in de browser, zonder extra bibliotheek. Getest
    met bestanden uit LibreOffice, nog niet met een bestand uit Microsoft Excel zelf.
+73. **Excel-sjabloon met uitleg (klaar, na de MVP).** Bij "Hele school inlezen uit Excel" download je een leeg
+   sjabloon of een voorbeeld (secundair of buitengewoon secundair). Een tabblad Uitleg zegt in welke volgorde je
+   invult en wat elke kolom betekent; klik je in Excel in een cel, dan staat de uitleg erbij, en bij kolommen zoals
+   Leerkracht, Klas, Moment, Busvervoer of Dag kies je uit een lijst (iets anders typen mag ook). Ook "Alle gegevens
+   downloaden" krijgt die uitleg. Voor wie vanaf nul in Excel begint.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

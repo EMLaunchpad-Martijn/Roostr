@@ -231,6 +231,8 @@ const sheetWords: Record<ImportKind, string[]> = {
 
 /** Het blad met het logo en wat uitleg dat Roostr zelf in een werkmap zet; bij het inlezen telt het niet mee. */
 export const aboutSheetName = "Over dit bestand";
+/** Het tabblad met uitleg in het sjabloon (zie template.ts); telt bij het inlezen ook niet mee. */
+export const guideSheetName = "Uitleg";
 
 /** Het logo van Roostr op de maat waarop het in een werkmap staat. */
 export const sheetLogo = (png: Uint8Array): SheetImage => ({ png, width: 178, height: 52, description: "Roostr, powered by EM Launchpad" });
@@ -276,7 +278,7 @@ export function planWorkbook(sheets: WorkbookSheet[]): WorkbookPlan {
   const parts: SheetPlan[] = [];
   const unknown: WorkbookSheet[] = [];
   for (const sheet of sheets) {
-    if (sheet.name === aboutSheetName) continue;
+    if (sheet.name === aboutSheetName || sheet.name === guideSheetName) continue;
     const name = normalize(sheet.name);
     const candidates = importOrder.flatMap((kind) => {
       const { mapping, hasHeader } = guessMapping(sheet.rows, kind);
@@ -313,91 +315,6 @@ export function applyWorkbook(data: SchoolData, plan: WorkbookPlan): WorkbookRes
     parts.push({ kind: part.kind, sheet: part.sheet.name, result, rowNames: part.sheet.rowNames });
   }
   return { data: current, parts };
-}
-
-/** Een kleine voorbeeldschool, om te tonen hoe een werkmap eruit kan zien. */
-export function exampleSheets(): SheetSpec[] {
-  const klas = (rows: SheetCell[][], name: string, header: string[], widths: number[]): SheetSpec => ({
-    name,
-    frozenRows: 1,
-    widths,
-    rows: [kop(header), ...rows],
-  });
-  return [
-    klas(
-      [
-        ["Wiskunde", "Mevr. Peeters", "1A", 4, "Klaslokaal", null, null, null, null, null, null, null],
-        ["Wiskunde", "Mevr. Peeters", "1B", 4, "Klaslokaal", null, null, null, null, null, null, null],
-        ["Nederlands", "Dhr. Janssens", "1A", 5, "Klaslokaal", null, 2, null, null, null, null, "Liefst voormiddag"],
-        ["Natuurwetenschappen", "Mevr. Claes", "1A", 2, "Labo", 1, null, null, "Labo 1", null, null, null],
-        ["Lichamelijke opvoeding", "Dhr. Willems", "1A + 1B", 2, "Sport", 1, null, null, null, null, null, "Liefst namiddag"],
-        ["Frans", "Mevr. Dubois", "1A", 3, "Klaslokaal", null, null, null, null, null, null, null],
-        // Om de twee weken: aardrijkskunde in de A-week, geschiedenis in de B-week.
-        ["Aardrijkskunde", "Mevr. Dubois", "1B", 1, "Klaslokaal", null, null, null, null, null, "A", null],
-        ["Geschiedenis", "Dhr. Janssens", "1B", 1, "Klaslokaal", null, null, null, null, null, "B", null],
-      ],
-      "Lesopdrachten",
-      ["Vak", "Leerkracht", "Klas", "Uren", "Soort lokaal", "Blokuren", "Max per dag", "Cluster", "Vast lokaal", "Leerlingen", "Week", "Moment"],
-      [24, 22, 14, 8, 16, 10, 12, 12, 14, 12, 8, 18],
-    ),
-    klas(
-      [
-        ["Mevr. Peeters", 6, null, "A101"],
-        ["Dhr. Janssens", null, null, null],
-        ["Mevr. Claes", null, 3, "Labo 1"],
-        ["Dhr. Willems", null, null, null],
-        ["Mevr. Dubois", null, 4, null],
-      ],
-      "Leerkrachten",
-      ["Naam", "Max lesuren per dag", "Max dagen per week", "Eigen lokaal", "Opdracht"],
-      [22, 22, 22, 16, 12],
-    ),
-    klas(
-      [
-        ["1A", 24, 7, "A101", null],
-        ["1B", 22, 7, "A102", null],
-      ],
-      "Klassen",
-      ["Klas", "Leerlingen", "Max lesuren per dag", "Vast lokaal", "Campus"],
-      [12, 12, 22, 16, 18],
-    ),
-    klas(
-      [
-        ["A101", "Klaslokaal", 28, null],
-        ["A102", "Klaslokaal", 28, null],
-        ["Labo 1", "Labo", 24, null],
-        ["Sporthal", "Sport", 60, null],
-      ],
-      "Lokalen",
-      ["Lokaal", "Soort", "Plaatsen", "Campus"],
-      [16, 16, 10, 18],
-    ),
-    klas(
-      [
-        ["Mevr. Claes", "Maandag", "hele dag", "Niet beschikbaar"],
-        ["Mevr. Claes", "Vrijdag", "hele dag", "Niet beschikbaar"],
-        ["Mevr. Dubois", "Woensdag", "1-2", "Liever niet"],
-        ["Sporthal", "Woensdag", "1-2", "Niet beschikbaar"],
-      ],
-      "Beschikbaarheid",
-      ["Leerkracht, klas of lokaal", "Dag", "Lesuur", "Soort"],
-      [22, 14, 12, 18],
-    ),
-    klas(
-      [
-        ["Herfstvakantie", "02/11/2026", "08/11/2026", null, null],
-        ["Wapenstilstand", "11/11/2026", null, null, null, null],
-        ["Pedagogische studiedag", "25/11/2026", null, null, null, null],
-        ["Uitstap 1ste jaar", "04/12/2026", null, null, "1ste jaar", null],
-        ["Oudercontact", "17/12/2026", null, "namiddag", null, null],
-        ["Kerstvakantie", "21/12/2026", "03/01/2027", null, null, null],
-        ["Project buiten school 1B", "11/01/2027", "26/03/2027", null, "1B", "donderdag"],
-      ],
-      "Vrije dagen",
-      ["Naam", "Van", "Tot en met", "Dagdeel", "Klassen", "Elke week op"],
-      [30, 14, 14, 14, 18, 18],
-    ),
-  ];
 }
 
 type View = "klas" | "leerkracht" | "lokaal";

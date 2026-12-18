@@ -1,5 +1,5 @@
 // Een Excel-werkmap (.xlsx) schrijven. Bewust klein gehouden: tekst en getallen,
-// een vette kopregel, kolombreedtes en tekstterugloop. Meer heeft Roostr niet nodig.
+// een vette kopregel, kolombreedtes, tekstterugloop en uitleg of keuzelijsten per kolom.
 import { strToU8, zipSync } from "fflate";
 
 export type CellStyle = "kop" | "titel" | "blok";
@@ -18,6 +18,27 @@ export type SheetSpec = {
   rowHeights?: Record<number, number>;
   /** Een afbeelding linksboven op het blad (bv. het logo). */
   image?: SheetImage;
+  /** Uitleg en keuzelijsten per kolom: Excel toont ze als je in een cel klikt. */
+  validations?: SheetValidation[];
+};
+
+/**
+ * Een kolom met uitleg (Excel toont ze bij de cel) en eventueel een keuzelijst. Iets anders typen
+ * blijft altijd mogelijk: Roostr herkent ook andere schrijfwijzen.
+ */
+export type SheetValidation = {
+  /** Kolom vanaf 0. */
+  column: number;
+  /** Rijen vanaf 0, tot en met. */
+  fromRow: number;
+  toRow: number;
+  /** Titel boven de uitleg; Excel laat hoogstens 32 tekens toe. */
+  title?: string;
+  /** De uitleg; Excel laat hoogstens 255 tekens toe. */
+  prompt?: string;
+  /** Vaste keuzes (zonder komma's), of een bereik op een ander tabblad zoals Leerkrachten!$A$2:$A$500. */
+  list?: string[];
+  source?: string;
 };
 
 export type SheetImage = { png: Uint8Array; width: number; height: number; description?: string };
@@ -60,6 +81,25 @@ export function sheetNames(names: string[]): string[] {
   });
 }
 
+/** Excel weigert een lijst van meer dan 255 tekens en een uitleg van meer dan 255 tekens. */
+const LIST_MAX = 255;
+const PROMPT_MAX = 255;
+const TITLE_MAX = 32;
+
+function validationXml(v: SheetValidation): string {
+  const ref = `${columnLetter(v.column)}${v.fromRow + 1}:${columnLetter(v.column)}${v.toRow + 1}`;
+  const items = (v.list ?? []).map((item) => item.replace(/[,"]/g, " ").trim()).filter(Boolean);
+  let formula = "";
+  if (v.source) formula = escapeXml(v.source);
+  else if (items.length > 0 && items.join(",").length + 2 <= LIST_MAX) formula = escapeXml(`"${items.join(",")}"`);
+  const type = formula ? ` type="list"` : "";
+  const prompt = v.prompt
+    ? ` showInputMessage="1"${v.title ? ` promptTitle="${escapeXml(v.title.slice(0, TITLE_MAX))}"` : ""} prompt="${escapeXml(v.prompt.slice(0, PROMPT_MAX))}"`
+    : "";
+  // Geen foutmelding: wie iets anders typt (bv. "1A + 1B" of "vm"), mag dat.
+  return `<dataValidation${type} allowBlank="1" showErrorMessage="0"${prompt} sqref="${ref}">${formula ? `<formula1>${formula}</formula1>` : ""}</dataValidation>`;
+}
+
 function sheetXml(sheet: SheetSpec): string {
   const heightOf = (r: number) => {
     const points = sheet.rowHeights?.[r];
@@ -85,6 +125,7 @@ function sheetXml(sheet: SheetSpec): string {
   const cols = sheet.widths?.length
     ? `<cols>${sheet.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>`
     : "";
+  const validations = (sheet.validations ?? []).filter((v) => v.prompt || v.list?.length || v.source).map(validationXml);
   const frozen = sheet.frozenRows
     ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sheet.frozenRows}" topLeftCell="A${sheet.frozenRows + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     : "";
@@ -93,6 +134,7 @@ function sheetXml(sheet: SheetSpec): string {
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
     (sheet.landscape ? `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` : "") +
     `${frozen}${cols}<sheetData>${rows}</sheetData>` +
+    (validations.length > 0 ? `<dataValidations count="${validations.length}">${validations.join("")}</dataValidations>` : "") +
     (sheet.landscape ? `<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>` : "") +
     (sheet.image ? `<drawing r:id="rId1"/>` : "") +
     `</worksheet>`

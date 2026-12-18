@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Excel-sjabloon met uitleg",
+    text: "Bij Gegevens, Hele school inlezen uit Excel: een leeg sjabloon of een voorbeeld (ook buitengewoon secundair). Elke kolom zegt wat je invult, met keuzelijsten.",
+    path: "",
+  },
+  {
+    date: "2026-12-18",
     title: "Oude Excel-bestanden",
     text: "Bij Gegevens kan je nu ook een oud Excel-bestand (.xls) kiezen, niet alleen .xlsx. Je hoeft het dus niet eerst om te zetten.",
     path: "",

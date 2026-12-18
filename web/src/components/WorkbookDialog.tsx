@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { downloadBlob } from "@/lib/export";
+import { downloadBlob, fetchLogo } from "@/lib/export";
 import { readSchoolFiles, SchoolFilesError } from "@/lib/school-files";
 import type { SchoolData } from "@/lib/school-schema";
-import { applyWorkbook, createdLabel, exampleSheets, kindLabels, planWorkbook, rowLabel, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
+import { templateData, templateFiles, templateSheets, type TemplateKind } from "@/lib/template";
+import { applyWorkbook, createdLabel, kindLabels, sheetLogo, planWorkbook, rowLabel, type WorkbookPlan, type WorkbookResult } from "@/lib/workbook";
 import { readWorkbook, WorkbookError } from "@/lib/xlsx-read";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 
@@ -64,8 +65,10 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
     setResult(res);
   }
 
-  function downloadExample() {
-    downloadBlob("roostr-voorbeeld.xlsx", new Blob([writeWorkbook(exampleSheets())], { type: xlsxMime }));
+  async function downloadTemplate(kind: TemplateKind) {
+    const logo = await fetchLogo();
+    const sheets = templateSheets(templateData(kind, data, new Date()), logo && sheetLogo(logo));
+    downloadBlob(templateFiles[kind], new Blob([writeWorkbook(sheets)], { type: xlsxMime }));
   }
 
   const plan = file?.plan;
@@ -162,12 +165,26 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
               >
                 {reading ? "Bestand lezen…" : other ? (file ? "Andere bestanden kiezen" : "Bestanden kiezen") : file ? "Ander bestand kiezen" : "Excel-bestand kiezen"}
               </button>
-              {!other && (
-                <button type="button" onClick={downloadExample} className="text-sm font-medium underline underline-offset-2">
-                  Voorbeeldbestand downloaden
-                </button>
-              )}
             </div>
+            {!other && (
+              <div className="flex flex-col gap-1.5 text-sm" data-templates>
+                <p className="text-ink-soft">
+                  Nog geen bestand? Begin met een sjabloon. Het tabblad Uitleg en elke kolom zeggen wat je invult, en
+                  waar het kan kies je uit een lijst.
+                </p>
+                <div className="flex flex-wrap gap-x-5 gap-y-1">
+                  <button type="button" onClick={() => void downloadTemplate("leeg")} className="font-medium underline underline-offset-2">
+                    Leeg sjabloon downloaden
+                  </button>
+                  <button type="button" onClick={() => void downloadTemplate("secundair")} className="font-medium underline underline-offset-2">
+                    Voorbeeld secundair
+                  </button>
+                  <button type="button" onClick={() => void downloadTemplate("buso")} className="font-medium underline underline-offset-2">
+                    Voorbeeld buitengewoon secundair
+                  </button>
+                </div>
+              </div>
+            )}
 
             {error && (
               <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
@@ -233,8 +250,8 @@ export function WorkbookDialog({ source = "excel", data, onImport, onClose }: Pr
             )}
             {plan && !other && plan.parts.length === 0 && (
               <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
-                Roostr herkent geen enkel tabblad in dit bestand. Download het voorbeeldbestand om te zien welke
-                kolomnamen werken.
+                Roostr herkent geen enkel tabblad in dit bestand. Download een sjabloon om te zien welke kolomnamen
+                werken.
               </p>
             )}
 

@@ -6,7 +6,7 @@ import { applyImport, guessMapping, parseDay, parsePeriods, parseTable } from ".
 import { parseSchoolData, type SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { unzipSync, strFromU8 } from "fflate";
-import { aboutSheet, aboutSheetName, applyWorkbook, exampleSheets, planWorkbook, rosterSheets, schoolSheets, sheetLogo } from "./workbook";
+import { aboutSheet, aboutSheetName, applyWorkbook, planWorkbook, rosterSheets, schoolSheets, sheetLogo } from "./workbook";
 import { cellText, cleanRows, fileKind, readWorkbook, WorkbookError } from "./xlsx-read";
 import { excelDate, isDateFormat, readXls, rkValue, XlsError } from "./xls-read";
 import { columnLetter, sheetNames, writeWorkbook } from "./xlsx-write";
@@ -304,23 +304,6 @@ test("bij twijfel over een tabblad kiest Roostr niet", () => {
     ["2de graad", "lesopdrachten"],
   ]);
   assert.deepEqual(plan.unknown.map((s) => s.name), ["Blad1", "Zonder kop"]);
-});
-
-test("het voorbeeldbestand is zelf in te lezen", async () => {
-  const sheets = await readWorkbook(toBuffer(writeWorkbook(exampleSheets())));
-  const plan = planWorkbook(sheets);
-  assert.equal(plan.unknown.length, 0);
-  const result = applyWorkbook(empty(), plan);
-  for (const part of result.parts) {
-    assert.deepEqual(part.result.skipped, [], part.kind);
-    assert.deepEqual(part.result.warnings, [], part.kind);
-  }
-  assert.equal(result.data.lessons.length, 8);
-  assert.deepEqual(result.data.lessons.map((l) => l.week ?? null).slice(-3), [null, "A", "B"]);
-  assert.deepEqual(result.data.lessons.map((l) => l.moment ?? null).slice(2, 5), ["voormiddag", null, "namiddag"]);
-  assert.equal(result.data.teachers.length, 5);
-  assert.deepEqual(result.data.rooms.find((r) => r.name === "Sporthal")?.unavailable, [{ day: 2, period: 0 }, { day: 2, period: 1 }]);
-  assert.ok(parseSchoolData(result.data).ok);
 });
 
 test("het rooster als werkmap: lijst en weekroosters per klas, leerkracht en lokaal", async () => {

@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { downloadBlob, fetchLogo } from "@/lib/export";
+import { withHelp } from "@/lib/template";
 import type { ImportKind } from "@/lib/import";
 import {
   availabilityOf,
@@ -100,7 +101,8 @@ export function DataEditor({ data, update, issues, focus }: { data: SchoolData; 
   async function downloadData() {
     const logo = await fetchLogo();
     const today = new Intl.DateTimeFormat("nl-BE", { dateStyle: "long" }).format(new Date());
-    const sheets = [aboutSheet(logo && sheetLogo(logo), today), ...schoolSheets(data)];
+    // Met uitleg en keuzelijsten per kolom, zodat wie verder werkt in Excel weet wat er mag.
+    const sheets = [aboutSheet(logo && sheetLogo(logo), today), ...withHelp(schoolSheets(data), data)];
     downloadBlob("roostr-gegevens.xlsx", new Blob([writeWorkbook(sheets)], { type: xlsxMime }));
   }
   const hasData = data.lessons.length + data.teachers.length + data.classes.length + data.rooms.length > 0;
