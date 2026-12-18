@@ -91,13 +91,14 @@ pull request.
    lang één klassenraad duurt en hoeveel er tegelijk kunnen. Roostr verdeelt de klassen zodat niemand in twee
    klassenraden tegelijk moet zijn, zo weinig mogelijk mensen een extra keer moeten komen en zo weinig mogelijk
    mensen moeten wachten tussen hun klassenraden. Met de hand verplaatsen kan, met een waarschuwing bij een botsing.
-   Afdrukbaar en naar Excel; een leerkracht ziet de eigen klassenraden, ook bij "Mijn dag".
+   Afdrukbaar en naar Excel; een leerkracht ziet de eigen klassenraden, ook bij "Mijn dag", en zet ze in de eigen agenda.
 
 15. **Oudercontact (klaar, na de MVP).** De school kiest de avond (datum, van, tot) en hoe lang een gesprek duurt, en
    vult per leerling (korte naam of code) de leerkrachten in die de ouders willen spreken, met de hand of geplakt uit
    Excel, eventueel met "liefst vroeg" of "liefst laat". Roostr zet de gesprekken zo dat geen leerkracht en geen gezin
    twee gesprekken tegelijk heeft en ouders zo weinig mogelijk wachten. Een overzicht per leerkracht, briefjes voor
-   de ouders om af te drukken en Excel; een leerkracht ziet alleen de eigen gesprekken, ook bij "Mijn dag".
+   de ouders om af te drukken en Excel; een leerkracht ziet alleen de eigen gesprekken, ook bij "Mijn dag", en zet ze
+   in de eigen agenda (één afspraak met de lijst van gesprekken).
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 examenroosters en een leerlingen-app.

@@ -175,3 +175,17 @@ test("een leerkracht ziet alleen de eigen gesprekken", () => {
   assert.ok(bert.meetings.length === 1 && bert.meetings[0].teacherId === "bert");
   assert.deepEqual(onlyTeacher(e, null).families, []);
 });
+
+test("het oudercontact van een leerkracht in de agenda: één afspraak met de lijst", async () => {
+  const { parentEveningIcs } = await import("./ical");
+  const s = school();
+  const e = evening({ meetings: [{ familyId: "f1", teacherId: "an", index: 1 }, { familyId: "f3", teacherId: "an", index: 4 }] });
+  const result = parentEveningIcs(s, e, "an", new Date(2026, 11, 1));
+  assert.ok(result.ok);
+  assert.equal(result.events, 1);
+  assert.ok(result.ics.includes("DTSTART;TZID=Europe/Brussels:20261217T171000"));
+  assert.ok(result.ics.includes("DTEND;TZID=Europe/Brussels:20261217T175000"));
+  assert.ok(result.ics.replace(/\r\n /g, "").includes("DESCRIPTION:17.10 Lotte V. (1A)\\n17.40 Noor B. (1A)"), result.ics);
+  const undated = parentEveningIcs(s, { ...e, date: "" }, "an");
+  assert.ok(undated.ok && undated.events === 0);
+});

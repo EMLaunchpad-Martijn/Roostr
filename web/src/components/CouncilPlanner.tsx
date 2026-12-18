@@ -22,7 +22,8 @@ import {
   type CouncilSession,
 } from "@/lib/councils";
 import { councilSheets } from "@/lib/daily-sheets";
-import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
+import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
+import { councilIcs } from "@/lib/ical";
 import { longDate, shortDate } from "@/lib/holidays";
 import type { SchoolData } from "@/lib/school-schema";
 import { sheetLogo } from "@/lib/workbook";
@@ -150,6 +151,18 @@ export function CouncilPlanner(props: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {mine.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const result = councilIcs(school, plan, props.myTeacherId!);
+                if (result.ok) downloadText(`${fileSlug(`klassenraden ${teacherName.get(props.myTeacherId!) ?? ""}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
+              }}
+              className="mt-3 text-sm font-medium underline underline-offset-2"
+            >
+              Zet in je agenda
+            </button>
           )}
         </section>
       )}

@@ -6,6 +6,8 @@ import { addDays, freeFor, hasHalfDays, holidaysOf, lastMorningPeriod, partOfPer
 import { mondayOf, weekOfMonday, type Week } from "./weeks";
 import { breakName, type DutyPlan } from "./duties";
 import type { CarePlan } from "./care";
+import { councilMembers, teacherCouncils, type CouncilPlan } from "./councils";
+import { teacherSchedule, type ParentEvening } from "./parent-evening";
 
 export type CalendarView = "klas" | "leerkracht" | "lokaal";
 
@@ -340,4 +342,88 @@ export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, tod
     });
   }
   return weeklyIcs(school, `Begeleiding ${name}`.trim(), events, today);
+}
+
+/** Een afspraak op één datum, met begin- en einduur als "17:30". */
+export type OneOffEvent = { uid: string; date: string; start: string; end: string; summary: string; location?: string; description?: string };
+
+const hhmm = (time: string) => `${time.replace(":", "")}00`;
+
+/** Losse afspraken (klassenraden, een oudercontact) als agendabestand. */
+export function oneOffIcs(calendarName: string, events: OneOffEvent[], today: Date = new Date()): CalendarResult {
+  const stamp = `${ymd(new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())))}T000000Z`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Roostr//Lesrooster//NL",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${text(calendarName)}`,
+    "X-WR-TIMEZONE:Europe/Brussels",
+    ...timezone,
+  ];
+  const sorted = [...events].filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date)).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  for (const e of sorted) {
+    const day = e.date.replaceAll("-", "");
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${e.uid}@roostr`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=Europe/Brussels:${day}T${hhmm(e.start)}`,
+      `DTEND;TZID=Europe/Brussels:${day}T${hhmm(e.end)}`,
+      `SUMMARY:${text(e.summary)}`,
+    );
+    if (e.location) lines.push(`LOCATION:${text(e.location)}`);
+    if (e.description) lines.push(`DESCRIPTION:${text(e.description)}`);
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return { ok: true, ics: lines.map(fold).join("\r\n") + "\r\n", events: sorted.length };
+}
+
+/** De klassenraden van een leerkracht: elke klassenraad een afspraak, met wie er nog bij is. */
+export function councilIcs(school: SchoolData, plan: CouncilPlan, teacherId: string, today: Date = new Date()): CalendarResult {
+  const name = school.teachers.find((t) => t.id === teacherId)?.name ?? "";
+  const classes = new Map(school.classes.map((c) => [c.id, c.name]));
+  const teachers = new Map(school.teachers.map((t) => [t.id, t.name]));
+  const events = teacherCouncils(school, plan, teacherId).flatMap((day) =>
+    day.councils.map((c) => ({
+      uid: `klassenraad-${day.session.id}-${c.classId}`,
+      date: day.session.date,
+      start: c.start,
+      end: c.end,
+      summary: `Klassenraad ${classes.get(c.classId) ?? ""}`,
+      description: `Met ${councilMembers(school, c.classId).filter((t) => t !== teacherId).map((t) => teachers.get(t)).join(", ")}.`,
+    })),
+  );
+  return oneOffIcs(`${plan.name || "Klassenraden"} ${name}`.trim(), events, today);
+}
+
+/** Het oudercontact van een leerkracht: één afspraak van het eerste tot het laatste gesprek, met de lijst erbij. */
+export function parentEveningIcs(school: SchoolData, e: ParentEvening, teacherId: string, today: Date = new Date()): CalendarResult {
+  const name = school.teachers.find((t) => t.id === teacherId)?.name ?? "";
+  const classes = new Map(school.classes.map((c) => [c.id, c.name]));
+  const families = new Map(e.families.map((f) => [f.id, f]));
+  const talks = teacherSchedule(e, teacherId);
+  const room = school.teachers.find((t) => t.id === teacherId)?.home_room_id;
+  const events: OneOffEvent[] =
+    talks.length === 0 || !e.date
+      ? []
+      : [
+          {
+            uid: `oudercontact-${e.date}-${teacherId}`,
+            date: e.date,
+            start: talks[0].start,
+            end: talks.at(-1)!.end,
+            summary: e.name || "Oudercontact",
+            location: room ? (school.rooms.find((r) => r.id === room)?.name ?? undefined) : undefined,
+            description: talks
+              .map((t) => {
+                const f = families.get(t.familyId);
+                return `${t.start.replace(":", ".")} ${f?.label ?? ""}${f?.classId ? ` (${classes.get(f.classId) ?? ""})` : ""}`;
+              })
+              .join("\n"),
+          },
+        ];
+  return oneOffIcs(`${e.name || "Oudercontact"} ${name}`.trim(), events, today);
 }

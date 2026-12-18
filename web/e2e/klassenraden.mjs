@@ -4,6 +4,7 @@
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/klassenraden.mjs [map voor screenshots]
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { downloadWorkbook } from "./lib.mjs";
 
@@ -115,6 +116,13 @@ assert.equal(await kp.locator("[data-council-setup]").count(), 0);
 const myText = await kp.locator("[data-my-councils]").innerText();
 await kp.getByRole("heading", { name: "Jouw klassenraden" }).waitFor();
 await shot(kp, "klassenraden-2-leerkracht");
+// In de eigen agenda: elke klassenraad een afspraak.
+const calendar = kp.waitForEvent("download");
+await kp.getByRole("button", { name: "Zet in je agenda" }).click();
+const ics = await calendar;
+assert.equal(ics.suggestedFilename(), "klassenraden-mevr-peeters.ics");
+const icsText = await readFile(await ics.path(), "utf8");
+assert.ok(icsText.includes("SUMMARY:Klassenraad 1A") && icsText.includes("DTSTART;TZID=Europe/Brussels:202706"), icsText.slice(0, 400));
 
 // 8. Bij Mijn dag staat de klassenraad na de lessen.
 const date = myText.includes("dinsdag 22 juni 2027") ? "2027-06-22" : "2027-06-23";

@@ -4,6 +4,7 @@
 // Vereist een draaiende webapp (poort 3000), rekendienst en database.
 //   node e2e/oudercontact.mjs [map voor screenshots]
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { downloadWorkbook } from "./lib.mjs";
 
@@ -118,6 +119,13 @@ assert.ok(page.includes("Lotte V.") && page.includes("Sem D.") && page.includes(
 assert.ok(!page.includes("Noor B."), "Noor wil Mevr. Peeters niet spreken: Katrien ziet haar niet");
 assert.equal(await kp.locator("[data-evening-setup]").count(), 0);
 await shot(kp, "oudercontact-2-leerkracht");
+// In de eigen agenda: één afspraak met de lijst van gesprekken.
+const calendar = kp.waitForEvent("download");
+await kp.getByRole("button", { name: "Zet in je agenda" }).click();
+const ics = await calendar;
+assert.equal(ics.suggestedFilename(), "oudercontact-mevr-peeters.ics");
+const icsText = (await readFile(await ics.path(), "utf8")).replace(/\r\n /g, "");
+assert.ok(icsText.includes("SUMMARY:Oudercontact maart") && icsText.includes("DTSTART;TZID=Europe/Brussels:20270304T17") && icsText.includes("Lotte V. (1A)"), icsText);
 
 // 8. Bij Mijn dag staat het oudercontact na de lessen.
 await kp.goto(`${schoolUrl}/mijn-dag?datum=2027-03-04`);

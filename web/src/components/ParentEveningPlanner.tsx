@@ -5,7 +5,8 @@ import { useMemo, useState, useTransition } from "react";
 import { saveParentEvening } from "@/app/scholen/parent-evening-actions";
 import { clock } from "@/lib/councils";
 import { parentEveningSheets } from "@/lib/daily-sheets";
-import { downloadBlob, fetchLogo, fileSlug } from "@/lib/export";
+import { downloadBlob, downloadText, fetchLogo, fileSlug } from "@/lib/export";
+import { parentEveningIcs } from "@/lib/ical";
 import {
   eveningIssues,
   eveningLabel,
@@ -152,6 +153,18 @@ export function ParentEveningPlanner(props: Props) {
                 );
               })}
             </ol>
+          )}
+          {mine.length > 0 && plan.date && (
+            <button
+              type="button"
+              onClick={() => {
+                const result = parentEveningIcs(school, plan, props.myTeacherId!);
+                if (result.ok) downloadText(`${fileSlug(`oudercontact ${teacherName.get(props.myTeacherId!) ?? ""}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
+              }}
+              className="mt-3 text-sm font-medium underline underline-offset-2 print:hidden"
+            >
+              Zet in je agenda
+            </button>
           )}
         </section>
       )}

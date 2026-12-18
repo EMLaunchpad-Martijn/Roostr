@@ -211,3 +211,19 @@ test("klassen met dezelfde leerkrachten komen samen in één moment als dat past
   assert.equal(kept.slots.find((x) => x.classId === "1a")?.sessionId, "kort");
   assert.deepEqual(kept.unplaced, []);
 });
+
+test("de klassenraden van een leerkracht in de agenda", async () => {
+  const { councilIcs } = await import("./ical");
+  const s = school();
+  const p = plan({ slots: [{ classId: "1a", sessionId: "s2", index: 0 }, { classId: "1b", sessionId: "s2", index: 1 }] });
+  const result = councilIcs(s, p, "an", new Date(2027, 0, 5));
+  assert.ok(result.ok);
+  assert.equal(result.events, 2);
+  assert.ok(result.ics.includes("DTSTART;TZID=Europe/Brussels:20270623T130000"));
+  assert.ok(result.ics.includes("DTEND;TZID=Europe/Brussels:20270623T140000"));
+  assert.ok(result.ics.includes("SUMMARY:Klassenraad 1B"));
+  assert.ok(result.ics.includes("DESCRIPTION:Met Bert\\, Dirk."), result.ics);
+  assert.ok(result.ics.includes("X-WR-CALNAME:Klassenraden An"));
+  const none = councilIcs(s, p, "chris");
+  assert.ok(none.ok && none.events === 0);
+});
