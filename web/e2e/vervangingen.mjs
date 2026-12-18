@@ -203,6 +203,11 @@ await ria.getByRole("status").getByText(/^Dhr\. Janssens staat ook afwezig op 2 
 await ria.goto(`${schoolUrl}/vervangingen?datum=${day2}`);
 await ria.locator('[data-absent="Dhr. Janssens"]').waitFor();
 assert.equal(await ria.getByLabel(/^Opmerking bij de afwezigheid van Dhr\. Janssens/).inputValue(), "Nascholing");
+// De week in één oogopslag: elke lesdag met het aantal afwezigen, de gekozen dag gemarkeerd.
+const strip = ria.getByRole("navigation", { name: "Deze week" });
+assert.equal(await strip.getByRole("link").count(), 5);
+await strip.locator(`[data-week-day="${day2}"][aria-current="date"]`).getByText("1 afwezig").waitFor();
+await shot(ria, "vervangingen-4-week");
 
 await browser.close();
 console.log(`Vervangingen: ${count} lesuren van Mevr. Peeters geregeld op ${date}; met ${away} op uitstap nog ${left}.`);

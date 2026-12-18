@@ -28,6 +28,7 @@ import {
   RECENT_WEEKS,
   type AffectedLesson,
   type TallyRow,
+  type WeekDaySummary,
   type MineItem,
   type Substitution,
   type SubstitutionDay,
@@ -61,6 +62,8 @@ type Props = {
   yearStart: string;
   // De begeleiding van leerlingen, alleen voor wie vervangingen regelt (anders null).
   carePlan: CarePlan | null;
+  // De lesdagen van deze week met het aantal afwezigen en wat nog open is.
+  week: WeekDaySummary[];
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -209,6 +212,15 @@ export function SubstitutionPlanner(props: Props) {
           </label>
         </nav>
       </div>
+
+      {published && props.week.length > 0 && (
+        <WeekStrip
+          week={props.week.map((d) => (d.date === date ? { ...d, absent: day.absences.length, openLessons: open, openDuties: 0 } : d))}
+          date={date}
+          today={today}
+          onLeave={leave}
+        />
+      )}
 
       {props.myTeacherId && <Mine items={props.mine} name={name} classesOf={classesOf} lessonById={lessonById} periodName={periodName} organizationId={organizationId} />}
 
@@ -716,5 +728,42 @@ function Mine(props: {
         </ul>
       )}
     </section>
+  );
+}
+
+const weekdayShort = (date: string) => ["zo", "ma", "di", "wo", "do", "vr", "za"][new Date(`${date}T12:00:00Z`).getUTCDay()];
+
+/** De lesdagen van de week naast elkaar: wie afwezig is en wat nog geregeld moet worden. */
+function WeekStrip({ week, date, today, onLeave }: { week: WeekDaySummary[]; date: string; today: string; onLeave: (e: React.MouseEvent) => void }) {
+  return (
+    <nav className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2 print:hidden" aria-label="Deze week">
+      {week.map((d) => {
+        const open = d.openLessons + d.openDuties;
+        const current = d.date === date;
+        const label = !d.school ? "geen les" : d.absent === 0 ? "niemand afwezig" : `${d.absent} afwezig`;
+        return (
+          <Link
+            key={d.date}
+            href={`?datum=${d.date}`}
+            onClick={onLeave}
+            aria-current={current ? "date" : undefined}
+            data-week-day={d.date}
+            data-week-open={open}
+            className={`rounded-lg px-3 py-2 text-sm ${current ? "bg-ink text-paper" : "bg-paper hover:bg-mist"} ${!d.school && !current ? "text-ink-soft" : ""}`}
+          >
+            <span className="block font-medium first-letter:uppercase">
+              {weekdayShort(d.date)} {shortDate(d.date)}
+              {d.date === today && <span className={current ? "" : "text-ink-soft"}> (vandaag)</span>}
+            </span>
+            <span className="block">{label}</span>
+            {d.school && d.absent > 0 && (
+              <span className={`block ${open > 0 ? (current ? "text-marker" : "text-alarm") : current ? "" : "text-good"}`}>
+                {open > 0 ? `${open} nog open` : "alles geregeld"}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

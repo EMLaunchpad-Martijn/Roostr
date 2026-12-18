@@ -646,3 +646,43 @@ export function withAbsence(day: SubstitutionDay, absence: Absence): Substitutio
   if (day.absences.some((a) => a.teacherId === absence.teacherId)) return day;
   return { ...day, absences: [...day.absences, absence] };
 }
+
+// ── De week in één oogopslag ────────────────────────────────────────────────
+
+/** Eén lesdag van de week: is er les, hoeveel mensen zijn afwezig en wat is nog niet geregeld. */
+export type WeekDaySummary = { date: string; school: boolean; absent: number; openLessons: number; openDuties: number };
+
+/** De lesdagen (volgens de dagindeling) van de week waarin `date` valt, maandag eerst. */
+export function weekDates(data: Pick<SchoolData, "grid">, date: string): string[] {
+  const d = parseIsoDate(date);
+  if (!d) return [];
+  const monday = addDays(d, -((d.getUTCDay() + 6) % 7));
+  return data.grid.days.map((_, i) => isoDate(addDays(monday, i)));
+}
+
+/**
+ * Per lesdag van de week: wie afwezig is en hoeveel lesuren en toezichten nog geen beslissing hebben.
+ * `days` zijn de bewaarde dagen; een dag zonder rij heeft niemand afwezig.
+ */
+export function weekSummary(
+  data: SchoolData,
+  placements: Placement[],
+  date: string,
+  days: ({ date: string } & SubstitutionDay)[],
+  plan: DutyPlan | null,
+): WeekDaySummary[] {
+  return weekDates(data, date).map((d) => {
+    const school = data.grid.periods.some((_, p) => schoolOpen(data, d, p));
+    const row = days.find((x) => x.date === d);
+    if (!school || !row || row.absences.length === 0) return { date: d, school, absent: 0, openLessons: 0, openDuties: 0 };
+    const affected = affectedLessons(data, placements, d, row.absences);
+    const duties = plan ? affectedDuties(data, plan, d, row.absences) : [];
+    return {
+      date: d,
+      school,
+      absent: row.absences.length,
+      openLessons: affected.length - relevantSubstitutions(affected, row.substitutions).length,
+      openDuties: duties.length - relevantDutySubstitutions(duties, row.duties ?? []).length,
+    };
+  });
+}

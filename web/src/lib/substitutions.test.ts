@@ -27,7 +27,9 @@ import {
   substitutionClashes,
   substitutionsFor,
   suggestSubstitutions,
+  weekDates,
   weekOn,
+  weekSummary,
   type Substitution,
 } from "./substitutions";
 import type { Lesson, Placement, Teacher } from "./types";
@@ -453,4 +455,20 @@ test("meerdere dagen afwezig: de lesdagen erna tot en met de einddatum, zonder w
   const day = { absences: [{ teacherId: "an", part: "voormiddag" as const, note: "" }], substitutions: [] };
   assert.equal(withAbsence(day, { teacherId: "an", part: null, note: "x" }), day, "wie er al staat, blijft zoals hij stond");
   assert.equal(withAbsence(day, { teacherId: "bert", part: null, note: "" }).absences.length, 2);
+});
+
+test("de week in één oogopslag: afwezigen en wat nog open is per lesdag", () => {
+  const data = school({ grid: { ...school().grid, holidays: [{ name: "Studiedag", start: "2027-03-04", end: "2027-03-04" }] } });
+  const days = [
+    { date: monday, absences: [{ teacherId: "an", part: null, note: "" }], substitutions: [{ lessonId: "wisk1a", period: 0, kind: "vervalt" as const, substituteId: null, note: "" }], duties: [] },
+    { date: "2027-03-02", absences: [{ teacherId: "bert", part: null, note: "" }], substitutions: [], duties: [] },
+  ];
+  const week = weekSummary(data, placements, "2027-03-03", days, null);
+  assert.deepEqual(week.map((d) => d.date), ["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05"]);
+  // Maandag: An is afwezig, wiskunde vervalt, Frans (met Dirk erbij) is nog open.
+  assert.deepEqual(week[0], { date: monday, school: true, absent: 1, openLessons: 1, openDuties: 0 });
+  // Dinsdag: Bert heeft die dag geen les.
+  assert.deepEqual(week[1], { date: "2027-03-02", school: true, absent: 1, openLessons: 0, openDuties: 0 });
+  assert.equal(week[3].school, false, "studiedag");
+  assert.deepEqual(weekDates(data, "2027-03-07"), weekDates(data, monday), "zondag hoort bij de week ervoor");
 });

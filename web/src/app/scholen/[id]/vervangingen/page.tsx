@@ -14,7 +14,7 @@ import { getDutyPlan } from "@/lib/server/duties";
 import { mailEnabled } from "@/lib/server/mail";
 import { getSubstitutionDay, listSubstitutionDays, upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink } from "@/lib/server/teachers";
-import { dayIndexOf, nextSchoolDay, recentCounts, schoolOpen, schoolYearStart, substitutionTally } from "@/lib/substitutions";
+import { dayIndexOf, nextSchoolDay, recentCounts, schoolOpen, schoolYearStart, substitutionTally, weekDates, weekSummary } from "@/lib/substitutions";
 import { dayOf } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Vervangingen · Roostr" };
@@ -65,6 +65,10 @@ async function Substitutions({
   const tally = substitutionTally(yearDays);
   const carePlan = canEdit ? pruneCarePlan(school, await getCarePlan(id)) : null;
 
+  // De hele week in één oogopslag: wie afwezig is en wat nog open staat.
+  const dates = weekDates(school, date);
+  const week = published && dates.length > 0 ? weekSummary(school, placements, date, await listSubstitutionDays(id, dates[0], dates[dates.length - 1]), plan) : [];
+
   const mine = myTeacherId && published ? await upcomingFor(id, school, placements, myTeacherId, today, plan) : [];
 
   return (
@@ -92,6 +96,7 @@ async function Substitutions({
           tally={tally}
           yearStart={yearStart}
           carePlan={carePlan}
+          week={week}
         />
       </main>
       <div className="print:hidden">
