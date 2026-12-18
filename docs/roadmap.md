@@ -401,6 +401,10 @@ pull request.
 85. **Begeleiding plakken uit Excel (klaar, na de MVP).** Bij Begeleiding plak je een lijst uit Excel: leerling
    (initialen of een code), klas (een groepje: "1A en 1B"), begeleider (naam of code), keer per week en vakken die de
    leerling niet mag missen. Met of zonder kopregel; fouten en dubbels worden per rij gemeld, de goede rijen komen erbij.
+86. **Wie er niet in je les is (klaar, na de MVP).** Bij Mijn dag en Mijn week staat bij een les welke leerlingen dan
+   bij begeleiding zijn (en bij wie) of op stage, met initialen. Ook voor wie de les vervangt. Begeleiding die niet
+   doorgaat (begeleider afwezig, leerling op stage) telt niet. Niet in het agenda-abonnement, dat bij Google of
+   Microsoft terechtkomt.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

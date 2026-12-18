@@ -8,7 +8,7 @@ import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breakNeedsPeriod, breaksOf, type DutyPlan } from "./duties";
 import { activitiesOn, type ActivityPlan } from "./activities";
-import { visitsOn, type StagePlan } from "./stages";
+import { onStage, visitsOn, type StagePlan } from "./stages";
 import { examRoomOf, teacherExamDuties, teacherExams, type ExamPlan } from "./exams";
 import { teacherSchedule, type ParentEvening } from "./parent-evening";
 import { freeDay, freeFor, holidaysOf, onWeekday, parseIsoDate, partOfPeriod } from "./holidays";
@@ -78,6 +78,9 @@ export type MyDayInput = {
   tests?: ClassTest[];
   // Stages: de stagebezoeken van deze leerkracht op deze dag.
   stages?: StagePlan | null;
+  // Bij een les: welke leerlingen uit de klas zijn (begeleiding, stage). Niet in het agenda-abonnement, dat
+  // bij Google of Microsoft terechtkomt.
+  pupilsOut?: boolean;
 };
 
 const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`;
@@ -108,6 +111,27 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
   const week = weekOn(data, date);
   const holidays = holidaysOf(data.grid);
   const lessons = new Map(data.lessons.map((l) => [l.id, l]));
+  // Wie er in de eigen les niet is: leerlingen bij begeleiding (die doorgaat) en leerlingen op stage. Alleen initialen.
+  const careCancelled = new Set(input.care ? careOn(data, input.care, date, absences, input.stages ?? null).cancelled.map((c) => c.slot) : []);
+  const careItems = new Map((input.care?.items ?? []).map((i) => [i.id, i]));
+  const outOfClass = (classIds: string[], period: number): string[] => {
+    if (input.pupilsOut === false) return [];
+    const care = (input.care?.slots ?? [])
+      .filter((s) => s.day === index && s.period === period && !careCancelled.has(s))
+      .flatMap((s) => {
+        const item = careItems.get(s.itemId);
+        return item && item.staffId !== teacherId && item.classIds.some((c) => classIds.includes(c)) ? [`${item.label} (bij ${name(item.staffId)})`] : [];
+      });
+    const stage = [
+      ...new Set(
+        (input.stages?.placements ?? [])
+          .filter((sp) => classIds.includes(sp.classId) && onStage(data, input.stages ?? null, sp.label, [sp.classId], date)?.id === sp.id)
+          .map((sp) => sp.label),
+      ),
+    ];
+    const sentence = (t: string) => (t.endsWith(".") ? t : `${t}.`);
+    return [care.length > 0 ? sentence(`Uit de klas: ${care.join(", ")}`) : "", stage.length > 0 ? sentence(`Op stage: ${stage.join(", ")}`) : ""].filter(Boolean);
+  };
   for (const p of placements) {
     const lesson = lessons.get(p.lesson_id);
     if (p.day !== index || !lesson || !lesson.teacher_ids.includes(teacherId) || !inWeek(lesson, week) || !schoolOpen(data, date, p.period)) continue;
@@ -147,7 +171,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         : swappedWith
           ? `Vandaag geruild met ${swappedWith.subject}${swappedWith.teacher_ids.length ? ` van ${swappedWith.teacher_ids.map(name).join(" en ")}` : ""}: van het ${ord(moved.from + 1)} lesuur.`
           : `Vandaag verschoven van het ${ord(moved.from + 1)} lesuur.`;
-    const notes = [movedNote, away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : ""].filter(Boolean);
+    const notes = [movedNote, away.length > 0 ? `${away.map(name).join(" en ")} is afwezig.` : "", ...outOfClass(lesson.class_ids, p.period)].filter(Boolean);
     entries.push({ ...base, status: moved ? "erbij" : "gewoon", note: notes.join(" ") });
   }
 
@@ -164,7 +188,10 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
       title: `${a.lesson.subject} ${classNames(a.lesson.class_ids)}`,
       place: roomName(a.roomId),
       status: "erbij",
-      note: `${substitutionKindLabels[s.kind]} voor ${a.absent.map(name).join(" en ")}${s.note ? `: ${s.note}` : ""}.${taskFor(input.day, s.lessonId, s.period) ? ` Opdracht: ${taskFor(input.day, s.lessonId, s.period)}` : ""}`,
+      note: [
+        `${substitutionKindLabels[s.kind]} voor ${a.absent.map(name).join(" en ")}${s.note ? `: ${s.note}` : ""}.${taskFor(input.day, s.lessonId, s.period) ? ` Opdracht: ${taskFor(input.day, s.lessonId, s.period)}` : ""}`,
+        ...outOfClass(a.lesson.class_ids, s.period),
+      ].join(" "),
     });
   }
 

@@ -74,6 +74,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
         meetings: pruneMeetingPlan(school, meetings),
         tests,
         stages: pruneStagePlan(school, stages),
+        pupilsOut: false,
       }),
     });
   }

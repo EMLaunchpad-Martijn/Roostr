@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-18",
+    title: "Wie er niet in je les is",
+    text: "Bij Mijn dag staat bij elke les welke leerlingen dan bij begeleiding of op stage zijn, ook voor wie vervangt.",
+    path: "mijn-dag",
+  },
+  {
+    date: "2026-12-18",
     title: "Begeleiding plakken uit Excel",
     text: "Bij Begeleiding plak je in één keer een lijst met leerlingen (initialen), klas, begeleider en hoeveel keer per week.",
     path: "begeleiding",

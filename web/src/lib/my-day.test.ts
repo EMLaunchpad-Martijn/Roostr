@@ -217,3 +217,32 @@ test("toezicht bij een examen staat erbij, met het vak", () => {
   assert.deepEqual([entry.kind, entry.title, entry.status, entry.note, entry.place], ["examen", "Toezicht examen 1A", "erbij", "Wiskunde", "Labo"]);
   assert.equal(myDay(data, placements, "an", monday, plain({ exams })).entries[0].place, "Labo", "het examen zelf ook in het labo");
 });
+
+test("wie er in de eigen les niet is: een leerling bij begeleiding of op stage (alleen initialen)", () => {
+  const care: CarePlan = {
+    items: [
+      { id: "k1", staffId: "chris", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] },
+      { id: "k2", staffId: "chris", label: "K.L.", classIds: ["1b"], sessions: 1, avoid: [] },
+    ],
+    slots: [
+      { itemId: "k1", day: 0, period: 0 },
+      { itemId: "k2", day: 0, period: 0 },
+    ],
+  };
+  const stages = {
+    placements: [
+      { id: "s1", label: "L.V.", classId: "1a", place: "Bakkerij", town: "Gent", start: "2027-02-01", end: "2027-03-31", weekdays: [0], mentorId: null, visits: 0, length: 1 },
+      { id: "s2", label: "M.N.", classId: "1a", place: "Garage", town: "Gent", start: "2027-02-01", end: "2027-03-31", weekdays: [1], mentorId: null, visits: 0, length: 1 },
+    ],
+    visits: [],
+  };
+  const day = myDay(data, placements, "an", monday, plain({ care, stages }));
+  // Wiskunde 1A: J.D. bij Chris, L.V. op stage (M.N. alleen op dinsdag; K.L. zit in 1B).
+  assert.equal(day.entries[0].note, "Uit de klas: J.D. (bij Chris). Op stage: L.V.");
+  assert.equal(day.entries[1].note, "");
+  // Is Chris afwezig, dan gaat de begeleiding niet door en blijft J.D. in de klas.
+  const away = myDay(data, placements, "an", monday, plain({ care, stages, day: { ...emptyDay(), absences: [{ teacherId: "chris", part: null, note: "" }] } }));
+  assert.equal(away.entries[0].note, "Op stage: L.V.");
+  // Niet in het agenda-abonnement.
+  assert.equal(myDay(data, placements, "an", monday, plain({ care, stages, pupilsOut: false })).entries[0].note, "");
+});
