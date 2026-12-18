@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { downloadWorkbook } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -174,6 +175,37 @@ const activity = kp.locator('[data-entry="activiteit"]');
 await activity.getByText("Sportdag").waitFor();
 assert.match(await activity.innerText(), /Je begeleidt 1A\./);
 
+// 7. Lessen tellen: standaard de eigen lessen tot het einde van het schooljaar, met snelle keuzes.
+await kp.getByRole("link", { name: "Lessen tellen", exact: true }).click();
+await kp.waitForURL(/\/lessen$/);
+await kp.getByLabel("Voor wie").and(kp.locator("select")).waitFor();
+assert.match(await kp.getByLabel("Voor wie").locator("option:checked").innerText(), /Mevr\. Peeters \(ik\)/);
+const myRows = kp.locator("[data-count-row]");
+assert.ok((await myRows.count()) >= 1, "Mevr. Peeters heeft lesopdrachten");
+// Tot de examens: minder lessen dan tot het einde van het schooljaar.
+const totals = async () => (await myRows.evaluateAll((rows) => rows.map((r) => Number(r.getAttribute("data-total"))))).reduce((a, b) => a + b, 0);
+await kp.getByLabel("Van", { exact: true }).fill(`${year}-09-01`);
+await kp.getByRole("button", { name: "Tellen" }).click();
+await kp.waitForURL(/van=/);
+const wholeYear = await totals();
+await kp.getByRole("link", { name: "Tot de examens" }).click();
+await kp.waitForURL(new RegExp(`tot=${year + 1}-06-1[0-3]`));
+const untilExams = await totals();
+assert.ok(untilExams > 0 && untilExams < wholeYear, `tot de examens ${untilExams}, heel het jaar ${wholeYear}`);
+await shot(kp, "kalender-3-lessen");
+const sheet = await downloadWorkbook(kp, kp.getByRole("button", { name: "Naar Excel" }));
+assert.match(sheet.name, /^sint-jozefscollege-lessen-mevr-peeters\.xlsx$/);
+assert.ok(sheet.text.includes("Vak en klas") && sheet.text.includes("Totaal"), sheet.text.slice(0, 300));
+// Op de sportdag heeft 1A geen enkele les, 1B wel.
+const sportCount = async (klas) => {
+  await kp.goto(`${schoolUrl}/lessen?${new URLSearchParams({ voor: `k:${klas}`, van: sportDay, tot: sportDay })}`);
+  await kp.locator("[data-school-days='1']").waitFor();
+  return totals();
+};
+const classIds = await kp.getByLabel("Voor wie").locator("optgroup[label='Klassen'] option").evaluateAll((o) => Object.fromEntries(o.map((x) => [x.textContent, x.value.slice(2)])));
+assert.equal(await sportCount(classIds["1A"]), 0, "1A is op sportdag");
+assert.ok((await sportCount(classIds["1B"])) > 0, "1B heeft gewoon les");
+
 await browser.close();
-console.log(`Jaarkalender ${year}-${year + 1}: ${schoolDays} lesdagen, ${all} examendagen, ${mine} voor Mevr. Peeters.`);
+console.log(`Jaarkalender ${year}-${year + 1}: ${schoolDays} lesdagen, ${all} examendagen, ${mine} voor Mevr. Peeters; ${untilExams} van haar ${wholeYear} lessen voor de examens.`);
 console.log("Alle controles geslaagd.");

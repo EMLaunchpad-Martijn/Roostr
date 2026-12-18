@@ -128,6 +128,10 @@ pull request.
    zien de activiteit bovenaan bij Mijn dag; de activiteit staat in de jaarkalender en in de agenda. Het scherm in de
    leraarskamer toont de activiteiten van de dag bovenaan (naam, dagdeel, klassen, begeleiders), en de assistent
    noemt ze als je vraagt naar de vervangingen van een dag.
+19. **Lessen tellen (klaar, na de MVP).** Hoeveel lessen van elk vak een leerkracht of klas echt heeft tussen twee
+   datums, per maand en in totaal, volgens het gepubliceerde rooster: vakanties, vrije (halve) dagen, uitstappen van
+   de klas, de A- en B-week en examendagen tellen niet als les. Snelle keuzes: tot de volgende vakantie, tot de examens,
+   tot het einde van het schooljaar. Af te drukken en naar Excel. Voor de jaarplanning van elke leerkracht.
 
 Bewust niet in de MVP: real-time samen bewerken, koppelingen met Smartschool en Informat,
 en een leerlingen-app.
