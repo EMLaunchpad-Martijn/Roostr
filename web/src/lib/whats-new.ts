@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Afmelden op een ander toestel",
+    text: "Vergat je af te melden op een computer op school? Bij Mijn account zie je waar je aangemeld bent en meld je elk ander toestel af.",
+    path: null,
+  },
+  {
+    date: "2026-12-19",
     title: "Tweestapsverificatie",
     text: "Bij Mijn account zet je tweestapsverificatie aan: na je wachtwoord een code uit een app op je telefoon. Een beheerder kan het bij Team verplicht maken.",
     path: null,

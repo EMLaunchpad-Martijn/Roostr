@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { account, member, organization } from "@/db/schema";
+import { account, member, organization, session } from "@/db/schema";
 import type { ExitMembership } from "@/lib/account";
 import { isAdmin } from "@/lib/permissions";
 
@@ -43,4 +43,25 @@ export async function hasPassword(userId: string): Promise<boolean> {
     .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
     .limit(1);
   return rows.length > 0;
+}
+
+export type SessionRow = { id: string; userAgent: string | null; createdAt: Date };
+
+/** De aanmeldingen van deze gebruiker die nog geldig zijn, de nieuwste eerst. Zonder token of IP-adres. */
+export async function listOwnSessions(userId: string): Promise<SessionRow[]> {
+  return db
+    .select({ id: session.id, userAgent: session.userAgent, createdAt: session.createdAt })
+    .from(session)
+    .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
+    .orderBy(desc(session.createdAt));
+}
+
+/** Meldt één andere aanmelding van deze gebruiker af (nooit die van een ander, nooit de huidige). */
+export async function deleteOwnSession(userId: string, sessionId: string, currentId: string): Promise<boolean> {
+  if (sessionId === currentId) return false;
+  const removed = await db
+    .delete(session)
+    .where(and(eq(session.id, sessionId), eq(session.userId, userId), ne(session.id, currentId)))
+    .returning({ id: session.id });
+  return removed.length > 0;
 }

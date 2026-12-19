@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
 import { accountExit } from "@/lib/account";
-import { hasPassword, listExitMemberships } from "@/lib/server/account";
+import { hasPassword, listExitMemberships, listOwnSessions } from "@/lib/server/account";
+import { describeDevice, lastSeenText } from "@/lib/user-agent";
 import { requireSession } from "@/lib/server/session";
 import { DeleteAccountForm, NameForm, PasswordForm } from "./AccountForms";
+import { DevicesList } from "./DevicesList";
 import { TwoFactorForm } from "./TwoFactorForm";
 
 export const metadata: Metadata = { title: "Mijn account · Roostr" };
@@ -21,7 +23,18 @@ export default function AccountPage({ searchParams }: PageProps<"/account">) {
 
 async function Account({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
   const session = await requireSession("/account");
-  const [withPassword, memberships] = await Promise.all([hasPassword(session.user.id), listExitMemberships(session.user.id)]);
+  const [withPassword, memberships, sessions] = await Promise.all([
+    hasPassword(session.user.id),
+    listExitMemberships(session.user.id),
+    listOwnSessions(session.user.id),
+  ]);
+  const now = new Date();
+  const devices = sessions.map((s) => ({
+    id: s.id,
+    label: describeDevice(s.userAgent),
+    since: lastSeenText(s.createdAt, now),
+    current: s.id === session.session.id,
+  }));
   // Kwam je hier omdat een school tweestapsverificatie vraagt? Alleen een school waar je lid van bent.
   const asked = (await searchParams).tweestaps;
   const askingSchool = typeof asked === "string" ? memberships.find((m) => m.schoolId === asked) : undefined;
@@ -93,6 +106,13 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
               Je meldt je aan via Microsoft of Google. Zet tweestapsverificatie daar aan.
             </p>
           )}
+        </section>
+
+        <section className={card} aria-labelledby="devices-title">
+          <h2 id="devices-title" className="text-lg font-semibold">
+            Waar je aangemeld bent
+          </h2>
+          <DevicesList devices={devices} />
         </section>
 
         <section className={card} aria-labelledby="delete-title">

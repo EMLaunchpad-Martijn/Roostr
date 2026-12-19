@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { accountExit, exitBlockMessage } from "@/lib/account";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
-import { hasPassword, listExitMemberships } from "@/lib/server/account";
+import { deleteOwnSession, hasPassword, listExitMemberships } from "@/lib/server/account";
 import { requireSession } from "@/lib/server/session";
 
 export type AccountResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -68,4 +68,23 @@ export async function deleteAccount(_prev: AccountResult | null, form: FormData)
     return { ok: false, error: errorMessage(e, "Je account kon niet verwijderd worden.") };
   }
   redirect("/account/verwijderd");
+}
+
+/** Meldt een ander toestel af, bv. een computer op school waar je vergat af te melden. */
+export async function signOutDevice(sessionId: string): Promise<AccountResult> {
+  const current = await requireSession("/account");
+  const ok = await deleteOwnSession(current.user.id, String(sessionId), current.session.id);
+  revalidatePath("/account");
+  return ok ? { ok: true, message: "Dat toestel is afgemeld." } : { ok: false, error: "Die aanmelding bestaat niet meer." };
+}
+
+export async function signOutOtherDevices(): Promise<AccountResult> {
+  await requireSession("/account");
+  try {
+    await auth.api.revokeOtherSessions({ headers: await headers() });
+  } catch (e) {
+    return { ok: false, error: errorMessage(e, "Afmelden op de andere toestellen lukte niet.") };
+  }
+  revalidatePath("/account");
+  return { ok: true, message: "Op alle andere toestellen ben je afgemeld." };
 }

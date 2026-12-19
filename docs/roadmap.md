@@ -506,6 +506,9 @@ pull request.
    daarna een link terug. Alleen het agenda-abonnement (geheime link) blijft werken. Verplicht maken kan pas als de
    beheerder het zelf aan heeft. Tabel `school_security` (migratie 0035), ook in de back-up en de kopie voor volgend
    schooljaar.
+110. **Afmelden op een ander toestel (klaar, na de MVP).** Mijn account toont waar je aangemeld bent ("Chrome op
+   Windows, aangemeld gisteren", "Dit toestel") met Afmelden per toestel en Overal anders afmelden. Alleen een grove
+   naam uit de browser, geen IP-adres op het scherm; de server meldt nooit de aanmelding van iemand anders af.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -401,6 +401,18 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "toestellen",
+    group: "Je account en de school",
+    title: "Afmelden op een ander toestel",
+    path: null,
+    page: "Mijn account",
+    steps: [
+      "Bij Mijn account, Waar je aangemeld bent, staat elk toestel waarop je nu aangemeld bent, bv. Chrome op Windows of Safari op iPhone, en sinds wanneer.",
+      "Vergat je af te melden op een computer op school? Klik daar op Afmelden. Met Overal anders afmelden blijf je alleen aangemeld op het toestel dat je nu gebruikt.",
+      "Telefoon kwijt? Meld hem hier af en wijzig je wachtwoord. Heb je tweestapsverificatie, zet die dan ook opnieuw aan met je nieuwe telefoon.",
+    ],
+  },
+  {
     id: "volgend-jaar",
     group: "Je account en de school",
     title: "Volgend schooljaar voorbereiden",

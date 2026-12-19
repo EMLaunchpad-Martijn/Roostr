@@ -44,7 +44,7 @@ export default function PrivacyPage() {
               browser dat met een cookie. Een beheerder van een school ziet bij Team of je tweestapsverificatie aan hebt, niet je
               codes;
             </li>
-            <li>bij elke aanmelding het tijdstip, het IP-adres en het soort browser.</li>
+            <li>bij elke aanmelding het tijdstip, het IP-adres en het soort browser. Je ziet je aanmeldingen zelf bij Mijn account en meldt er daar af.</li>
           </ul>
           <p>Van een school, alles wat de school zelf invoert of maakt:</p>
           <ul className={list}>

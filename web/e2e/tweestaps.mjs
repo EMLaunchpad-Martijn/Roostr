@@ -115,7 +115,7 @@ await login.getByLabel("Code uit je app").fill(await totpCode(secret));
 await login.getByRole("button", { name: "Verder" }).click();
 await login.waitForURL((url) => url.pathname === "/account");
 await login.locator('[data-two-factor="aan"]').waitFor();
-await second.close();
+// Deze aanmelding blijft open: in stap 4b meldt Ria ze af vanop een ander toestel.
 
 // 4. Met een reservecode lukt het ook.
 await pause();
@@ -125,6 +125,33 @@ await withBackup.getByRole("button", { name: "Telefoon niet bij? Gebruik een res
 await withBackup.getByLabel("Reservecode").fill(codes[0]);
 await withBackup.getByRole("button", { name: "Verder" }).click();
 await withBackup.waitForURL((url) => url.pathname === "/account");
+
+// 4b. Waar je aangemeld bent: dit toestel en de vorige aanmeldingen; die andere meldt Ria af.
+const devices = withBackup.locator("[data-devices]");
+await devices.waitFor();
+assert.equal(await devices.locator('[data-device="dit"]').count(), 1);
+assert.match(await devices.locator('[data-device="dit"]').innerText(), /Chrome op Linux\s*Dit toestel/);
+const others = await devices.locator('[data-device="ander"]').count();
+assert.ok(others >= 1, "de eerdere aanmeldingen staan erbij");
+assert.deepEqual(await axeViolations(withBackup), [], "toestellen toegankelijk");
+await shot(withBackup, "4b-toestellen");
+await devices.locator('[data-device="ander"]').first().getByRole("button", { name: /^Afmelden/ }).click();
+await withBackup.getByRole("status").filter({ hasText: /^(Dat toestel is afgemeld\.|Op alle andere toestellen ben je afgemeld\.)$/ }).waitFor();
+await withBackup.waitForFunction((n) => document.querySelectorAll('[data-device="ander"]').length === n, others - 1);
+if (others - 1 > 1) {
+  // Nog meer dan één ander toestel: alles in één keer.
+  await withBackup.getByRole("button", { name: "Overal anders afmelden" }).click();
+  await withBackup.getByRole("status").filter({ hasText: "Op alle andere toestellen ben je afgemeld." }).waitFor();
+} else if (others - 1 === 1) {
+  assert.equal(await withBackup.getByRole("button", { name: "Overal anders afmelden" }).count(), 0, "bij één ander toestel volstaat Afmelden");
+  await devices.locator('[data-device="ander"]').getByRole("button", { name: /^Afmelden/ }).click();
+}
+await withBackup.waitForFunction(() => document.querySelectorAll('[data-device="ander"]').length === 0);
+// Het andere toestel is echt afgemeld.
+const gone = await second.newPage();
+await gone.goto(`${base}/account`);
+await gone.waitForURL(/\/login/);
+await second.close();
 
 // 5. Nieuwe reservecodes maken en daarna uitzetten.
 const own = withBackup.locator("section", { has: withBackup.getByRole("heading", { name: "Tweestapsverificatie" }) });
