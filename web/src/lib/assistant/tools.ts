@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { availabilityOverview, tightSlots, type SlotAvailability } from "../availability-overview";
 import { lunchPeriods, lunchText } from "../lunch";
 import { momentLabel } from "../moments";
 import { blockLabel, blockSize, maxBlocks } from "../blocks";
@@ -23,6 +24,7 @@ import { clashAdvice } from "../clash";
 import type { Issue, Lesson, LessonMoment, Pin, Placement, Slot } from "../types";
 import { defaultWeights, maxWeight, ownWeights, weightRules, weightsOf, type WeightKey } from "../weights";
 import { describeProposal, type Proposal } from "./proposals";
+
 
 export type AssistantContext = {
   schoolName: string;
@@ -176,6 +178,8 @@ export function overview(ctx: AssistantContext): string {
         ]
       : []),
   ];
+  const availability = availabilityLine(school);
+  if (availability) lines.push(availability);
   const holidays = holidaysOf(school.grid);
   if (holidays.length > 0) {
     lines.push(
@@ -202,6 +206,26 @@ export function overview(ctx: AssistantContext): string {
     );
   }
   return lines.join("\n");
+}
+
+/** Waar de beschikbaarheid knelt: lesuren met te weinig leerkrachten en de lesuren waarop de meesten niet kunnen. */
+function availabilityLine(school: SchoolData): string | null {
+  const grid = availabilityOverview(school);
+  const cells = grid.flat();
+  const slot = (c: SlotAvailability) => `${school.grid.days[c.slot.day]?.slice(0, 2).toLowerCase()} ${c.slot.period + 1}`;
+  const busiest = cells
+    .filter((c) => c.notAvailable.length > 0)
+    .sort((a, b) => b.notAvailable.length - a.notAvailable.length || a.slot.day - b.slot.day || a.slot.period - b.slot.period)
+    .slice(0, 5);
+  if (busiest.length === 0) return null;
+  const tight = tightSlots(grid);
+  return `Beschikbaarheid: de meeste leerkrachten kunnen niet op ${busiest
+    .map((c) => `${slot(c)} (${c.notAvailable.map((p) => p.name).join(", ")})`)
+    .join("; ")}.${
+    tight.length > 0
+      ? ` Op ${tight.map((c) => `${slot(c)} (${c.available} ${c.available === 1 ? "leerkracht" : "leerkrachten"} voor ${c.classes} klassen)`).join(", ")} kunnen minder leerkrachten dan er klassen op school zijn: dat kan alleen als klassen er samen les hebben, een les er geen leerkracht heeft of een klas er een vrij uur krijgt.`
+      : ""
+  }`;
 }
 
 type Kind = "klas" | "leerkracht" | "lokaal";

@@ -361,3 +361,17 @@ test("voorstel: vrije halve dagen voor een leerkracht", () => {
   assert.equal(parseSchoolData(applyDataProposal(ctx.school, half)).ok, true);
   assert.match(propose(ctx, { soort: "leerkracht_vrije_halve_dagen", uitleg: "", leerkracht: "Wouters", aantal: 11 }, "h2").text, /tussen 1 en 10/);
 });
+
+test("de stand van zaken zegt waar de beschikbaarheid knelt", () => {
+  const school = structuredClone(demo.school);
+  const users = new Set(school.lessons.flatMap((l) => l.teacher_ids));
+  const teaching = school.teachers.filter((t) => users.has(t.id));
+  // Op maandag lesuur 2 kan niemand behalve één leerkracht.
+  for (const t of teaching.slice(1)) t.unavailable = [...t.unavailable, { day: 0, period: 1 }];
+  const text = overview({ ...ctx, school });
+  assert.match(text, /Beschikbaarheid: de meeste leerkrachten kunnen niet op ma 2 \(/);
+  assert.match(text, /Op [^.]*ma 2 \(1 leerkracht voor 4 klassen\)/);
+  const free = structuredClone(demo.school);
+  for (const t of free.teachers) t.unavailable = [];
+  assert.doesNotMatch(overview({ ...ctx, school: free }), /Beschikbaarheid:/);
+});
