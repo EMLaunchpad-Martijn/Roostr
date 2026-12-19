@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -57,6 +58,9 @@ async function WishLink({
   const days = await guestDays(link.organizationId, daily?.data ?? link.data, daily?.activities ?? null, teacher.id, dates);
   const week = dates.map((d) => days.get(d) ?? null);
   const showWeek = nextWeek || week.some((d) => d !== null);
+  const h = await headers();
+  const origin = process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const feedUrl = `${origin}/wensen/${token}/agenda.ics`;
 
   return (
     <main id="inhoud" className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
@@ -104,6 +108,30 @@ async function WishLink({
               <p className="text-xs text-ink-soft">
                 Met vervangingen en toezichten zoals ze nu gepland zijn. Begeleiding van leerlingen en stages staan hier niet.
               </p>
+              <details className="rounded-lg border border-rule p-3 text-sm" data-guest-feed>
+                <summary className="cursor-pointer font-medium">Je week in je eigen agenda</summary>
+                <p className="mt-2 text-ink-soft">
+                  Met een abonnement staan je lessen, vervangingen en toezichten altijd bijgewerkt in Outlook, Google Agenda of de
+                  agenda op je telefoon, van vorige week tot acht weken vooruit. Ook deze link is alleen voor jou.
+                </p>
+                <input
+                  readOnly
+                  value={feedUrl}
+                  aria-label="Link voor je agenda"
+                  className="mt-2 w-full rounded-lg border border-rule bg-paper px-3 py-2 font-mono text-xs"
+                />
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
+                  <li>Outlook: Agenda toevoegen, Abonneren vanaf internet, en plak de link.</li>
+                  <li>Google Agenda: naast Andere agenda&apos;s op +, Via URL, en plak de link.</li>
+                  <li>iPhone of Mac: tik op Abonneren.</li>
+                </ul>
+                <a
+                  href={feedUrl.replace(/^https?:\/\//, "webcal://")}
+                  className="mt-3 inline-block rounded-lg px-4 py-2 font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]"
+                >
+                  Abonneren
+                </a>
+              </details>
             </>
           )}
         </section>

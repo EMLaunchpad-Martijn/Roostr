@@ -250,6 +250,17 @@ assert.match(guest.url(), /\?week=volgende#jouw-week$/);
 // Het rooster geldt ook volgende week (wat erin staat, hangt af van de datum: een vakantie kan).
 await guest.locator("[data-guest-week] [data-week-summary]").waitFor();
 await guestWeek.screenshot({ path: shots ? `${shots}/7b2-week-via-link.png` : undefined });
+// Dezelfde week als agenda-abonnement, zonder account.
+await guestWeek.locator("[data-guest-feed] summary").click();
+const guestFeedUrl = await guestWeek.getByLabel("Link voor je agenda").inputValue();
+assert.equal(guestFeedUrl, `${maesLink}/agenda.ics`);
+const guestFeed = await fetch(guestFeedUrl);
+assert.equal(guestFeed.status, 200);
+assert.match(guestFeed.headers.get("content-type") ?? "", /text\/calendar/);
+const guestIcs = await guestFeed.text();
+assert.match(guestIcs, /BEGIN:VCALENDAR/);
+assert.match(guestIcs, /Mevr\. Maes/);
+assert.equal((await fetch(`${maesLink.slice(0, -1)}x/agenda.ics`)).status, 404, "een verzonnen sleutel geeft niets");
 await guest.goto(maesLink);
 // Ria krijgt een melding, ook zonder dat Maes een account heeft.
 await ria.goto(`${schoolUrl}/meldingen`);
@@ -267,6 +278,7 @@ await linkList.getByRole("button", { name: "Intrekken: de wenslink van Mevr. Mae
 await linkList.getByRole("button", { name: "Maak een wenslink voor Mevr. Maes" }).waitFor();
 await guest.reload();
 await guest.getByText("Deze pagina is niet gevonden").waitFor();
+assert.equal((await fetch(guestFeedUrl)).status, 404, "ook de agenda werkt niet meer");
 // "Voor iedereen zonder account" maakt de ontbrekende links (niet voor Peeters en Janssens, die hebben een account).
 await linkList.getByRole("button", { name: /^Maak wenslinks voor iedereen/ }).click();
 await ria.locator('[data-wish-links="10"]').waitFor();

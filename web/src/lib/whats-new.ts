@@ -14,7 +14,7 @@ export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
     title: "Je week via de wenslink",
-    text: "Een collega zonder account ziet via de wenslink ook de eigen week zodra het rooster gepubliceerd is, met vervangingen en toezichten.",
+    text: "Een collega zonder account ziet via de wenslink ook de eigen week zodra het rooster gepubliceerd is, en kan die als abonnement in Outlook, Google of op de telefoon zetten.",
     path: "/team",
   },
   {

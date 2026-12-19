@@ -191,7 +191,8 @@ export default function PrivacyPage() {
               de naam van die leerkracht, de lesuren en wat voor die leerkracht in de gegevens staat, en zoekmachines nemen
               ze niet op. Zodra er een gepubliceerd rooster is, toont ze ook de week van die leerkracht (lessen,
               vervangingen, toezichten, overleg), zoals het agenda-abonnement: zonder begeleiding, stages, leerlingen of
-              de opmerking bij een afwezigheid. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Een nieuwe
+              de opmerking bij een afwezigheid. Dezelfde week kan die leerkracht ook als agenda-abonnement toevoegen; ook
+              dat werkt niet meer als de link vernieuwd of ingetrokken wordt. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Een nieuwe
               link of intrekken maakt de oude meteen onbruikbaar.
             </li>
             <li>

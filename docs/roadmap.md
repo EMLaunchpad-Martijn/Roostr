@@ -565,6 +565,7 @@ pull request.
 126. **Je week via de wenslink (klaar, na de MVP).** Een collega zonder account ziet op de pagina van de wenslink ook
    de eigen week (en de volgende) zodra er een gepubliceerd rooster is: lessen, vervangingen, toezichten en overleg,
    zoals in Mijn week. Zonder begeleiding, stages of leerlingen, net als het agenda-abonnement.
+   Dezelfde week staat er ook als agenda-abonnement (/wensen/<sleutel>/agenda.ics) voor Outlook, Google of de telefoon.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
