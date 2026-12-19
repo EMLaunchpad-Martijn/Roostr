@@ -1,3 +1,4 @@
+import { clientIpHeader } from "./client-ip";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -54,6 +55,8 @@ export const auth = betterAuth({
   // Better Auth laat standaard maar 3 aanmeldingen per 10 seconden toe per IP-adres. Op een school zitten alle
   // collega's achter hetzelfde adres: 's ochtends lukte aanmelden dan niet voor wie tegelijk begon. Per minuut
   // mogen er 30 per adres; dat blijft traag genoeg om geen wachtwoorden te kunnen raden.
+  // Het adres van de bezoeker staat in een eigen kop die de route voor /api/auth zet (zie lib/client-ip.ts).
+  advanced: { ipAddress: { ipAddressHeaders: [clientIpHeader, "x-forwarded-for"] } },
   rateLimit: {
     customRules: {
       "/sign-in/email": { window: 60, max: 30 },

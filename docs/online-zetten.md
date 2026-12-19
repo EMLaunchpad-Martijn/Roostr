@@ -23,6 +23,11 @@ database door. `web/start.sh` zet `BETTER_AUTH_URL` op het adres van de webapp (
 migraties uit en start Next.js. (Met een betaalde private service voor de rekendienst gebruik je `SOLVER_HOSTPORT`
 in plaats van `SOLVER_URL`; `start.sh` maakt daar dan `http://host:poort` van.)
 
+Roostr telt aanmeldingen per internetadres (hoogstens 30 per minuut). Achter de proxy van Render staat het adres
+van de bezoeker in `x-forwarded-for` net voor het adres van de proxy zelf; `ROOSTR_PROXY_HOPS` (standaard 1) zegt
+hoeveel adressen van de hosting achteraan staan. Bij een andere hosting met meer of minder proxy's pas je dat aan,
+anders deelt iedereen één teller of telt een verzonnen adres.
+
 Pushberichten (meldingen op de telefoon) werken zonder extra instellingen: Roostr maakt de sleutels bij het eerste
 gebruik en bewaart ze in de database. Wil je vaste sleutels, zet dan `ROOSTR_VAPID_PUBLIC_KEY` en
 `ROOSTR_VAPID_PRIVATE_KEY` (te maken met `npx web-push generate-vapid-keys`); `ROOSTR_PUSH_CONTACT` is een
