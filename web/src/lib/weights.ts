@@ -16,6 +16,7 @@ export const defaultWeights = {
   teacher_free_half_day: 5,
   lesson_same_period: 0,
   titular_first: 0,
+  teacher_many_gaps: 0,
 } as const;
 
 export type WeightKey = keyof typeof defaultWeights;
@@ -36,6 +37,11 @@ export const weightRules: WeightRule[] = [
   { key: "class_gap", name: "Springuur voor een klas", hint: "Elk leeg lesuur tussen twee lessen van een klas." },
   { key: "class_late_start", name: "Klas begint later", hint: "Elk leeg lesuur vóór de eerste les van een klas." },
   { key: "teacher_gap", name: "Springuur voor een leerkracht", hint: "Elk leeg lesuur tussen twee lessen van een leerkracht." },
+  {
+    key: "teacher_many_gaps",
+    name: "Veel springuren voor één leerkracht",
+    hint: "Komt bovenop de vorige regel: elk springuur boven de vier in een week voor dezelfde leerkracht, zodat de springuren eerlijker over het team verdeeld zijn. Staat standaard op 0 (telt niet mee).",
+  },
   {
     key: "teacher_single_day",
     name: "Leerkracht komt voor één lesuur",

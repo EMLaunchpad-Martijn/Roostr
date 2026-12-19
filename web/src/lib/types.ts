@@ -173,6 +173,8 @@ export type Score = {
   single_days?: number;
   // Vrije halve dagen die leerkrachten vroegen en niet krijgen.
   free_half_days_missing?: number;
+  // Springuren boven de vier per week voor één leerkracht (alleen geteld als de school dat laat meetellen).
+  many_gaps?: number;
   // Keren dat een les van 2 of 3 lesuren per week op twee dagen na elkaar staat.
   next_days?: number;
   // Extra lesuren van de dag waarop een vak in de week staat (een vak liefst elke dag op hetzelfde lesuur).

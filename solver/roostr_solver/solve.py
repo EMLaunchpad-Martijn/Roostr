@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 
 from .feasibility import (
+    TEACHER_GAP_LIMIT,
     banned_text,
     block_starts,
     block_word,
@@ -155,6 +156,8 @@ class _Built:
     period_changes: list[cp_model.IntVar] = field(default_factory=list)
     # Per leerkracht en week: hoeveel vrije halve dagen er ontbreken (zie Teacher.free_half_days).
     half_days_missing: list[cp_model.IntVar] = field(default_factory=list)
+    # Per leerkracht en week: springuren boven TEACHER_GAP_LIMIT (zie Weights.teacher_many_gaps).
+    many_gaps: list[cp_model.IntVar] = field(default_factory=list)
     # Schakelaar -> uitleg, alleen gevuld bij het zoeken naar botsende regels.
     switches: dict[int, Issue] = field(default_factory=dict)
     switch_vars: dict[int, cp_model.IntVar] = field(default_factory=dict)
@@ -670,9 +673,15 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 built.class_late_starts += late * repeat
     for per_week in teacher_busy.values():
         for busy, repeat, tag in per_week:
+            week_gaps = []
             for d in range(n_days):
-                built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}", None, set(lunch_window)) * repeat
+                week_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}", None, set(lunch_window))
                 built.single_days += _single_day_var(model, day_busy(busy, d), f"td_{tag}_{d}") * repeat
+            built.teacher_gaps += week_gaps * repeat
+            if problem.weights.teacher_many_gaps > 0 and len(week_gaps) > TEACHER_GAP_LIMIT:
+                many = model.NewIntVar(0, n_days * n_periods, f"tm_{tag}")
+                model.Add(many >= sum(week_gaps) - TEACHER_GAP_LIMIT)
+                built.many_gaps += [many] * repeat
 
     # Vrije halve dagen: per halve dag 1 als de leerkracht er geen les heeft; wat ontbreekt telt.
     halves = half_days(problem)
@@ -789,6 +798,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         + w.lesson_same_period * sum(built.period_changes)
         + w.titular_first * sum(built.titular_misses)
         + w.teacher_free_half_day * sum(built.half_days_missing)
+        + w.teacher_many_gaps * sum(built.many_gaps)
     )
     return built
 

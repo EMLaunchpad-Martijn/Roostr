@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Springuren eerlijker verdelen",
+    text: "Bij Voorkeuren laat je \"Veel springuren voor één leerkracht\" meetellen: elk springuur boven de vier per week weegt dan extra, zodat niet één collega ze allemaal krijgt.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Verspringende middagpauze",
     text: "Eet niet iedereen tegelijk? Kies bij Dagindeling de lesuren waarin de middagpauze kan vallen. Elke klas en leerkracht houdt er elke dag een vrij.",
     path: "",

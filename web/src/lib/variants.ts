@@ -40,13 +40,14 @@ export function variantWeights(school: { weights?: Partial<Weights> | null }, va
   return out;
 }
 
-type RowKey = "penalty" | "class_gaps" | "class_late_starts" | "teacher_gaps" | "single_days" | "free_half_days_missing" | "wishes_broken" | "spread" | "spread_heavy" | "next_days" | "period_changes" | "titular_misses" | "room_misses" | "campus_trips" | "moment_misses";
+type RowKey = "penalty" | "class_gaps" | "class_late_starts" | "teacher_gaps" | "many_gaps" | "single_days" | "free_half_days_missing" | "wishes_broken" | "spread" | "spread_heavy" | "next_days" | "period_changes" | "titular_misses" | "room_misses" | "campus_trips" | "moment_misses";
 
 const rowLabels: { key: RowKey; label: string; always?: boolean }[] = [
   { key: "penalty", label: "Strafpunten volgens jullie voorkeuren", always: true },
   { key: "class_gaps", label: "Springuren klassen", always: true },
   { key: "class_late_starts", label: "Klas begint later", always: true },
   { key: "teacher_gaps", label: "Springuren leerkrachten", always: true },
+  { key: "many_gaps", label: "Springuren boven de vier per week" },
   { key: "single_days", label: "Dagen met één lesuur" },
   { key: "free_half_days_missing", label: "Vrije halve dagen niet gekregen" },
   { key: "wishes_broken", label: "Wensen niet gehaald", always: true },

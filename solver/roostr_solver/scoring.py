@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from .feasibility import (
+    TEACHER_GAP_LIMIT,
     free_half_days_wanted,
     half_days,
     heavy_spread_limit,
@@ -168,11 +169,15 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             for gaps, late in days_of(class_busy[(cls.id, week)], away):
                 class_gaps += gaps
                 class_late += late
-    wishes_broken = wish_penalty = single_days = 0
+    wishes_broken = wish_penalty = single_days = many_gaps = 0
     for teacher in problem.teachers:
         for week in weeks:
             busy = teacher_busy[(teacher.id, week)]
-            teacher_gaps += sum(gaps for gaps, _ in days_of(busy))
+            week_gaps = sum(gaps for gaps, _ in days_of(busy))
+            teacher_gaps += week_gaps
+            # Alleen geteld als de school het laat meetellen (zoals in solve.py).
+            if problem.weights.teacher_many_gaps > 0:
+                many_gaps += max(0, week_gaps - TEACHER_GAP_LIMIT)
             # Een dag waarop de leerkracht voor maar één lesuur naar school komt.
             single_days += sum(1 for d in range(n_days) if sum(1 for p in range(n_periods) if (d, p) in busy) == 1)
             for wish in teacher.wishes:
@@ -277,6 +282,7 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
             + w.lesson_same_period * period_changes
             + w.titular_first * titular_misses
             + w.teacher_free_half_day * free_half_days_missing
+            + w.teacher_many_gaps * many_gaps
         ),
         class_gaps=class_gaps,
         class_late_starts=class_late,
@@ -292,5 +298,6 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
         period_changes=period_changes,
         titular_misses=titular_misses,
         free_half_days_missing=free_half_days_missing,
+        many_gaps=many_gaps,
         changes=changes,
     )

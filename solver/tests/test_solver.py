@@ -2070,3 +2070,33 @@ def test_staggered_lunch_is_explained():
     s = solve(p)
     assert s.status == Status.INFEASIBLE
     assert "regel_middagpauze" in {r.code for i in s.issues for r in i.rules}
+
+
+def test_many_gaps_for_one_teacher_count_extra():
+    # Zelfde school als het scenario "veel springuren" in scripts/parity_fixture.py.
+    p = Problem.model_validate({
+        "grid": {"days": ["Ma", "Di", "Wo"], "periods": [str(n) for n in range(1, 7)]},
+        "teachers": [
+            {"id": "an", "name": "An", "unavailable": [{"day": d, "period": p} for d in range(3) for p in range(1, 5)]},
+            {"id": "bert", "name": "Bert"},
+            {"id": "cas", "name": "Cas"},
+        ],
+        "classes": [{"id": "1a", "name": "1A"}, {"id": "1b", "name": "1B"}],
+        "rooms": [{"id": "k1", "name": "K1"}, {"id": "k2", "name": "K2"}],
+        "lessons": [
+            {"id": "fr", "subject": "Frans", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 6},
+            {"id": "ned", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 12},
+            {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 6},
+        ],
+        "weights": {"teacher_many_gaps": 2, "spread": 0, "spread_heavy": 0},
+        "time_limit_s": 20,
+    })
+    s = solve(p)
+    assert_valid(p, s)
+    # An geeft elke dag het eerste en het laatste lesuur: 3 x 4 = 12 springuren, waarvan 8 boven de vier.
+    assert (s.score.teacher_gaps, s.score.many_gaps) == (12, 8)
+    assert s.score.penalty == 3 * 12 + 2 * 8
+    assert score_of(p, s.placements) == s.score
+    # Standaard telt het niet mee, en dan ook niet in de telling.
+    p.weights.teacher_many_gaps = 0
+    assert score_of(p, s.placements).many_gaps == 0

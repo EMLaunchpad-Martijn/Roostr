@@ -518,6 +518,9 @@ pull request.
    kies je de lesuren waarin de middagpauze kan vallen. Elke klas en leerkracht houdt er elke dag een vrij; dat lesuur
    telt niet als springuur. Rekendienst, controle in de browser en zelf plannen volgen dezelfde regel, en de
    rekendienst legt uit als het niet past (te veel lesuren, of een les die er vast staat).
+113. **Springuren eerlijk verdelen (klaar, na de MVP).** Een nieuwe voorkeur "Veel springuren voor één leerkracht":
+   elk springuur boven de vier in een week voor dezelfde leerkracht telt extra, zodat niet één collega alle springuren
+   krijgt. Standaard 0 (telt niet mee); in Kwaliteit, Varianten en Versies vergelijken verschijnt het aantal.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

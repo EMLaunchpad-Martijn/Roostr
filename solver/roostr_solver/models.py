@@ -288,6 +288,14 @@ class Weights(BaseModel):
         ge=0,
         description="Per dag waarop een leerkracht maar één lesuur heeft (en dus voor één les naar school komt).",
     )
+    teacher_many_gaps: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Bovenop teacher_gap: per springuur boven de vier in een week voor één leerkracht, zodat de springuren "
+            "eerlijker over het team verdeeld zijn. Standaard telt dit niet mee."
+        ),
+    )
     teacher_free_half_day: int = Field(
         default=5,
         ge=0,
@@ -396,6 +404,7 @@ class Score(BaseModel):
     moment_misses: int = 0
     single_days: int = 0
     free_half_days_missing: int = 0
+    many_gaps: int = 0
     next_days: int = 0
     period_changes: int = 0
     titular_misses: int = 0

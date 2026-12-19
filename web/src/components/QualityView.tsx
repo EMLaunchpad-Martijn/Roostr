@@ -63,6 +63,7 @@ export function QualityView({ report, conflicts, own = [], onOpen }: Props) {
           {report.freeHalfDays && <Total label="Vrije halve dagen niet gekregen" value={score.free_half_days_missing ?? 0} />}
           {report.samePeriod && <Total label="Vak op een ander lesuur" value={score.period_changes ?? 0} />}
           {report.titular && <Total label="Dag niet bij de titularis" value={score.titular_misses ?? 0} />}
+          {report.manyGaps && <Total label="Springuren boven de vier per week" value={score.many_gaps ?? 0} />}
         </dl>
         {conflicts.length > 0 && (
           <div className="mt-6">

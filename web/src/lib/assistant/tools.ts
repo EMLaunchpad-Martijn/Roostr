@@ -195,7 +195,7 @@ export function overview(ctx: AssistantContext): string {
     const { score } = qualityReport(school, placements);
     const conflicts = findConflicts(school, placements);
     lines.push(
-      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}, dagen met één lesuur voor een leerkracht ${score.single_days ?? 0}${(score.free_half_days_missing ?? 0) > 0 ? `, vrije halve dagen die leerkrachten niet krijgen ${score.free_half_days_missing}` : ""}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, vak op twee dagen na elkaar ${score.next_days ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
+      `Rooster op het scherm: ${score.penalty} strafpunten (springuren klassen ${score.class_gaps}, klas begint later ${score.class_late_starts}, springuren leerkrachten ${score.teacher_gaps}${(score.many_gaps ?? 0) > 0 ? ` (waarvan ${score.many_gaps} boven de vier per week voor één leerkracht)` : ""}, dagen met één lesuur voor een leerkracht ${score.single_days ?? 0}${(score.free_half_days_missing ?? 0) > 0 ? `, vrije halve dagen die leerkrachten niet krijgen ${score.free_half_days_missing}` : ""}, wensen niet gehaald ${score.wishes_broken}, vak twee keer op een dag ${score.spread}, derde lesuur van een vak op een dag ${score.spread_heavy ?? 0}, vak op twee dagen na elkaar ${score.next_days ?? 0}, lesuren niet in het eigen lokaal ${score.room_misses}${
         usesCampuses(school) ? `, verplaatsingen van leerkrachten tussen campussen ${score.campus_trips ?? 0}` : ""
       }${(score.moment_misses ?? 0) > 0 ? `, lesuren niet in het gekozen deel van de dag ${score.moment_misses}` : ""}${(score.period_changes ?? 0) > 0 ? `, extra lesuren waarop een vak staat (een vak liefst elke dag op hetzelfde lesuur) ${score.period_changes}` : ""}${(score.titular_misses ?? 0) > 0 ? `, dagen die niet bij de klastitularis beginnen ${score.titular_misses}` : ""}). Vastgezette lessen: ${ctx.pins.length}.`,
       conflicts.length ? `Overtreden harde regels (${conflicts.length}): ${conflicts.slice(0, 5).map((c) => c.message).join(" ")}` : "Geen overtreden harde regels.",
@@ -371,6 +371,7 @@ export const ruleKeys = {
   springuur_klas: "class_gap",
   klas_begint_later: "class_late_start",
   springuur_leerkracht: "teacher_gap",
+  veel_springuren_leerkracht: "teacher_many_gaps",
   leerkracht_een_lesuur: "teacher_single_day",
   vrije_halve_dag: "teacher_free_half_day",
   vak_twee_keer_per_dag: "spread",

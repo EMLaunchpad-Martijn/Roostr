@@ -27,6 +27,10 @@ def week_count(problem: Problem, lesson: Lesson) -> int:
     return 1 if lesson.week else len(weeks_of(problem))
 
 
+# Zoveel springuren per week mag een leerkracht hebben voor Weights.teacher_many_gaps meetelt (zelfde in schedule-check.ts).
+TEACHER_GAP_LIMIT = 4
+
+
 def heavy_spread_limit(problem: Problem) -> int:
     """Tot zoveel losse uren en blokuren kan een les met hoogstens twee keer per dag rond; daarboven telt "drie keer op een dag" niet."""
     return 2 * len(problem.grid.days)

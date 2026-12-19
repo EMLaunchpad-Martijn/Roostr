@@ -249,6 +249,28 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Veel springuren voor één leerkracht: An kan alleen het eerste en het laatste lesuur, en elk springuur boven de
+    # vier in de week telt extra.
+    out.append((
+        "veel springuren",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di", "Wo"], "periods": [str(n) for n in range(1, 7)]},
+            "teachers": [
+                {"id": "an", "name": "An", "unavailable": [{"day": d, "period": p} for d in range(3) for p in range(1, 5)]},
+                {"id": "bert", "name": "Bert"},
+                {"id": "cas", "name": "Cas"},
+            ],
+            "classes": [{"id": "1a", "name": "1A", "size": 20}, {"id": "1b", "name": "1B", "size": 20}],
+            "rooms": [{"id": "k1", "name": "K1", "capacity": 25}, {"id": "k2", "name": "K2", "capacity": 25}],
+            "lessons": [
+                {"id": "fr", "subject": "Frans", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 6},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 12},
+                {"id": "wis", "subject": "Wiskunde", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 6},
+            ],
+            "weights": {"teacher_many_gaps": 2, "spread": 0, "spread_heavy": 0},
+        }),
+    ))
+
     # Twee leerkrachten die elk maar één lesuur kunnen: de klas krijgt springuren.
     out.append((
         "springuren",

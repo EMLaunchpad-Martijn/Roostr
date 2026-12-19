@@ -174,6 +174,9 @@ export function longestRun(grid: Pick<TimeGrid, "lunch_after">, busy: boolean[])
   return best;
 }
 
+/** Zoveel springuren per week mag een leerkracht hebben voor teacher_many_gaps meetelt (TEACHER_GAP_LIMIT in feasibility.py). */
+export const TEACHER_GAP_LIMIT = 4;
+
 /** Springuren en lege lesuren voor de eerste les. Eén leeg lesuur van een verspringende middagpauze (`lunch`: plaatsen
  * in `busy`) is de pauze en telt niet als springuur, zoals `_gaps_of_day` in scoring.py. */
 export function gapsOfDay(busy: boolean[], lunch: ReadonlySet<number> = new Set()): { gaps: number; late: number } {
@@ -335,6 +338,8 @@ export type TeacherReport = {
   // Vrije halve dagen die de leerkracht vraagt (hoogstens zoveel als er zijn) en die niet gekregen.
   halfDaysWanted: number;
   halfDaysMissing: number;
+  // Springuren boven TEACHER_GAP_LIMIT per week (alleen als teacher_many_gaps meetelt).
+  manyGaps: number;
 };
 export type ClassReport = {
   id: string;
@@ -384,6 +389,8 @@ export type QualityReport = {
   samePeriod: boolean;
   // Telt "de dag begint bij de klastitularis" mee (gewicht groter dan 0)?
   titular: boolean;
+  // Telt de school veel springuren voor één leerkracht mee?
+  manyGaps: boolean;
 };
 
 export function qualityReport(school: SchoolData, placements: Placement[]): QualityReport {
@@ -442,6 +449,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
 
   const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
   const lunch = new Set(lunchPeriods(school.grid));
+  const manyGapsOn = weightsOf(school).teacher_many_gaps > 0;
   const day0 = school.grid.periods;
   const halves = halfDays(school.grid);
   const teachers = school.teachers.map((t): TeacherReport => {
@@ -477,6 +485,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       singleDays: total(perWeek.map((w) => w.singleDays)),
       halfDaysWanted: wantedHalves,
       halfDaysMissing: total(perWeek.map((w) => w.halfDaysMissing)),
+      manyGaps: manyGapsOn ? total(perWeek.map((w) => Math.max(0, w.gaps - TEACHER_GAP_LIMIT))) : 0,
     };
   });
 
@@ -560,6 +569,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     moment_misses: [...momentMisses.values()].reduce((a, b) => a + b, 0),
     single_days: sum(teachers, (t) => t.singleDays),
     free_half_days_missing: sum(teachers, (t) => t.halfDaysMissing),
+    many_gaps: sum(teachers, (t) => t.manyGaps),
     next_days: [...nextDays.values()].reduce((a, b) => a + b, 0),
     period_changes: [...periodChanges.values()].reduce((a, b) => a + b, 0),
     titular_misses: sum(classes, (c) => c.titularMisses),
@@ -581,8 +591,9 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
     weights.lesson_next_day * (score.next_days ?? 0) +
     weights.lesson_same_period * (score.period_changes ?? 0) +
     weights.titular_first * (score.titular_misses ?? 0) +
-    weights.teacher_free_half_day * (score.free_half_days_missing ?? 0);
-  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0), samePeriod, titular: titularOn };
+    weights.teacher_free_half_day * (score.free_half_days_missing ?? 0) +
+    weights.teacher_many_gaps * (score.many_gaps ?? 0);
+  return { weeks: weeks.length > 1, teachers, classes, rooms, score, homeRooms: roomMisses.size > 0, campuses, moments: momentMisses.size > 0, freeHalfDays: school.teachers.some((t) => (t.free_half_days ?? 0) > 0), classWishes: school.classes.some((c) => (c.wishes ?? []).length > 0), samePeriod, titular: titularOn, manyGaps: manyGapsOn };
 }
 
 export function scoreOf(school: SchoolData, placements: Placement[]): Score {
@@ -1016,6 +1027,7 @@ const metricNames: [keyof Score, string, string][] = [
   ["class_gaps", "springuur voor een klas", "springuren voor klassen"],
   ["class_late_starts", "lesuur dat een klas later begint", "lesuren dat een klas later begint"],
   ["teacher_gaps", "springuur voor een leerkracht", "springuren voor leerkrachten"],
+  ["many_gaps", "springuur boven de vier per week voor een leerkracht", "springuren boven de vier per week voor leerkrachten"],
   ["single_days", "dag met één lesuur voor een leerkracht", "dagen met één lesuur voor leerkrachten"],
   ["free_half_days_missing", "vrije halve dag die een leerkracht niet krijgt", "vrije halve dagen die leerkrachten niet krijgen"],
   ["next_days", "vak op twee dagen na elkaar", "keer een vak op twee dagen na elkaar"],
