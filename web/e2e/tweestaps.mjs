@@ -38,6 +38,20 @@ await page.getByRole("button", { name: "Account maken" }).click();
 await page.getByRole("heading", { name: "Tweestapsverificatie" }).waitFor();
 assert.equal(await page.locator("[data-two-factor]").getAttribute("data-two-factor"), "uit");
 
+// 1b. Ria maakt een lege school. Tweestapsverificatie verplicht maken kan pas als ze het zelf aan heeft.
+await page.goto(`${base}/scholen`);
+await page.getByLabel("Naam van de school").fill("Tweestapsschool");
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+const schoolId = new URL(page.url()).pathname.split("/").pop();
+await page.goto(`${base}/scholen/${schoolId}/team`);
+const setting = page.locator("[data-two-factor-setting]");
+await setting.getByLabel("Verplicht voor iedereen behalve leerkrachten").check();
+assert.match(await setting.locator("[data-two-factor-missing]").innerText(), /Nog niet aangezet: Ria Roostermaker \(Beheerder\)/);
+await setting.getByRole("button", { name: "Tweestapsverificatie bewaren" }).click();
+await setting.getByRole("alert").filter({ hasText: "Zet eerst zelf tweestapsverificatie aan" }).waitFor();
+await page.goto(`${base}/account`);
+
 // 2. Aanzetten: eerst een fout wachtwoord, dan het juiste; QR-code en sleutel verschijnen.
 const section = page.locator("section", { has: page.getByRole("heading", { name: "Tweestapsverificatie" }) });
 await section.getByLabel("Je wachtwoord").fill("fout-wachtwoord");
@@ -70,6 +84,15 @@ assert.equal(file.suggestedFilename(), "roostr-reservecodes.txt");
 await shot(page, "2-reservecodes");
 await section.getByRole("button", { name: "Ik heb ze bewaard" }).click();
 await page.locator('[data-two-factor="aan"]').waitFor();
+
+// 2b. Nu kan Ria het verplicht maken voor iedereen behalve leerkrachten.
+await page.goto(`${base}/scholen/${schoolId}/team`);
+await setting.getByLabel("Verplicht voor iedereen behalve leerkrachten").check();
+assert.equal(await setting.locator("[data-two-factor-missing]").getAttribute("data-two-factor-missing"), "0");
+await setting.getByRole("button", { name: "Tweestapsverificatie bewaren" }).click();
+await setting.getByRole("status").filter({ hasText: "Beheerders, roostermakers en directie moeten tweestapsverificatie aanzetten" }).waitFor();
+assert.deepEqual(await axeViolations(page), [], "instelling bij Team toegankelijk");
+await shot(page, "2b-verplicht");
 await context.close();
 
 // 3. Aanmelden vraagt nu een code; een foute code wordt geweigerd, de juiste laat je binnen.
@@ -115,6 +138,15 @@ await own.getByRole("button", { name: "Ik heb ze bewaard" }).click();
 await own.getByLabel("Je wachtwoord").fill(person.password);
 await own.getByRole("button", { name: "Tweestapsverificatie uitzetten" }).click();
 await withBackup.locator('[data-two-factor="uit"]').waitFor();
+
+// 5b. Zonder tweestapsverificatie stuurt de school Ria eerst naar Mijn account, met uitleg.
+await withBackup.goto(`${base}/scholen/${schoolId}`);
+await withBackup.waitForURL((url) => url.pathname === "/account" && url.searchParams.get("tweestaps") === schoolId);
+assert.match(await withBackup.locator('[data-two-factor-required="nodig"]').innerText(), /Tweestapsschool vraagt tweestapsverificatie voor jouw rol/);
+await shot(withBackup, "5b-gevraagd");
+// Ook een pagina dieper in de school.
+await withBackup.goto(`${base}/scholen/${schoolId}/vervangingen`);
+await withBackup.waitForURL((url) => url.pathname === "/account");
 await third.close();
 
 // 6. Na het uitzetten vraagt aanmelden geen code meer.
@@ -126,4 +158,4 @@ assert.equal(await plain.locator("[data-second-step]").count(), 0);
 await fourth.close();
 
 await browser.close();
-console.log("Tweestapsverificatie: aanzetten met een code, aanmelden met een code en een reservecode, nieuwe codes, uitzetten.");
+console.log("Tweestapsverificatie: aanzetten met een code, verplicht voor de school, aanmelden met een code en een reservecode, nieuwe codes, uitzetten.");

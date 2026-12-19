@@ -18,6 +18,8 @@ import { getMembership, requireSession } from "@/lib/server/session";
 import { ApprovalSetting } from "./ApprovalSetting";
 import { LogoSetting } from "./LogoSetting";
 import { PagesSetting } from "./PagesSetting";
+import { TwoFactorSetting } from "./TwoFactorSetting";
+import { getTwoFactorPolicy, memberTwoFactor } from "@/lib/server/security";
 import { getHiddenPages } from "@/lib/server/school-pages";
 import { NextYearCopy } from "./NextYearCopy";
 import { BackupDownload } from "./BackupDownload";
@@ -115,6 +117,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
         )}
         {isAdmin(membership.role) && <LogoSetting organizationId={id} schoolName={membership.schoolName} logo={await getSchoolLogo(id)} />}
         {isAdmin(membership.role) && <PagesSetting organizationId={id} hidden={await getHiddenPages(id)} />}
+        {isAdmin(membership.role) && <TwoFactorSetting organizationId={id} policy={await getTwoFactorPolicy(id)} members={await memberTwoFactor(id)} />}
         {canLink && stored && (
           <NextYearCopy
             organizationId={id}

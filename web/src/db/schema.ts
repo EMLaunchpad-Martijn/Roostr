@@ -229,6 +229,16 @@ export const meetingPlan = pgTable("meeting_plan", {
 
 // Het logo van een school (PNG of JPEG, al verkleind in de browser), voor afdrukken en schermen. Eén rij per school.
 /** Welke onderdelen een school niet in de bovenbalk wil (bv. Stages in een school zonder stages). Leeg = alles. */
+/** Beveiliging per school: wie tweestapsverificatie moet aanzetten ("beheer" = iedereen behalve leerkrachten, of "iedereen"). Geen rij: niet verplicht. */
+export const schoolSecurity = pgTable("school_security", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  twoFactor: text("two_factor").$type<"beheer" | "iedereen">().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
 export const schoolPagesHidden = pgTable("school_pages_hidden", {
   organizationId: text("organization_id")
     .primaryKey()

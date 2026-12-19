@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backupCodesText, cleanCode, groupSecret, looksLikeAppCode, qrPath, totpSecretOf } from "./two-factor";
+import { backupCodesText, cleanCode, cleanPolicy, groupSecret, looksLikeAppCode, policyText, qrPath, totpSecretOf, twoFactorRequiredFor } from "./two-factor";
 
 test("totpSecretOf haalt het geheim uit een otpauth-link", () => {
   assert.equal(totpSecretOf("otpauth://totp/Roostr:an%40school.be?secret=jbswy3dpehpk3pxp&issuer=Roostr&digits=6&period=30"), "JBSWY3DPEHPK3PXP");
@@ -48,4 +48,23 @@ test("qrPath maakt één rechthoek per reeks donkere vakjes", () => {
     "M0 0h2v1h-2zM3 0h1v1h-1zM0 2h4v1h-4z",
   );
   assert.equal(qrPath([[false]]), "");
+});
+
+test("twoFactorRequiredFor: leerkrachten alleen als het voor iedereen verplicht is", () => {
+  for (const role of ["beheerder", "roostermaker", "directie"]) {
+    assert.ok(twoFactorRequiredFor("beheer", role), role);
+    assert.ok(twoFactorRequiredFor("iedereen", role), role);
+    assert.ok(!twoFactorRequiredFor("geen", role), role);
+  }
+  assert.ok(!twoFactorRequiredFor("beheer", "leerkracht"));
+  assert.ok(twoFactorRequiredFor("iedereen", "leerkracht"));
+  assert.ok(!twoFactorRequiredFor("beheer", null));
+});
+
+test("cleanPolicy kent alleen de drie keuzes", () => {
+  assert.equal(cleanPolicy("beheer"), "beheer");
+  assert.equal(cleanPolicy("iedereen"), "iedereen");
+  assert.equal(cleanPolicy("alles"), "geen");
+  assert.equal(cleanPolicy(undefined), "geen");
+  assert.match(policyText("beheer"), /leerkrachten mogen/);
 });

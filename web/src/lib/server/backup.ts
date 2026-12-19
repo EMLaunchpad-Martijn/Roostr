@@ -23,6 +23,7 @@ import {
   schoolData,
   schoolLogo,
   schoolPagesHidden,
+  schoolSecurity,
   substitutionDay,
   teacherLink,
   user,
@@ -46,7 +47,7 @@ export async function buildBackup(organizationId: string): Promise<Backup | null
   const [stored] = await db.select().from(schoolData).where(where(schoolData)).limit(1);
   if (!org || !stored) return null;
 
-  const [members, links, schedules, comments, wishes, days, duty, care, stages, meetings, council, evening, exams, activities, display, limits, logo, bookings, swaps, tests, pagesHidden] =
+  const [members, links, schedules, comments, wishes, days, duty, care, stages, meetings, council, evening, exams, activities, display, limits, logo, bookings, swaps, tests, pagesHidden, security] =
     await Promise.all([
       db.select({ userId: member.userId, role: member.role }).from(member).where(where(member)),
       db.select({ userId: teacherLink.userId, teacherId: teacherLink.teacherId }).from(teacherLink).where(where(teacherLink)),
@@ -69,6 +70,7 @@ export async function buildBackup(organizationId: string): Promise<Backup | null
       db.select().from(lessonSwap).where(where(lessonSwap)),
       db.select().from(classTest).where(where(classTest)),
       db.select({ hidden: schoolPagesHidden.hidden }).from(schoolPagesHidden).where(where(schoolPagesHidden)),
+      db.select({ twoFactor: schoolSecurity.twoFactor }).from(schoolSecurity).where(where(schoolSecurity)),
     ]);
 
   // Iedereen naar wie iets verwijst (leden, wie een rooster maakte of goedkeurde, wie reserveerde ...).
@@ -131,6 +133,7 @@ export async function buildBackup(organizationId: string): Promise<Backup | null
     testLimits: limits[0] ? { perDay: limits[0].perDay, perWeek: limits[0].perWeek, freePeriods: limits[0].freePeriods } : null,
     logo: logo[0] ?? null,
     hiddenPages: pagesHidden[0]?.hidden ?? [],
+    twoFactor: security[0]?.twoFactor ?? "geen",
     bookings: bookings.map((b) => ({ date: b.date, roomId: b.roomId, period: b.period, userId: b.userId, note: b.note, createdAt: b.createdAt.toISOString() })),
     swaps: swaps.map((s) => ({
       date: s.date,
@@ -287,6 +290,7 @@ export async function restoreBackupInto(organizationId: string, backup: Backup, 
     if (backup.testLimits) await tx.insert(classTestLimit).values({ organizationId, ...backup.testLimits });
     if (backup.logo) await tx.insert(schoolLogo).values({ organizationId, mime: backup.logo.mime, base64: backup.logo.base64, updatedBy: restorerId });
     if (backup.hiddenPages.length > 0) await tx.insert(schoolPagesHidden).values({ organizationId, hidden: backup.hiddenPages, updatedBy: restorerId });
+    if (backup.twoFactor !== "geen") await tx.insert(schoolSecurity).values({ organizationId, twoFactor: backup.twoFactor, updatedBy: restorerId });
     if (backup.bookings.length > 0) {
       // Een reservatie hoort bij iemand: van wie hier geen account heeft, staat ze op naam van wie terugzet.
       await insertMany(

@@ -11,17 +11,21 @@ import { TwoFactorForm } from "./TwoFactorForm";
 
 export const metadata: Metadata = { title: "Mijn account · Roostr" };
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <Suspense fallback={<div className="h-14 border-b border-rule bg-paper" />}>
-      <Account />
+      <Account searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Account() {
+async function Account({ searchParams }: Pick<PageProps<"/account">, "searchParams">) {
   const session = await requireSession("/account");
   const [withPassword, memberships] = await Promise.all([hasPassword(session.user.id), listExitMemberships(session.user.id)]);
+  // Kwam je hier omdat een school tweestapsverificatie vraagt? Alleen een school waar je lid van bent.
+  const asked = (await searchParams).tweestaps;
+  const askingSchool = typeof asked === "string" ? memberships.find((m) => m.schoolId === asked) : undefined;
+  const twoFactorOn = session.user.twoFactorEnabled === true;
   const card = "mt-6 rounded-xl bg-paper p-6";
 
   return (
@@ -29,6 +33,27 @@ async function Account() {
       <TopBar userName={session.user.name} active="account" />
       <main id="inhoud" className="mx-auto w-full max-w-3xl p-6">
         <h1 className="text-3xl font-semibold tracking-tight">Mijn account</h1>
+        {askingSchool && (
+          <div
+            role="status"
+            className={`mt-4 max-w-prose rounded-lg px-4 py-3 text-sm ${twoFactorOn ? "bg-good-bg" : "bg-warn-bg"}`}
+            data-two-factor-required={twoFactorOn ? "klaar" : "nodig"}
+          >
+            {twoFactorOn ? (
+              <>
+                Tweestapsverificatie staat aan.{" "}
+                <Link href={`/scholen/${askingSchool.schoolId}`} className="font-medium underline underline-offset-2">
+                  Verder naar {askingSchool.schoolName}
+                </Link>
+              </>
+            ) : (
+              <>
+                <span className="font-medium">{askingSchool.schoolName}</span> vraagt tweestapsverificatie voor jouw rol. Zet het hieronder aan bij
+                Tweestapsverificatie; daarna kan je verder.
+              </>
+            )}
+          </div>
+        )}
         <p className="mt-2 max-w-prose text-ink-soft">
           Je naam staat bij de roosters die je bewaart en bij je opmerkingen. Wat Roostr over je bewaart, lees je bij{" "}
           <Link href="/privacy" className="underline underline-offset-2">

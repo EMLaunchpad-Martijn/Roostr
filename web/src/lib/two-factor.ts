@@ -63,3 +63,30 @@ export function qrPath(matrix: boolean[][]): string {
   });
   return parts.join("");
 }
+
+/** Wie in een school tweestapsverificatie moet aanzetten. "geen" = niemand verplicht. */
+export type TwoFactorPolicy = "geen" | "beheer" | "iedereen";
+
+export const twoFactorPolicies: { value: TwoFactorPolicy; label: string }[] = [
+  { value: "geen", label: "Niet verplicht" },
+  { value: "beheer", label: "Verplicht voor iedereen behalve leerkrachten" },
+  { value: "iedereen", label: "Verplicht voor iedereen" },
+];
+
+export function cleanPolicy(value: unknown): TwoFactorPolicy {
+  return value === "beheer" || value === "iedereen" ? value : "geen";
+}
+
+/** Moet iemand met deze rol tweestapsverificatie aanzetten? Leerkrachten alleen bij "iedereen". */
+export function twoFactorRequiredFor(policy: TwoFactorPolicy, role: string | null | undefined): boolean {
+  if (policy === "iedereen") return true;
+  if (policy === "beheer") return !!role && role !== "leerkracht";
+  return false;
+}
+
+/** De rollen die de regel treft, in gewone woorden voor de uitleg. */
+export function policyText(policy: TwoFactorPolicy): string {
+  if (policy === "iedereen") return "Iedereen in de school moet tweestapsverificatie aanzetten.";
+  if (policy === "beheer") return "Beheerders, roostermakers en directie moeten tweestapsverificatie aanzetten; leerkrachten mogen.";
+  return "Tweestapsverificatie is niet verplicht; iedereen kan het zelf aanzetten bij Mijn account.";
+}

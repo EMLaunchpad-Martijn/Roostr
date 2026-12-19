@@ -12,6 +12,7 @@ import { parseIsoDate } from "./holidays";
 import type { SwapStatus } from "./lesson-swaps";
 import { parseLogo } from "./logo";
 import { cleanHiddenPages } from "./quick-nav";
+import { cleanPolicy, type TwoFactorPolicy } from "./two-factor";
 import { cleanMeetingPlan, type MeetingPlan } from "./meetings";
 import { cleanParentEvening, type ParentEvening } from "./parent-evening";
 import { roles, type RoleName } from "./permissions";
@@ -105,6 +106,8 @@ export type Backup = {
   logo: { mime: string; base64: string } | null;
   // De onderdelen die de school uit de bovenbalk haalde (oudere back-ups: leeg).
   hiddenPages: string[];
+  // Wie tweestapsverificatie moet aanzetten (oudere back-ups: niet verplicht).
+  twoFactor: TwoFactorPolicy;
   bookings: BackupBooking[];
   swaps: BackupSwap[];
   tests: BackupTest[];
@@ -320,6 +323,7 @@ export function readBackup(text: string): ReadBackup {
   }
 
   const hiddenPages = cleanHiddenPages(raw.hiddenPages);
+  const twoFactor = cleanPolicy(raw.twoFactor);
 
   const roomIds = new Set(data.rooms.map((r) => r.id));
   const bookings: BackupBooking[] = [];
@@ -402,6 +406,7 @@ export function readBackup(text: string): ReadBackup {
     testLimits,
     logo,
     hiddenPages,
+    twoFactor,
     bookings,
     swaps,
     tests,

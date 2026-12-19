@@ -65,6 +65,7 @@ function sample(): Backup {
     testLimits: { perDay: 2, perWeek: 5, freePeriods: [] },
     logo: null,
     hiddenPages: ["stages", "examens"],
+    twoFactor: "beheer",
     bookings: [{ date: "2027-01-12", roomId: room.id, period: 2, userId: "u2", note: "Toets", createdAt: "2026-12-10T08:00:00.000Z" }],
     swaps: [],
     tests: [{ date: "2027-01-13", period: 1, classIds: [data.classes[0].id], subject: "Wiskunde", kind: "toets", title: "Breuken", teacherId: null, createdBy: "u2", createdAt: "2026-12-10T08:00:00.000Z" }],
@@ -80,9 +81,10 @@ test("een back-up leest zichzelf terug in, zonder iets te verliezen", () => {
   assert.equal(read.backup.users[0].email, "ria@example.com");
   assert.deepEqual({ ...read.backup, users: original.users }, original);
   // Een oudere back-up zonder de onderdelen van de bovenbalk: alles staat erin.
-  const { hiddenPages: _hidden, ...older } = original;
+  const { hiddenPages: _hidden, twoFactor: _twoFactor, ...older } = original;
   const olderRead = readBackup(JSON.stringify(older));
   assert.ok(olderRead.ok && olderRead.backup.hiddenPages.length === 0 && _hidden.length === 2);
+  assert.ok(olderRead.ok && olderRead.backup.twoFactor === "geen" && _twoFactor === "beheer");
   assert.equal(backupSummary(read.backup), `${data.classes.length} klassen, ${data.teachers.length} leerkrachten, 1 roosterversie en 2 leden van het team`);
 });
 

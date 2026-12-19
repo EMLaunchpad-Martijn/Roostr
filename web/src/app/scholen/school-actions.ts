@@ -11,10 +11,12 @@ import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
 import { parseLogo } from "@/lib/logo";
 import { isAdmin } from "@/lib/permissions";
-import { listExitMemberships } from "@/lib/server/account";
+import { hasPassword, listExitMemberships } from "@/lib/server/account";
 import { storeSchoolLogo } from "@/lib/server/logo";
 import { storeHiddenPages } from "@/lib/server/school-pages";
 import { cleanHiddenPages } from "@/lib/quick-nav";
+import { storeTwoFactorPolicy } from "@/lib/server/security";
+import { cleanPolicy, policyText, twoFactorRequiredFor } from "@/lib/two-factor";
 import { getMembership, requireSession } from "@/lib/server/session";
 
 export type SchoolResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -68,6 +70,20 @@ export async function saveHiddenPages(organizationId: string, input: unknown): P
   await storeHiddenPages(organizationId, cleanHiddenPages(input), session.user.id);
   revalidatePath(`/scholen/${organizationId}`, "layout");
   return { ok: true, message: "Bewaard. De bovenbalk is aangepast voor iedereen in de school." };
+}
+
+/** Wie in deze school tweestapsverificatie moet aanzetten. Alleen een beheerder, en alleen als die het zelf al aan heeft. */
+export async function saveTwoFactorPolicy(organizationId: string, input: unknown): Promise<SchoolResult> {
+  const session = await requireSession(`/scholen/${organizationId}/team`);
+  const membership = await getMembership(organizationId, session.user.id);
+  if (!isAdmin(membership?.role)) return { ok: false, error: "Alleen een beheerder mag tweestapsverificatie verplicht maken." };
+  const policy = cleanPolicy(input);
+  if (twoFactorRequiredFor(policy, membership?.role) && session.user.twoFactorEnabled !== true && (await hasPassword(session.user.id))) {
+    return { ok: false, error: "Zet eerst zelf tweestapsverificatie aan bij Mijn account. Anders zou je jezelf buitensluiten." };
+  }
+  await storeTwoFactorPolicy(organizationId, policy, session.user.id);
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true, message: `Bewaard. ${policyText(policy)}` };
 }
 
 /** Verwijdert de school met alles erin. Wie dat vraagt, typt eerst de naam van de school over. */

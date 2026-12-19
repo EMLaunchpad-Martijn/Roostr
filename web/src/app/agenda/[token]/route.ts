@@ -31,7 +31,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   if (!isFeedToken(token)) return notFound();
   const link = await findFeedLink(token);
   if (!link) return notFound();
-  const membership = await getMembership(link.organizationId, link.userId);
+  const membership = await getMembership(link.organizationId, link.userId, { twoFactor: "overslaan" });
   const stored = await getDailySchoolData(link.organizationId);
   if (!membership || !stored || !stored.data.teachers.some((t) => t.id === link.teacherId)) return notFound();
 

@@ -499,7 +499,13 @@ pull request.
    om te downloaden, nieuwe reservecodes en uitzetten. Bij het aanmelden volgt na het wachtwoord "Nog één stap",
    met de keuze voor een reservecode en "30 dagen geen code op deze computer". Na tien foute codes een kwartier op
    slot. Plugin two-factor van Better Auth, geheim en reservecodes versleuteld (tabel `two_factor`, migratie 0034).
-   Wie zich aanmeldt via Microsoft of Google, regelt het daar. Nog te doen: verplicht maken voor beheerders.
+   Wie zich aanmeldt via Microsoft of Google, regelt het daar.
+109. **Tweestapsverificatie verplicht per school (klaar, na de MVP).** Een beheerder kiest bij Team: niet verplicht,
+   verplicht voor iedereen behalve leerkrachten, of voor iedereen, en ziet wie het nog moet aanzetten. Wie het nog niet
+   aan heeft (met een wachtwoord), komt bij elke pagina of actie van die school eerst op Mijn account, met uitleg en
+   daarna een link terug. Alleen het agenda-abonnement (geheime link) blijft werken. Verplicht maken kan pas als de
+   beheerder het zelf aan heeft. Tabel `school_security` (migratie 0035), ook in de back-up en de kopie voor volgend
+   schooljaar.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

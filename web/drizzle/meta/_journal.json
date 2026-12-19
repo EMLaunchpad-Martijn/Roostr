@@ -246,6 +246,13 @@
       "when": 1797670361504,
       "tag": "0034_tweestapsverificatie",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797671276336,
+      "tag": "0035_tweestaps_verplicht",
+      "breakpoints": true
     }
   ]
 }

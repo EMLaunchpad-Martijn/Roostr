@@ -41,7 +41,8 @@ export default function PrivacyPage() {
             <li>
               zet je tweestapsverificatie aan: het geheim voor de codes uit je app en je reservecodes, versleuteld. Een
               gebruikte reservecode verdwijnt. Kies je dat een computer 30 dagen geen code meer vraagt, dan onthoudt die
-              browser dat met een cookie;
+              browser dat met een cookie. Een beheerder van een school ziet bij Team of je tweestapsverificatie aan hebt, niet je
+              codes;
             </li>
             <li>bij elke aanmelding het tijdstip, het IP-adres en het soort browser.</li>
           </ul>

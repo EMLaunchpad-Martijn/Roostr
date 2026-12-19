@@ -397,6 +397,7 @@ export const helpTopics: HelpTopic[] = [
       "Bij het aanmelden vraagt Roostr na je wachtwoord de code uit je app. Vink aan dat je computer 30 dagen geen code meer vraagt als het je eigen computer is.",
       "Telefoon niet bij? Kies Gebruik een reservecode. Telefoon kwijt? Meld je aan met een reservecode en zet bij Mijn account tweestapsverificatie uit en opnieuw aan met je nieuwe telefoon.",
       "Meld je je aan via Microsoft of Google, dan zet je tweestapsverificatie daar aan.",
+      "Een beheerder kan het bij Team verplicht maken, voor iedereen behalve leerkrachten of voor iedereen. Wie het dan nog niet aanzette, komt bij het openen van de school eerst op Mijn account terecht. Bij Team staat wie het nog moet doen.",
     ],
   },
   {
