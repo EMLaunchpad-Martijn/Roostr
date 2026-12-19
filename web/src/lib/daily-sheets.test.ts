@@ -55,3 +55,16 @@ test("vervangingen van een dag: lesuren en toezichten, de afwezigen apart, met l
   assert.deepEqual(text(absent.rows[4]), ["An", "de hele dag", "Nascholing"]);
   assert.ok(writeWorkbook(sheets).length > 1000, "de werkmap is te schrijven");
 });
+
+test("begeleiding naar Excel met een blad per leerling: begeleiding, stage en wat de leerling mist", () => {
+  const plan: CarePlan = {
+    items: [{ id: "k", staffId: "bert", label: "J.D.", classIds: ["1a"], sessions: 1, avoid: [] }],
+    slots: [{ itemId: "k", day: 0, period: 0 }],
+  };
+  const sheets = careSheets(data, plan, undefined, { placements, stages: null, today: "2027-03-01" });
+  assert.deepEqual(sheets.map((s) => s.name), ["Begeleiding", "Per leerling"]);
+  const row = text(sheets[1].rows[1]);
+  assert.deepEqual(row.slice(0, 4), ["J.D.", "1A", "Bert 1 keer per week", ""]);
+  assert.match(String(row[4]), /^Wiskunde 1 van \d+ uur$/);
+  assert.equal(careSheets(data, plan).length, 1, "zonder rooster geen blad per leerling");
+});

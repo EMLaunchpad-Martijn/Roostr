@@ -22,6 +22,7 @@ import {
   type SubstitutionDay,
   withMoves,
 } from "./substitutions";
+import { missedPerWeek, missedText, studentSummaries } from "./student-week";
 import type { Placement } from "./types";
 import { brandSheet, kop, type SheetBrand } from "./workbook";
 import type { SheetCell, SheetSpec } from "./xlsx-write";
@@ -93,7 +94,13 @@ export function dutySheets(data: SchoolData, plan: DutyPlan, brand?: SheetBrand)
 }
 
 /** De begeleiding van leerlingen: elk ingepland uur, en wat nog niet ingepland is. */
-export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand): SheetSpec[] {
+export function careSheets(
+  data: SchoolData,
+  plan: CarePlan,
+  brand?: SheetBrand,
+  // Met het rooster en de stages komt er een blad Per leerling bij: begeleiding, stage en wat de leerling mist.
+  perStudent?: { placements: Placement[]; stages: StagePlan | null; today: string },
+): SheetSpec[] {
   const name = namesOf(data);
   const items = new Map(plan.items.map((i) => [i.id, i]));
   const slots = plan.slots
@@ -140,6 +147,26 @@ export function careSheets(data: SchoolData, plan: CarePlan, brand?: SheetBrand)
           ]),
         ],
       },
+      ...(perStudent
+        ? [
+            {
+              name: "Per leerling",
+              frozenRows: 1,
+              landscape: true,
+              widths: [18, 14, 40, 34, 44],
+              rows: [
+                kop(["Leerling of groepje", "Klas", "Begeleiding", "Stage", "Mist per week"]),
+                ...studentSummaries(data, plan, perStudent.stages, perStudent.today).map((s): SheetCell[] => [
+                  s.label,
+                  name.classes(s.classIds),
+                  s.care.map((i) => `${name.teacher(i.staffId)} ${i.sessions} keer per week${i.inClass ? " in de klas" : ""}`).join("; "),
+                  s.stages.map((p) => `${p.place}, ${stageWhen(p)}`).join("; "),
+                  missedPerWeek(data, perStudent.placements, s.care, plan.slots).map(missedText).join(", "),
+                ]),
+              ],
+            } satisfies SheetSpec,
+          ]
+        : []),
     ],
     brand,
   );

@@ -150,7 +150,7 @@ export function CarePlanner(props: Props) {
 
   const exportExcel = async () => {
     const logo = await fetchLogo();
-    const bytes = writeWorkbook(careSheets(school, plan, { title: `Begeleiding ${school.name}`, logo: logo && sheetLogo(logo) }));
+    const bytes = writeWorkbook(careSheets(school, plan, { title: `Begeleiding ${school.name}`, logo: logo && sheetLogo(logo) }, { placements, stages: props.stagePlan ?? null, today: props.today }));
     downloadBlob(`${fileSlug(school.name)}-begeleiding.xlsx`, new Blob([bytes], { type: xlsxMime }));
   };
 

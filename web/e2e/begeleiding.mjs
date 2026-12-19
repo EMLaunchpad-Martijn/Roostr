@@ -92,7 +92,8 @@ assert.ok(await ria.locator('[data-care-item="J.D."]').getByLabel("J.D. mist gee
 // Als Excel-werkmap: elk ingepland uur met begeleider, leerling, klas en wat de leerling niet mag missen.
 const careBook = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
 assert.match(careBook.name, /-begeleiding\.xlsx$/);
-assert.deepEqual(careBook.sheets, ["Begeleiding"]);
+assert.deepEqual(careBook.sheets, ["Begeleiding", "Per leerling"]);
+assert.match(careBook.text, /Mist per week/);
 assert.ok(careBook.text.includes("J.D.") && careBook.text.includes("Mevr. Peeters") && careBook.text.includes("Wiskunde"), careBook.text.slice(0, 300));
 // Afdrukken: alleen het weekoverzicht.
 await ria.emulateMedia({ media: "print" });
