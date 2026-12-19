@@ -528,6 +528,9 @@ pull request.
 115. **Toch verplaatsen (klaar, na de MVP).** Breekt een verplaatsing bij zelf plannen een harde regel, dan zegt
    Roostr nog altijd waarom, maar met "Toch verplaatsen" gaat ze toch door. Het rooster toont dan welke regels het
    overtreedt en Ongedaan maken zet het terug. Niet buiten de lesdag, op een lesuur zonder les of over een vastgezette les.
+116. **Opnieuw doen en sneltoetsen (klaar, na de MVP).** Naast "Verplaatsing ongedaan maken" staat "Verplaatsing opnieuw
+   doen". Op het rooster maakt Ctrl+Z (Cmd+Z op een Mac) ongedaan en doet Ctrl+Shift+Z of Ctrl+Y opnieuw, niet in een
+   invulveld of een venster. Een nieuwe verplaatsing, een nieuwe berekening of een andere versie wist wat je opnieuw kon doen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

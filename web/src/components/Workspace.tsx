@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { deleteSchedule, handleWishRequest, loadSchoolData, planSchedule, publishSchedule, saveSchedule, saveSchoolData, submitWishes, unplanSchedule } from "@/app/scholen/actions";
 import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
 import { notedLessons, type CommentAbout } from "@/lib/approval";
@@ -205,6 +205,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Geldt alleen voor dezelfde les zolang je ze verplaatst; een nieuwe verplaatsing begint zonder.
   const [refused, setRefused] = useState<{ slot: Slot; key: string } | null>(null);
   const [history, setHistory] = useState<Snapshot[]>([]);
+  // Wat je ongedaan maakte, om het opnieuw te doen. Een nieuwe verplaatsing wist dit.
+  const [future, setFuture] = useState<Snapshot[]>([]);
   // Bij opnieuw berekenen: het bestaande rooster zo veel mogelijk laten staan.
   const [keepStable, setKeepStable] = useState(true);
   const [changes, setChanges] = useState<number | null>(null);
@@ -378,6 +380,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setChanges(moved);
     setCurrentId(null); // nieuw, nog niet bewaard
     setHistory([]);
+    setFuture([]);
     clearSelection();
     // Vastgezette lessen krijgen hun (mogelijk nieuwe) lokaal mee.
     setPins((current) => {
@@ -397,6 +400,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setChanges(null);
     setCurrentId(null);
     setHistory([]);
+    setFuture([]);
     clearSelection();
     setPins(new Map());
     setRosterImportOpen(false);
@@ -477,6 +481,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   function applyMove(source: Placement, move: Move) {
     if (!placements) return;
     setHistory((h) => [...h, { placements, pins, currentId }]);
+    setFuture([]);
     setPlacements(move.placements);
     // Een les die je zelf verplaatst, staat daarna vast op haar nieuwe plek.
     setPins((current) => {
@@ -544,13 +549,45 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
 
   function undoMove() {
     const last = history.at(-1);
-    if (!last) return;
+    if (!last || !placements) return;
     setHistory((h) => h.slice(0, -1));
+    setFuture((f) => [...f, { placements, pins, currentId }]);
     setPlacements(last.placements);
     setPins(last.pins);
     setCurrentId(last.currentId);
     clearSelection();
   }
+
+  /** Doet een verplaatsing die je ongedaan maakte, opnieuw. */
+  function redoMove() {
+    const next = future.at(-1);
+    if (!next || !placements) return;
+    setFuture((f) => f.slice(0, -1));
+    setHistory((h) => [...h, { placements, pins, currentId }]);
+    setPlacements(next.placements);
+    setPins(next.pins);
+    setCurrentId(next.currentId);
+    clearSelection();
+  }
+
+  // Ctrl+Z maakt een verplaatsing ongedaan, Ctrl+Shift+Z of Ctrl+Y doet ze opnieuw (Cmd op een Mac).
+  // Niet in een invulveld of een venster: daar hoort Ctrl+Z bij de tekst.
+  const onUndoKey = useEffectEvent((redo: boolean) => (redo ? redoMove() : undoMove()));
+  useEffect(() => {
+    if (!canGenerate || tab !== "rooster") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=true], dialog[open]")) return;
+      if (document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      onUndoKey(key === "y" || e.shiftKey);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canGenerate, tab]);
 
   // Escape stopt het verplaatsen, of laat de gekozen les los.
   useEffect(() => {
@@ -628,6 +665,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setSolution(null);
     setChanges(null);
     setHistory([]);
+    setFuture([]);
     clearSelection();
     setCurrentId(s.id);
     setPins(new Map(s.pins.map((p) => [pinKey({ lesson_id: p.lesson_id, ...p.slot }), p])));
@@ -1491,6 +1529,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 block={block.length > 1 ? { size: block.length, whole: wholeBlock, onChange: setWholeBlock } : null}
                 explain={shownSlot && hoverCheck ? { where: slotName(school.grid, shownSlot.day, shownSlot.period), check: hoverCheck } : null}
                 canUndo={history.length > 0}
+                canRedo={future.length > 0}
                 onPin={() => selected && togglePin(moveWhole ? block : [selected])}
                 onMove={() => {
                   setRefused(null);
@@ -1498,6 +1537,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 }}
                 onCancel={() => (moving ? (setMoving(false), setHoverSlot(null)) : setSelected(null))}
                 onUndo={undoMove}
+                onRedo={redoMove}
                 onForce={forceMove}
               />
             )}

@@ -58,6 +58,23 @@ await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).click();
 assert.deepEqual(await where("Muziek"), [from]);
 assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0);
 
+// Opnieuw doen zet de verplaatsing terug; met Ctrl+Z en Ctrl+Shift+Z (of Ctrl+Y) gaat het ook.
+const muziekAt = (slot) => page.locator(`[role=gridcell][data-slot="${slot}"] [data-lesson]`, { hasText: "Muziek" }).waitFor();
+await page.getByRole("button", { name: "Verplaatsing opnieuw doen" }).click();
+await muziekAt(to);
+assert.equal(await page.locator("[data-lesson][data-pinned]", { hasText: "Muziek" }).count(), 1, "opnieuw gedaan: de les staat weer vast");
+await page.keyboard.press("Control+z");
+await muziekAt(from);
+await page.keyboard.press("Control+Shift+z");
+await muziekAt(to);
+await page.keyboard.press("Control+z");
+await muziekAt(from);
+await page.keyboard.press("Control+y");
+await muziekAt(to);
+await page.keyboard.press("Control+z");
+await muziekAt(from);
+assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0);
+
 // Verslepen met de muis naar een lesuur waar het kan.
 await muziek.hover();
 await page.mouse.down();

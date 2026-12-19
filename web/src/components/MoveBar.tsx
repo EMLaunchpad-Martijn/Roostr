@@ -18,12 +18,14 @@ type Props = {
   onUndo: () => void;
   // De les toch verplaatsen, ook al breekt dat een regel (alleen als dat kan).
   onForce?: () => void;
+  canRedo?: boolean;
+  onRedo?: () => void;
 };
 
 const quiet = "rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist";
 
 /** De balk boven het rooster: wat je met de gekozen les kan doen, en waarom iets niet kan. */
-export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onPin, onMove, onCancel, onUndo, onForce }: Props) {
+export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onPin, onMove, onCancel, onUndo, onForce, canRedo, onRedo }: Props) {
   return (
     // Tijdens het verplaatsen houdt de balk een vaste hoogte: anders schuift het rooster op zodra de uitleg verschijnt,
     // en valt een klik op een ander lesuur dan waar de muis net was.
@@ -81,8 +83,19 @@ export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onP
         </>
       )}
       {canUndo && !moving && (
-        <button type="button" onClick={onUndo} className={`${quiet} ${selected ? "" : "ml-auto"}`}>
+        <button type="button" onClick={onUndo} className={`${quiet} ${selected ? "" : "ml-auto"}`} title="Ctrl+Z" aria-keyshortcuts="Control+Z">
           Verplaatsing ongedaan maken
+        </button>
+      )}
+      {canRedo && onRedo && !moving && (
+        <button
+          type="button"
+          onClick={onRedo}
+          className={`${quiet} ${selected || canUndo ? "" : "ml-auto"}`}
+          title="Ctrl+Shift+Z"
+          aria-keyshortcuts="Control+Shift+Z Control+Y"
+        >
+          Verplaatsing opnieuw doen
         </button>
       )}
     </div>

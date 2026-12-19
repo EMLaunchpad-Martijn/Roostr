@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Opnieuw doen en Ctrl+Z",
+    text: "Een verplaatsing die je ongedaan maakte, komt terug met Verplaatsing opnieuw doen. Op het rooster werken ook Ctrl+Z en Ctrl+Shift+Z (Cmd op een Mac).",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Toch verplaatsen",
     text: "Breekt een les die je zelf verplaatst een regel, dan kan je ze met Toch verplaatsen toch op die plaats zetten. Roostr toont welke regel het rooster dan overtreedt.",
     path: "",

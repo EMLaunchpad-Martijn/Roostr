@@ -111,7 +111,7 @@ export const helpTopics: HelpTopic[] = [
       "Roostr kijkt meteen na of dat kan en legt uit waarom niet. Een les die vastligt, blijft staan bij een nieuwe berekening.",
       "Breekt de verplaatsing een regel en wil je ze toch, bv. omdat je de regel daarna aanpast? Klik dan op Toch verplaatsen. Roostr toont rechts welke regel het rooster dan overtreedt.",
       "Met Alle lessen van … vastzetten (rechts, bij Zelf plannen) zet je een hele klas, leerkracht of lokaal in één keer vast, bijvoorbeeld om een klas te houden zoals ze is en de rest opnieuw te berekenen.",
-      "Met Ongedaan maken zet je een verplaatsing terug. Opnieuw berekenen houdt zoveel mogelijk van wat je al had.",
+      "Met Ongedaan maken (Ctrl+Z) zet je een verplaatsing terug, met Opnieuw doen (Ctrl+Shift+Z of Ctrl+Y) komt ze terug. Opnieuw berekenen houdt zoveel mogelijk van wat je al had.",
     ],
   },
   {
