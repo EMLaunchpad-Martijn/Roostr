@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { makeMissingWishLinks, makeWishLink, removeWishLink } from "@/app/scholen/wish-link-actions";
 
@@ -73,7 +74,7 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
         Wensen doorgeven zonder account
       </h2>
       <p className="mt-1 max-w-prose text-sm text-ink-soft">
-        Heeft een collega (nog) geen account? Stuur een eigen geheime link, bv. in een bericht op het schoolplatform. Daarmee duidt
+        Heeft een collega (nog) geen account? Stuur een eigen geheime link, bv. in een bericht op het schoolplatform, of druk kaartjes met een QR-code af voor in het vakje. Daarmee duidt
         die collega zelf aan wanneer hij of zij niet kan of liever geen les heeft, zonder aan te melden. Wat binnenkomt, zie je bij
         Wensen van leerkrachten, en je beslist zelf of het in de gegevens komt. Dezelfde periode geldt als voor wie een account heeft.
         Wie de link heeft, kan wensen doorgeven voor die collega: trek hem in als hij bij de verkeerde persoon terechtkwam.
@@ -96,6 +97,14 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
               >
                 Kopieer alle wenslinks
               </button>
+            )}
+            {links.size > 0 && (
+              <Link
+                href={`/scholen/${organizationId}/team/wenslinks`}
+                className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]"
+              >
+                Kaartjes met QR-code om af te drukken
+              </Link>
             )}
           </div>
           <ul className="mt-4 flex flex-col divide-y divide-rule">

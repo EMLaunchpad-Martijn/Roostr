@@ -9,6 +9,7 @@ import {
   progressLine,
   wishPeriodForPlanner,
   wishPeriodForTeacher,
+  wishPeriodOnPaper,
   wishPeriodRefusal,
   wishPeriodState,
   wishProgress,
@@ -102,4 +103,11 @@ test("wie gaf in deze periode al wensen door en wie nog niet", () => {
   assert.equal(progressLine(wishProgress(period, [], requests), period), "Er is nog geen leerkracht aan een account gekoppeld en niemand heeft een wenslink, dus niemand kan zelf wensen doorgeven.");
   assert.equal(progressLine(wishProgress(period, linked.slice(0, 1), requests), period), "De enige leerkracht met een account of wenslink gaf in deze periode wensen door.");
   assert.equal(progressLine(wishProgress(period, linked.slice(1, 2), requests), period), "De enige leerkracht met een account of wenslink gaf in deze periode nog geen wensen door.");
+});
+
+test("op papier staat de periode zonder aftellen, en niets als ze voorbij is", () => {
+  assert.equal(wishPeriodOnPaper(null, "2027-05-01"), null);
+  assert.equal(wishPeriodOnPaper(period, "2027-04-20"), "Wensen doorgeven kan vanaf maandag 3 mei, tot en met vrijdag 14 mei.");
+  assert.equal(wishPeriodOnPaper(period, "2027-05-13"), "Wensen doorgeven kan tot en met vrijdag 14 mei.");
+  assert.equal(wishPeriodOnPaper(period, "2027-05-15"), null);
 });

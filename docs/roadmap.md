@@ -554,6 +554,9 @@ pull request.
 123. **Aanmelden als iedereen tegelijk begint (klaar, na de MVP).** Op een school zitten alle collega's achter
    hetzelfde internetadres. Roostr laat nu 30 aanmeldingen per minuut per adres toe (in plaats van 3 per 10 seconden),
    en zegt duidelijk dat er te veel pogingen vanaf dit netwerk waren als het toch eens te veel wordt.
+124. **Wenslinks op papier (klaar, na de MVP).** Niet iedereen leest berichten op het schoolplatform. Bij Team drukt de
+   roostermaker voor elke collega met een wenslink een kaartje af met een QR-code, de naam en de periode, om in het
+   vakje te leggen. Met de telefoon scannen is genoeg; een nieuwe link of intrekken maakt het oude kaartje onbruikbaar.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

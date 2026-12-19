@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Wenslinks op papier",
+    text: "Druk voor elke collega met een wenslink een kaartje af met een QR-code, om in het vakje te leggen. Scannen met de telefoon is genoeg om wensen door te geven.",
+    path: "/team/wenslinks",
+  },
+  {
+    date: "2026-12-19",
     title: "Wensen zonder account",
     text: "Bij Team maak je voor elke collega een geheime wenslink. Daarmee geeft die zonder account door wanneer hij of zij niet kan; jij beslist of het in de gegevens komt.",
     path: "/team",

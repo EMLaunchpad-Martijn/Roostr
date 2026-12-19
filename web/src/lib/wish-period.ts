@@ -142,3 +142,11 @@ export function progressLine(progress: WishProgress, period: WishPeriod | null):
   if (progress.missing.length === 0) return `Alle ${progress.linked} leerkrachten met een account of wenslink gaven${when} wensen door.`;
   return `${progress.sent.length} van de ${progress.linked} leerkrachten met een account of wenslink gaven${when} wensen door.`;
 }
+
+/** Wat op een afgedrukte wenslink staat over de periode: zonder aftellen, want papier blijft liggen. Niets als de periode voorbij is of er geen is. */
+export function wishPeriodOnPaper(period: WishPeriod | null, today: string): string | null {
+  const state = wishPeriodState(period, today);
+  if (!period || state === "altijd" || state === "voorbij") return null;
+  if (state === "nog_niet") return `Wensen doorgeven kan vanaf ${dayName(period.from, today)}, tot en met ${dayName(period.until, today)}.`;
+  return `Wensen doorgeven kan tot en met ${dayName(period.until, today)}.`;
+}

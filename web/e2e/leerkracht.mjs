@@ -255,6 +255,22 @@ await guest.getByText("Deze pagina is niet gevonden").waitFor();
 await linkList.getByRole("button", { name: /^Maak wenslinks voor iedereen/ }).click();
 await ria.locator('[data-wish-links="10"]').waitFor();
 assert.equal(await linkList.getByRole("button", { name: "Maak een wenslink voor Mevr. Peeters" }).count(), 1);
+// Kaartjes om af te drukken: een per link, met het adres en een QR-code, zonder de knoppen op papier.
+const newMaesLink = await linkList.getByLabel("Wenslink van Mevr. Maes", { exact: true }).inputValue();
+await linkList.getByRole("link", { name: "Kaartjes met QR-code om af te drukken" }).click();
+await ria.locator('[data-wish-link-cards="10"]').waitFor();
+const maesCard = ria.locator('[data-wish-link-card="Mevr. Maes"]');
+assert.equal((await maesCard.locator("[data-wish-link-url]").innerText()).trim(), newMaesLink);
+await maesCard.getByRole("img", { name: "QR-code met de wenslink van Mevr. Maes" }).waitFor();
+assert.equal(await ria.locator('[data-wish-link-card="Mevr. Peeters"]').count(), 0, "Peeters heeft een account en geen link");
+await shot(ria, "7c-wenslinks-afdrukken");
+await ria.emulateMedia({ media: "print" });
+assert.equal(await ria.getByRole("button", { name: "Kaartjes afdrukken" }).isVisible(), false);
+const cardBoxes = await ria.locator("[data-wish-link-card]").evaluateAll((cards) => cards.slice(0, 2).map((c) => c.getBoundingClientRect().top));
+assert.equal(cardBoxes[0], cardBoxes[1], "op papier staan twee kaartjes naast elkaar");
+const cardsPdf = await ria.pdf({ preferCSSPageSize: true, printBackground: true, path: shots ? `${shots}/wenslinks-kaartjes.pdf` : undefined });
+assert.equal(cardsPdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length, 2, "acht kaartjes per staande A4: tien kaartjes op twee bladen");
+await ria.emulateMedia({ media: "screen" });
 
 await browser.close();
 console.log("Alle controles geslaagd.");

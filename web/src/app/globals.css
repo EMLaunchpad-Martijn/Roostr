@@ -84,6 +84,16 @@ html {
   margin: 10mm;
 }
 
+/* Kaartjes met een wenslink: staand, twee naast elkaar en zo veel rijen als passen. */
+@page kaartjes {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+.print-cards {
+  page: kaartjes;
+}
+
 @media print {
   html {
     background: #fff;
