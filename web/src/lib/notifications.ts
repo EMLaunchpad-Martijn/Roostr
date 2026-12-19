@@ -22,7 +22,7 @@ export const notificationKinds = Object.keys(notificationLabels) as Notification
 export const notificationHints: Record<NotificationKind, string> = {
   vervanging: "Je vervangt een collega, een vervanging valt weg of je les verschuift.",
   ruil: "Een collega vraagt om een lesuur te ruilen, of antwoordt op je vraag.",
-  wensen: "De roostermaker neemt je wensen over, of niet.",
+  wensen: "De roostermaker neemt je wensen over, of niet. Wie de gegevens bewerkt: een collega geeft wensen door.",
   rooster: "Er is een nieuw rooster gepubliceerd.",
   afwezig: "Een collega meldt zich afwezig (alleen voor wie vervangingen regelt).",
   goedkeuring: "Een rooster wacht op je goedkeuring of werd beoordeeld.",

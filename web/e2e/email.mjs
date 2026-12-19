@@ -361,6 +361,7 @@ const riaSees = await notificationsOf(page);
 const absent = riaSees.find((t) => t.startsWith("afwezig:"));
 assert.match(absent, /Dhr\. Janssens meldt zich afwezig op .+ \(namiddag\)\./);
 assert.doesNotMatch(absent, /Toets ligt klaar/, "geen opmerking in de melding");
+assert.ok(riaSees.some((t) => /^wensen:.+ gaf wensen door voor het rooster\. Bekijk ze bij Wensen van leerkrachten\./.test(t)), `Ria: nieuwe wensen in ${riaSees.join(" | ")}`);
 assert.ok(riaSees.some((t) => /goedkeuring:.*Tom Leerkracht heeft "Versie 4" afgekeurd\./.test(t)));
 await page.reload();
 await page.locator("[data-notification-list]").waitFor();

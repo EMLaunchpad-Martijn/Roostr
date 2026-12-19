@@ -27,6 +27,7 @@ import { publishedMail, wishDecisionMail } from "@/lib/mail-templates";
 import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { notify } from "@/lib/server/notifications";
+import { notifyNewWishes } from "@/lib/server/wish-notify";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { longDate, parseIsoDate } from "@/lib/holidays";
@@ -577,11 +578,12 @@ export async function submitWishes(organizationId: string, input: unknown): Prom
   const clean = cleanWishInput(stored.data.grid, input);
   if (!clean.ok) return { ok: false, error: clean.error };
 
-  await db.transaction(async (tx) => {
+  const replaced = await db.transaction(async (tx) => {
     // Wat nog niet bekeken was, wordt vervangen door de nieuwe versie.
-    await tx
+    const old = await tx
       .delete(wishRequest)
-      .where(and(eq(wishRequest.organizationId, organizationId), eq(wishRequest.teacherId, teacherId), eq(wishRequest.status, "nieuw")));
+      .where(and(eq(wishRequest.organizationId, organizationId), eq(wishRequest.teacherId, teacherId), eq(wishRequest.status, "nieuw")))
+      .returning({ id: wishRequest.id });
     await tx.insert(wishRequest).values({
       id: randomUUID(),
       organizationId,
@@ -591,7 +593,10 @@ export async function submitWishes(organizationId: string, input: unknown): Prom
       wishes: clean.value.wishes,
       note: clean.value.note,
     });
+    return old.length > 0;
   });
+  const teacherName = stored.data.teachers.find((t) => t.id === teacherId)?.name ?? "";
+  await notifyNewWishes(organizationId, { teacherName, byUserId: ok.session.user.id, viaLink: false, replaced });
   revalidatePath(`/scholen/${organizationId}`);
   return { ok: true };
 }

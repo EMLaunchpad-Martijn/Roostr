@@ -557,6 +557,9 @@ pull request.
 124. **Wenslinks op papier (klaar, na de MVP).** Niet iedereen leest berichten op het schoolplatform. Bij Team drukt de
    roostermaker voor elke collega met een wenslink een kaartje af met een QR-code, de naam en de periode, om in het
    vakje te leggen. Met de telefoon scannen is genoeg; een nieuwe link of intrekken maakt het oude kaartje onbruikbaar.
+125. **Melding bij nieuwe wensen (klaar, na de MVP).** Geeft een collega wensen door (met een account of via een
+   wenslink), dan krijgt wie de gegevens bewerkt een melding in Roostr (en een pushbericht, wie dat aanzette). Past de
+   collega wensen aan die nog niemand bekeek, dan komt er geen tweede melding.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

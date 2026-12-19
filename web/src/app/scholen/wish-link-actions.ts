@@ -13,6 +13,7 @@ import { deleteWishLink, findWishLink, listWishLinks, setWishLink } from "@/lib/
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { cleanWishInput } from "@/lib/wishes";
 import type { ActionResult } from "./actions";
+import { notifyNewWishes } from "@/lib/server/wish-notify";
 
 /** De roostermaker maakt een (nieuwe) wenslink voor een leerkracht; een oude link werkt dan niet meer. */
 export async function makeWishLink(organizationId: string, teacherId: string): Promise<ActionResult & { token?: string }> {
@@ -60,10 +61,11 @@ export async function submitWishesByLink(token: string, input: unknown): Promise
   if (refusal) return { ok: false, error: refusal };
   const clean = cleanWishInput(link.data.grid, input);
   if (!clean.ok) return { ok: false, error: clean.error };
-  await db.transaction(async (tx) => {
-    await tx
+  const replaced = await db.transaction(async (tx) => {
+    const old = await tx
       .delete(wishRequest)
-      .where(and(eq(wishRequest.organizationId, link.organizationId), eq(wishRequest.teacherId, link.teacherId), eq(wishRequest.status, "nieuw")));
+      .where(and(eq(wishRequest.organizationId, link.organizationId), eq(wishRequest.teacherId, link.teacherId), eq(wishRequest.status, "nieuw")))
+      .returning({ id: wishRequest.id });
     await tx.insert(wishRequest).values({
       id: randomUUID(),
       organizationId: link.organizationId,
@@ -73,7 +75,10 @@ export async function submitWishesByLink(token: string, input: unknown): Promise
       wishes: clean.value.wishes,
       note: clean.value.note,
     });
+    return old.length > 0;
   });
+  const teacherName = link.data.teachers.find((t) => t.id === link.teacherId)?.name ?? "";
+  await notifyNewWishes(link.organizationId, { teacherName, byUserId: null, viaLink: true, replaced });
   revalidatePath(`/scholen/${link.organizationId}`);
   return { ok: true };
 }

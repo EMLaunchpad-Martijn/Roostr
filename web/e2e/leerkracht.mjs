@@ -238,6 +238,9 @@ await guest.locator("[data-wish-sent]").waitFor();
 await guest.locator('[data-wish-status="nieuw"]').waitFor();
 await guest.getByRole("button", { name: "Dinsdag, lesuur 3: niet beschikbaar" }).waitFor();
 await shot(guest, "7b-wensen-via-link");
+// Ria krijgt een melding, ook zonder dat Maes een account heeft.
+await ria.goto(`${schoolUrl}/meldingen`);
+await ria.getByText("Mevr. Maes gaf wensen door voor het rooster (via een wenslink). Bekijk ze bij Wensen van leerkrachten.").waitFor();
 await ria.goto(schoolUrl);
 await ria.locator('[data-wish-requests="1"]').getByRole("button", { name: "Bekijken" }).click();
 const viaLink = ria.getByRole("dialog").locator('[data-wish-request="Mevr. Maes"]');
