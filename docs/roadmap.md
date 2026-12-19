@@ -434,7 +434,8 @@ pull request.
    wat de leerling al mist bij een andere begeleider mee. Naar Excel heeft een blad Per leerling voor het MDO.
 95. **Niet altijd op school (klaar, na de MVP).** Bij Begeleiding: leerlingen die op vaste lesuren niet op school
    zijn (deeltijds, later beginnen, vroeger naar huis), met alleen initialen, klas en lesuren. Geen begeleiding op die
-   uren; het weekrooster van de leerling en Mijn dag tonen het. Kolom `away` in `care_plan` (migratie 0032).
+   uren; het weekrooster van de leerling (ook zonder begeleiding, `?niet=`) en Mijn dag tonen het. Kolom `away` in
+   `care_plan` (migratie 0032).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

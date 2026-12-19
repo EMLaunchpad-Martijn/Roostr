@@ -10,7 +10,7 @@ import { stageWhen, studentStages, type StagePlan } from "./stages";
 import type { Lesson, Placement } from "./types";
 
 /** Welke leerling: via een begeleiding of via een stage. */
-export type StudentRef = { item: string } | { stage: string };
+export type StudentRef = { item: string } | { stage: string } | { away: string };
 
 export type StudentStage = { id: string; place: string; town: string; when: string };
 
@@ -47,6 +47,13 @@ export function studentWeek(
     classId = item.classIds.find(known);
     // Bij een groepje uit meer klassen: alle begeleiding met dezelfde naam in een van die klassen.
     classIds = item.classIds;
+  } else if ("away" in ref) {
+    // Een leerling die op vaste uren niet op school is, ook zonder begeleiding of stage.
+    const away = (plan.away ?? []).find((a) => a.id === ref.away);
+    if (!away) return null;
+    label = away.label;
+    classId = known(away.classId) ? away.classId : undefined;
+    classIds = [away.classId];
   } else {
     const placement = stage?.plan.placements.find((p) => p.id === ref.stage);
     if (!placement) return null;

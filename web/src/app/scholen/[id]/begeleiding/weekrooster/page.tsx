@@ -36,8 +36,15 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
   // Een leerling met begeleiding (?item=) of op stage (?stage=), of alle leerlingen van een klas (?klas=) om in één keer af te drukken.
   const classId = typeof query.klas === "string" ? query.klas : "";
   const stageId = typeof query.stage === "string" ? query.stage : "";
-  const ref: StudentRef = stageId ? { stage: stageId } : { item: typeof query.item === "string" ? query.item : "" };
-  const self = classId ? `klas=${encodeURIComponent(classId)}` : "stage" in ref ? `stage=${encodeURIComponent(ref.stage)}` : `item=${encodeURIComponent(ref.item)}`;
+  const awayId = typeof query.niet === "string" ? query.niet : "";
+  const ref: StudentRef = stageId ? { stage: stageId } : awayId ? { away: awayId } : { item: typeof query.item === "string" ? query.item : "" };
+  const self = classId
+    ? `klas=${encodeURIComponent(classId)}`
+    : "stage" in ref
+      ? `stage=${encodeURIComponent(ref.stage)}`
+      : "away" in ref
+        ? `niet=${encodeURIComponent(ref.away)}`
+        : `item=${encodeURIComponent(ref.item)}`;
   const session = await requireSession(`/scholen/${id}/begeleiding/weekrooster?${self}`);
   const membership = await getMembership(id, session.user.id);
   if (!membership || !can(membership.role, "rooster", "lezen")) notFound();
@@ -59,15 +66,17 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
     // Alle leerlingen van de klas met begeleiding of een stage: alleen voor wie de begeleiding regelt.
     if (!seesAll || !school.classes.some((c) => c.id === classId)) notFound();
     weeks = studentSummaries(school, plan, stagePlan, today)
-      .filter((st) => st.classIds.includes(classId) && st.classIds.length === 1 && (st.care.length > 0 || st.stages.length > 0))
+      .filter((st) => st.classIds.includes(classId) && st.classIds.length === 1)
       .flatMap((st) => {
-        const w = weekOf(st.care[0] ? { item: st.care[0].id } : { stage: st.stages[0].id });
+        const w = weekOf(st.care[0] ? { item: st.care[0].id } : st.stages[0] ? { stage: st.stages[0].id } : { away: st.away[0].id });
         return w ? [w] : [];
       });
     if (weeks.length === 0) notFound();
   } else {
     const week = weekOf(ref);
     if (!week) notFound();
+    // Alleen niet altijd op school, zonder begeleiding: alleen voor wie de begeleiding regelt.
+    if ("away" in ref && !seesAll) notFound();
     // Zoals bij de begeleiding: wie ze regelt ziet elke leerling, een begeleider (ook van de stage) alleen de eigen leerlingen.
     const linked = await getTeacherLink(id, session.user.id);
     if (!seesAll && !(linked && week.staffIds.includes(linked))) notFound();

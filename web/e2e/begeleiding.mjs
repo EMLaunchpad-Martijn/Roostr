@@ -172,6 +172,13 @@ await ria.reload();
 await ria.locator('[data-away="P.Q."] [data-away-slot]').first().waitFor();
 assert.ok((await ria.locator('[data-away="P.Q."] [data-away-slot]').count()) >= 6, "de hele vrijdag");
 assert.match(await ria.locator('[data-student-list] [data-student="P.Q."]').innerText(), /niet op school: vrijdag 1ste, .* lesuur/);
+// Het weekrooster van P.Q.: op vrijdag "Niet op school".
+await ria.getByRole("link", { name: "Weekrooster van P.Q. (1A)" }).click();
+await ria.getByRole("heading", { name: /^Weekrooster P\.Q\. \(1A\)/ }).waitFor();
+assert.ok((await ria.locator('[data-week-cell^="4-"]', { hasText: "Niet op school" }).count()) >= 6, "de hele vrijdag");
+assert.equal(await ria.locator('[data-week-cell^="0-"]', { hasText: "Niet op school" }).count(), 0, "maandag wel op school");
+await ria.getByRole("link", { name: "Terug naar de begeleiding" }).click();
+await ria.locator('[data-away="P.Q."]').waitFor();
 
 // 3c. Het weekrooster van J.D.: het rooster van 1A met de twee begeleidingen, de gemiste les doorstreept.
 const klHref = await ria.locator('[data-care-item="K.L."]').getByRole("link", { name: "Weekrooster van K.L." }).getAttribute("href");

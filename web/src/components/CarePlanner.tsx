@@ -86,7 +86,7 @@ export function CarePlanner(props: Props) {
   // Klassen met minstens één leerling (geen groepje) met een bewaarde begeleiding of een stage: die weekroosters kunnen samen op papier.
   const savedPlan = useMemo(() => JSON.parse(saved) as CarePlan, [saved]);
   const printClasses = useMemo(() => {
-    const ids = new Set(studentSummaries(school, savedPlan, props.stagePlan, props.today).filter((st) => st.classIds.length === 1 && (st.care.length > 0 || st.stages.length > 0)).map((st) => st.classIds[0]));
+    const ids = new Set(studentSummaries(school, savedPlan, props.stagePlan, props.today).filter((st) => st.classIds.length === 1).map((st) => st.classIds[0]));
     return school.classes.filter((c) => ids.has(c.id));
   }, [school, savedPlan, props.stagePlan, props.today]);
   const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
@@ -391,7 +391,14 @@ export function CarePlanner(props: Props) {
                 <ul className="mt-3 flex flex-col divide-y divide-rule text-sm">
                   {students.map((s) => {
                     const savedItem = s.care.find((i) => savedIds.has(i.id));
-                    const href = savedItem ? weekHref(savedItem.id) : s.stages[0] ? `/scholen/${organizationId}/begeleiding/weekrooster?stage=${encodeURIComponent(s.stages[0].id)}` : null;
+                    const savedAway = s.away.find((a) => savedPlan.away?.some((x) => x.id === a.id));
+                    const href = savedItem
+                      ? weekHref(savedItem.id)
+                      : s.stages[0]
+                        ? `/scholen/${organizationId}/begeleiding/weekrooster?stage=${encodeURIComponent(s.stages[0].id)}`
+                        : savedAway && published && seesAll
+                          ? `/scholen/${organizationId}/begeleiding/weekrooster?niet=${encodeURIComponent(savedAway.id)}`
+                          : null;
                     return (
                       <li key={s.key} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2" data-student={s.label}>
                         <span className="font-medium">

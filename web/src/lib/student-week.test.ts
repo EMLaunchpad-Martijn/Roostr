@@ -138,3 +138,11 @@ test("het weekrooster van een leerling die op vaste uren niet op school is", () 
   assert.equal(cell[0].subject, "Niet op school");
   assert.ok(cell.slice(1).every((c) => c.missed), "de les van dat uur mist de leerling");
 });
+
+test("het weekrooster van een leerling die alleen niet altijd op school is (zonder begeleiding)", () => {
+  const withAway = { ...plan, away: [{ id: "a", label: "P.Q.", classId: "1a", slots: [{ day: 0, period: 0 }] }] };
+  const week = studentWeek(data, placements, withAway, { away: "a" }, null, null);
+  assert.equal(week?.label, "P.Q.");
+  assert.equal(week?.cells[0][0][0].subject, "Niet op school");
+  assert.equal(studentWeek(data, placements, withAway, { away: "weg" }, null, null), null);
+});
