@@ -125,9 +125,12 @@ export function AssistantPanel({ open, onClose, enabled, organizationId, school,
           setDraft((d) => d + event.text);
         } else if (event.type === "answer") {
           answered = true;
+          // Het antwoord vervangt de tekst die binnenkwam: anders staat het even twee keer in beeld.
+          setDraft("");
           push({ role: "assistant", text: event.text, proposals: event.proposals.map((proposal) => ({ proposal, state: "open" })) });
         } else {
           answered = true;
+          setDraft("");
           fail(event.message);
         }
       };
