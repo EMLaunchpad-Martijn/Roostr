@@ -1068,6 +1068,34 @@ export function scoreChanges(before: Score, after: Score): string[] {
   return out;
 }
 
+/** Zoveel lessen proberen we hoogstens weg te laten om te vinden bij welke les een melding hoort. */
+const CONFLICT_PROBE_LIMIT = 400;
+
+/**
+ * Bij welke les hoort elke overtreden regel? Zonder die les verdwijnt de melding. Eerst de vastgezette lessen
+ * (na "Toch verplaatsen" meestal de oorzaak), dan de andere, zolang het rooster niet te groot is.
+ * Geeft per melding de les terug; een melding zonder les (bv. te weinig lesuren in de week) ontbreekt.
+ */
+export function conflictLessons(
+  school: SchoolData,
+  placements: Placement[],
+  conflicts: Conflict[],
+  first: (p: Placement) => boolean = () => false,
+  // Hoogstens zo lang zoeken (ms): bij een grote school met veel meldingen blijft het scherm vlot.
+  budget = 250,
+): Map<string, Placement> {
+  const out = new Map<string, Placement>();
+  if (conflicts.length === 0) return out;
+  const ordered = [...placements.filter(first), ...placements.filter((p) => !first(p))].slice(0, CONFLICT_PROBE_LIMIT);
+  const until = Date.now() + budget;
+  for (const p of ordered) {
+    if (out.size === conflicts.length || Date.now() > until) break;
+    const left = new Set(findConflicts(school, placements.filter((q) => q !== p)).map((c) => c.message));
+    for (const c of conflicts) if (!out.has(c.message) && !left.has(c.message)) out.set(c.message, p);
+  }
+  return out;
+}
+
 /** Kan deze les naar dit slot, en wat is het gevolg? Het antwoord op "Waarom niet?". */
 export function checkMove(
   school: SchoolData,

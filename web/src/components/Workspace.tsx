@@ -23,7 +23,7 @@ import { careOf, careRoomSlots, type CarePlan } from "@/lib/care";
 import { meetingsOf, withMeetingTimes, type MeetingPlan } from "@/lib/meetings";
 import { breakName, dutiesOf, type DutyPlan } from "@/lib/duties";
 import { applyDataProposal, isDataProposal, type Proposal } from "@/lib/assistant/proposals";
-import { blockOf, checkAllMoves, checkMove, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
+import { blockOf, checkAllMoves, checkMove, conflictLessons, findConflicts, lessonLabel, ordinal, qualityReport, slotName, type Move } from "@/lib/schedule-check";
 import { ownWeights, type Weights } from "@/lib/weights";
 import { inWishPeriod, wishPeriodForPlanner, wishPeriodForTeacher, wishPeriodRefusal, wishPeriodState, type WishPeriod } from "@/lib/wish-period";
 import { SolveError, startSolveJob, thoroughness, type JobHandle, type Thoroughness } from "@/lib/solve-job";
@@ -465,6 +465,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     () => (placements && canSeeQuality ? findConflicts(rules, placements) : []),
     [rules, placements, canSeeQuality],
   );
+  // Per overtreden regel de les die erbij hoort, om ze in het rooster aan te duiden. Vastgezette lessen eerst.
+  const conflictAt = useMemo(
+    () => (placements && canGenerate ? conflictLessons(rules, placements, conflicts, (p) => pins.has(pinKey(p))) : new Map<string, Placement>()),
+    [rules, placements, conflicts, pins, canGenerate],
+  );
 
   // Tijdens het verplaatsen: voor elk lesuur of de gekozen les daarheen kan, en waarom niet.
   const block = useMemo(() => (selected && placements ? blockOf(school, placements, selected) : []), [selected, placements, school]);
@@ -651,6 +656,31 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     const result = rosterIcs(school, placements, view, entityId);
     if (!result.ok) setError(result.error);
     else downloadText(`${fileSlug(`rooster ${entityName}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
+  }
+
+  /** Duidt de les aan die bij een overtreden regel hoort: in het rooster van haar klas, of hoe je nu kijkt als ze daar staat. */
+  function showConflict(message: string) {
+    const p = conflictAt.get(message);
+    const lesson = p && school.lessons.find((l) => l.id === p.lesson_id);
+    if (!p || !lesson) return;
+    const here =
+      (view === "klas" && lesson.class_ids.includes(entityId)) ||
+      (view === "leerkracht" && lesson.teacher_ids.includes(entityId)) ||
+      (view === "lokaal" && p.room_id === entityId);
+    if (!here) {
+      setView("klas");
+      setEntityId(lesson.class_ids[0]);
+    }
+    setTab("rooster");
+    setSelected(p);
+    setMoving(false);
+    setHoverSlot(null);
+    // De les in beeld brengen en de focus erop zetten, zodat Verplaatsen meteen kan.
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`button[data-lesson][aria-pressed=true]`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
+    });
   }
 
   function openEntity(v: ViewKind, id: string) {
@@ -1692,6 +1722,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 solution={solution}
                 score={score}
                 conflicts={conflicts}
+                conflictShown={new Set(conflictAt.keys())}
+                onShowConflict={showConflict}
                 changes={changes}
                 onShowQuality={() => setTab("kwaliteit")}
                 checkIssues={checkIssues}

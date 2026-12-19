@@ -531,6 +531,9 @@ pull request.
 116. **Opnieuw doen en sneltoetsen (klaar, na de MVP).** Naast "Verplaatsing ongedaan maken" staat "Verplaatsing opnieuw
    doen". Op het rooster maakt Ctrl+Z (Cmd+Z op een Mac) ongedaan en doet Ctrl+Shift+Z of Ctrl+Y opnieuw, niet in een
    invulveld of een venster. Een nieuwe verplaatsing, een nieuwe berekening of een andere versie wist wat je opnieuw kon doen.
+117. **Toon de les bij een overtreden regel (klaar, na de MVP).** Bij elke regel die het rooster overtreedt, staat "Toon
+   de les": Roostr opent het rooster van de klas en duidt de les aan. Welke les erbij hoort, zoekt Roostr door lessen weg
+   te laten tot de melding verdwijnt (vastgezette lessen eerst, hoogstens 400 lessen en een kwart seconde).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

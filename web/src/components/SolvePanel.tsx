@@ -14,6 +14,9 @@ type Props = {
   score: Score | null;
   // Harde regels die dit rooster overtreedt, bv. nadat de gegevens veranderd zijn.
   conflicts: Conflict[];
+  // Overtreden regels waarbij Roostr de les kent: een knop "Toon de les" springt ernaartoe in het rooster.
+  conflictShown?: Set<string>;
+  onShowConflict?: (message: string) => void;
   // Na opnieuw berekenen met "zo weinig mogelijk wijzigen": hoeveel lesuren verschoven zijn.
   changes: number | null;
   onShowQuality: () => void;
@@ -144,8 +147,19 @@ export function SolvePanel(props: Props) {
           </p>
           <ul className="mt-3 flex flex-col gap-2">
             {conflicts.slice(0, 3).map((c) => (
-              <li key={c.message} className="rounded-md bg-alarm-bg px-3 py-2 text-alarm">
+              <li key={c.message} className="rounded-md bg-alarm-bg px-3 py-2 text-alarm" data-conflict={c.code}>
                 {c.message}
+                {props.onShowConflict && props.conflictShown?.has(c.message) && (
+                  <button
+                    type="button"
+                    onClick={() => props.onShowConflict!(c.message)}
+                    className="ml-1 font-medium underline underline-offset-2"
+                    aria-label={`Toon de les in het rooster: ${c.message}`}
+                    data-show-conflict
+                  >
+                    Toon de les
+                  </button>
+                )}
               </li>
             ))}
           </ul>

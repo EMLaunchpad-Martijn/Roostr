@@ -3,7 +3,7 @@ import { test } from "node:test";
 import cases from "./fixtures/solver-parity.json";
 import { blockLabel, blocksCell, blockSize, looseUnits, maxBlocks, parseBlocks } from "./blocks";
 import { applyImport, guessMapping, parseTable } from "./import";
-import { blockOf, checkAllMoves, checkMove, findConflicts, scoreOf } from "./schedule-check";
+import { blockOf, checkAllMoves, checkMove, conflictLessons, findConflicts, scoreOf } from "./schedule-check";
 import { parseSchoolData, type SchoolData } from "./school-schema";
 import type { Placement, Score } from "./types";
 import { applyWorkbook, planWorkbook, schoolSheets } from "./workbook";
@@ -177,6 +177,21 @@ test("zelf plannen: een blok dat buiten de lesdag of op een gesloten lesuur valt
   assert.equal(late.forced, undefined);
   assert.equal(early.forced, undefined);
   assert.equal(shut.forced, undefined);
+});
+
+test("overtreden regels: Roostr vindt de les die erbij hoort", () => {
+  const clash = checkMove(school, roster, at("prak", 0, 1), { day: 1, period: 5 }, new Set(), undefined, true);
+  const forced = clash.forced!.placements;
+  const conflicts = findConflicts(school, forced);
+  assert.ok(conflicts.length > 0);
+  const moved = new Set(clash.forced!.moved);
+  const at2 = conflictLessons(school, forced, conflicts, (p) => moved.has(p));
+  const bert = conflicts.find((c) => /Bert is dan niet beschikbaar/.test(c.message))!;
+  // Technologie moest wijken naar maandag, waar Bert er niet is: zonder die les is de melding weg.
+  assert.equal(at2.get(bert.message)?.lesson_id, "tech");
+  assert.equal(at2.get(bert.message)?.day, 0);
+  // Zonder overtredingen is er niets te zoeken.
+  assert.equal(conflictLessons(school, roster, []).size, 0);
 });
 
 test("zelf plannen: een blok wisselt met de lessen die in de weg staan", () => {

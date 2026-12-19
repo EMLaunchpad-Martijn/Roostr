@@ -220,6 +220,11 @@ await page.locator("[data-force-move]").click();
 await page.locator("[data-conflicts]").waitFor();
 assert.match(await page.locator("[data-conflicts]").innerText(), /Dit rooster overtreedt (een regel|\d+ regels)[\s\S]*mag alleen in de voormiddag/);
 await shot("6b-toch-verplaatst");
+// "Toon de les" bij de overtreden regel duidt de les aan die erbij hoort.
+await page.keyboard.press("Escape");
+assert.equal(await page.locator("button[data-lesson][aria-pressed=true]").count(), 0);
+await page.getByRole("button", { name: /^Toon de les in het rooster: .*mag alleen in de voormiddag/ }).click();
+await page.locator(`[role=gridcell][data-slot="${afternoon[0]}"] button[data-lesson][aria-pressed=true]`, { hasText: "Nederlands" }).waitFor();
 await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).click();
 await page.locator("[data-conflicts]").waitFor({ state: "detached" });
 await page.keyboard.press("Escape");
