@@ -1,0 +1,52 @@
+# Alles samen lokaal starten: docker compose up --build
+# Alleen de database (voor npm run dev): docker compose up db
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: roostr
+      POSTGRES_PASSWORD: roostr
+      POSTGRES_DB: roostr
+    ports:
+      - "5432:5432"
+    volumes:
+      - roostr-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roostr"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  solver:
+    build: ./solver
+    environment:
+      # Alleen voor lokaal gebruik. Zet in productie een eigen geheim, hetzelfde als bij web.
+      ROOSTR_SOLVER_TOKEN: ${ROOSTR_SOLVER_TOKEN:-lokaal-rekendienstgeheim}
+    ports:
+      - "8000:8000"
+  web:
+    build: ./web
+    environment:
+      SOLVER_URL: http://solver:8000
+      ROOSTR_SOLVER_TOKEN: ${ROOSTR_SOLVER_TOKEN:-lokaal-rekendienstgeheim}
+      DATABASE_URL: postgres://roostr:roostr@db:5432/roostr
+      BETTER_AUTH_URL: http://localhost:3000
+      # Alleen voor lokaal gebruik. Zet in productie een eigen geheim (openssl rand -base64 32).
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-lokaal-ontwikkelgeheim-niet-voor-productie}
+      # Optioneel: e-mail versturen. Zonder SMTP_HOST verstuurt Roostr geen mails.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # Optioneel: de AI-assistent. Zonder sleutel staat de assistent uit.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      solver:
+        condition: service_started
+
+volumes:
+  roostr-db:

@@ -1,0 +1,1 @@
+ALTER TABLE "substitution_day" ADD COLUMN "moves" jsonb DEFAULT '[]'::jsonb NOT NULL;

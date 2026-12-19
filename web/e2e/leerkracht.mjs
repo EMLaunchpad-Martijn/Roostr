@@ -1,0 +1,223 @@
+// End-to-end controle van leerkrachten met een eigen account: "Mijn rooster",
+// zelf wensen doorgeven, en de roostermaker die ze overneemt of niet.
+// Vereist een draaiende webapp (poort 3000), rekendienst en database.
+//   node e2e/leerkracht.mjs [map voor screenshots]
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const shots = process.argv[2];
+const stamp = Date.now();
+const owner = { name: "Ria Roostermaker", email: `ria-lk-${stamp}@example.com`, password: "geheim-wachtwoord-1" };
+// Dezelfde familienaam als "Mevr. Peeters" uit de demoschool: wordt vanzelf gekoppeld.
+const katrien = { name: "Katrien Peeters", email: `katrien-${stamp}@example.com`, password: "geheim-wachtwoord-2" };
+const tom = { name: "Tom Leerkracht", email: `tom-lk-${stamp}@example.com`, password: "geheim-wachtwoord-3" };
+
+const browser = await chromium.launch();
+const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+
+async function signUp(person, next = "/scholen") {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  await page.goto(`${base}/login?mode=registreren&next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Naam").fill(person.name);
+  await page.getByLabel("E-mailadres").fill(person.email);
+  await page.getByLabel("Wachtwoord").fill(person.password);
+  await page.getByRole("button", { name: "Account maken" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  return page;
+}
+
+// 1. Ria maakt een school met de demogegevens en publiceert een rooster.
+const ria = await signUp(owner);
+await ria.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
+await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
+await ria.getByRole("button", { name: "School aanmaken" }).click();
+await ria.waitForURL(/\/scholen\/[^/]+$/);
+const schoolUrl = ria.url();
+assert.equal(await ria.getByRole("button", { name: "Mijn rooster" }).count(), 0, "de roostermaker is geen leerkracht");
+await ria.getByRole("button", { name: "Rooster maken" }).click();
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
+await ria.getByRole("button", { name: "Bewaren" }).click();
+await ria.getByRole("button", { name: "Publiceren" }).click();
+await ria.getByText("Gepubliceerd", { exact: true }).waitFor();
+
+// 2. Twee leerkrachten uitnodigen.
+async function invite(email) {
+  await ria.goto(`${schoolUrl}/team`);
+  await ria.getByLabel("E-mailadres").fill(email);
+  await ria.getByRole("button", { name: "Uitnodiging maken" }).click();
+  const row = ria.locator("li, tr", { hasText: email }).last();
+  await row.waitFor();
+  return row.locator("code").innerText();
+}
+const linkKatrien = await invite(katrien.email);
+const linkTom = await invite(tom.email);
+
+// 3. Katrien aanvaardt: haar naam past bij één leerkracht, dus ze begint bij haar eigen rooster.
+const kp = await signUp(katrien, new URL(linkKatrien).pathname);
+await kp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await kp.waitForURL(/\/scholen\/[^/]+$/);
+await kp.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
+await kp.getByRole("heading", { name: "Mevr. Peeters" }).waitFor();
+assert.ok((await kp.locator("[data-lesson]").count()) >= 8, "haar lessen staan in het rooster");
+await shot(kp, "1-mijn-rooster");
+
+// 4. Tom heeft een naam die bij geen leerkracht past: nog geen eigen rooster.
+const tp = await signUp(tom, new URL(linkTom).pathname);
+await tp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await tp.waitForURL(/\/scholen\/[^/]+$/);
+await tp.getByRole("tab", { name: "Klassen" }).waitFor();
+assert.equal(await tp.getByRole("button", { name: "Mijn rooster" }).count(), 0);
+
+// 5. Ria koppelt Tom aan Dhr. Janssens; Katrien staat al gekoppeld.
+await ria.goto(`${schoolUrl}/team`);
+assert.equal(await ria.getByLabel(`Leerkracht in het rooster voor ${katrien.name}`).inputValue(), "peeters");
+await ria.getByLabel(`Leerkracht in het rooster voor ${tom.name}`).selectOption({ label: "Dhr. Janssens" });
+await ria.getByLabel(`Leerkracht in het rooster voor ${tom.name}`).and(ria.locator(":not([disabled])")).waitFor();
+await shot(ria, "2-team");
+await tp.reload();
+await tp.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
+await tp.getByRole("heading", { name: "Dhr. Janssens" }).waitFor();
+// Een leerkracht kan zelf niemand koppelen.
+await tp.goto(`${schoolUrl}/team`);
+assert.equal(await tp.getByLabel(/Leerkracht in het rooster voor/).count(), 0);
+await tp.goto(schoolUrl);
+
+// 6. Ria kiest een periode om wensen door te geven. Eerst een die nog moet beginnen:
+// de leerkracht leest vanaf wanneer het kan en kan nu niets doorgeven.
+const dayFromNow = (days) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+async function setPeriod(from, until) {
+  await ria.goto(`${schoolUrl}/team`);
+  await ria.getByLabel("Eerste dag").fill(dayFromNow(from));
+  await ria.getByLabel("Laatste dag").fill(dayFromNow(until));
+  await ria.getByRole("button", { name: "Periode bewaren" }).click();
+  await ria.getByRole("status").getByText("De periode is bewaard.").waitFor();
+}
+await ria.goto(`${schoolUrl}/team`);
+const setting = ria.locator("[data-wish-period-setting]");
+await setting.locator('[data-wish-period-state="altijd"]').waitFor();
+await setting.getByText("Deze server verstuurt geen e-mail.").waitFor();
+await setting.locator('[data-wish-progress="0/2"]').getByText("0 van de 2 leerkrachten met een account gaven wensen door.").waitFor();
+// De laatste dag kan niet voor de eerste liggen.
+await ria.getByLabel("Eerste dag").fill(dayFromNow(5));
+await ria.getByLabel("Laatste dag").fill(dayFromNow(2));
+await ria.getByRole("button", { name: "Periode bewaren" }).click();
+await setting.getByRole("alert").getByText("De laatste dag ligt voor de eerste dag.").waitFor();
+await setPeriod(7, 14);
+await setting.locator('[data-wish-period-state="nog_niet"]').getByText(/^Leerkrachten kunnen wensen doorgeven vanaf /).waitFor();
+await kp.reload();
+assert.equal(await kp.locator("[data-wish-call]").count(), 0, "voor de periode begint, krijgt de leerkracht geen oproep");
+await kp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await kp.locator('[data-wish-period="dicht"]').getByText(/^Je kan wensen doorgeven vanaf /).waitFor();
+assert.equal(await kp.getByRole("button", { name: "Doorgeven aan de roostermaker" }).count(), 0, "buiten de periode valt er niets door te geven");
+assert.ok(await kp.getByRole("button", { name: "Maandag, lesuur 1: vrij" }).isDisabled(), "de lesuren staan vast");
+await shot(kp, "3a-periode-nog-niet-begonnen");
+await kp.getByRole("dialog").getByRole("button", { name: "Sluiten" }).click();
+
+// Nu loopt de periode: beide leerkrachten krijgen een oproep, en Ria ziet wie nog niets doorgaf.
+await setPeriod(-1, 3);
+await setting.locator('[data-wish-period-state="open"]').getByText(/^Leerkrachten kunnen nu wensen doorgeven, tot en met .* Nog 3 dagen\.$/).waitFor();
+await setting.getByText("Nog niet: Dhr. Janssens, Mevr. Peeters.").waitFor();
+assert.equal(await setting.getByRole("button", { name: "Herinnering sturen" }).count(), 0, "zonder mailserver is er geen herinnering");
+await shot(ria, "3b-periode-instellen");
+await tp.reload();
+await tp.locator("[data-wish-call]").getByText(/^Je kan wensen doorgeven tot en met .* Nog 3 dagen\.$/).waitFor();
+// Tom opent zijn wensen terwijl het nog kan, maar stuurt ze nog niet door.
+await tp.locator("[data-wish-call]").getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await tp.locator('[data-wish-period="open"]').waitFor();
+await tp.getByRole("button", { name: "Donderdag, lesuur 8: vrij" }).click();
+
+// Katrien geeft door dat ze maandag de eerste twee lesuren niet kan.
+await kp.reload();
+await kp.locator("[data-wish-call]").waitFor();
+await shot(kp, "3c-oproep");
+await kp.locator("[data-wish-call]").getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+const mine = kp.getByRole("dialog");
+assert.ok(await mine.getByRole("button", { name: "Doorgeven aan de roostermaker" }).isDisabled(), "zonder wijziging valt er niets door te geven");
+await mine.getByRole("button", { name: "Maandag, lesuur 1: vrij" }).click();
+await mine.getByRole("button", { name: "Maandag, lesuur 2: vrij" }).click();
+await mine.getByLabel(/Uitleg voor de roostermaker/).fill("Op maandagochtend breng ik de kinderen naar school.");
+await shot(kp, "3-mijn-wensen");
+await mine.getByRole("button", { name: "Doorgeven aan de roostermaker" }).click();
+await mine.waitFor({ state: "detached" });
+await kp.locator("[data-wish-call]").waitFor({ state: "detached" });
+await kp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await kp.locator('[data-wish-status="nieuw"]').waitFor();
+await kp.getByRole("button", { name: "Maandag, lesuur 1: niet beschikbaar" }).waitFor();
+await kp.getByRole("dialog").getByRole("button", { name: "Sluiten" }).click();
+assert.equal(await kp.locator("[data-wish-call]").count(), 0, "wie al iets doorgaf, krijgt geen oproep meer");
+await ria.goto(`${schoolUrl}/team`);
+await setting.locator('[data-wish-progress="1/2"]').getByText("1 van de 2 leerkrachten met een account gaven in deze periode wensen door.").waitFor();
+await setting.getByText("Nog niet: Dhr. Janssens.").waitFor();
+
+// De periode is voorbij: Tom had zijn wensen nog openstaan, maar doorsturen lukt niet meer.
+await setPeriod(-5, -1);
+await setting.locator('[data-wish-period-state="voorbij"]').getByText(/Leerkrachten kunnen nu geen wensen meer doorgeven\.$/).waitFor();
+await tp.getByRole("button", { name: "Doorgeven aan de roostermaker" }).click();
+await tp.getByRole("dialog").getByRole("alert").getByText(/^Wensen doorgeven kon tot en met /).waitFor();
+await shot(tp, "3d-te-laat");
+await tp.reload();
+assert.equal(await tp.locator("[data-wish-call]").count(), 0);
+await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await tp.locator('[data-wish-period="dicht"]').getByText(/^Wensen doorgeven kon tot en met /).waitFor();
+assert.equal(await tp.getByRole("button", { name: "Doorgeven aan de roostermaker" }).count(), 0);
+await tp.getByRole("dialog").getByRole("button", { name: "Sluiten" }).click();
+
+// Ria haalt de periode weg: Tom kan weer altijd iets doorgeven.
+await ria.getByRole("button", { name: "Periode weghalen" }).click();
+await setting.locator('[data-wish-period-state="altijd"]').waitFor();
+assert.equal(await ria.getByLabel("Eerste dag").inputValue(), "");
+await tp.reload();
+await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+assert.equal(await tp.locator("[data-wish-period]").count(), 0);
+await tp.getByRole("button", { name: "Donderdag, lesuur 8: vrij" }).click();
+await tp.getByRole("button", { name: "Doorgeven aan de roostermaker" }).click();
+await tp.getByRole("dialog").waitFor({ state: "detached" });
+
+// 7. Ria ziet beide, neemt die van Katrien over en die van Tom niet.
+await ria.goto(schoolUrl);
+await ria.locator('[data-wish-requests="2"]').getByRole("button", { name: "Bekijken" }).click();
+const requests = ria.getByRole("dialog");
+await requests.locator("[data-wish-period-planner]").getByText("Er is geen vaste periode: leerkrachten kunnen altijd wensen doorgeven.").waitFor();
+const fromKatrien = requests.locator('[data-wish-request="Mevr. Peeters"]');
+await fromKatrien.getByText("door Katrien Peeters").waitFor();
+await fromKatrien.getByText("Op maandagochtend breng ik de kinderen naar school.").waitFor();
+await fromKatrien.getByText("Gevraagd: 2 lesuren niet beschikbaar, 4 liever niet").waitFor();
+await shot(ria, "4-wensen-bekijken");
+await fromKatrien.getByRole("button", { name: "Overnemen", exact: true }).click();
+await fromKatrien.waitFor({ state: "detached" });
+await requests.locator('[data-wish-request="Dhr. Janssens"]').getByRole("button", { name: "Niet overnemen" }).click();
+await requests.getByText("Alle wensen zijn behandeld.").waitFor();
+await requests.getByRole("button", { name: "Sluiten" }).last().click();
+assert.equal(await ria.locator("[data-wish-requests]").count(), 0, "de melding verdwijnt als alles behandeld is");
+
+// De beschikbaarheid staat in de gegevens, en na herberekenen heeft Peeters maandagochtend vrij.
+await ria.getByRole("button", { name: "Gegevens", exact: true }).click();
+await ria.getByRole("button", { name: /^Leerkrachten/ }).click();
+await ria.getByRole("button", { name: "2 u niet, 4 u liever niet" }).waitFor();
+assert.equal(await ria.getByRole("button", { name: "Wijzigingen bewaren" }).count(), 0, "overnemen bewaart meteen");
+await ria.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await ria.getByRole("button", { name: "Opnieuw berekenen" }).click();
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
+await ria.getByRole("tab", { name: "Leerkrachten" }).click();
+await ria.getByRole("button", { name: /^Mevr\. Peeters/ }).click();
+const monday = ria.locator('[role=gridcell][data-slot="0-0"], [role=gridcell][data-slot="0-1"]');
+assert.equal(await monday.count(), 2);
+assert.equal(await monday.locator("[data-lesson]").count(), 0, "Peeters heeft maandag de eerste twee lesuren vrij");
+await shot(ria, "5-na-overnemen");
+
+// 8. Beide leerkrachten zien wat er met hun wensen gebeurd is.
+await kp.reload();
+await kp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await kp.locator('[data-wish-status="overgenomen"]').waitFor();
+await tp.reload();
+await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
+await tp.locator('[data-wish-status="geweigerd"]').waitFor();
+await shot(tp, "6-niet-overgenomen");
+
+await browser.close();
+console.log("Alle controles geslaagd.");

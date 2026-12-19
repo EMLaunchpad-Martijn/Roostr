@@ -1,0 +1,1 @@
+ALTER TABLE "school_data" ADD COLUMN "backup_at" timestamp;
