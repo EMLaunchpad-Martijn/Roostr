@@ -347,6 +347,40 @@ await classToday.getByRole("heading", { name: "Jouw klas 1A vandaag" }).waitFor(
 assert.match(await classToday.locator('[data-class-pupil="J.D."]').innerText(), /Bij Mevr\. Peeters uit de klas: \d+(ste|de)( en \d+(ste|de))? lesuur\./);
 await shot(kp, "begeleiding-3c-mijn-dag");
 
+// 4d. Meldingen zonder initialen: K.L. (1A) krijgt een ander uur en T.U. (1A) gaat op stage. Mevr. Peeters hoort het
+// als klastitularis, en ziet de stage bij Jouw stages.
+await ria.goto(`${schoolUrl}/begeleiding`);
+const kl = ria.locator('[data-care-item="K.L."]');
+const klWas = await kl.locator("[data-care-slot]").first().getAttribute("data-care-slot");
+await kl.getByRole("button", { name: /^Uur weghalen: / }).first().click();
+const klValues = await kl.getByLabel("Uur toevoegen voor K.L.").locator("option").evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+await kl.getByLabel("Uur toevoegen voor K.L.").selectOption(klValues.find((v) => v !== klWas));
+await ria.getByRole("button", { name: "Begeleiding bewaren" }).click();
+await ria.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
+const ddmm = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10).split("-").reverse().join("/");
+await ria.goto(`${schoolUrl}/stages`);
+await ria.locator("[data-stage-paste] summary").click();
+await ria.getByLabel("Geplakte stages").fill(`Leerling\tKlas\tStageplaats\tGemeente\tVan\tTot\tDagen\tBegeleider\nT.U.\t1A\tGarage Claes\tGent\t${ddmm(14)}\t${ddmm(60)}\tvrijdag\tDhr. Willems`);
+await ria.getByRole("button", { name: "Stages toevoegen" }).click();
+await ria.locator('[data-stage="T.U."]').waitFor();
+await ria.getByRole("button", { name: "Stages bewaren" }).click();
+await ria.getByRole("status").getByText("De stages zijn bewaard.").waitFor();
+await kp.goto(schoolUrl);
+await kp.waitForFunction(() => Number(document.querySelector("[data-notifications]")?.getAttribute("data-notifications")) >= 2, null, { timeout: 60000 });
+await kp.locator("[data-notifications]").click();
+await kp.waitForURL(/\/meldingen$/);
+await kp.locator("[data-notification-list]").waitFor();
+const kpSees = await kp.locator("[data-notification]").evaluateAll((items) => items.map((i) => `${i.getAttribute("data-notification")}: ${i.textContent}`));
+assert.ok(kpSees.some((t) => t.startsWith("begeleiding:") && t.includes("De begeleiding van een leerling uit 1A verandert.")), kpSees.join(" | "));
+assert.ok(kpSees.some((t) => t.startsWith("stage:") && t.includes("Een leerling uit 1A gaat op stage bij Garage Claes in Gent")), kpSees.join(" | "));
+assert.ok(kpSees.every((t) => !/K\.L\.|T\.U\./.test(t)), "geen initialen in een melding");
+await kp.goto(`${schoolUrl}/stages`);
+const myStage = kp.locator('[data-my-stage="T.U."]');
+assert.match(await myStage.innerText(), /T\.U\. \(1A\) bij Garage Claes, Gent\s*van .*Begeleider: Dhr\. Willems\./s);
+await myStage.getByRole("link", { name: "Weekrooster van T.U. (1A)" }).click();
+await kp.locator('[data-student-week="T.U."]').waitFor();
+await shot(kp, "begeleiding-3d-meldingen");
+
 // 5. Mevr. Peeters is afwezig op een dag met begeleiding: bij de vervangingen staat dat die vervalt.
 await ria.goto(`${schoolUrl}/vervangingen`);
 const planner = ria.locator("[data-substitutions]");
