@@ -151,7 +151,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Nodig collega's uit bij Team en koppel hun account aan hun naam in het rooster.",
       "Een leerkracht met een account kiest bij Mijn rooster \"Mijn wensen doorgeven\": wanneer hij of zij niet kan of liever geen les heeft.",
-      "Heeft een collega geen account? Maak bij Team, Wensen doorgeven zonder account een wenslink en stuur die, bv. via het schoolplatform. Met \"Maak wenslinks voor iedereen zonder account\" en \"Kopieer alle wenslinks\" heb je ze in één keer, met de naam ervoor. Met \"Kaartjes met QR-code om af te drukken\" krijg je per collega een kaartje om uit te knippen en in het vakje te leggen.",
+      "Heeft een collega geen account? Maak bij Team, Wensen doorgeven zonder account een wenslink en stuur die, bv. via het schoolplatform. Met \"Maak wenslinks voor iedereen zonder account\" en \"Kopieer alle wenslinks\" heb je ze in één keer, met de naam ervoor. Met \"Kaartjes met QR-code om af te drukken\" krijg je per collega een kaartje om uit te knippen en in het vakje te leggen, ook alleen voor wie nog geen wensen doorgaf.",
       "De roostermaker neemt een wens over of niet; de leerkracht krijgt dat te horen. Bij Team kan je een vaste periode kiezen om wensen door te geven.",
     ],
   },

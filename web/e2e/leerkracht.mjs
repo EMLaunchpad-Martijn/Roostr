@@ -274,6 +274,11 @@ assert.equal(cardBoxes[0], cardBoxes[1], "op papier staan twee kaartjes naast el
 const cardsPdf = await ria.pdf({ preferCSSPageSize: true, printBackground: true, path: shots ? `${shots}/wenslinks-kaartjes.pdf` : undefined });
 assert.equal(cardsPdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length, 2, "acht kaartjes per staande A4: tien kaartjes op twee bladen");
 await ria.emulateMedia({ media: "screen" });
+// Een tweede ronde: alleen wie nog geen wensen doorgaf (Maes deed het al).
+await ria.getByRole("link", { name: "Wie nog geen wensen doorgaf (9)" }).click();
+await ria.locator('[data-wish-link-cards="9"]').waitFor();
+assert.equal(await ria.locator('[data-wish-link-card="Mevr. Maes"]').count(), 0);
+assert.equal(await ria.getByRole("link", { name: "Wie nog geen wensen doorgaf (9)" }).getAttribute("aria-current"), "page");
 
 await browser.close();
 console.log("Alle controles geslaagd.");

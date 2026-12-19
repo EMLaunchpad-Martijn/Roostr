@@ -11,8 +11,9 @@ import { qrCode } from "@/lib/qr";
 import { getSchoolLogo } from "@/lib/server/logo";
 import { getSchoolData } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
+import { listWishRequestDates } from "@/lib/server/teachers";
 import { listWishLinks } from "@/lib/server/wish-links";
-import { dayOf, wishPeriodOnPaper } from "@/lib/wish-period";
+import { dayOf, inWishPeriod, wishPeriodOnPaper } from "@/lib/wish-period";
 
 export const metadata: Metadata = { title: "Wenslinks afdrukken · Roostr", robots: { index: false, follow: false } };
 
@@ -40,11 +41,16 @@ async function WishLinksPrint({
   const stored = await getSchoolData(id);
   const tokenOf = new Map((await listWishLinks(id)).map((l) => [l.teacherId, l.token]));
   const only = typeof query.leerkracht === "string" ? query.leerkracht : null;
-  const teachers = (stored?.data.teachers ?? []).filter((t) => tokenOf.has(t.id) && (!only || t.id === only));
+  const period = stored?.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null;
+  // "Nog niet": alleen wie in deze periode (of ooit, zonder periode) nog geen wensen doorgaf, voor een tweede ronde kaartjes.
+  const sent = new Set((await listWishRequestDates(id)).filter((r) => inWishPeriod(period, r.createdAt)).map((r) => r.teacherId));
+  const withLink = (stored?.data.teachers ?? []).filter((t) => tokenOf.has(t.id));
+  const notYet = withLink.filter((t) => !sent.has(t.id));
+  const onlyMissing = query.nog === "1";
+  const teachers = (onlyMissing ? notYet : withLink).filter((t) => !only || t.id === only);
   const logo = await getSchoolLogo(id);
   const h = await headers();
   const origin = process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const period = stored?.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null;
   const periodText = wishPeriodOnPaper(period, dayOf(new Date()));
 
   return (
@@ -66,11 +72,30 @@ async function WishLinksPrint({
             {teachers.length > 0 && <PrintButton label="Kaartjes afdrukken" />}
           </div>
         </div>
+        {withLink.length > 0 && !only && (
+          <nav className="mt-4 flex flex-wrap gap-2 text-sm print:hidden" aria-label="Welke kaartjes">
+            {[
+              { href: `/scholen/${id}/team/wenslinks`, label: `Iedereen met een wenslink (${withLink.length})`, current: !onlyMissing },
+              { href: `/scholen/${id}/team/wenslinks?nog=1`, label: `Wie nog geen wensen doorgaf (${notYet.length})`, current: onlyMissing },
+            ].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={l.current ? "page" : undefined}
+                className={`rounded-lg px-3 py-1.5 font-medium ${l.current ? "bg-ink text-paper" : "shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-mist"}`}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        )}
         {teachers.length === 0 ? (
           <p className="mt-6 rounded-xl bg-paper p-6 text-sm">
             {only
               ? "Deze collega heeft geen wenslink (meer)."
-              : "Er zijn nog geen wenslinks. Maak ze bij Team, onder Wensen doorgeven zonder account."}
+              : onlyMissing && withLink.length > 0
+                ? "Iedereen met een wenslink gaf al wensen door."
+                : "Er zijn nog geen wenslinks. Maak ze bij Team, onder Wensen doorgeven zonder account."}
           </p>
         ) : (
           <ul className="print-cards mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 print:mt-0 print:grid-cols-2 print:gap-0">
