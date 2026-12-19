@@ -8,7 +8,7 @@ import { deleteSchedule, handleWishRequest, loadSchoolData, planSchedule, publis
 import { addScheduleComment, decideApproval, requestApproval, withdrawApproval } from "@/app/scholen/approval-actions";
 import { notedLessons, type CommentAbout } from "@/lib/approval";
 import type { SchoolData } from "@/lib/school-schema";
-import { compareSchedules } from "@/lib/compare";
+import { compareSchedules, movedHours } from "@/lib/compare";
 import { dataChanges, sameValue } from "@/lib/data-history";
 import { mergeSchoolData, type MergeConflict } from "@/lib/merge";
 import { dayShort, shownDay, todayIndex, type DayChoice } from "@/lib/day-view";
@@ -210,6 +210,9 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Bij opnieuw berekenen: het bestaande rooster zo veel mogelijk laten staan.
   const [keepStable, setKeepStable] = useState(true);
   const [changes, setChanges] = useState<number | null>(null);
+  // Na opnieuw berekenen: het rooster ervoor en erna, om aan te duiden wat verschoven is. Geldt alleen zolang
+  // precies dat berekende rooster op het scherm staat (een verplaatsing of een andere versie wist het vanzelf).
+  const [recalc, setRecalc] = useState<{ before: Placement[]; after: Placement[] } | null>(null);
   const [printScope, setPrintScope] = useState<PrintScope | null>(null);
   const printMenu = useRef<HTMLDetailsElement>(null);
   const excelMenu = useRef<HTMLDetailsElement>(null);
@@ -429,6 +432,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     try {
       const result = await solveNow(request);
       adopt(result, request.previous ? (result.score?.changes ?? null) : null);
+      setRecalc(request.previous && result.placements.length > 0 ? { before: request.previous, after: result.placements } : null);
     } catch (e) {
       setError(
         e instanceof SolveError ? e.message : "Het rooster kon niet berekend worden. Controleer of de rekendienst draait.",
@@ -460,6 +464,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   }
 
   const pinnedKeys = useMemo(() => new Set(pins.keys()), [pins]);
+  const movedNow = useMemo(
+    () => (recalc && recalc.after === placements ? movedHours(recalc.before, recalc.after) : undefined),
+    [recalc, placements],
+  );
   // Lessen waar in deze versie een opmerking bij staat.
   const noted = useMemo(() => notedLessons(saved?.schedules.find((s) => s.id === currentId)?.notes ?? []), [saved, currentId]);
 
@@ -1662,6 +1670,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 }
                 movable={canGenerate}
                 noted={noted}
+                moved={movedNow}
                 selected={selected}
                 selectedBlock={moveWhole ? block : undefined}
                 targets={targets}
@@ -1755,6 +1764,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 conflictPinned={conflictPinned.length}
                 onLoosenConflicts={loosenConflicts}
                 changes={changes}
+                movedShown={!!movedNow && movedNow.size > 0}
                 onShowQuality={() => setTab("kwaliteit")}
                 checkIssues={checkIssues}
                 error={error}

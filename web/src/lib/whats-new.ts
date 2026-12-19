@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Zien wat verschoven is",
+    text: "Na Opnieuw berekenen met Zo weinig mogelijk wijzigen krijgen de lesuren die verschoven zijn een stippellijn. Zo zie je meteen wat er anders staat.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Alleen één klas verbeteren",
     text: "Bij Zelf plannen staat Verbeter alleen 3A: alleen de lessen van die klas (of leerkracht, of lokaal) zoeken een betere plaats, de rest van het rooster blijft staan.",
     path: "",

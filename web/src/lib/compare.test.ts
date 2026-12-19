@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { teacherChanges } from "./compare";
+import { teacherChanges, movedHours } from "./compare";
 import { publishedMail } from "./mail-templates";
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
@@ -56,4 +56,19 @@ test("de mail bij een roosterwissel noemt de datum", () => {
   assert.equal(mail.subject, "Vanaf maandag 22 februari 2027 geldt een nieuw rooster in Sint-Jozef");
   assert.match(mail.text, /Vanaf maandag 22 februari 2027 geldt een nieuw lessenrooster in Sint-Jozef\. Tot dan blijft het huidige rooster gelden\./);
   assert.match(mail.text, /Dit verandert er voor jou:/);
+});
+
+test("verschoven lesuren: alleen wat op een ander moment staat, per lesopdracht", () => {
+  const before = [
+    { lesson_id: "a", day: 0, period: 0, room_id: "r1" },
+    { lesson_id: "a", day: 1, period: 2, room_id: "r1" },
+    { lesson_id: "b", day: 0, period: 1, room_id: "r2" },
+  ];
+  const after = [
+    { lesson_id: "a", day: 0, period: 0, room_id: "r2" }, // ander lokaal, zelfde moment: niet verschoven
+    { lesson_id: "a", day: 3, period: 2, room_id: "r1" },
+    { lesson_id: "b", day: 1, period: 2, room_id: "r2" }, // waar a stond: wel verschoven voor b
+  ];
+  assert.deepEqual([...movedHours(before, after)].sort(), ["a@3-2", "b@1-2"]);
+  assert.equal(movedHours(after, after).size, 0);
 });

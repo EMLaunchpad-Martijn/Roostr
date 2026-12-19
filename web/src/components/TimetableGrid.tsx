@@ -24,6 +24,8 @@ type Props = {
   movable?: boolean;
   // Hoeveel opmerkingen er bij een les staan, per sleutel (les@dag-uur).
   noted?: Map<string, number>;
+  // Na opnieuw berekenen: de lesuren die verschoven zijn (sleutels zoals pinKey).
+  moved?: Set<string>;
   // Tijdens het verplaatsen: per slot ("dag-uur") of de gekozen les daarheen kan.
   targets?: Map<string, MoveCheck> | null;
   onTarget?: (slot: Slot) => void;
@@ -68,6 +70,7 @@ export function TimetableGrid({
   selectedBlock,
   movable = true,
   noted,
+  moved,
   targets,
   onTarget,
   onHoverTarget,
@@ -237,6 +240,7 @@ export function TimetableGrid({
                       selected={chosen.has(pinKey(p))}
                       movable={movable}
                       notes={noted?.get(pinKey(p)) ?? 0}
+                      moved={!!moved?.has(pinKey(p))}
                       // Tijdens het verplaatsen is een klik op een les een klik op het lesuur.
                       onSelect={onSelect && !check ? (dragging) => onSelect(p, dragging) : undefined}
                       interactive={!!onSelect}
@@ -309,6 +313,7 @@ function LessonBlock({
   selected,
   movable,
   notes,
+  moved,
   onSelect,
   interactive,
   stacked,
@@ -326,6 +331,7 @@ function LessonBlock({
   selected: boolean;
   movable: boolean;
   notes: number;
+  moved: boolean;
   onSelect?: (dragging: boolean) => void;
   interactive: boolean;
   stacked: boolean;
@@ -344,7 +350,7 @@ function LessonBlock({
         ? [classNames, roomName]
         : [classNames, teacherNames];
 
-  const className = `${animate ? "lesson-in " : ""}relative flex min-w-0 flex-1 flex-col items-start rounded-md border-l-4 text-left ${
+  const className = `${animate ? "lesson-in " : ""}${moved ? "lesson-moved " : ""}relative flex min-w-0 flex-1 flex-col items-start rounded-md border-l-4 text-left ${
     compact ? "justify-center overflow-hidden px-2 py-0.5" : stacked ? "px-2 py-1" : "px-2.5 py-2"
   }`;
   const wrap = compact ? "w-full truncate" : "break-words hyphens-auto";
@@ -370,6 +376,7 @@ function LessonBlock({
       >
         {details.join(" · ")}
       </span>
+      {moved && <span className="sr-only">(verschoven)</span>}
       {pinned && (
         <span className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-marker">
           <PinIcon />
@@ -391,7 +398,7 @@ function LessonBlock({
 
   if (!interactive) {
     return (
-      <div data-lesson className={className} style={style}>
+      <div data-lesson data-moved={moved || undefined} className={className} style={style}>
         {content}
       </div>
     );
@@ -401,6 +408,7 @@ function LessonBlock({
       type="button"
       data-lesson
       data-pinned={pinned || undefined}
+      data-moved={moved || undefined}
       onClick={onSelect ? () => onSelect(false) : undefined}
       aria-pressed={selected}
       draggable={!!onSelect && movable}

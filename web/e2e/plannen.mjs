@@ -131,9 +131,13 @@ await page.locator("[data-solve-only]:disabled").waitFor();
 await page.locator("[data-solve-only]:enabled").waitFor({ timeout: 120_000 });
 await page.getByText(/verschoven tegenover het vorige rooster/).first().waitFor();
 assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0, "de rest stond maar voor die ene berekening vast");
+// Wat verschoven is, krijgt een stippellijn (alleen in 1A, en enkel als er iets verschoof).
+const movedIn1A = await page.locator("[data-lesson][data-moved]").count();
+assert.equal(movedIn1A > 0, (await page.locator("[data-moved-hint]").count()) > 0, "stippellijn en uitleg horen samen");
 await page.getByRole("button", { name: /^2A/ }).click();
 await page.getByRole("heading", { name: "2A", exact: true }).waitFor();
 assert.equal(await snapshot(), twoA, "2A staat nog net zo");
+assert.equal(await page.locator("[data-lesson][data-moved]").count(), 0, "in 2A is niets verschoven");
 await page.getByRole("button", { name: /^1A/ }).click();
 await page.getByRole("heading", { name: "1A", exact: true }).waitFor();
 

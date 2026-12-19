@@ -38,6 +38,12 @@ html {
   );
 }
 
+/* Na opnieuw berekenen: een lesuur dat verschoven is, krijgt een stippellijn. */
+.lesson-moved {
+  outline: 2px dashed var(--color-ink-soft);
+  outline-offset: -2px;
+}
+
 /* De gekozen les, en tijdens het verplaatsen: waar ze wel en niet kan staan. */
 .lesson-selected {
   box-shadow: 0 0 0 3px var(--color-ink);
@@ -115,4 +121,10 @@ html {
 /* Een rij in de gegevens waar je vanuit een melding naartoe springt, licht even op. */
 tr[data-highlight] {
   background: color-mix(in srgb, var(--color-marker) 35%, transparent);
+}
+
+@media print {
+  .lesson-moved {
+    outline: none;
+  }
 }

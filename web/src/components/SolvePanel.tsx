@@ -22,6 +22,8 @@ type Props = {
   onLoosenConflicts?: () => void;
   // Na opnieuw berekenen met "zo weinig mogelijk wijzigen": hoeveel lesuren verschoven zijn.
   changes: number | null;
+  // De verschoven lesuren hebben in het rooster een stippellijn.
+  movedShown?: boolean;
   onShowQuality: () => void;
   checkIssues: Issue[] | null;
   error: string | null;
@@ -122,6 +124,9 @@ export function SolvePanel(props: Props) {
                 (changes === 0
                   ? ". Er is niets verschoven tegenover het vorige rooster."
                   : `. ${changes} ${changes === 1 ? "lesuur is" : "lesuren zijn"} verschoven tegenover het vorige rooster.`)}
+              {changes !== null && changes > 0 && props.movedShown && (
+                <span data-moved-hint> In het rooster {changes === 1 ? "heeft het" : "hebben ze"} een stippellijn.</span>
+              )}
             </p>
           )}
         </div>

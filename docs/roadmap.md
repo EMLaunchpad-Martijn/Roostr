@@ -538,6 +538,8 @@ pull request.
 118. **Alleen één klas verbeteren (klaar, na de MVP).** Bij Zelf plannen: "Verbeter alleen 3A" (of een
    leerkracht, of een lokaal). Voor die ene berekening staan alle andere lessen vast; de lessen van 3A (ook die ze met
    een andere klas deelt) zoeken een betere plaats. De extra vastgezette lessen blijven daarna niet vast.
+119. **Zien wat verschoven is (klaar, na de MVP).** Na opnieuw berekenen met "zo weinig mogelijk wijzigen" krijgen de
+   lesuren die op een ander moment staan een stippellijn (niet op papier), tot je iets verplaatst of een andere versie opent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

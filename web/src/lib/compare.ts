@@ -60,6 +60,15 @@ export function compareSchedules(school: SchoolData, before: Placement[], after:
   return { movedHours, roomChanges, changes, before: scoreOf(school, before), after: scoreOf(school, after) };
 }
 
+/**
+ * De lesuren van `after` die in `before` niet op dat moment stonden (per lesopdracht), als sleutels "les@dag-uur".
+ * Om na opnieuw berekenen in het rooster te tonen wat verschoven is.
+ */
+export function movedHours(before: Placement[], after: Placement[]): Set<string> {
+  const was = new Set(before.map((p) => `${p.lesson_id}@${key(p)}`));
+  return new Set(after.map((p) => `${p.lesson_id}@${key(p)}`).filter((k) => !was.has(k)));
+}
+
 /** Wat er voor één leerkracht verandert tussen twee gepubliceerde roosters, in gewone zinnen. */
 export type PersonalChange = { lessonId: string; text: string };
 
