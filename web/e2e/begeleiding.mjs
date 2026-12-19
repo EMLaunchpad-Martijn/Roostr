@@ -99,6 +99,7 @@ const careBook = await downloadWorkbook(ria, ria.getByRole("button", { name: "Na
 assert.match(careBook.name, /-begeleiding\.xlsx$/);
 assert.deepEqual(careBook.sheets, ["Begeleiding", "Per leerling"]);
 assert.match(careBook.text, /Mist per week/);
+assert.match(careBook.text, /hele schooljaar/, "kolom Loopt");
 assert.ok(careBook.text.includes("J.D.") && careBook.text.includes("Mevr. Peeters") && careBook.text.includes("Wiskunde"), careBook.text.slice(0, 300));
 // Afdrukken: alleen het weekoverzicht.
 await ria.emulateMedia({ media: "print" });
@@ -113,6 +114,8 @@ const careTemplate = await downloadWorkbook(ria, ria.getByRole("button", { name:
 assert.equal(careTemplate.name, "roostr-begeleiding-invullen.xlsx");
 assert.deepEqual(careTemplate.sheets, ["Begeleiding", "Uitleg"]);
 assert.match(careTemplate.text, /Keer per week/);
+assert.match(careTemplate.text, /Na elkaar/);
+assert.match(careTemplate.text, /maar een tijd loopt/);
 await ria.getByLabel("Geplakte begeleiding").fill("Leerling\tKlas\tBegeleider\tKeer per week\nM.N.\t1A\tDhr. Janssens\t1\nO.P.\t9ZZ\tDhr. Janssens\t1\nK.L.\t1A\tDhr. Janssens\t1");
 await ria.getByRole("button", { name: "Begeleidingen toevoegen" }).click();
 await ria.locator('[data-care-item="M.N."]').waitFor();

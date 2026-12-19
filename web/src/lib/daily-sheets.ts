@@ -1,7 +1,7 @@
 // Excel-bladen voor de dagelijkse werking: het toezichtrooster, de begeleiding van leerlingen en de
 // vervangingen van één dag. Telkens een lijst (goed om te filteren en te sorteren in Excel) en waar
 // het helpt een overzicht per persoon.
-import { sessionsText, careHours, type CarePlan } from "./care";
+import { sessionsText, careHours, careWhen, type CarePlan } from "./care";
 import { sortedVisits, stageDates, stageWhen, visitHours, type StagePlan } from "./stages";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
@@ -122,9 +122,9 @@ export function careSheets(
         name: "Begeleiding",
         frozenRows: 1,
         landscape: true,
-        widths: [24, 18, 14, 12, 10, 10, 34, 16],
+        widths: [24, 18, 14, 12, 10, 10, 34, 16, 30],
         rows: [
-          kop(["Begeleider", "Leerling of groepje", "Klas", "Dag", "Lesuur", "Tijd", "Niet tijdens", "Lokaal"]),
+          kop(["Begeleider", "Leerling of groepje", "Klas", "Dag", "Lesuur", "Tijd", "Niet tijdens", "Lokaal", "Loopt"]),
           ...slots.map(({ s, item }): SheetCell[] => [
             name.teacher(item.staffId),
             item.label,
@@ -134,6 +134,7 @@ export function careSheets(
             data.grid.periods[s.period] ?? "",
             item.avoid.join(", "),
             item.inClass ? "in de klas" : item.roomId ? name.room(item.roomId) : "",
+            careWhen(item) || "hele schooljaar",
           ]),
           ...missing.map(({ item, left }): SheetCell[] => [
             name.teacher(item.staffId),
@@ -144,6 +145,7 @@ export function careSheets(
             "",
             item.avoid.join(", "),
             item.inClass ? "in de klas" : item.roomId ? name.room(item.roomId) : "",
+            careWhen(item) || "hele schooljaar",
           ]),
         ],
       },

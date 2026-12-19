@@ -1,14 +1,15 @@
 // Begeleiding plakken uit Excel of een CSV: één rij per leerling en begeleider. Met een kopregel herkent
 // Roostr de kolommen aan hun naam; zonder kopregel geldt de volgorde Leerling, Klas, Begeleider, Keer per
-// week, Niet missen, Lokaal, Na elkaar. Een groepje uit meer klassen: de klassen met "en" of een puntkomma ertussen. Vakken die
+// week, Niet missen, Lokaal, Na elkaar, Van, Tot. Een groepje uit meer klassen: de klassen met "en" of een puntkomma ertussen. Vakken die
 // de leerling niet mag missen ook met een puntkomma of "en". Wat niet klopt, wordt per rij gemeld.
 // Alleen initialen of een code: geen naam en geen diagnose (dat staat ook bij het plakken).
 import { LABEL_MAX, MAX_CLASSES, MAX_SESSIONS, subjectsOfClasses, type CareItem } from "./care";
+import { parseDate } from "./holidays";
 import { parseTable } from "./import";
 import type { SchoolData } from "./school-schema";
 import { studentKey } from "./students";
 
-type Field = "label" | "klas" | "staff" | "sessions" | "avoid" | "room" | "pair";
+type Field = "label" | "klas" | "staff" | "sessions" | "avoid" | "room" | "pair" | "from" | "until";
 
 export const careColumns: { field: Field; name: string; synonyms: string[]; help: string }[] = [
   { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode", "groepje"], help: "Initialen of een code van de leerling (of een naam voor een groepje), geen naam en geen diagnose." },
@@ -18,6 +19,8 @@ export const careColumns: { field: Field; name: string; synonyms: string[]; help
   { field: "avoid", name: "Niet missen", synonyms: ["niet missen", "mag niet missen", "vakken niet missen", "niet tijdens"], help: "Vakken die de leerling niet mag missen, bv. Wiskunde en PAV (mag leeg)." },
   { field: "room", name: "Lokaal", synonyms: ["lokaal", "ruimte", "therapielokaal", "waar"], help: "Het lokaal zoals in Roostr, bv. het kinelokaal, of in de klas als de begeleider tijdens de les in de klas komt (mag leeg)." },
   { field: "pair", name: "Na elkaar", synonyms: ["na elkaar", "lesuren na elkaar", "dubbel lesuur", "dubbel uur", "blok"], help: "2 (of ja) als de begeleiding telkens twee lesuren na elkaar duurt, bv. zwemmen; leeg is één lesuur." },
+  { field: "from", name: "Van", synonyms: ["van", "vanaf", "start", "begin", "startdatum", "begindatum"], help: "Eerste dag als de begeleiding maar een tijd loopt, bv. 1/02/2027; leeg is het hele schooljaar." },
+  { field: "until", name: "Tot", synonyms: ["tot", "tot en met", "tem", "t.e.m.", "einde", "einddatum"], help: "Laatste dag als de begeleiding maar een tijd loopt, bv. 30/06/2027; leeg is het hele schooljaar." },
 ];
 
 const norm = (s: string) =>
@@ -95,6 +98,13 @@ export function parseCareRows(
     const pairRaw = norm(cell("pair"));
     const pair = ["2", "ja", "x", "2 lesuren", "twee", "twee lesuren"].includes(pairRaw);
     if (pairRaw && !pair && !["1", "nee", "0"].includes(pairRaw)) problems.push(`na elkaar: 2 of leeg`);
+    const fromRaw = cell("from");
+    const untilRaw = cell("until");
+    const from = fromRaw ? parseDate(fromRaw) : null;
+    const until = untilRaw ? parseDate(untilRaw) : null;
+    if (fromRaw && !from) problems.push(`van: "${fromRaw}" is geen datum`);
+    if (untilRaw && !until) problems.push(`tot: "${untilRaw}" is geen datum`);
+    if (from && until && from > until) problems.push("van ligt na tot");
     const classIds = [...new Set(classes.flatMap((c) => (c ? [c.id] : [])))];
     // Vakken zoals ze in de lesopdrachten van die klassen staan; een onbekend vak wordt gemeld.
     const subjects = subjectsOfClasses(data, classIds);
@@ -110,7 +120,7 @@ export function parseCareRows(
       errors.push(`Rij ${line} (${label}): ${problems.join(", ")}.`);
       return;
     }
-    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: inClass ? [] : [...new Set(avoid)], ...(room ? { roomId: room.id } : {}), ...(inClass ? { inClass } : {}), ...(pair ? { pair } : {}) });
+    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: inClass ? [] : [...new Set(avoid)], ...(room ? { roomId: room.id } : {}), ...(inClass ? { inClass } : {}), ...(pair ? { pair } : {}), ...(from ? { from } : {}), ...(until ? { until } : {}) });
   });
   if (items.length === 0 && errors.length === 0) errors.push("Er staan geen leerlingen in.");
   return { items, errors };

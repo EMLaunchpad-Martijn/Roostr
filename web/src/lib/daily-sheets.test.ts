@@ -36,8 +36,11 @@ test("begeleiding: ingeplande uren per begeleider, en wat nog in te plannen is",
     slots: [{ itemId: "k", day: 1, period: 2 }],
   };
   const [sheet] = careSheets(data, plan);
-  assert.deepEqual(text(sheet.rows[1]), ["Bert", "J.D.", "1A", "di", "3de", "10:20", "Wiskunde", data.rooms[0].name]);
+  assert.deepEqual(text(sheet.rows[1]), ["Bert", "J.D.", "1A", "di", "3de", "10:20", "Wiskunde", data.rooms[0].name, "hele schooljaar"]);
   assert.equal(text(sheet.rows[2])[3], "nog 1 uur in te plannen");
+  // Een begeleiding die maar een tijd loopt: de datums staan in de kolom Loopt.
+  const [limited] = careSheets(data, { ...plan, items: [{ ...plan.items[0], from: "2027-02-01" }] });
+  assert.equal(text(limited.rows[1])[8], "vanaf maandag 1 februari 2027");
 });
 
 test("vervangingen van een dag: lesuren en toezichten, de afwezigen apart, met logo en titel", () => {
