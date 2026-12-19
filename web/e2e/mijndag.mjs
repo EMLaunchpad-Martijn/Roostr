@@ -128,7 +128,7 @@ const weekDay = kp.locator(`[data-week-day="${date}"]`);
 await weekDay.locator("[data-absent]").getByText("Je bent afwezig, de hele dag").waitFor();
 assert.equal(await weekDay.locator('[data-entry="les"][data-status="vervalt"]').count(), lessons, "dezelfde lessen vallen weg in de week");
 assert.ok((await kp.locator("[data-week-day]").count()) >= 4, "de lesdagen van de week");
-await kp.locator("[data-week-summary]").getByText(/^Deze week: .*1 dag afwezig\.$/).waitFor();
+await kp.locator("[data-week-summary]").getByText(/^(Deze|Volgende) week: .*1 dag afwezig\.$/).waitFor();
 assert.equal(await weekDay.getByText("Taken in de map").count(), 0, "geen opmerking bij de afwezigheid in de week");
 await shot(kp, "mijndag-2b-week");
 await kp.getByRole("link", { name: "Volgende week" }).click();

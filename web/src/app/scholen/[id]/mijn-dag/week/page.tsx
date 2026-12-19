@@ -61,6 +61,13 @@ async function MyWeek({ params, searchParams }: { params: Promise<{ id: string }
     return `/scholen/${id}/mijn-dag${path}?${q.toString()}`;
   };
   const thisWeek = weekDates(school, today).includes(date) || dates.includes(today);
+  const summaryLabel = thisWeek
+    ? "Deze week"
+    : weekDates(school, shiftWeeks(today, 1)).includes(date)
+      ? "Volgende week"
+      : weekDates(school, shiftWeeks(today, -1)).includes(date)
+        ? "Vorige week"
+        : "Die week";
 
   return (
     <>
@@ -127,7 +134,7 @@ async function MyWeek({ params, searchParams }: { params: Promise<{ id: string }
           <>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <p className="text-lg font-semibold" data-week-summary>
-                {weekSummaryText(list)}
+                {weekSummaryText(list, summaryLabel)}
               </p>
               <PrintButton />
             </div>
