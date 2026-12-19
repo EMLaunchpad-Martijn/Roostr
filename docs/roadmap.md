@@ -432,6 +432,9 @@ pull request.
    de leerling per week mist door begeleiding buiten de klas, tegenover de lesuren van de klas. De helft of meer is
    gemarkeerd, om met het MDO te bespreken. Plan alles in vermijdt dat een leerling de helft van een vak mist en telt
    wat de leerling al mist bij een andere begeleider mee. Naar Excel heeft een blad Per leerling voor het MDO.
+95. **Niet altijd op school (klaar, na de MVP).** Bij Begeleiding: leerlingen die op vaste lesuren niet op school
+   zijn (deeltijds, later beginnen, vroeger naar huis), met alleen initialen, klas en lesuren. Geen begeleiding op die
+   uren; het weekrooster van de leerling en Mijn dag tonen het. Kolom `away` in `care_plan` (migratie 0032).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

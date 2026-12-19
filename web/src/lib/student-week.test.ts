@@ -130,3 +130,11 @@ test("wat een leerling per week mist: per vak, met de lesuren van de klas; in de
   const week = studentWeek(data, placements, plan, { item: "k" }, null, null);
   assert.deepEqual(week?.missed.map(missedText), ["Wiskunde 1 van 2 uur"]);
 });
+
+test("het weekrooster van een leerling die op vaste uren niet op school is", () => {
+  const withAway = { ...plan, away: [{ id: "a", label: "J.D.", classId: "1a", slots: [{ day: 1, period: 1 }] }] };
+  const week = studentWeek(data, placements, withAway, { item: "k" }, null, null);
+  const cell = week!.cells[1][1];
+  assert.equal(cell[0].subject, "Niet op school");
+  assert.ok(cell.slice(1).every((c) => c.missed), "de les van dat uur mist de leerling");
+});

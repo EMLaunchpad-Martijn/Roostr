@@ -2,7 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth-schema";
 import type { CommentAbout, CommentKind, ScheduleStatus } from "@/lib/approval";
-import type { CareItem, CareSlot } from "@/lib/care";
+import type { CareItem, CareSlot, StudentAway } from "@/lib/care";
 import type { StagePlacement, StageVisit } from "@/lib/stages";
 import type { Meeting } from "@/lib/meetings";
 import type { CouncilPlan } from "@/lib/councils";
@@ -200,6 +200,8 @@ export const carePlan = pgTable("care_plan", {
     .references(() => organization.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<CareItem[]>().notNull().default([]),
   slots: jsonb("slots").$type<CareSlot[]>().notNull().default([]),
+  // Leerlingen die op vaste lesuren niet op school zijn (alleen initialen en lesuren).
+  away: jsonb("away").$type<StudentAway[]>().notNull().default([]),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });

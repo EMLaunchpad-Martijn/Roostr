@@ -122,6 +122,10 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
         const item = careItems.get(s.itemId);
         return item && !item.inClass && item.staffId !== teacherId && item.classIds.some((c) => classIds.includes(c)) ? [`${item.label} (bij ${name(item.staffId)})`] : [];
       });
+    // Leerlingen die op dit lesuur elke week niet op school zijn (bv. deeltijds).
+    const notThere = [
+      ...new Set((input.care?.away ?? []).filter((a) => classIds.includes(a.classId) && a.slots.some((s) => s.day === index && s.period === period)).map((a) => a.label)),
+    ];
     // Begeleiding in de klas: de begeleider komt in de les (zonder de leerling te noemen).
     const helpers = [
       ...new Set(
@@ -144,6 +148,7 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
     return [
       care.length > 0 ? sentence(`Uit de klas: ${care.join(", ")}`) : "",
       stage.length > 0 ? sentence(`Op stage: ${stage.join(", ")}`) : "",
+      notThere.length > 0 ? sentence(`Niet op school: ${notThere.join(", ")}`) : "",
       helpers.length > 0 ? `Begeleiding in de klas: ${helpers.join(" en ")}.` : "",
     ].filter(Boolean);
   };

@@ -167,3 +167,17 @@ test("wat de leerling al mist bij een andere begeleider telt mee, en de helft va
   assert.ok(pav?.reasons.includes("mist dan de helft van dat vak"), "PAV heeft 1 lesuur per week");
   assert.ok(options.indexOf(pav!) > 0, "een ander uur gaat voor");
 });
+
+test("een leerling die op vaste uren niet op school is: daar geen begeleiding; bewaren kijkt alles na", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("k", "kine")], slots: [{ itemId: "k", day: 0, period: 1 }], away: [{ id: "a", label: "j.d.", classId: "1a", slots: [{ day: 0, period: 1 }, { day: 1, period: 1 }] }] };
+  assert.deepEqual(careOptions(data, placements, plan, "k").map((o) => `${o.day}-${o.period}`).sort(), ["0-0", "1-0"], "niet maandag of dinsdag het 2de lesuur");
+  assert.deepEqual([...careIssues(data, placements, plan).slots.values()], ["De leerling is dan niet op school."]);
+  const clean = cleanCarePlan(data, { ...plan, away: [{ id: "a", label: " J.D. ", classId: "1a", slots: [{ day: 1, period: 1 }, { day: 0, period: 1 }, { day: 0, period: 1 }, { day: 9, period: 0 }] }] });
+  assert.ok(clean.ok);
+  assert.deepEqual(clean.value.away, [{ id: "a", label: "J.D.", classId: "1a", slots: [{ day: 0, period: 1 }, { day: 1, period: 1 }] }]);
+  assert.equal(cleanCarePlan(data, { ...plan, away: [{ id: "a", label: "X", classId: "weg", slots: [] }] }).ok, false);
+  assert.equal(pruneCarePlan({ ...data, classes: [] }, plan).away, undefined);
+  assert.equal(onlyStaff(plan, "logo").away, undefined, "wie J.D. niet begeleidt, ziet het niet");
+  assert.equal(onlyStaff(plan, "kine").away?.length, 1);
+});

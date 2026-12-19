@@ -25,7 +25,21 @@ export type CareItem = {
 
 export type CareSlot = { itemId: string; day: number; period: number };
 
-export type CarePlan = { items: CareItem[]; slots: CareSlot[] };
+/**
+ * Een leerling die op vaste lesuren niet op school is (bv. deeltijds, later beginnen of vroeger naar huis met de
+ * taxi). Alleen initialen of een code en de uren, nooit een reden.
+ */
+export type StudentAway = { id: string; label: string; classId: string; slots: { day: number; period: number }[] };
+
+export type CarePlan = { items: CareItem[]; slots: CareSlot[]; away?: StudentAway[] };
+
+export const MAX_AWAY = 300;
+export const MAX_AWAY_SLOTS = 60;
+
+/** Is deze leerling (initialen in een van deze klassen) op dit lesuur elke week niet op school? */
+export function awayAt(plan: Pick<CarePlan, "away">, student: Pick<CareItem, "label" | "classIds">, slot: { day: number; period: number }): StudentAway | undefined {
+  return (plan.away ?? []).find((a) => sameStudent({ label: a.label, classIds: [a.classId] }, student) && a.slots.some((s) => sameSlot(s, slot)));
+}
 
 export const emptyCarePlan = (): CarePlan => ({ items: [], slots: [] });
 
@@ -89,6 +103,8 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
     const missed = lessons.find((l) => avoid.has(norm(l.subject)));
     if (missed) return item.classIds.length > 1 ? `${klas.name} mist dan ${missed.subject}.` : `De leerling mist dan ${missed.subject}.`;
   }
+  const gone = awayAt(plan, item, slot);
+  if (gone) return item.classIds.length > 1 ? `${gone.label} is dan niet op school.` : "De leerling is dan niet op school.";
   const staff = data.teachers.find((t) => t.id === item.staffId);
   if (!staff) return "De begeleider bestaat niet meer.";
   if (index.staffAt.has(`${staff.id}@${day}@${period}`)) return `${staff.name} geeft dan zelf les.`;
@@ -290,7 +306,8 @@ export function careOf(plan: CarePlan, staffId: string): { item: CareItem; slot:
 export function onlyStaff(plan: CarePlan, staffId: string | null): CarePlan {
   if (!staffId) return emptyCarePlan();
   const items = plan.items.filter((i) => i.staffId === staffId);
-  return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)) };
+  const away = (plan.away ?? []).filter((a) => items.some((i) => sameStudent({ label: a.label, classIds: [a.classId] }, i)));
+  return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)), ...(away.length > 0 ? { away } : {}) };
 }
 
 /** De vakken die deze klassen volgens de lesopdrachten hebben, alfabetisch. */
@@ -339,7 +356,29 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     if (slots.filter((x) => x.itemId === item.id).length >= item.sessions) continue;
     slots.push({ itemId: item.id, day, period });
   }
-  return { ok: true, value: { items, slots } };
+  const rawAway = Array.isArray(raw.away) ? raw.away : [];
+  if (rawAway.length > MAX_AWAY) return { ok: false, error: `Hoogstens ${MAX_AWAY} leerlingen die niet altijd op school zijn.` };
+  const away: StudentAway[] = [];
+  for (const entry of rawAway) {
+    const a = (entry ?? {}) as Record<string, unknown>;
+    const id = typeof a.id === "string" ? a.id.trim() : "";
+    const label = typeof a.label === "string" ? a.label.trim() : "";
+    if (!id || id.length > 64 || away.some((x) => x.id === id)) return { ok: false, error: "Een leerling die niet altijd op school is, heeft geen geldige sleutel." };
+    if (!label || label.length > LABEL_MAX) return { ok: false, error: `Geef elke leerling initialen of een code van hoogstens ${LABEL_MAX} tekens.` };
+    if (typeof a.classId !== "string" || !classes.has(a.classId)) return { ok: false, error: `De klas van ${label} bestaat niet meer.` };
+    const awaySlots: { day: number; period: number }[] = [];
+    for (const s of Array.isArray(a.slots) ? a.slots : []) {
+      const r = (s ?? {}) as Record<string, unknown>;
+      const day = typeof r.day === "number" && Number.isInteger(r.day) ? r.day : -1;
+      const period = typeof r.period === "number" && Number.isInteger(r.period) ? r.period : -1;
+      if (day < 0 || day >= data.grid.days.length || period < 0 || period >= data.grid.periods.length) continue;
+      if (awaySlots.some((x) => x.day === day && x.period === period) || awaySlots.length >= MAX_AWAY_SLOTS) continue;
+      awaySlots.push({ day, period });
+    }
+    awaySlots.sort((x, y) => x.day - y.day || x.period - y.period);
+    away.push({ id, label, classId: a.classId, slots: awaySlots });
+  }
+  return { ok: true, value: { items, slots, ...(away.length > 0 ? { away } : {}) } };
 }
 
 /** Na het verwijderen van personeel of klassen: begeleidingen die ernaar verwezen, vallen weg. */
@@ -351,7 +390,8 @@ export function pruneCarePlan(data: Pick<SchoolData, "teachers" | "classes" | "r
       ...(roomId && data.rooms.some((r) => r.id === roomId) ? { roomId } : {}),
     }))
     .filter((i) => data.teachers.some((t) => t.id === i.staffId) && i.classIds.length > 0);
-  return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)) };
+  const away = (plan.away ?? []).filter((a) => data.classes.some((k) => k.id === a.classId));
+  return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)), ...(away.length > 0 ? { away } : {}) };
 }
 
 /** De klassen van een begeleiding; ook voor wat bewaard werd toen er maar één klas kon (`classId`). */

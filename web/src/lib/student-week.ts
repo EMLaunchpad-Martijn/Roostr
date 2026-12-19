@@ -2,7 +2,7 @@
 // van kine, logopedie of zorg de begeleiding in de plaats van de les die de leerling dan mist, en op de stagedagen
 // de stage. Voor het buitengewoon onderwijs, waar een leerling zijn eigen week vaak in beeld nodig heeft. De
 // leerling staat er alleen met initialen; van de stageplaats alleen de naam en de gemeente.
-import { sameStudent, type CareItem, type CarePlan, type CareSlot } from "./care";
+import { awayAt, sameStudent, type CareItem, type CarePlan, type CareSlot, type StudentAway } from "./care";
 import { classWeek, type ClassWeekCell } from "./class-day";
 import type { PictoChoices } from "./pictos";
 import type { SchoolData } from "./school-schema";
@@ -69,10 +69,20 @@ export function studentWeek(
       cell.unshift({ subject: "Stage", picto: "stage", teacher: p.place, room: p.town, stage: true });
     });
   }
+  // Vaste uren waarop de leerling niet op school is (bv. deeltijds of vroeger naar huis).
+  const student = { label, classIds: [classId] };
+  for (const a of (plan.away ?? []).filter((x) => sameStudent({ label: x.label, classIds: [x.classId] }, student))) {
+    for (const s of a.slots) {
+      const cell = cells[s.day]?.[s.period];
+      if (!cell || stages.byDay.has(s.day) || closed.has(`${s.day}-${s.period}`)) continue;
+      for (const c of cell) c.missed = true;
+      cell.unshift({ subject: "Niet op school", picto: "vrij", teacher: "", room: "" });
+    }
+  }
   for (const slot of plan.slots) {
     const own = items.find((i) => i.id === slot.itemId);
     const cell = cells[slot.day]?.[slot.period];
-    if (!own || !cell || stages.byDay.has(slot.day)) continue;
+    if (!own || !cell || stages.byDay.has(slot.day) || awayAt(plan, student, slot)) continue;
     // In de klas: de leerling volgt de les, de begeleider komt erbij.
     if (own.inClass) {
       cell.push({ subject: "Begeleiding in de klas", picto: "zorg", teacher: staff(own.staffId), room: "", care: true });
@@ -99,6 +109,8 @@ export type StudentSummary = {
   classIds: string[];
   care: CarePlan["items"];
   stages: StagePlan["placements"];
+  // Vaste uren waarop de leerling niet op school is.
+  away: StudentAway[];
 };
 
 /**
@@ -114,13 +126,18 @@ export function studentSummaries(data: Pick<SchoolData, "classes" | "grid">, car
     if (found) {
       found.care.push(item);
       for (const c of item.classIds) if (!found.classIds.includes(c)) found.classIds.push(c);
-    } else out.push({ key: item.id, label: item.label, classIds: [...item.classIds], care: [item], stages: [] });
+    } else out.push({ key: item.id, label: item.label, classIds: [...item.classIds], care: [item], stages: [], away: [] });
   }
   for (const p of stages?.placements ?? []) {
     if (p.end < today) continue;
     const found = find(p.label, [p.classId]);
     if (found) found.stages.push(p);
-    else out.push({ key: p.id, label: p.label, classIds: [p.classId], care: [], stages: [p] });
+    else out.push({ key: p.id, label: p.label, classIds: [p.classId], care: [], stages: [p], away: [] });
+  }
+  for (const a of care.away ?? []) {
+    const found = find(a.label, [a.classId]);
+    if (found) found.away.push(a);
+    else out.push({ key: a.id, label: a.label, classIds: [a.classId], care: [], stages: [], away: [a] });
   }
   const classOrder = new Map(data.classes.map((c, i) => [c.id, i]));
   const rank = (s: StudentSummary) => Math.min(...s.classIds.map((c) => classOrder.get(c) ?? Infinity));

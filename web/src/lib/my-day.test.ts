@@ -253,3 +253,9 @@ test("begeleiding in de klas: de leerling blijft in de les, de begeleider komt e
   const own = myDay(data, placements, "chris", monday, plain({ care })).entries.find((e) => e.kind === "begeleiding");
   assert.equal(own?.title, "Begeleiding J.D. in de klas");
 });
+
+test("een leerling die op dat lesuur elke week niet op school is, staat bij de les", () => {
+  const care: CarePlan = { items: [], slots: [], away: [{ id: "a", label: "P.Q.", classId: "1a", slots: [{ day: 0, period: 0 }] }] };
+  assert.equal(myDay(data, placements, "an", monday, plain({ care })).entries[0].note, "Niet op school: P.Q.");
+  assert.equal(myDay(data, placements, "an", monday, plain({ care, pupilsOut: false })).entries[0].note, "");
+});

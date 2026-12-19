@@ -53,7 +53,9 @@ export default function PrivacyPage() {
               begeleiding van leerlingen (zoals kine of logopedie): welke begeleider een leerling uit welke klas op welk
               uur ziet, en welke vakken de leerling niet mag missen. De leerling staat daar alleen met initialen of een
               code. Een naam of een diagnose hoort daar niet in. Wie les geeft aan die klas (of de les vervangt), ziet bij
-              Mijn dag welke leerling dan bij welke begeleider is; dat staat niet in het agenda-abonnement;
+              Mijn dag welke leerling dan bij welke begeleider is; dat staat niet in het agenda-abonnement. Is een leerling
+              op vaste lesuren niet op school (bv. deeltijds), dan bewaart Roostr alleen de initialen, de klas en die
+              lesuren, nooit een reden;
             </li>
             <li>
               stages: de initialen of code van de leerling, de klas, de naam en gemeente van de stageplaats, de periode en

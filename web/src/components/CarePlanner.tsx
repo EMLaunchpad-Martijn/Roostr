@@ -20,6 +20,8 @@ import {
   type CareItem,
   type CarePlan,
   type CareSlot,
+  type StudentAway,
+  MAX_AWAY_SLOTS,
 } from "@/lib/care";
 import { careColumns, parseCareRows } from "@/lib/care-import";
 import { pasteTemplate } from "@/lib/paste-template";
@@ -84,7 +86,7 @@ export function CarePlanner(props: Props) {
   // Klassen met minstens één leerling (geen groepje) met een bewaarde begeleiding of een stage: die weekroosters kunnen samen op papier.
   const savedPlan = useMemo(() => JSON.parse(saved) as CarePlan, [saved]);
   const printClasses = useMemo(() => {
-    const ids = new Set(studentSummaries(school, savedPlan, props.stagePlan, props.today).filter((st) => st.classIds.length === 1).map((st) => st.classIds[0]));
+    const ids = new Set(studentSummaries(school, savedPlan, props.stagePlan, props.today).filter((st) => st.classIds.length === 1 && (st.care.length > 0 || st.stages.length > 0)).map((st) => st.classIds[0]));
     return school.classes.filter((c) => ids.has(c.id));
   }, [school, savedPlan, props.stagePlan, props.today]);
   const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
@@ -355,6 +357,16 @@ export function CarePlanner(props: Props) {
               </section>
             )}
 
+            {canEdit && seesAll && (
+              <AwaySection
+                plan={plan}
+                school={school}
+                slotName={slotName}
+                className={classesName}
+                onChange={(away) => update({ ...plan, ...(away.length > 0 ? { away } : { away: undefined }) })}
+              />
+            )}
+
             {students.length > 0 && (
               <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="care-students" data-student-list={students.length}>
                 <h2 id="care-students" className="text-lg font-semibold">
@@ -389,6 +401,7 @@ export function CarePlanner(props: Props) {
                           {[
                             ...s.care.map((i) => `bij ${staffName(i.staffId)} ${i.sessions === 1 ? "1 keer" : `${i.sessions} keer`} per week${i.inClass ? " in de klas" : ""}`),
                             ...s.stages.map((p) => `op stage bij ${p.place}, ${stageWhen(p)}`),
+                            ...s.away.map((a) => `niet op school: ${awayText(a, school.grid.days)}`),
                           ].join("; ")}
                         </span>
                         {href && (
@@ -721,5 +734,136 @@ function ItemRow(props: {
         )}
       </div>
     </li>
+  );
+}
+
+/** "maandag 7de en 8ste lesuur, vrijdag 8ste lesuur" */
+function awayText(a: StudentAway, days: string[]): string {
+  const byDay = new Map<number, number[]>();
+  for (const s of a.slots) byDay.set(s.day, [...(byDay.get(s.day) ?? []), s.period]);
+  return [...byDay]
+    .sort((x, y) => x[0] - y[0])
+    .map(([day, periods]) => {
+      const names = periods.sort((x, y) => x - y).map((p) => ordinal(String(p + 1)));
+      const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} en ${names.at(-1)}` : names[0];
+      return `${(days[day] ?? "").toLowerCase()} ${list} lesuur`;
+    })
+    .join(", ");
+}
+
+/** Leerlingen die op vaste lesuren niet op school zijn: daar plant Roostr geen begeleiding, en Mijn dag meldt het. */
+function AwaySection(props: {
+  plan: CarePlan;
+  school: SchoolData & { name: string };
+  slotName: (s: { day: number; period: number }) => string;
+  className: (ids: string[]) => string;
+  onChange: (away: StudentAway[]) => void;
+}) {
+  const { plan, school } = props;
+  const list = plan.away ?? [];
+  const [label, setLabel] = useState("");
+  const [classId, setClassId] = useState(school.classes[0]?.id ?? "");
+  const closed = new Set(school.grid.closed.map((s) => `${s.day}-${s.period}`));
+  const open = school.grid.days.flatMap((_, day) => school.grid.periods.map((_, period) => ({ day, period })).filter((s) => !closed.has(`${s.day}-${s.period}`)));
+  const set = (id: string, patch: Partial<StudentAway>) => props.onChange(list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  const addSlots = (a: StudentAway, value: string) => {
+    const [d, p] = value.split("-");
+    const day = Number(d);
+    const wanted = p === "*" ? open.filter((s) => s.day === day) : [{ day, period: Number(p) }];
+    const next = [...a.slots, ...wanted.filter((w) => !a.slots.some((s) => s.day === w.day && s.period === w.period))]
+      .slice(0, MAX_AWAY_SLOTS)
+      .sort((x, y) => x.day - y.day || x.period - y.period);
+    set(a.id, { slots: next });
+  };
+  const add = () => {
+    const name = label.trim().slice(0, LABEL_MAX);
+    if (!name || !classId) return;
+    props.onChange([...list, { id: newId(), label: name, classId, slots: [] }]);
+    setLabel("");
+  };
+
+  return (
+    <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="care-away" data-away-list={list.length}>
+      <h2 id="care-away" className="text-lg font-semibold">
+        Niet altijd op school
+      </h2>
+      <p className="mt-1 max-w-prose text-sm text-ink-soft">
+        Leerlingen die op vaste lesuren niet op school zijn, bijvoorbeeld deeltijds, later beginnen of vroeger naar huis met de taxi. Roostr plant dan geen
+        begeleiding, het weekrooster van de leerling toont het en de leerkracht ziet het bij Mijn dag. Alleen initialen of een code, geen reden.
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
+        <label className="flex flex-col gap-1">
+          Leerling
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="bv. J.D." maxLength={LABEL_MAX} className={field} aria-label="Leerling die niet altijd op school is" />
+        </label>
+        <label className="flex flex-col gap-1">
+          Klas
+          <select value={classId} onChange={(e) => setClassId(e.target.value)} className={field} aria-label="Klas van de leerling die niet altijd op school is">
+            {school.classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={add} disabled={!label.trim()} className="rounded-lg bg-ink px-4 py-2 font-medium text-paper disabled:opacity-60">
+          Leerling toevoegen
+        </button>
+      </div>
+      {list.length > 0 && (
+        <ul className="mt-4 flex flex-col divide-y divide-rule text-sm">
+          {list.map((a) => (
+            <li key={a.id} className="flex flex-col gap-2 py-3" data-away={a.label}>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">
+                  {a.label} <span className="font-normal text-ink-soft">uit {props.className([a.classId])}</span>
+                </span>
+                {a.slots.length === 0 && <span className="rounded-md bg-warn-bg px-2 py-0.5">nog geen lesuren gekozen</span>}
+                <button
+                  type="button"
+                  onClick={() => props.onChange(list.filter((x) => x.id !== a.id))}
+                  className="ml-auto font-medium underline underline-offset-2"
+                  aria-label={`${a.label} weghalen bij niet altijd op school`}
+                >
+                  Weghalen
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {a.slots.map((s) => (
+                  <span key={`${s.day}-${s.period}`} className="flex items-center gap-2 rounded-md bg-mist px-2.5 py-1" data-away-slot={`${s.day}-${s.period}`}>
+                    {props.slotName(s)}
+                    <button
+                      type="button"
+                      onClick={() => set(a.id, { slots: a.slots.filter((x) => x !== s) })}
+                      aria-label={`Lesuur weghalen: ${props.slotName(s)} voor ${a.label}`}
+                      className="font-semibold"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                {a.slots.length < MAX_AWAY_SLOTS && (
+                  <select value="" onChange={(e) => e.target.value && addSlots(a, e.target.value)} aria-label={`Lesuur toevoegen voor ${a.label}`} className={field}>
+                    <option value="">Lesuur toevoegen…</option>
+                    {school.grid.days.map((d, day) => (
+                      <optgroup key={d} label={d}>
+                        <option value={`${day}-*`}>{d}, de hele dag</option>
+                        {open
+                          .filter((s) => s.day === day && !a.slots.some((x) => x.day === s.day && x.period === s.period))
+                          .map((s) => (
+                            <option key={`${s.day}-${s.period}`} value={`${s.day}-${s.period}`}>
+                              {props.slotName(s)}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

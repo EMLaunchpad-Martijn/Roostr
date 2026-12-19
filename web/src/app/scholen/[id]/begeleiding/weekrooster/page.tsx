@@ -59,7 +59,7 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
     // Alle leerlingen van de klas met begeleiding of een stage: alleen voor wie de begeleiding regelt.
     if (!seesAll || !school.classes.some((c) => c.id === classId)) notFound();
     weeks = studentSummaries(school, plan, stagePlan, today)
-      .filter((st) => st.classIds.includes(classId) && st.classIds.length === 1)
+      .filter((st) => st.classIds.includes(classId) && st.classIds.length === 1 && (st.care.length > 0 || st.stages.length > 0))
       .flatMap((st) => {
         const w = weekOf(st.care[0] ? { item: st.care[0].id } : { stage: st.stages[0].id });
         return w ? [w] : [];

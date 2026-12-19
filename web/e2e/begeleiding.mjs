@@ -152,6 +152,26 @@ const qrChoices = (await qr.getByLabel("Uur toevoegen voor Q.R.").locator("optio
 assert.ok(qrChoices.length > 0 && qrChoices.every((t) => /, tijdens /.test(t)), "de leerling mist niets");
 await qr.getByRole("button", { name: "Begeleiding van Q.R. weghalen" }).click();
 await qr.waitFor({ state: "detached" });
+// Niet altijd op school: K.L. is op het uur van zijn begeleiding niet op school, dan klopt dat uur niet meer.
+const klSlot = await ria.locator('[data-care-item="K.L."] [data-care-slot]').first().getAttribute("data-care-slot");
+await ria.getByLabel("Leerling die niet altijd op school is", { exact: true }).fill("K.L.");
+await ria.getByLabel("Klas van de leerling die niet altijd op school is").selectOption({ label: "1A" });
+await ria.getByRole("button", { name: "Leerling toevoegen" }).click();
+await ria.locator('[data-away="K.L."]').getByLabel("Lesuur toevoegen voor K.L.").selectOption(klSlot);
+await ria.locator(`[data-care-item="K.L."] [data-care-slot="${klSlot}"]`).getByText("De leerling is dan niet op school.").waitFor();
+assert.match(await ria.locator('[data-student-list] [data-student="K.L."]').innerText(), /niet op school: \w+ \d+(ste|de) lesuur/);
+await ria.getByRole("button", { name: "K.L. weghalen bij niet altijd op school" }).click();
+await ria.locator('[data-away="K.L."]').waitFor({ state: "detached" });
+// P.Q. (zonder begeleiding) is op vrijdag niet op school: dat blijft bewaard.
+await ria.getByLabel("Leerling die niet altijd op school is", { exact: true }).fill("P.Q.");
+await ria.getByRole("button", { name: "Leerling toevoegen" }).click();
+await ria.locator('[data-away="P.Q."]').getByLabel("Lesuur toevoegen voor P.Q.").selectOption({ label: "Vrijdag, de hele dag" });
+await ria.getByRole("button", { name: "Begeleiding bewaren" }).click();
+await ria.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
+await ria.reload();
+await ria.locator('[data-away="P.Q."] [data-away-slot]').first().waitFor();
+assert.ok((await ria.locator('[data-away="P.Q."] [data-away-slot]').count()) >= 6, "de hele vrijdag");
+assert.match(await ria.locator('[data-student-list] [data-student="P.Q."]').innerText(), /niet op school: vrijdag 1ste, .* lesuur/);
 
 // 3c. Het weekrooster van J.D.: het rooster van 1A met de twee begeleidingen, de gemiste les doorstreept.
 const klHref = await ria.locator('[data-care-item="K.L."]').getByRole("link", { name: "Weekrooster van K.L." }).getAttribute("href");
