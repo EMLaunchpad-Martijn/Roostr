@@ -340,6 +340,12 @@ const careRow = kp.locator('[data-where-row="Mevr. Peeters"]');
 assert.match(await careRow.innerText(), /Begeleiding van leerlingen\s+1A/);
 assert.equal(await kp.locator("[data-where]").getByText("J.D.").count(), 0, "geen initialen in Waar is wie?");
 await shot(kp, "begeleiding-3b-waar");
+// Bij Mijn dag ziet de klastitularis op die dag wie van 1A er (een tijd) niet in de klas is, ook buiten haar lessen.
+await kp.goto(`${schoolUrl}/mijn-dag?datum=${whereDate}`);
+const classToday = kp.locator("[data-class-today]");
+await classToday.getByRole("heading", { name: "Jouw klas 1A vandaag" }).waitFor();
+assert.match(await classToday.locator('[data-class-pupil="J.D."]').innerText(), /Bij Mevr\. Peeters uit de klas: \d+(ste|de)( en \d+(ste|de))? lesuur\./);
+await shot(kp, "begeleiding-3c-mijn-dag");
 
 // 5. Mevr. Peeters is afwezig op een dag met begeleiding: bij de vervangingen staat dat die vervalt.
 await ria.goto(`${schoolUrl}/vervangingen`);

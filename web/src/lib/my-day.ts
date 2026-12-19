@@ -3,7 +3,7 @@
 // toezichten, begeleiding van leerlingen en reservaties van lokalen.
 import { classTestKindLabels, type ClassTest } from "./class-tests";
 import type { Booking } from "./bookings";
-import { carePlanOn, type CarePlan } from "./care";
+import { carePlanOn, onlyClasses, type CarePlan } from "./care";
 import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breakNeedsPeriod, breaksOf, type DutyPlan } from "./duties";
@@ -33,6 +33,7 @@ import {
 import type { SchoolData } from "./school-schema";
 import type { Placement } from "./types";
 import { inWeek } from "./weeks";
+import { studentKey } from "./students";
 
 export type DayEntryKind = "les" | "overname" | "toezicht" | "begeleiding" | "overleg" | "permanentie" | "reservatie" | "klassenraad" | "oudercontact" | "examen" | "activiteit" | "toets" | "stagebezoek";
 
@@ -482,6 +483,65 @@ export function myDay(data: SchoolData, placements: Placement[], teacherId: stri
   const order: Record<DayEntryKind, number> = { activiteit: -1, toets: 9, les: 0, overname: 1, begeleiding: 2, overleg: 3, permanentie: 3, reservatie: 4, toezicht: 5, klassenraad: 6, oudercontact: 7, examen: 8, stagebezoek: 2 };
   entries.sort((a, b) => a.at - b.at || order[a.kind] - order[b.kind] || a.title.localeCompare(b.title, "nl"));
   return { closed: null, absence, entries };
+}
+
+export type ClassPupilToday = { label: string; classIds: string[]; classes: string; lines: string[] };
+
+/** "1ste lesuur", "1ste en 2de lesuur", "1ste, 2de en 3de lesuur". */
+function periodsText(periods: number[]): string {
+  const names = [...new Set(periods)].sort((a, b) => a - b).map((p) => ord(p + 1));
+  return `${names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} en ${names.at(-1)}`} lesuur`;
+}
+
+/**
+ * Voor de klastitularis bij Mijn dag: welke leerlingen van de eigen klas(sen) op deze datum begeleiding buiten de
+ * klas hebben, op stage zijn of niet op school zijn, de hele dag (niet alleen in de eigen lessen). Alleen initialen.
+ */
+export function classToday(
+  data: SchoolData,
+  classIds: string[],
+  date: string,
+  input: { care: CarePlan | null; stages: StagePlan | null; absences: Absence[] },
+): ClassPupilToday[] {
+  const index = dayIndexOf(data.grid, date);
+  if (index === null || classIds.length === 0) return [];
+  const open = data.grid.periods.map((_, p) => schoolOpen(data, date, p));
+  if (!open.some(Boolean)) return [];
+  const name = (id: string) => data.teachers.find((t) => t.id === id)?.name ?? "iemand";
+  const out = new Map<string, ClassPupilToday>();
+  const pupil = (label: string, ids: string[]) => {
+    const key = `${studentKey(label)}@${[...ids].sort().join(",")}`;
+    if (!out.has(key)) out.set(key, { label, classIds: ids, classes: ids.map((c) => data.classes.find((k) => k.id === c)?.name ?? "?").join(" en "), lines: [] });
+    return out.get(key)!;
+  };
+
+  const plan = input.care ? onlyClasses(carePlanOn(input.care, date), classIds) : null;
+  if (plan) {
+    const cancelled = new Map(careOn(data, plan, date, input.absences, input.stages).cancelled.map((c) => [c.slot, c.why]));
+    for (const item of plan.items) {
+      const slots = plan.slots.filter((sl) => sl.itemId === item.id && sl.day === index && open[sl.period]);
+      // Op stage of de klas niet op school: dat staat al bij de leerling of geldt voor de hele klas.
+      const going = slots.filter((sl) => !cancelled.has(sl));
+      const staffAway = slots.filter((sl) => cancelled.get(sl) === "begeleider afwezig");
+      const where = item.inClass ? "in de klas" : "uit de klas";
+      if (going.length > 0) pupil(item.label, item.classIds).lines.push(`Bij ${name(item.staffId)} ${where}: ${periodsText(going.map((sl) => sl.period))}.`);
+      if (staffAway.length > 0) pupil(item.label, item.classIds).lines.push(`Geen begeleiding bij ${name(item.staffId)} (${periodsText(staffAway.map((sl) => sl.period))}): de begeleider is afwezig.`);
+    }
+  }
+  for (const sp of input.stages?.placements ?? []) {
+    if (!classIds.includes(sp.classId) || onStage(data, input.stages, sp.label, [sp.classId], date)?.id !== sp.id) continue;
+    pupil(sp.label, [sp.classId]).lines.unshift(`Op stage bij ${sp.place}${sp.town ? ` in ${sp.town}` : ""}.`);
+  }
+  for (const a of input.care?.away ?? []) {
+    if (!classIds.includes(a.classId)) continue;
+    const periods = a.slots.filter((sl) => sl.day === index && open[sl.period]).map((sl) => sl.period);
+    if (periods.length === 0) continue;
+    const whole = open.every((o, p) => !o || periods.includes(p));
+    pupil(a.label, [a.classId]).lines.unshift(whole ? "Niet op school, de hele dag." : `Niet op school: ${periodsText(periods)}.`);
+  }
+  const classOrder = new Map(data.classes.map((c, i) => [c.id, i]));
+  const rank = (p: ClassPupilToday) => Math.min(...p.classIds.map((c) => classOrder.get(c) ?? Infinity));
+  return [...out.values()].filter((p) => p.lines.length > 0).sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, "nl"));
 }
 
 /** Een korte samenvatting voor bovenaan: hoeveel lessen, wat er bijkomt en wat wegvalt. */

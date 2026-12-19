@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CarePlan } from "./care";
 import type { DutyPlan } from "./duties";
-import { daySummary, myDay, type MyDayInput } from "./my-day";
+import { classToday, daySummary, myDay, type MyDayInput } from "./my-day";
 import type { SchoolData } from "./school-schema";
 import { emptyDay } from "./substitutions";
 import type { Lesson, Placement } from "./types";
@@ -258,4 +258,43 @@ test("een leerling die op dat lesuur elke week niet op school is, staat bij de l
   const care: CarePlan = { items: [], slots: [], away: [{ id: "a", label: "P.Q.", classId: "1a", slots: [{ day: 0, period: 0 }] }] };
   assert.equal(myDay(data, placements, "an", monday, plain({ care })).entries[0].note, "Niet op school: P.Q.");
   assert.equal(myDay(data, placements, "an", monday, plain({ care, pupilsOut: false })).entries[0].note, "");
+});
+
+test("de klastitularis ziet wie van de klas er vandaag niet is, de hele dag", () => {
+  const care: CarePlan = {
+    items: [
+      { id: "k1", staffId: "chris", label: "J.D.", classIds: ["1a"], sessions: 2, avoid: [], pair: true },
+      { id: "k2", staffId: "bert", label: "j.d", classIds: ["1a"], sessions: 1, avoid: [], inClass: true },
+      { id: "k3", staffId: "chris", label: "K.L.", classIds: ["1b"], sessions: 1, avoid: [] },
+      { id: "k4", staffId: "chris", label: "L.V.", classIds: ["1a"], sessions: 1, avoid: [] },
+    ],
+    slots: [
+      { itemId: "k1", day: 0, period: 4 },
+      { itemId: "k1", day: 0, period: 5 },
+      { itemId: "k2", day: 0, period: 1 },
+      { itemId: "k3", day: 0, period: 0 },
+      { itemId: "k4", day: 0, period: 2 },
+      { itemId: "k1", day: 1, period: 0 },
+    ],
+    away: [
+      { id: "a", label: "P.Q.", classId: "1a", slots: [0, 1, 2, 3, 4, 5, 6].map((period) => ({ day: 0, period })) },
+      { id: "b", label: "R.S.", classId: "1a", slots: [{ day: 0, period: 0 }, { day: 0, period: 1 }] },
+    ],
+  };
+  const stages = {
+    placements: [{ id: "s1", label: "L.V.", classId: "1a", place: "Bakkerij", town: "Gent", start: "2027-02-01", end: "2027-03-31", weekdays: [0], mentorId: null, visits: 0, length: 1 }],
+    visits: [],
+  };
+  const input = { care, stages, absences: [] };
+  assert.deepEqual(classToday(data, ["1a"], monday, input), [
+    { label: "J.D.", classIds: ["1a"], classes: "1A", lines: ["Bij Chris uit de klas: 5de en 6de lesuur.", "Bij Bert in de klas: 2de lesuur."] },
+    { label: "L.V.", classIds: ["1a"], classes: "1A", lines: ["Op stage bij Bakkerij in Gent."] },
+    { label: "P.Q.", classIds: ["1a"], classes: "1A", lines: ["Niet op school, de hele dag."] },
+    { label: "R.S.", classIds: ["1a"], classes: "1A", lines: ["Niet op school: 1ste en 2de lesuur."] },
+  ]);
+  // Chris afwezig: de begeleiding valt weg, en dat staat erbij.
+  const chrisAway = classToday(data, ["1a"], monday, { ...input, absences: [{ teacherId: "chris", part: null, note: "" }] });
+  assert.deepEqual(chrisAway[0].lines, ["Geen begeleiding bij Chris (5de en 6de lesuur): de begeleider is afwezig.", "Bij Bert in de klas: 2de lesuur."]);
+  assert.deepEqual(classToday(data, [], monday, input), []);
+  assert.deepEqual(classToday(data, ["1a"], "2027-03-06", input), [], "zaterdag");
 });

@@ -7,7 +7,7 @@ import { MyDayView } from "@/components/MyDayView";
 import { OfflineReady } from "@/components/OfflineReady";
 import { TopBar } from "@/components/TopBar";
 import { parseIsoDate } from "@/lib/holidays";
-import { myDay } from "@/lib/my-day";
+import { classToday, myDay, type ClassPupilToday } from "@/lib/my-day";
 import { can } from "@/lib/permissions";
 import { listBookings } from "@/lib/server/bookings";
 import { getStagePlan } from "@/lib/server/stages";
@@ -46,7 +46,7 @@ import {
 import { brusselsMinutes } from "@/lib/where-now";
 import { careOn } from "@/lib/substitutions";
 import { meetingBusy } from "@/lib/meetings";
-import { pruneCarePlan } from "@/lib/care";
+import { pruneCarePlan, titularClassIds } from "@/lib/care";
 import { listSwapsOf } from "@/lib/server/swaps";
 import { listClassTests } from "@/lib/server/class-tests";
 import type { SwapChoice } from "@/components/SwapPanel";
@@ -116,6 +116,8 @@ async function MyDayContent({
   }[] = [];
   let swapChoices: SwapChoice[] = [];
   let swaps: SwapView[] = [];
+  // De klas van de klastitularis: wie er vandaag niet (de hele dag) in de klas is.
+  let myClass: { classIds: string[]; names: string; pupils: ClassPupilToday[] } | null = null;
   if (teacherId && published) {
     const links = await listTeacherLinks(id);
     const userIds = new Set(
@@ -157,6 +159,14 @@ async function MyDayContent({
       tests,
       stages: pruneStagePlan(school, stages),
     });
+    const myClassIds = titularClassIds(school, teacherId);
+    if (myClassIds.length > 0) {
+      myClass = {
+        classIds: myClassIds,
+        names: myClassIds.map((c) => school.classes.find((k) => k.id === c)?.name ?? "?").join(" en "),
+        pupils: classToday(school, myClassIds, date, { care: pruneCarePlan(school, care), stages: pruneStagePlan(school, stages), absences: day.absences }),
+      };
+    }
     // Lesuren ruilen: alleen op de eigen dag, vandaag of later.
     if (teacherId === own) {
       const ord = (n: number) =>
@@ -302,6 +312,7 @@ async function MyDayContent({
           taskLessons={taskLessons}
           swapChoices={swapChoices}
           swaps={swaps}
+          myClass={myClass}
         />
         {feedToken !== undefined && (
           <FeedLink organizationId={id} token={feedToken} />

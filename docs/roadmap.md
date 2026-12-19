@@ -465,6 +465,10 @@ pull request.
    de uren dat ze niet op school zijn, met hun weekrooster en alle weekroosters van de klas om af te drukken. Alleen
    bekijken. De server stuurt alleen die gegevens mee (`onlyClasses`, `titularClassIds` in care.ts); van de stages
    krijgt wie de begeleiding niet regelt nu alleen die van de eigen leerlingen en de eigen klas (`stagesFor`).
+102. **Jouw klas vandaag (klaar, na de MVP).** Bij Mijn dag ziet de klastitularis onder de eigen dag welke
+   leerlingen van de klas die dag begeleiding hebben (bij wie, welke lesuren, in of uit de klas, of dat het wegvalt
+   omdat de begeleider afwezig is), op stage zijn of niet op school zijn, ook buiten de eigen lessen
+   (`classToday` in my-day.ts). Niet in het agenda-abonnement.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

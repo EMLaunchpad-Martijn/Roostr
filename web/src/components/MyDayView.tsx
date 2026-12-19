@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { reportOwnAbsence, saveOwnTasks, withdrawOwnAbsence } from "@/app/scholen/substitution-actions";
 import { longDate } from "@/lib/holidays";
-import { daySummary, type DayEntry, type DayEntryKind, type MyDay } from "@/lib/my-day";
+import { daySummary, type ClassPupilToday, type DayEntry, type DayEntryKind, type MyDay } from "@/lib/my-day";
 import type { SwapView } from "@/lib/lesson-swaps";
 import { SwapPanel, type SwapChoice } from "./SwapPanel";
 
@@ -33,6 +33,8 @@ type Props = {
   // Lesuren ruilen (alleen op de eigen dag): wat kan, en de vragen vanaf vandaag.
   swapChoices: SwapChoice[];
   swaps: SwapView[];
+  // Voor een klastitularis: de leerlingen van de eigen klas die vandaag (een tijd) niet in de klas zijn.
+  myClass?: { classIds: string[]; names: string; pupils: ClassPupilToday[] } | null;
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -130,9 +132,38 @@ export function MyDayView(props: Props) {
           {props.taskLessons.length > 0 && <OwnTasks organizationId={props.organizationId} date={date} lessons={props.taskLessons} />}
           {props.own && <SwapPanel organizationId={props.organizationId} date={date} choices={props.swapChoices} swaps={props.swaps} />}
           <DayList day={day} own={props.own} name={teacher.name} />
+          {props.myClass && !day.closed && <ClassToday myClass={props.myClass} own={props.own} />}
         </>
       ) : null}
     </div>
+  );
+}
+
+/** De klas van de klastitularis: wie er vandaag niet in de klas is (begeleiding, stage, niet op school). */
+function ClassToday({ myClass, own }: { myClass: NonNullable<Props["myClass"]>; own: boolean }) {
+  return (
+    <section className="mt-6 rounded-xl bg-paper p-6" aria-labelledby="class-today" data-class-today={myClass.pupils.length}>
+      <h2 id="class-today" className="text-lg font-semibold">
+        {own ? (myClass.classIds.length > 1 ? "Jouw klassen" : "Jouw klas") : "Klas"} {myClass.names} vandaag
+      </h2>
+      {myClass.pupils.length === 0 ? (
+        <p className="mt-2 text-sm text-ink-soft">Volgens Begeleiding en Stages is iedereen de hele dag in de klas.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col divide-y divide-rule text-sm">
+          {myClass.pupils.map((p) => (
+            <li key={`${p.label}-${p.classIds.join()}`} className="py-2" data-class-pupil={p.label}>
+              <span className="font-medium">{p.label}</span>
+              {(myClass.classIds.length > 1 || p.classIds.length > 1) && <span className="text-ink-soft"> ({p.classes})</span>}
+              <ul className="text-ink-soft">
+                {p.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
