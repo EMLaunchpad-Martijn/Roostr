@@ -1033,6 +1033,9 @@ export type MoveCheck = {
   move: Move | null;
   // Verschil in strafpunten (positief = slechter).
   delta: number;
+  // Kan niet omdat er een regel breekt: zo zou de verplaatsing er toch uitzien ("Toch verplaatsen").
+  // Niet als de les buiten de dag valt, op een gesloten lesuur of op een vastgezette les.
+  forced?: Move;
 };
 
 const metricNames: [keyof Score, string, string][] = [
@@ -1116,7 +1119,7 @@ export function checkMove(
   const known = new Set(before.conflicts.map((c) => c.message));
   const fresh = findConflicts(school, move.placements).filter((c) => !known.has(c.message));
   if (fresh.length > 0) {
-    return { kind: "kan_niet", reasons: fresh.map((c) => c.message), move: null, delta: 0 };
+    return { kind: "kan_niet", reasons: fresh.map((c) => c.message), move: null, delta: 0, forced: move };
   }
   const after = scoreOf(school, move.placements);
   const delta = after.penalty - before.score.penalty;

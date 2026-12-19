@@ -139,7 +139,9 @@ export function SolvePanel(props: Props) {
 
       {conflicts.length > 0 && (
         <div className="rounded-xl bg-paper p-5 text-sm leading-relaxed" data-conflicts>
-          <p className="font-semibold text-alarm">Dit rooster past niet meer bij de gegevens</p>
+          <p className="font-semibold text-alarm">
+            {conflicts.length === 1 ? "Dit rooster overtreedt een regel" : `Dit rooster overtreedt ${conflicts.length} regels`}
+          </p>
           <ul className="mt-3 flex flex-col gap-2">
             {conflicts.slice(0, 3).map((c) => (
               <li key={c.message} className="rounded-md bg-alarm-bg px-3 py-2 text-alarm">
@@ -149,7 +151,7 @@ export function SolvePanel(props: Props) {
           </ul>
           <p className="mt-3 text-ink-soft">
             {conflicts.length > 3 && `En nog ${conflicts.length - 3} andere. `}
-            Klik op Opnieuw berekenen om het rooster aan te passen.
+            Verplaats die lessen zelf, of maak ze los en klik op Opnieuw berekenen.
           </p>
         </div>
       )}

@@ -525,6 +525,9 @@ pull request.
    minstens zoveel lesuren, als harde regel in de rekendienst, de controle in de browser en zelf plannen. Met uitleg als
    het niet kan (te weinig lesuren in de week, hoger dan het maximum per dag) en in de botsende regels. Ook in Excel,
    bij plakken en voor de assistent.
+115. **Toch verplaatsen (klaar, na de MVP).** Breekt een verplaatsing bij zelf plannen een harde regel, dan zegt
+   Roostr nog altijd waarom, maar met "Toch verplaatsen" gaat ze toch door. Het rooster toont dan welke regels het
+   overtreedt en Ongedaan maken zet het terug. Niet buiten de lesdag, op een lesuur zonder les of over een vastgezette les.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

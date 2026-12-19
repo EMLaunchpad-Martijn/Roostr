@@ -207,9 +207,21 @@ await page.locator("button[data-lesson]", { hasText: /^\s*Nederlands/ }).first()
 await page.getByRole("button", { name: "Verplaatsen" }).click();
 const afternoon = await page.locator("[data-target=kan_niet]").evaluateAll((cells) => cells.map((c) => c.dataset.slot).filter((s) => Number(s.split("-")[1]) >= 4));
 assert.ok(afternoon.length > 0);
+// De balk met uitleg blijft even hoog, zodat het rooster niet opschuift onder de muis.
+const barHeight = async () => (await page.locator("[data-move-bar]").boundingBox()).height;
+const heightBefore = await barHeight();
 await page.locator(`[data-target=kan_niet][data-slot="${afternoon[0]}"]`).click();
 assert.match(await page.locator("[data-explain=kan_niet]").innerText(), /mag alleen in de voormiddag staan/);
+assert.equal(await barHeight(), heightBefore, "de balk verandert niet van hoogte door de uitleg");
 await shot("6-alleen-voormiddag");
+// Toch verplaatsen: de les gaat er toch heen en het rooster toont welke regel het overtreedt.
+assert.equal(await page.locator("[data-conflicts]").count(), 0);
+await page.locator("[data-force-move]").click();
+await page.locator("[data-conflicts]").waitFor();
+assert.match(await page.locator("[data-conflicts]").innerText(), /Dit rooster overtreedt (een regel|\d+ regels)[\s\S]*mag alleen in de voormiddag/);
+await shot("6b-toch-verplaatst");
+await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).click();
+await page.locator("[data-conflicts]").waitFor({ state: "detached" });
 await page.keyboard.press("Escape");
 
 // 5. De werkmap met de gegevens bewaart de lengte van de blokken.

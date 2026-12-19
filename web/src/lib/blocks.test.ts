@@ -147,6 +147,10 @@ test("zelf plannen: een heel blok verhuist naar een andere halve dag", () => {
   const clash = checkMove(school, roster, at("prak", 0, 1), { day: 1, period: 5 }, new Set(), undefined, true);
   assert.equal(clash.kind, "kan_niet");
   assert.match(clash.reasons.join(" "), /Technologie \(3A\) kan niet op ma het 1ste uur: Bert is dan niet beschikbaar/);
+  // "Toch verplaatsen": de verplaatsing met de regel die ze breekt, ligt klaar.
+  assert.ok(clash.forced, "een regelbreuk geeft een verplaatsing om toch door te voeren");
+  assert.deepEqual(periodsOf(clash.forced!.placements, "prak", 1), [4, 5, 6, 7]);
+  assert.ok(findConflicts(school, clash.forced!.placements).some((c) => /Bert is dan niet beschikbaar/.test(c.message)));
   // Met technologie helemaal in de voormiddag is de namiddag vrij en verhuist het blok.
   const free = [...roster.filter((p) => !(p.lesson_id === "tech" && p.period === 4)), place("tech", 1, 3)];
   const source = free.find((p) => p.lesson_id === "prak" && p.day === 0 && p.period === 1)!;
@@ -169,6 +173,10 @@ test("zelf plannen: een blok dat buiten de lesdag of op een gesloten lesuur valt
   const shut = checkMove(school, roster, at("prak", 0, 0), { day: 2, period: 3 }, new Set(), undefined, true);
   assert.equal(shut.kind, "kan_niet");
   assert.match(shut.reasons[0], /Het blok van 4 lesuren past daar niet: op wo het 5de uur is er geen les\./);
+  // Buiten de lesdag of op een gesloten lesuur kan het ook niet "toch".
+  assert.equal(late.forced, undefined);
+  assert.equal(early.forced, undefined);
+  assert.equal(shut.forced, undefined);
 });
 
 test("zelf plannen: een blok wisselt met de lessen die in de weg staan", () => {
@@ -186,6 +194,7 @@ test("zelf plannen: een blok wisselt met de lessen die in de weg staan", () => {
   const pinned = checkMove(school, roster, at("prak", 0, 0), { day: 0, period: 4 }, new Set(["ned@0-5"]), undefined, true);
   assert.equal(pinned.kind, "kan_niet");
   assert.match(pinned.reasons[0], /staat daar vast/);
+  assert.equal(pinned.forced, undefined, "een vastgezette les wordt nooit toch verdrongen");
 });
 
 test("zelf plannen: een blok één lesuur opschuiven", () => {

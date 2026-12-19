@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Toch verplaatsen",
+    text: "Breekt een les die je zelf verplaatst een regel, dan kan je ze met Toch verplaatsen toch op die plaats zetten. Roostr toont welke regel het rooster dan overtreedt.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Minstens zoveel lesuren op een lesdag",
     text: "Bij Leerkrachten vul je \"Min. per dag\" in, bv. 3: wie komt, heeft dan minstens drie lesuren en komt nooit voor één les naar school. Ook in Excel.",
     path: "",

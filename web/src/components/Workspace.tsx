@@ -200,6 +200,10 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
   // Staat de gekozen les in een blok, dan gaat het hele blok mee, tenzij je dat uitvinkt.
   const [wholeBlock, setWholeBlock] = useState(true);
   const [hoverSlot, setHoverSlot] = useState<Slot | null>(null);
+  // Het lesuur dat je koos maar dat een regel breekt: de uitleg en "Toch verplaatsen" blijven daarbij,
+  // ook als de muis over andere lesuren gaat (de balk wordt hoger door de uitleg, dan schuift het rooster op).
+  // Geldt alleen voor dezelfde les zolang je ze verplaatst; een nieuwe verplaatsing begint zonder.
+  const [refused, setRefused] = useState<{ slot: Slot; key: string } | null>(null);
   const [history, setHistory] = useState<Snapshot[]>([]);
   // Bij opnieuw berekenen: het bestaande rooster zo veel mogelijk laten staan.
   const [keepStable, setKeepStable] = useState(true);
@@ -465,7 +469,9 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     () => (moving && selected && placements ? checkAllMoves(rules, placements, selected, pinnedKeys, moveWhole) : null),
     [moving, selected, placements, rules, pinnedKeys, moveWhole],
   );
-  const hoverCheck = hoverSlot ? targets?.get(`${hoverSlot.day}-${hoverSlot.period}`) : undefined;
+  const refusedKey = moving && selected ? `${pinKey(selected)}|${moveWhole}` : null;
+  const shownSlot = refused && refused.key === refusedKey ? refused.slot : hoverSlot;
+  const hoverCheck = shownSlot ? targets?.get(`${shownSlot.day}-${shownSlot.period}`) : undefined;
 
   /** Voert een nagekeken verplaatsing uit en onthoudt de weg terug. */
   function applyMove(source: Placement, move: Move) {
@@ -491,8 +497,18 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     const check = targets?.get(`${slot.day}-${slot.period}`);
     if (!check || !selected || !placements) return;
     setHoverSlot(slot);
-    if (!check.move) return; // kan niet: de uitleg blijft in de balk staan
+    if (!check.move) {
+      // Kan niet: de uitleg blijft in de balk staan, met "Toch verplaatsen" als het om een regel gaat.
+      if (refusedKey) setRefused({ slot, key: refusedKey });
+      return;
+    }
     applyMove(selected, check.move);
+  }
+
+  /** Verplaatst de les toch naar het gekozen lesuur, ook al breekt dat een regel. Het rooster toont daarna welke. */
+  function forceMove() {
+    if (!selected || !hoverCheck?.forced) return;
+    applyMove(selected, hoverCheck.forced);
   }
 
   /** Past een voorstel van de assistent toe. Alleen hier verandert er iets; de assistent zelf wijzigt niets. */
@@ -1473,12 +1489,16 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 pinned={!!selected && pinnedKeys.has(pinKey(selected))}
                 moving={moving}
                 block={block.length > 1 ? { size: block.length, whole: wholeBlock, onChange: setWholeBlock } : null}
-                explain={hoverSlot && hoverCheck ? { where: slotName(school.grid, hoverSlot.day, hoverSlot.period), check: hoverCheck } : null}
+                explain={shownSlot && hoverCheck ? { where: slotName(school.grid, shownSlot.day, shownSlot.period), check: hoverCheck } : null}
                 canUndo={history.length > 0}
                 onPin={() => selected && togglePin(moveWhole ? block : [selected])}
-                onMove={() => setMoving(true)}
+                onMove={() => {
+                  setRefused(null);
+                  setMoving(true);
+                }}
                 onCancel={() => (moving ? (setMoving(false), setHoverSlot(null)) : setSelected(null))}
                 onUndo={undoMove}
+                onForce={forceMove}
               />
             )}
             {!canGenerate && saved?.canApprove && placements && (
@@ -1534,6 +1554,7 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                         setSelected(same && !dragging ? null : p);
                         if (!same) setWholeBlock(true);
                         setMoving(dragging);
+                        setRefused(null);
                         setHoverSlot(null);
                       }
                     : saved?.canApprove

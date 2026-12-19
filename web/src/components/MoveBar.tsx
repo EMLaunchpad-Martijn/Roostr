@@ -16,14 +16,22 @@ type Props = {
   onMove: () => void;
   onCancel: () => void;
   onUndo: () => void;
+  // De les toch verplaatsen, ook al breekt dat een regel (alleen als dat kan).
+  onForce?: () => void;
 };
 
 const quiet = "rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist";
 
 /** De balk boven het rooster: wat je met de gekozen les kan doen, en waarom iets niet kan. */
-export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onPin, onMove, onCancel, onUndo }: Props) {
+export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onPin, onMove, onCancel, onUndo, onForce }: Props) {
   return (
-    <div className="mb-4 flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-mist px-4 py-2 text-sm print:hidden" aria-live="polite">
+    // Tijdens het verplaatsen houdt de balk een vaste hoogte: anders schuift het rooster op zodra de uitleg verschijnt,
+    // en valt een klik op een ander lesuur dan waar de muis net was.
+    <div
+      className={`mb-4 flex ${moving ? "min-h-36" : "min-h-12"} flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-mist px-4 py-2 text-sm print:hidden`}
+      aria-live="polite"
+      data-move-bar
+    >
       {!selected ? (
         <p className="text-ink-soft">Klik op een les om ze vast te zetten of te verplaatsen. Je kan een les ook verslepen.</p>
       ) : moving ? (
@@ -42,6 +50,17 @@ export function MoveBar({ selected, pinned, moving, block, explain, canUndo, onP
             )}
           </div>
           {block && <WholeBlock {...block} />}
+          {explain?.check.forced && onForce && (
+            <button
+              type="button"
+              onClick={onForce}
+              title="De les komt daar toch te staan. Roostr toont welke regel dan niet gehaald wordt; met Ongedaan maken zet je ze terug."
+              className={`${quiet} border-alarm text-alarm`}
+              data-force-move
+            >
+              Toch verplaatsen
+            </button>
+          )}
           <button type="button" onClick={onCancel} className={quiet}>
             Annuleren
           </button>
