@@ -6,14 +6,14 @@ import { StagePlanner } from "@/components/StagePlanner";
 import { TopBar } from "@/components/TopBar";
 import { pruneActivityPlan } from "@/lib/activities";
 import { can } from "@/lib/permissions";
-import { onlyMentor, pruneStagePlan, type AbsencesByDate } from "@/lib/stages";
+import { pruneStagePlan, stagesFor, type AbsencesByDate } from "@/lib/stages";
 import { listSubstitutionDays } from "@/lib/server/substitutions";
 import { getActivityPlan } from "@/lib/server/activities";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getStagePlan } from "@/lib/server/stages";
 import { getCarePlan } from "@/lib/server/care";
-import { pruneCarePlan } from "@/lib/care";
+import { pruneCarePlan, titularClassIds } from "@/lib/care";
 import { knownStudents } from "@/lib/students";
 import { getTeacherLink } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
@@ -43,8 +43,9 @@ async function Stages({ params }: { params: Promise<{ id: string }> }) {
     .map((s) => ({ status: s.status, validFrom: s.validFrom, placements: s.placements }));
   const published = schedules.find((s) => s.status === "gepubliceerd") ?? null;
   const myTeacherId = linked && school.teachers.some((t) => t.id === linked) ? linked : null;
-  // Wie de stages niet regelt, ziet alleen de stages die hij of zij begeleidt.
+  // Wie de stages niet regelt, ziet alleen de stages die hij of zij begeleidt of bezoekt, en als klastitularis die van de eigen klas.
   const seesAll = can(membership.role, "rooster", "publiceren");
+  const myClassIds = seesAll ? [] : titularClassIds(school, myTeacherId);
   const full = pruneStagePlan(school, stagePlan);
   // Wie op een dag van een stage afwezig gemeld is (alleen wie en welk dagdeel, geen opmerking): daar geen bezoek.
   const today = dayOf(new Date());
@@ -66,10 +67,11 @@ async function Stages({ params }: { params: Promise<{ id: string }> }) {
           activities={pruneActivityPlan(school, activityPlan)}
           absences={absences}
           published={published ? { name: published.name } : null}
-          initial={seesAll ? full : onlyMentor(full, myTeacherId)}
+          initial={seesAll ? full : stagesFor(full, myTeacherId, [], myClassIds)}
           canEdit={can(membership.role, "gegevens", "bewerken")}
           seesAll={seesAll}
           myTeacherId={myTeacherId}
+          myClassIds={myClassIds}
           today={today}
           careStudents={careStudents}
         />

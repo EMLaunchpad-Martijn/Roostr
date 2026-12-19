@@ -45,9 +45,11 @@ type Props = {
   published: { name: string } | null;
   initial: StagePlan;
   canEdit: boolean;
-  // Beheerder, roostermaker en directie zien alle stages; de anderen alleen wat ze zelf begeleiden.
+  // Beheerder, roostermaker en directie zien alle stages; de anderen alleen wat ze zelf begeleiden of bezoeken, en de klastitularis die van de eigen klas.
   seesAll: boolean;
   myTeacherId: string | null;
+  // De klassen waarvan dit personeelslid klastitularis is (wie niet alles ziet).
+  myClassIds?: string[];
   today: string;
   // De leerlingen die Begeleiding al kent (alleen voor wie alles ziet): suggesties bij het invullen.
   careStudents?: KnownStudent[];
@@ -213,6 +215,40 @@ export function StagePlanner(props: Props) {
             </ul>
           )}
           {mine.length > 0 && <p className="mt-2 text-sm text-ink-soft">Ze staan ook bij Mijn dag en in je agenda-abonnement.</p>}
+        </section>
+      )}
+
+      {!seesAll && plan.placements.length > 0 && (
+        <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="my-stages" data-my-stages={plan.placements.length}>
+          <h2 id="my-stages" className="text-lg font-semibold">
+            Jouw stages
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">De stages die je begeleidt of bezoekt, en als klastitularis die van de leerlingen van je klas. Aanpassen doet wie de stages regelt.</p>
+          <ul className="mt-3 flex flex-col divide-y divide-rule text-sm">
+            {[...plan.placements]
+              .sort((a, b) => a.start.localeCompare(b.start) || a.label.localeCompare(b.label, "nl"))
+              .map((p) => (
+                <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2" data-my-stage={p.label}>
+                  <span className="font-medium">
+                    {p.label} ({className(p.classId)}) bij {p.place}
+                    {p.town ? `, ${p.town}` : ""}
+                  </span>
+                  <span className="text-ink-soft">
+                    {stageWhen(p)}
+                    {p.end < today ? " (voorbij)" : ""}. {p.mentorId === props.myTeacherId ? "Jij begeleidt." : `Begeleider: ${teacherName(p.mentorId)}.`}
+                  </span>
+                  {published && p.end >= today && (p.mentorId === props.myTeacherId || props.myClassIds?.includes(p.classId)) && (
+                    <Link
+                      href={`/scholen/${organizationId}/begeleiding/weekrooster?stage=${encodeURIComponent(p.id)}`}
+                      className="font-medium underline underline-offset-2"
+                      aria-label={`Weekrooster van ${p.label} (${className(p.classId)})`}
+                    >
+                      Weekrooster
+                    </Link>
+                  )}
+                </li>
+              ))}
+          </ul>
         </section>
       )}
 

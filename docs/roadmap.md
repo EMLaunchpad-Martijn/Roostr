@@ -474,6 +474,11 @@ pull request.
    klastitularis hoeveel leerlingen van de klas het aangaat, en wie les geeft op een lesuur dat een leerling
    voortaan (of niet meer) bij begeleiding is, welke les (`careChangeNotes` in care-notes.ts, soort
    "begeleiding", ook als pushbericht). Een melding noemt nooit een leerling: ze kan op een vergrendeld scherm staan.
+104. **Jouw stages en meldingen bij stages (klaar, na de MVP).** Wie de stages niet regelt, ziet bij Stages "Jouw
+   stages": de stages die hij of zij begeleidt of bezoekt, en als klastitularis die van de eigen klas, met het
+   weekrooster (`stagesFor`). Bij bewaren krijgen de (oude en nieuwe) stagebegeleider, wie een bezoek erbij krijgt of
+   verliest, en de klastitularis een melding van de soort "stage" (`stageChangeNotes` in stage-notes.ts), zonder
+   de leerling te noemen. Voorbije stages en bezoeken tellen niet.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

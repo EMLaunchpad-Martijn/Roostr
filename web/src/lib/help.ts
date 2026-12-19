@@ -212,7 +212,7 @@ export const helpTopics: HelpTopic[] = [
     path: "meldingen",
     page: "Meldingen",
     steps: [
-      "Bij Meldingen in de bovenbalk staat met een getal hoeveel nieuwe meldingen je hebt: een vervanging, een beslissing over je wensen, een nieuw rooster, een vraag om goedkeuring of een andere begeleiding (je eigen uren als begeleider, leerlingen uit je klas als klastitularis, of een leerling die voortaan tijdens je les bij begeleiding is; zonder de leerling te noemen).",
+      "Bij Meldingen in de bovenbalk staat met een getal hoeveel nieuwe meldingen je hebt: een vervanging, een beslissing over je wensen, een nieuw rooster, een vraag om goedkeuring, een andere stage of stagebezoek, of een andere begeleiding (je eigen uren als begeleider, leerlingen uit je klas als klastitularis, of een leerling die voortaan tijdens je les bij begeleiding is; zonder de leerling te noemen).",
       "Je krijgt ze ook als de school geen mail verstuurt. Klik op een melding om naar de juiste pagina te gaan.",
       "Met Aanzetten op dit toestel komen nieuwe meldingen ook als bericht op je telefoon of computer, ook als Roostr niet open staat. Dat doe je per toestel; met Testbericht sturen zie je of het werkt. Onder Welke pushberichten? zet je soorten uit, of kies je Geen pushberichten tussen 21 en 7 uur. Op een iPhone of iPad zet je Roostr eerst op je beginscherm.",
     ],
@@ -274,6 +274,7 @@ export const helpTopics: HelpTopic[] = [
       "De begeleider ziet de bezoeken bij Mijn dag en in het agenda-abonnement, en krijgt op dat moment geen vervanging voorgesteld. Bij Waar is wie? staat de begeleider dan op stagebezoek. Naar Excel geeft de stages en alle bezoeken. Wordt de begeleider afwezig gemeld, dan zeggen Vervangingen en Stages welk bezoek verzet moet worden.",
       "Weekrooster bij een stage toont het rooster van de klas met op de stagedagen de stage in de plaats van de lessen, ook met de begeleiding van die leerling erin. Om af te drukken voor de leerling of de ouders.",
       "Veel stages? Zoek op leerling of stageplaats, of toon alleen de stages van één stagebegeleider of klas. Voorbije stages zijn verborgen; vink Ook voorbije stages aan om ze te zien.",
+      "Een leerkracht ziet bij Jouw stages de stages die hij of zij begeleidt of bezoekt, en als klastitularis die van de leerlingen van de klas. Wie een stage begeleidt of bezoekt en de klastitularis krijgen een melding als er een stage of een bezoek bijkomt, verandert of wegvalt (zonder de leerling te noemen).",
     ],
   },
   {
