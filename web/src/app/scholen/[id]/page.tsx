@@ -24,6 +24,7 @@ import { getSchoolLogo } from "@/lib/server/logo";
 import { getMeetingPlan } from "@/lib/server/meetings";
 import { upcomingFor } from "@/lib/server/substitutions";
 import { getTeacherLink, latestWishRequest, listOpenWishRequests, listTeacherLinks } from "@/lib/server/teachers";
+import { listWishLinks } from "@/lib/server/wish-links";
 import { dayOf } from "@/lib/wish-period";
 import { parseShow } from "@/lib/quick-nav";
 
@@ -71,6 +72,7 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
   const myTeacherId = linked && stored.data.teachers.some((t) => t.id === linked) ? linked : null;
   const myRequest = myTeacherId ? await latestWishRequest(id, myTeacherId) : null;
   const openRequests = canEdit ? await listOpenWishRequests(id) : [];
+  const linkTeachers = new Set(canEdit ? (await listWishLinks(id)).map((l) => l.teacherId) : []);
   const published = all.find((s) => s.status === "gepubliceerd");
   const allDuties = await getDutyPlan(id);
   const fullCare = pruneCarePlan(stored.data, await getCarePlan(id));
@@ -151,6 +153,7 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
           note: r.note,
           createdAt: r.createdAt.toISOString(),
           sentBy: r.sentBy,
+          viaLink: !r.sentBy && linkTeachers.has(r.teacherId),
         })),
         wishPeriod: stored.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null,
         today: dayOf(new Date()),

@@ -24,6 +24,8 @@ export type OpenWishRequest = Availability & {
   note: string;
   createdAt: string;
   sentBy: string | null;
+  /** Zonder account doorgegeven terwijl deze leerkracht een wenslink heeft. */
+  viaLink?: boolean;
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("nl-BE", { day: "numeric", month: "long" });
@@ -207,7 +209,7 @@ export function WishRequestsDialog({ grid, teachers, requests, period, settingsH
                 <p className="font-semibold">{teacher?.name ?? "Een leerkracht die niet meer in de gegevens staat"}</p>
                 <p className="text-sm text-ink-soft">
                   Doorgegeven op {day(r.createdAt)}
-                  {r.sentBy ? ` door ${r.sentBy}` : ""}
+                  {r.sentBy ? ` door ${r.sentBy}` : r.viaLink ? ", zonder account (via een wenslink)" : ""}
                 </p>
                 {r.note && <p className="mt-2 text-sm leading-relaxed">“{r.note}”</p>}
                 {teacher && (

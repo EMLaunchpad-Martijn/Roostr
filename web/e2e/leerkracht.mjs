@@ -269,6 +269,7 @@ await ria.goto(schoolUrl);
 await ria.locator('[data-wish-requests="1"]').getByRole("button", { name: "Bekijken" }).click();
 const viaLink = ria.getByRole("dialog").locator('[data-wish-request="Mevr. Maes"]');
 await viaLink.getByText("Dinsdag het derde uur heb ik logopedie op een andere school.").waitFor();
+await viaLink.getByText(/, zonder account \(via een wenslink\)$/).waitFor();
 await viaLink.getByRole("button", { name: "Overnemen", exact: true }).click();
 await viaLink.waitFor({ state: "detached" });
 await ria.getByRole("dialog").getByRole("button", { name: "Sluiten" }).last().click();
