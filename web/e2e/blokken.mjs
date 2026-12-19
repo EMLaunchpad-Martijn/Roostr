@@ -306,6 +306,16 @@ const lunchBusy = await page
 for (let day = 0; day < 5; day++) {
   assert.ok(!(lunchBusy.includes(`${day}-4`) && lunchBusy.includes(`${day}-5`)), `3A heeft op dag ${day} een middagpauze`);
 }
+// Het rooster toont waar de pauze valt: op elke dag met nog les erna een lesuur "middagpauze" in het 5de of 6de lesuur.
+const lunchShown = await page.locator("[role=gridcell]:has([data-lunch-slot])").evaluateAll((cells) => cells.map((c) => c.dataset.slot));
+const allBusy = await page.locator("[role=gridcell]", { has: page.locator("[data-lesson]") }).evaluateAll((cells) => cells.map((c) => c.dataset.slot));
+for (let day = 0; day < 5; day++) {
+  const lessonAfter = allBusy.some((slot) => slot.startsWith(`${day}-`) && Number(slot.split("-")[1]) >= 5);
+  const shown = lunchShown.filter((slot) => slot.startsWith(`${day}-`));
+  assert.equal(shown.length, lessonAfter && day !== 2 ? 1 : 0, `middagpauze op dag ${day}: ${shown}`);
+  assert.ok(shown.every((slot) => ["4", "5"].includes(slot.split("-")[1]) && !allBusy.includes(slot)));
+}
+await shot("10-verspringende-middag-rooster");
 
 await browser.close();
 console.log("Alle controles geslaagd.");

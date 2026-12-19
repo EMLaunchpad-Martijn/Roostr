@@ -1,6 +1,7 @@
 "use client";
 
 import { usesCampuses } from "@/lib/campuses";
+import { lunchPeriods } from "@/lib/lunch";
 import { ordinal, type MoveCheck } from "@/lib/schedule-check";
 import type { Lesson, Placement, Room, School, SchoolClass, Slot, Teacher } from "@/lib/types";
 import { shortName, subjectTone } from "@/lib/subjects";
@@ -117,6 +118,19 @@ export function TimetableGrid({
     return lessonWeek === "A" ? 1 : lessonWeek === "B" ? 2 : 0;
   };
   for (const list of bySlot.values()) list.sort((a, b) => weekRank(a) - weekRank(b));
+  // Verspringende middagpauze: bij een klas of leerkracht staat ze op het eerste vrije lesuur van het venster.
+  const lunchWindow = view === "lokaal" ? [] : lunchPeriods(grid);
+  const lunchSlots = new Set(
+    grid.days.flatMap((_, day) => {
+      if (lunchWindow.length === 0) return [];
+      const free = lunchWindow.find((period) => {
+        const k = `${day}-${period}`;
+        return !bySlot.has(k) && !closed.has(k) && !unavailable.has(k);
+      });
+      // Alleen op een dag met nog een les erna: wie daarvoor naar huis gaat, heeft geen pauze nodig op het rooster.
+      return free === undefined || !mine.some((p) => p.day === day && p.period > free) ? [] : [`${day}-${free}`];
+    }),
+  );
 
   return (
     <div className={compact ? "" : "overflow-x-auto"}>
@@ -201,6 +215,11 @@ export function TimetableGrid({
                       {text}
                     </span>
                   ))}
+                  {lunchSlots.has(k) && (
+                    <span className="m-auto text-xs text-ink-soft" data-lunch-slot>
+                      middagpauze
+                    </span>
+                  )}
                   {unavailable.has(k) && here.length === 0 && (
                     <span className="m-auto text-xs text-ink-soft">{view === "klas" ? "niet op school" : "niet beschikbaar"}</span>
                   )}
