@@ -71,7 +71,8 @@ export function MyWishesDialog({ grid, teacher, request, period, closed, busy, e
           <p className="text-sm leading-relaxed text-ink-soft">Hieronder zie je wat nu voor jou in de gegevens staat.</p>
         ) : (
           <p className="text-sm leading-relaxed text-ink-soft">
-            Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet. De roostermaker bekijkt wat
+            Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet, of op een dag of lesuurnummer
+            voor de hele rij. De roostermaker bekijkt wat
             je doorgeeft en beslist of het in het rooster komt.
           </p>
         )}
@@ -92,6 +93,11 @@ export function MyWishesDialog({ grid, teacher, request, period, closed, busy, e
           locked={(slot) => closed || grid.closed.some((s) => sameSlot(s, slot))}
           onToggle={(slot) => {
             const next = cycleAvailability(value as Teacher, slot);
+            setValue({ unavailable: next.unavailable, wishes: next.wishes });
+          }}
+          cycle={["vrij", "niet", "liever_niet"]}
+          onToggleMany={(presses) => {
+            const next = presses.reduce(cycleAvailability, value as Teacher);
             setValue({ unavailable: next.unavailable, wishes: next.wishes });
           }}
         />

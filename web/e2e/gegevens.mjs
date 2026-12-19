@@ -79,6 +79,22 @@ await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 await page.getByRole("button", { name: "Altijd beschikbaar" }).first().click();
 await page.getByRole("button", { name: "Maandag, lesuur 1: vrij" }).click();
 await page.getByRole("button", { name: "Maandag, lesuur 1: niet beschikbaar" }).waitFor();
+// Een heel lesuur in één klik: lesuur 8 op elke dag (woensdag 8 is gesloten) niet, liever niet en weer vrij.
+await page.getByRole("button", { name: "Zet lesuur 8 op elke dag op niet beschikbaar" }).click();
+await page.getByRole("button", { name: "Dinsdag, lesuur 8: niet beschikbaar" }).waitFor();
+assert.equal(await page.getByRole("button", { name: /lesuur 8: niet beschikbaar$/ }).count(), 4);
+await page.getByRole("button", { name: "Zet lesuur 8 op elke dag op liever niet" }).click();
+await page.getByRole("button", { name: "Vrijdag, lesuur 8: liever niet" }).waitFor();
+await page.getByRole("button", { name: "Zet lesuur 8 op elke dag op vrij" }).click();
+await page.getByRole("button", { name: "Vrijdag, lesuur 8: vrij" }).waitFor();
+// En een hele dag: door elkaar wordt alles niet beschikbaar.
+await page.getByRole("button", { name: "Zet de hele maandag op niet beschikbaar" }).click();
+await page.getByRole("button", { name: "Maandag, lesuur 8: niet beschikbaar" }).waitFor();
+assert.equal(await page.getByRole("button", { name: /^Maandag, lesuur \d: niet beschikbaar$/ }).count(), 8);
+await page.getByRole("button", { name: "Zet de hele maandag op liever niet" }).click();
+await page.getByRole("button", { name: "Zet de hele maandag op vrij" }).click();
+await page.getByRole("button", { name: "Maandag, lesuur 1: vrij" }).click();
+await page.getByRole("button", { name: "Maandag, lesuur 1: niet beschikbaar" }).waitFor();
 await shot("2-beschikbaarheid");
 await page.getByRole("button", { name: "Klaar" }).click();
 await page.getByRole("button", { name: "1 u niet" }).waitFor();
@@ -104,6 +120,10 @@ await page.getByRole("button", { name: "Lessen van Dhr. Willems overdragen" }).w
 // Dagindeling: woensdag lesuur 5 is al gesloten; een 9de lesuur erbij en weer weg.
 await page.getByRole("button", { name: "Dagindeling" }).click();
 await page.getByRole("button", { name: "Woensdag, lesuur 5: geen les" }).waitFor();
+await page.getByRole("button", { name: "Zet de hele vrijdag op geen les" }).click();
+await page.getByRole("button", { name: "Vrijdag, lesuur 3: geen les" }).waitFor();
+await page.getByRole("button", { name: "Zet de hele vrijdag op vrij" }).click();
+await page.getByRole("button", { name: "Vrijdag, lesuur 3: vrij" }).waitFor();
 await page.getByRole("button", { name: "Lesuur toevoegen" }).click();
 await page.getByLabel("Begin van lesuur 9").waitFor();
 await page.getByRole("button", { name: "Laatste lesuur verwijderen" }).click();

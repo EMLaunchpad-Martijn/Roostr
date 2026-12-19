@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Een hele dag in één klik",
+    text: "Bij de beschikbaarheid van een leerkracht, klas of lokaal en bij de dagindeling wisselt een klik op de dag of het lesuurnummer die hele rij. Zo duid je snel een vrije dag aan.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Zien wat verschoven is",
     text: "Na Opnieuw berekenen met Zo weinig mogelijk wijzigen krijgen de lesuren die verschoven zijn een stippellijn. Zo zie je meteen wat er anders staat.",
     path: "",

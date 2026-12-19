@@ -234,6 +234,26 @@ export function toggleClosed(data: SchoolData, slot: Slot): SchoolData {
   };
 }
 
+/**
+ * Een hele dag of een heel lesuur in één klik: welke vakjes je moet aanklikken (sommige meer dan eens) zodat ze
+ * allemaal dezelfde stand krijgen. `order` is de volgorde waarin één klik de stand wisselt. Staan ze allemaal
+ * gelijk, dan gaan ze samen naar de volgende stand; staan ze door elkaar, dan naar de tweede stand (bv. "niet
+ * beschikbaar"). Null als er geen vakje te wisselen is.
+ */
+export function linePresses<S extends string>(slots: Slot[], stateOf: (slot: Slot) => S, order: readonly S[]): { target: S; presses: Slot[] } | null {
+  const known = slots.filter((s) => order.includes(stateOf(s)));
+  if (known.length === 0 || order.length < 2) return null;
+  const states = known.map(stateOf);
+  const same = states.every((s) => s === states[0]);
+  const target = same ? order[(order.indexOf(states[0]) + 1) % order.length] : order[1];
+  const presses: Slot[] = [];
+  known.forEach((slot, i) => {
+    const times = (order.indexOf(target) - order.indexOf(states[i]) + order.length) % order.length;
+    for (let k = 0; k < times; k++) presses.push(slot);
+  });
+  return { target, presses };
+}
+
 /** Zet een lesuur waarop de klas niet op school is aan of uit. */
 export function toggleClassAway(cls: SchoolClass, slot: Slot): SchoolClass {
   const away = cls.unavailable ?? [];

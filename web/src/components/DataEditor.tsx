@@ -1012,7 +1012,8 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
               Beschikbaarheid van {open.name || "deze leerkracht"}
             </h3>
             <p className="text-sm text-ink-soft">
-              Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet.
+              Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet. Klik op een dag of een
+              lesuurnummer om die hele rij in één keer te wisselen.
             </p>
             <SlotGrid
               days={data.grid.days}
@@ -1020,6 +1021,8 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
               stateOf={(slot) => (data.grid.closed.some((s) => sameSlot(s, slot)) ? "gesloten" : availabilityOf(open, slot))}
               locked={(slot) => data.grid.closed.some((s) => sameSlot(s, slot))}
               onToggle={(slot) => patch(open.id, (t) => cycleAvailability(t, slot))}
+              cycle={["vrij", "niet", "liever_niet"]}
+              onToggleMany={(presses) => patch(open.id, (t) => presses.reduce(cycleAvailability, t))}
             />
             <SlotLegend states={["vrij", "niet", "liever_niet", "gesloten"]} />
             <button type="button" onClick={() => setOpenId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
@@ -1282,7 +1285,7 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               Wanneer is {away.name || "deze klas"} niet op school?
             </h3>
             <p className="text-sm text-ink-soft">
-              Klik de lesuren aan waarop de klas op stage is, gaat zwemmen of om een andere reden elders zit. Ze krijgt dan geen les, en die uren tellen niet als springuur. Klik nog eens voor &ldquo;liever niet&rdquo;: dan krijgt de klas er liefst geen les (bv. niet het laatste lesuur voor de eerste graad), maar het mag als het niet anders kan.
+              Klik de lesuren aan waarop de klas op stage is, gaat zwemmen of om een andere reden elders zit. Ze krijgt dan geen les, en die uren tellen niet als springuur. Klik nog eens voor &ldquo;liever niet&rdquo;: dan krijgt de klas er liefst geen les (bv. niet het laatste lesuur voor de eerste graad), maar het mag als het niet anders kan. Een klik op een dag of een lesuurnummer wisselt de hele rij.
             </p>
             <SlotGrid
               days={data.grid.days}
@@ -1298,6 +1301,8 @@ function Classes({ data, update, onImport }: { data: SchoolData; update: Update;
               }
               locked={(slot) => data.grid.closed.some((s) => sameSlot(s, slot))}
               onToggle={(slot) => update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === away.id ? cycleClassSlot(c, slot) : c)) }))}
+              cycle={["vrij", "weg", "liever_niet"]}
+              onToggleMany={(presses) => update((d) => ({ ...d, classes: d.classes.map((c) => (c.id === away.id ? presses.reduce(cycleClassSlot, c) : c)) }))}
             />
             <SlotLegend states={["vrij", "weg", "liever_niet", "gesloten"]} />
             <button type="button" onClick={() => setAwayId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
@@ -1444,7 +1449,7 @@ function Rooms({ data, update, onImport, openFirst }: { data: SchoolData; update
               Wanneer is {closedRoom.name || "dit lokaal"} niet beschikbaar?
             </h3>
             <p className="text-sm text-ink-soft">
-              Klik de lesuren aan waarop het lokaal elke week niet te gebruiken is, bv. een sporthal die de gemeente of een andere school dan gebruikt. Roostr zet er dan geen les, en niemand kan het dan reserveren.
+              Klik de lesuren aan waarop het lokaal elke week niet te gebruiken is, bv. een sporthal die de gemeente of een andere school dan gebruikt. Roostr zet er dan geen les, en niemand kan het dan reserveren. Een klik op een dag of een lesuurnummer wisselt de hele rij.
             </p>
             <SlotGrid
               days={data.grid.days}
@@ -1452,6 +1457,8 @@ function Rooms({ data, update, onImport, openFirst }: { data: SchoolData; update
               stateOf={(slot) => (isClosed(slot) ? "gesloten" : closedRoom.unavailable?.some((s) => sameSlot(s, slot)) ? "niet" : "vrij")}
               locked={isClosed}
               onToggle={(slot) => update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === closedRoom.id ? toggleRoomSlot(r, slot) : r)) }))}
+              cycle={["vrij", "niet"]}
+              onToggleMany={(presses) => update((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === closedRoom.id ? presses.reduce(toggleRoomSlot, r) : r)) }))}
             />
             <SlotLegend states={["vrij", "niet", "gesloten"]} />
             <button type="button" onClick={() => setClosedId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
@@ -1961,12 +1968,14 @@ function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; up
 
         <div className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold">Lesuren zonder les</h3>
-          <p className="text-sm text-ink-soft">Klik de uren aan waarop de hele school vrij is, zoals woensdagnamiddag.</p>
+          <p className="text-sm text-ink-soft">Klik de uren aan waarop de hele school vrij is, zoals woensdagnamiddag. Een klik op een dag of een lesuurnummer wisselt de hele rij.</p>
           <SlotGrid
             days={days}
             periods={periods}
             stateOf={(slot) => (data.grid.closed.some((s) => sameSlot(s, slot)) ? "gesloten" : "vrij")}
             onToggle={(slot) => update((x) => toggleClosed(x, slot))}
+            cycle={["vrij", "gesloten"]}
+            onToggleMany={(presses) => update((x) => presses.reduce(toggleClosed, x))}
           />
           <SlotLegend states={["vrij", "gesloten"]} />
         </div>

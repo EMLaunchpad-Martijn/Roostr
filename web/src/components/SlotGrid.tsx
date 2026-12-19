@@ -1,5 +1,6 @@
 "use client";
 
+import { linePresses } from "@/lib/school-edit";
 import type { Slot } from "@/lib/types";
 
 export type SlotState = "vrij" | "niet" | "liever_niet" | "gesloten" | "weg";
@@ -30,26 +31,77 @@ type Props = {
   locked?: (slot: Slot) => boolean;
   // Een smaller raster, om er twee naast elkaar te zetten.
   compact?: boolean;
+  // Met cycle (de volgorde van één klik) en onToggleMany wisselt een klik op de dag of het lesuurnummer de hele
+  // rij. onToggleMany krijgt de vakjes die aangeklikt moeten worden, sommige meer dan eens.
+  cycle?: SlotState[];
+  onToggleMany?: (presses: Slot[]) => void;
 };
 
+const lineButton = "rounded text-center underline-offset-2 hover:bg-mist hover:underline focus-visible:outline-2 focus-visible:outline-ink";
+
 /** Een klein weekraster om lesuren aan te klikken (beschikbaarheid, gesloten uren). */
-export function SlotGrid({ days, periods, stateOf, onToggle, locked, compact }: Props) {
+export function SlotGrid({ days, periods, stateOf, onToggle, locked, compact, cycle, onToggleMany }: Props) {
+  const line = (slots: Slot[]) => {
+    if (!onToggle || !cycle || !onToggleMany) return null;
+    return linePresses(
+      slots.filter((s) => !(locked?.(s) ?? false)),
+      stateOf,
+      cycle,
+    );
+  };
   return (
     <div
       className="grid gap-1 text-xs"
       style={{ gridTemplateColumns: compact ? `1.25rem repeat(${days.length}, minmax(1.5rem, 1fr))` : `3.5rem repeat(${days.length}, minmax(3.5rem, 1fr))` }}
     >
       <span />
-      {days.map((d) => (
-        <span key={d} className="pb-1 text-center font-medium">
-          {d.slice(0, 2)}
-        </span>
-      ))}
+      {days.map((d, day) => {
+        const whole = line(periods.map((_, period) => ({ day, period })));
+        if (!whole) {
+          return (
+            <span key={d} className="pb-1 text-center font-medium">
+              {d.slice(0, 2)}
+            </span>
+          );
+        }
+        return (
+          <button
+            key={d}
+            type="button"
+            onClick={() => onToggleMany?.(whole.presses)}
+            aria-label={`Zet de hele ${d.toLowerCase()} op ${stateLabel[whole.target]}`}
+            title={`Zet de hele ${d.toLowerCase()} op ${stateLabel[whole.target]}`}
+            data-whole-day={day}
+            className={`pb-1 font-medium ${lineButton}`}
+          >
+            {d.slice(0, 2)}
+          </button>
+        );
+      })}
       {periods.map((time, period) => (
         <div key={period} className="contents">
-          <span className="flex items-center justify-end pr-2 text-ink-soft">
-            {period + 1} {!compact && <span className="ml-1 hidden sm:inline">({time})</span>}
-          </span>
+          {(() => {
+            const whole = line(days.map((_, day) => ({ day, period })));
+            const text = (
+              <>
+                {period + 1} {!compact && <span className="ml-1 hidden sm:inline">({time})</span>}
+              </>
+            );
+            if (!whole) return <span className="flex items-center justify-end pr-2 text-ink-soft">{text}</span>;
+            const label = `Zet lesuur ${period + 1} op elke dag op ${stateLabel[whole.target]}`;
+            return (
+              <button
+                type="button"
+                onClick={() => onToggleMany?.(whole.presses)}
+                aria-label={label}
+                title={label}
+                data-whole-period={period}
+                className={`flex items-center justify-end pr-2 text-ink-soft ${lineButton}`}
+              >
+                {text}
+              </button>
+            );
+          })()}
           {days.map((dayName, day) => {
             const slot = { day, period };
             const state = stateOf(slot);

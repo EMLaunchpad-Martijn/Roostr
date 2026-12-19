@@ -540,6 +540,9 @@ pull request.
    een andere klas deelt) zoeken een betere plaats. De extra vastgezette lessen blijven daarna niet vast.
 119. **Zien wat verschoven is (klaar, na de MVP).** Na opnieuw berekenen met "zo weinig mogelijk wijzigen" krijgen de
    lesuren die op een ander moment staan een stippellijn (niet op papier), tot je iets verplaatst of een andere versie opent.
+120. **Een hele dag in één klik (klaar, na de MVP).** In de beschikbaarheid van een leerkracht, een klas of een lokaal,
+   bij de wensen van een leerkracht en bij de lesuren zonder les wisselt een klik op een dag of een lesuurnummer de hele
+   rij. Staan de vakjes door elkaar, dan worden ze allemaal "niet beschikbaar" (of "niet op school", "geen les").
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

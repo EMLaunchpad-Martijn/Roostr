@@ -29,6 +29,7 @@ export const helpTopics: HelpTopic[] = [
       "Kies per vak wie het geeft. Weet je dat nog niet, laat het dan open: Roostr plant de les toch, met \"geen leerkracht\".",
       "Met \"Ook voor\" kopieer je de lesuren van een klas naar de andere klassen van hetzelfde leerjaar.",
       "Bij Lokalen maakt \"Geef elke klas een eigen klaslokaal\" in één keer een lokaal per klas.",
+      "Kan een leerkracht op vaste uren niet? Klik bij Leerkrachten op Beschikbaarheid en klik die lesuren aan. Een klik op een dag (Ma, Di ...) of een lesuurnummer wisselt die hele rij in één keer, zo duid je snel een vrije dag aan. Dat werkt ook bij klassen, lokalen en de dagindeling.",
       "Neemt iemand de opdracht van een collega over, bv. een interim? Klik bij Leerkrachten op \"Overdragen\": alle lesopdrachten gaan in één keer naar die leerkracht, het rooster blijft gelijk.",
       "Klik op Wijzigingen bewaren. De gids \"Aan de slag\" bovenaan toont telkens de volgende stap.",
     ],
