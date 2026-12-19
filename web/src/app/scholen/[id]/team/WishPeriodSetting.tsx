@@ -67,7 +67,7 @@ export function WishPeriodSetting({ organizationId, period, today, progress, mai
         Wensen van leerkrachten
       </h2>
       <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
-        Leerkrachten met een account duiden zelf aan wanneer ze niet kunnen of liever geen les hebben. Kies je een
+        Leerkrachten met een account of een wenslink (hieronder) duiden zelf aan wanneer ze niet kunnen of liever geen les hebben. Kies je een
         periode, dan kan dat alleen op die dagen. Zo weet je wanneer alles binnen is voor je het rooster maakt.
       </p>
       <p className="mt-4 font-medium" data-wish-period-state={state}>

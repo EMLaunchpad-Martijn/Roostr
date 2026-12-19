@@ -101,7 +101,7 @@ await ria.goto(`${schoolUrl}/team`);
 const setting = ria.locator("[data-wish-period-setting]");
 await setting.locator('[data-wish-period-state="altijd"]').waitFor();
 await setting.getByText("Deze server verstuurt geen e-mail.").waitFor();
-await setting.locator('[data-wish-progress="0/2"]').getByText("0 van de 2 leerkrachten met een account gaven wensen door.").waitFor();
+await setting.locator('[data-wish-progress="0/2"]').getByText("0 van de 2 leerkrachten met een account of wenslink gaven wensen door.").waitFor();
 // De laatste dag kan niet voor de eerste liggen.
 await ria.getByLabel("Eerste dag").fill(dayFromNow(5));
 await ria.getByLabel("Laatste dag").fill(dayFromNow(2));
@@ -151,7 +151,7 @@ await kp.getByRole("button", { name: "Maandag, lesuur 1: niet beschikbaar" }).wa
 await kp.getByRole("dialog").getByRole("button", { name: "Sluiten" }).click();
 assert.equal(await kp.locator("[data-wish-call]").count(), 0, "wie al iets doorgaf, krijgt geen oproep meer");
 await ria.goto(`${schoolUrl}/team`);
-await setting.locator('[data-wish-progress="1/2"]').getByText("1 van de 2 leerkrachten met een account gaven in deze periode wensen door.").waitFor();
+await setting.locator('[data-wish-progress="1/2"]').getByText("1 van de 2 leerkrachten met een account of wenslink gaven in deze periode wensen door.").waitFor();
 await setting.getByText("Nog niet: Dhr. Janssens.").waitFor();
 
 // De periode is voorbij: Tom had zijn wensen nog openstaan, maar doorsturen lukt niet meer.
@@ -218,6 +218,42 @@ await tp.reload();
 await tp.getByRole("button", { name: "Mijn wensen doorgeven" }).click();
 await tp.locator('[data-wish-status="geweigerd"]').waitFor();
 await shot(tp, "6-niet-overgenomen");
+
+// 9. Mevr. Maes heeft geen account: Ria stuurt haar een wenslink, Maes geeft zonder aanmelden door.
+await ria.goto(`${schoolUrl}/team`);
+const linkList = ria.locator("[data-wish-links]");
+await linkList.getByRole("button", { name: "Maak een wenslink voor Mevr. Maes" }).click();
+const maesLink = await linkList.getByLabel("Wenslink van Mevr. Maes", { exact: true }).inputValue();
+assert.match(maesLink, /\/wensen\/[A-Za-z0-9_-]{32}$/);
+await setting.locator('[data-wish-progress="2/3"]').getByText("2 van de 3 leerkrachten met een account of wenslink gaven wensen door.").waitFor();
+await shot(ria, "7-wenslink");
+const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+await guest.goto(maesLink);
+await guest.getByRole("heading", { name: "Wensen van Mevr. Maes" }).waitFor();
+assert.equal(await guest.getByRole("button", { name: "Sluiten" }).count(), 0, "op de pagina valt er niets te sluiten");
+await guest.getByRole("button", { name: "Dinsdag, lesuur 3: vrij" }).click();
+await guest.getByLabel(/Uitleg voor de roostermaker/).fill("Dinsdag het derde uur heb ik logopedie op een andere school.");
+await guest.getByRole("button", { name: "Doorgeven aan de roostermaker" }).click();
+await guest.locator("[data-wish-sent]").waitFor();
+await guest.locator('[data-wish-status="nieuw"]').waitFor();
+await guest.getByRole("button", { name: "Dinsdag, lesuur 3: niet beschikbaar" }).waitFor();
+await shot(guest, "7b-wensen-via-link");
+await ria.goto(schoolUrl);
+await ria.locator('[data-wish-requests="1"]').getByRole("button", { name: "Bekijken" }).click();
+const viaLink = ria.getByRole("dialog").locator('[data-wish-request="Mevr. Maes"]');
+await viaLink.getByText("Dinsdag het derde uur heb ik logopedie op een andere school.").waitFor();
+await viaLink.getByRole("button", { name: "Overnemen", exact: true }).click();
+await viaLink.waitFor({ state: "detached" });
+await ria.getByRole("dialog").getByRole("button", { name: "Sluiten" }).last().click();
+// Ria trekt de link in: daarna werkt hij niet meer.
+await ria.goto(`${schoolUrl}/team`);
+await linkList.getByRole("button", { name: "Intrekken: de wenslink van Mevr. Maes" }).click();
+await linkList.getByRole("button", { name: "Maak een wenslink voor Mevr. Maes" }).waitFor();
+await guest.reload();
+await guest.getByText("Deze pagina is niet gevonden").waitFor();
+// "Voor iedereen" maakt de ontbrekende links, en die staan allemaal in de lijst.
+await linkList.getByRole("button", { name: /^Maak wenslinks voor iedereen/ }).click();
+await ria.locator('[data-wish-links="12"]').waitFor();
 
 await browser.close();
 console.log("Alle controles geslaagd.");

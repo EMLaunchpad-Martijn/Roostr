@@ -151,6 +151,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Nodig collega's uit bij Team en koppel hun account aan hun naam in het rooster.",
       "Een leerkracht met een account kiest bij Mijn rooster \"Mijn wensen doorgeven\": wanneer hij of zij niet kan of liever geen les heeft.",
+      "Heeft een collega geen account? Maak bij Team, Wensen doorgeven zonder account een wenslink en stuur die, bv. via het schoolplatform. Met \"Maak wenslinks voor iedereen\" en \"Kopieer alle wenslinks\" heb je ze in één keer, met de naam ervoor.",
       "De roostermaker neemt een wens over of niet; de leerkracht krijgt dat te horen. Bij Team kan je een vaste periode kiezen om wensen door te geven.",
     ],
   },
@@ -442,7 +443,7 @@ export const helpTopics: HelpTopic[] = [
       "Bij Team kiest een beheerder Back-up downloaden: alles van de school in één bestand (gegevens, roosterversies, vervangingen, toezichten, plannen en het team).",
       "Bewaar het bestand op een veilige plaats, bv. elke week of na een grote wijziging. Er staan namen, e-mailadressen en notities in. Bij Team zie je wanneer de laatste back-up was.",
       "Terugzetten: bij Mijn scholen, Een school terugzetten uit een back-up. Het wordt een nieuwe school waarvan jij beheerder bent; collega's met een account zijn meteen weer lid, de anderen krijgen een uitnodiging.",
-      "Geheime links (scherm, digibord, agenda, rooster voor ouders) gaan niet mee: maak ze na het terugzetten opnieuw.",
+      "Geheime links (scherm, digibord, agenda, rooster voor ouders, wenslinks) gaan niet mee: maak ze na het terugzetten opnieuw.",
     ],
   },
   {

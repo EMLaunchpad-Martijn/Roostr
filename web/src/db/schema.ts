@@ -152,6 +152,24 @@ export const wishRequest = pgTable(
 );
 
 /**
+ * Een geheime link waarmee één leerkracht zonder account wensen doorgeeft (bv. voor wie nog geen
+ * account heeft). Eén link per leerkracht; een nieuwe link vervangt de oude.
+ */
+export const wishLink = pgTable(
+  "wish_link",
+  {
+    token: text("token").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teacherId: text("teacher_id").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("wish_link_teacher_idx").on(t.organizationId, t.teacherId)],
+);
+
+/**
  * De vervangingen van één schooldag: welke leerkrachten afwezig zijn en wat er met hun lessen
  * gebeurt (een vervanger, opvang of de les valt weg). Eén rij per school en dag.
  */

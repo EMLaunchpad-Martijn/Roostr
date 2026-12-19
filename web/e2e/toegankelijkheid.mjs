@@ -122,6 +122,26 @@ for (const [label, path] of [
 }
 await visit("mijn account", `${base}/account`, () => page.locator("main").first().waitFor());
 
+// De pagina van een wenslink, zonder aanmelden (op de breedte van een telefoon).
+await page.goto(`${school}/team`);
+await page.locator("[data-wish-links]").getByRole("button", { name: /^Maak een wenslink voor / }).first().click();
+const wishUrl = await page.locator("[data-wish-links]").getByLabel(/^Wenslink van /).first().inputValue();
+const guest = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const guestPage = await guest.newPage();
+await guestPage.goto(wishUrl);
+await guestPage.getByRole("button", { name: "Doorgeven aan de roostermaker" }).waitFor();
+assert.ok(
+  await guestPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  "de pagina van een wenslink past op een telefoon zonder opzij te scrollen",
+);
+await guestPage.addScriptTag({ content: axeSource });
+const wishProblems = await guestPage.evaluate(async () => {
+  const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+  return r.violations.map((v) => ({ page: "wenslink", id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 4).map((n) => n.target.join(" ")) }));
+});
+problems.push(...wishProblems);
+await guest.close();
+
 // Het digibord en het deurbordje, zonder aanmelden.
 await page.goto(`${school}/dagplanning`);
 await page.locator("[data-class-screen-link] summary").click();

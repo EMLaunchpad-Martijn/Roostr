@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Wensen zonder account",
+    text: "Bij Team maak je voor elke collega een geheime wenslink. Daarmee geeft die zonder account door wanneer hij of zij niet kan; jij beslist of het in de gegevens komt.",
+    path: "/team",
+  },
+  {
+    date: "2026-12-19",
     title: "Beschikbaarheid van iedereen",
     text: "Bij Gegevens, Leerkrachten toont Overzicht van de beschikbaarheid per lesuur wie niet kan. Rood: minder leerkrachten dan klassen op school. Klik op een naam om het aan te passen.",
     path: "",

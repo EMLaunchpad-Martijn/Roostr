@@ -94,12 +94,12 @@ test("wie gaf in deze periode al wensen door en wie nog niet", () => {
   assert.equal(inWishPeriod(period, requests[1].createdAt), false);
   const progress = wishProgress(period, linked, requests);
   assert.deepEqual(progress, { linked: 3, sent: ["Mevr. Peeters"], missing: ["Dhr. Janssens", "Mevr. Maes"] });
-  assert.equal(progressLine(progress, period), "1 van de 3 leerkrachten met een account gaven in deze periode wensen door.");
+  assert.equal(progressLine(progress, period), "1 van de 3 leerkrachten met een account of wenslink gaven in deze periode wensen door.");
 
   // Zonder periode telt alles wat ooit doorgegeven is.
   assert.deepEqual(wishProgress(null, linked, requests).missing, ["Mevr. Maes"]);
-  assert.equal(progressLine(wishProgress(null, linked.slice(0, 2), requests), null), "Alle 2 leerkrachten met een account gaven wensen door.");
-  assert.equal(progressLine(wishProgress(period, [], requests), period), "Er is nog geen leerkracht aan een account gekoppeld, dus niemand kan zelf wensen doorgeven.");
-  assert.equal(progressLine(wishProgress(period, linked.slice(0, 1), requests), period), "De enige leerkracht met een account gaf in deze periode wensen door.");
-  assert.equal(progressLine(wishProgress(period, linked.slice(1, 2), requests), period), "De enige leerkracht met een account gaf in deze periode nog geen wensen door.");
+  assert.equal(progressLine(wishProgress(null, linked.slice(0, 2), requests), null), "Alle 2 leerkrachten met een account of wenslink gaven wensen door.");
+  assert.equal(progressLine(wishProgress(period, [], requests), period), "Er is nog geen leerkracht aan een account gekoppeld en niemand heeft een wenslink, dus niemand kan zelf wensen doorgeven.");
+  assert.equal(progressLine(wishProgress(period, linked.slice(0, 1), requests), period), "De enige leerkracht met een account of wenslink gaf in deze periode wensen door.");
+  assert.equal(progressLine(wishProgress(period, linked.slice(1, 2), requests), period), "De enige leerkracht met een account of wenslink gaf in deze periode nog geen wensen door.");
 });

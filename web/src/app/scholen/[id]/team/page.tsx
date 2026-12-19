@@ -12,6 +12,7 @@ import { getPublicTimetable } from "@/lib/server/public-timetable";
 import { getSchoolData } from "@/lib/server/schools";
 import { mailEnabled } from "@/lib/server/mail";
 import { listTeacherLinks, listWishRequestDates } from "@/lib/server/teachers";
+import { listWishLinks } from "@/lib/server/wish-links";
 import { nextSchoolYear, nextYearName, schoolYearLabel } from "@/lib/next-year";
 import { dayOf, wishProgress } from "@/lib/wish-period";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -27,6 +28,7 @@ import { backupAgeText } from "@/lib/backup";
 import { PublicTimetableLink } from "./PublicTimetableLink";
 import { SchoolSettings } from "./SchoolSettings";
 import { TeamManager } from "./TeamManager";
+import { WishLinks } from "./WishLinks";
 import { WishPeriodSetting } from "./WishPeriodSetting";
 
 export const metadata: Metadata = { title: "Team · Roostr" };
@@ -56,10 +58,13 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
   // Wie de gegevens bewerkt, kiest de periode voor wensen en ziet wie al iets doorgaf.
   const canLink = can(membership.role, "gegevens", "bewerken");
   const wishPeriod = stored?.wishFrom && stored.wishUntil ? { from: stored.wishFrom, until: stored.wishUntil } : null;
+  // Wie een account of een wenslink heeft, kan zelf wensen doorgeven.
+  const wishLinks = canLink ? await listWishLinks(id) : [];
+  const canWish = new Set([...linkOf.values(), ...wishLinks.map((l) => l.teacherId)]);
   const progress = canLink
     ? wishProgress(
         wishPeriod,
-        teachers.filter((t) => [...linkOf.values()].includes(t.id)).map((t) => ({ teacherId: t.id, name: t.name })),
+        teachers.filter((t) => canWish.has(t.id)).map((t) => ({ teacherId: t.id, name: t.name })),
         await listWishRequestDates(id),
       )
     : null;
@@ -99,6 +104,13 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
         />
         {progress && (
           <WishPeriodSetting organizationId={id} period={wishPeriod} today={dayOf(new Date())} progress={progress} mailEnabled={mailEnabled()} />
+        )}
+        {canLink && (
+          <WishLinks
+            organizationId={id}
+            teachers={teachers.map((t) => ({ ...t, hasAccount: [...linkOf.values()].includes(t.id) }))}
+            initial={wishLinks}
+          />
         )}
         {can(membership.role, "rooster", "berekenen") || can(membership.role, "rooster", "goedkeuren") ? (
           <ApprovalSetting

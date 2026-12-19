@@ -9,7 +9,7 @@ export function BackupDownload({ organizationId, last }: { organizationId: strin
         Download alles van deze school in één bestand: de gegevens, alle roosterversies met hun opmerkingen, de vervangingen,
         toezichten, begeleiding, overleg, klassenraden, het oudercontact, de examens, de activiteiten, de toetsen, de reservaties
         en wie in het team zit (met naam en e-mailadres). Bewaar het op een veilige plaats. Bij Mijn scholen zet je het terug als
-        een nieuwe school. Geheime links (scherm, digibord, agenda, rooster voor ouders) gaan niet mee: die maak je daarna opnieuw.
+        een nieuwe school. Geheime links (scherm, digibord, agenda, rooster voor ouders, wenslinks) gaan niet mee: die maak je daarna opnieuw.
       </p>
       <p className="mt-3 text-sm font-medium" data-backup-last>
         {last}

@@ -52,7 +52,7 @@ export function SlotGrid({ days, periods, stateOf, onToggle, locked, compact, cy
   return (
     <div
       className="grid gap-1 text-xs"
-      style={{ gridTemplateColumns: compact ? `1.25rem repeat(${days.length}, minmax(1.5rem, 1fr))` : `3.5rem repeat(${days.length}, minmax(3.5rem, 1fr))` }}
+      style={{ gridTemplateColumns: compact ? `1.25rem repeat(${days.length}, minmax(1.5rem, 1fr))` : `minmax(2rem, auto) repeat(${days.length}, minmax(2.25rem, 1fr))` }}
     >
       <span />
       {days.map((d, day) => {

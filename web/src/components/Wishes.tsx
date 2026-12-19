@@ -54,7 +54,24 @@ type MyProps = {
 };
 
 /** Een leerkracht duidt zelf aan wanneer hij of zij niet kan of liever geen les heeft. */
-export function MyWishesDialog({ grid, teacher, request, period, closed, busy, error, onSubmit, onClose }: MyProps) {
+export function MyWishesDialog(props: MyProps) {
+  return (
+    <Modal labelledBy="mijn-wensen-title" onClose={props.onClose} className="overflow-y-auto">
+      <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
+        <h3 id="mijn-wensen-title" className="text-xl font-semibold">
+          Mijn wensen doorgeven
+        </h3>
+        <WishesForm {...props} />
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Het raster en de uitleg om wensen door te geven, in het venster voor wie een account heeft of op de pagina van
+ * een wenslink (dan zonder Sluiten).
+ */
+export function WishesForm({ grid, teacher, request, period, closed, busy, error, onSubmit, onClose }: Omit<MyProps, "onClose"> & { onClose?: () => void }) {
   // Verder werken op wat nog wacht; anders vertrekken van wat nu in het rooster geldt.
   const start: Availability = request?.status === "nieuw" ? request : teacher;
   const [value, setValue] = useState<Availability>({ unavailable: start.unavailable, wishes: start.wishes });
@@ -62,82 +79,79 @@ export function MyWishesDialog({ grid, teacher, request, period, closed, busy, e
   const unchanged = sameAvailability(value, teacher) && !(request?.status === "nieuw");
 
   return (
-    <Modal labelledBy="mijn-wensen-title" onClose={onClose} className="overflow-y-auto">
-      <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
-        <h3 id="mijn-wensen-title" className="text-xl font-semibold">
-          Mijn wensen doorgeven
-        </h3>
-        {closed ? (
-          <p className="text-sm leading-relaxed text-ink-soft">Hieronder zie je wat nu voor jou in de gegevens staat.</p>
-        ) : (
-          <p className="text-sm leading-relaxed text-ink-soft">
-            Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet, of op een dag of lesuurnummer
-            voor de hele rij. De roostermaker bekijkt wat
-            je doorgeeft en beslist of het in het rooster komt.
-          </p>
-        )}
-        {period && (
-          <p className={`rounded-lg px-4 py-2.5 text-sm ${closed ? "bg-mist" : "bg-marker/40"}`} data-wish-period={closed ? "dicht" : "open"}>
-            {period}
-          </p>
-        )}
-        {request && (
-          <p className="rounded-lg bg-mist px-4 py-2.5 text-sm" data-wish-status={request.status}>
-            Je gaf op {day(request.createdAt)} wensen door. {statusText[request.status]}
-          </p>
-        )}
-        <SlotGrid
-          days={grid.days}
-          periods={grid.periods}
-          stateOf={stateIn(grid, value)}
-          locked={(slot) => closed || grid.closed.some((s) => sameSlot(s, slot))}
-          onToggle={(slot) => {
-            const next = cycleAvailability(value as Teacher, slot);
-            setValue({ unavailable: next.unavailable, wishes: next.wishes });
-          }}
-          cycle={["vrij", "niet", "liever_niet"]}
-          onToggleMany={(presses) => {
-            const next = presses.reduce(cycleAvailability, value as Teacher);
-            setValue({ unavailable: next.unavailable, wishes: next.wishes });
-          }}
-        />
-        <SlotLegend states={["vrij", "niet", "liever_niet", "gesloten"]} />
-        {!closed && (
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Uitleg voor de roostermaker (mag leeg blijven)
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              rows={2}
-              placeholder="Bijvoorbeeld: op vrijdag geef ik les in een andere school."
-              className="rounded-lg border border-rule px-3 py-2 font-normal outline-none focus:border-ink"
-            />
-          </label>
-        )}
-        {error && (
-          <p role="alert" className="rounded-md bg-alarm-bg px-4 py-2 text-sm text-alarm">
-            {error}
-          </p>
-        )}
-        <div className="flex items-center justify-end gap-3">
+    <>
+      {closed ? (
+        <p className="text-sm leading-relaxed text-ink-soft">Hieronder zie je wat nu voor jou in de gegevens staat.</p>
+      ) : (
+        <p className="text-sm leading-relaxed text-ink-soft">
+          Klik op een lesuur om te wisselen tussen vrij, niet beschikbaar en liever niet, of op een dag of lesuurnummer
+          voor de hele rij. De roostermaker bekijkt wat
+          je doorgeeft en beslist of het in het rooster komt.
+        </p>
+      )}
+      {period && (
+        <p className={`rounded-lg px-4 py-2.5 text-sm ${closed ? "bg-mist" : "bg-marker/40"}`} data-wish-period={closed ? "dicht" : "open"}>
+          {period}
+        </p>
+      )}
+      {request && (
+        <p className="rounded-lg bg-mist px-4 py-2.5 text-sm" data-wish-status={request.status}>
+          Je gaf op {day(request.createdAt)} wensen door. {statusText[request.status]}
+        </p>
+      )}
+      <SlotGrid
+        days={grid.days}
+        periods={grid.periods}
+        stateOf={stateIn(grid, value)}
+        locked={(slot) => closed || grid.closed.some((s) => sameSlot(s, slot))}
+        onToggle={(slot) => {
+          const next = cycleAvailability(value as Teacher, slot);
+          setValue({ unavailable: next.unavailable, wishes: next.wishes });
+        }}
+        cycle={["vrij", "niet", "liever_niet"]}
+        onToggleMany={(presses) => {
+          const next = presses.reduce(cycleAvailability, value as Teacher);
+          setValue({ unavailable: next.unavailable, wishes: next.wishes });
+        }}
+      />
+      <SlotLegend states={["vrij", "niet", "liever_niet", "gesloten"]} />
+      {!closed && (
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Uitleg voor de roostermaker (mag leeg blijven)
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="Bijvoorbeeld: op vrijdag geef ik les in een andere school."
+            className="rounded-lg border border-rule px-3 py-2 font-normal outline-none focus:border-ink"
+          />
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="rounded-md bg-alarm-bg px-4 py-2 text-sm text-alarm">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center justify-end gap-3">
+        {onClose && (
           <button type="button" onClick={onClose} className="px-3 py-2 text-sm font-medium underline underline-offset-2">
             Sluiten
           </button>
-          {!closed && (
-            <button
-              type="button"
-              disabled={busy || unchanged}
-              title={unchanged ? "Je hebt nog niets veranderd." : undefined}
-              onClick={() => onSubmit({ ...value, note })}
-              className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60"
-            >
-              {busy ? "Bezig…" : "Doorgeven aan de roostermaker"}
-            </button>
-          )}
-        </div>
+        )}
+        {!closed && (
+          <button
+            type="button"
+            disabled={busy || unchanged}
+            title={unchanged ? "Je hebt nog niets veranderd." : undefined}
+            onClick={() => onSubmit({ ...value, note })}
+            className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60"
+          >
+            {busy ? "Bezig…" : "Doorgeven aan de roostermaker"}
+          </button>
+        )}
       </div>
-    </Modal>
+    </>
   );
 }
 

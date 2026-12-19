@@ -11,7 +11,7 @@ async function headersOf(path) {
   return response.headers;
 }
 
-for (const path of ["/", "/login", "/scholen", "/privacy", "/api/bereikbaar"]) {
+for (const path of ["/", "/login", "/scholen", "/privacy", "/api/bereikbaar", "/wensen/onbekend"]) {
   const h = await headersOf(path);
   assert.equal(h.get("x-content-type-options"), "nosniff", path);
   assert.equal(h.get("referrer-policy"), "same-origin", path);

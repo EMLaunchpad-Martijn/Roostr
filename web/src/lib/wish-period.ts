@@ -130,15 +130,15 @@ export function wishProgress(
   };
 }
 
-/** "2 van de 3 leerkrachten met een account gaven in deze periode wensen door." */
+/** "2 van de 3 leerkrachten met een account of wenslink gaven in deze periode wensen door." */
 export function progressLine(progress: WishProgress, period: WishPeriod | null): string {
   const when = period ? " in deze periode" : "";
-  if (progress.linked === 0) return "Er is nog geen leerkracht aan een account gekoppeld, dus niemand kan zelf wensen doorgeven.";
+  if (progress.linked === 0) return "Er is nog geen leerkracht aan een account gekoppeld en niemand heeft een wenslink, dus niemand kan zelf wensen doorgeven.";
   if (progress.linked === 1) {
     return progress.sent.length === 1
-      ? `De enige leerkracht met een account gaf${when} wensen door.`
-      : `De enige leerkracht met een account gaf${when} nog geen wensen door.`;
+      ? `De enige leerkracht met een account of wenslink gaf${when} wensen door.`
+      : `De enige leerkracht met een account of wenslink gaf${when} nog geen wensen door.`;
   }
-  if (progress.missing.length === 0) return `Alle ${progress.linked} leerkrachten met een account gaven${when} wensen door.`;
-  return `${progress.sent.length} van de ${progress.linked} leerkrachten met een account gaven${when} wensen door.`;
+  if (progress.missing.length === 0) return `Alle ${progress.linked} leerkrachten met een account of wenslink gaven${when} wensen door.`;
+  return `${progress.sent.length} van de ${progress.linked} leerkrachten met een account of wenslink gaven${when} wensen door.`;
 }

@@ -70,6 +70,7 @@ export default function PrivacyPage() {
             <li>overleg (zoals het MDO van een klasteam) en permanentie: een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
             <li>het logo van de school, als de beheerder er een kiest;</li>
             <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>
+            <li>de geheime wenslinks per leerkracht (welke leerkracht, wanneer gemaakt en door wie);</li>
             <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid en zonder leerlingen te noemen (een melding over begeleiding noemt alleen de klas en de lesuren);</li>
             <li>wie op dit moment niet-bewaarde wijzigingen aan de gegevens heeft (om collega&apos;s te tonen dat iemand anders ook bezig is), tot een minuut na het laatste teken van leven;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
@@ -184,6 +185,12 @@ export default function PrivacyPage() {
               elke klas met vakken, lokalen en (als de school dat wil) leerkrachten, en de vrije dagen. Er staan geen
               afwezigheden, vervangingen, opmerkingen of leerlingen op, en zoekmachines nemen de pagina niet op. Een nieuwe
               link maken of de link uitzetten maakt de oude meteen onbruikbaar.
+            </li>
+            <li>
+              Met een wenslink geeft een leerkracht zonder account wensen door. De pagina toont alleen de naam van de school,
+              de naam van die leerkracht, de lesuren en wat voor die leerkracht in de gegevens staat, en zoekmachines nemen
+              ze niet op. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Een nieuwe
+              link of intrekken maakt de oude meteen onbruikbaar.
             </li>
             <li>
               Een klik op een link naar een andere site geeft die site niet het adres van de pagina mee, zodat een
