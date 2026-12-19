@@ -251,9 +251,10 @@ await linkList.getByRole("button", { name: "Intrekken: de wenslink van Mevr. Mae
 await linkList.getByRole("button", { name: "Maak een wenslink voor Mevr. Maes" }).waitFor();
 await guest.reload();
 await guest.getByText("Deze pagina is niet gevonden").waitFor();
-// "Voor iedereen" maakt de ontbrekende links, en die staan allemaal in de lijst.
+// "Voor iedereen zonder account" maakt de ontbrekende links (niet voor Peeters en Janssens, die hebben een account).
 await linkList.getByRole("button", { name: /^Maak wenslinks voor iedereen/ }).click();
-await ria.locator('[data-wish-links="12"]').waitFor();
+await ria.locator('[data-wish-links="10"]').waitFor();
+assert.equal(await linkList.getByRole("button", { name: "Maak een wenslink voor Mevr. Peeters" }).count(), 1);
 
 await browser.close();
 console.log("Alle controles geslaagd.");

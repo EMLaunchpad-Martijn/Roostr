@@ -8,6 +8,7 @@ import { wishRequest } from "@/db/schema";
 import { isScreenToken, newScreenToken } from "@/lib/screen";
 import { authorize } from "@/lib/server/authorize";
 import { getSchoolData } from "@/lib/server/schools";
+import { listTeacherLinks } from "@/lib/server/teachers";
 import { deleteWishLink, findWishLink, listWishLinks, setWishLink } from "@/lib/server/wish-links";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { cleanWishInput } from "@/lib/wishes";
@@ -25,12 +26,12 @@ export async function makeWishLink(organizationId: string, teacherId: string): P
   return { ok: true, token };
 }
 
-/** Een wenslink voor elke leerkracht die er nog geen heeft. */
+/** Een wenslink voor elke leerkracht zonder account die er nog geen heeft. */
 export async function makeMissingWishLinks(organizationId: string): Promise<ActionResult & { links?: { teacherId: string; token: string }[] }> {
   const ok = await authorize(organizationId, "gegevens", "bewerken");
   if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
   const stored = await getSchoolData(organizationId);
-  const have = new Set((await listWishLinks(organizationId)).map((l) => l.teacherId));
+  const have = new Set([...(await listWishLinks(organizationId)), ...(await listTeacherLinks(organizationId))].map((l) => l.teacherId));
   const links = (stored?.data.teachers ?? []).filter((t) => !have.has(t.id)).map((t) => ({ teacherId: t.id, token: newScreenToken() }));
   for (const l of links) await setWishLink(organizationId, l.teacherId, l.token, ok.session.user.id);
   revalidatePath(`/scholen/${organizationId}/team`);

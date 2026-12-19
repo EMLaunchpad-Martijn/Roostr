@@ -22,7 +22,7 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
     () => "",
   );
   const urlOf = (token: string) => `${origin}/wensen/${token}`;
-  const missing = teachers.filter((t) => !links.has(t.id)).length;
+  const missing = teachers.filter((t) => !links.has(t.id) && !t.hasAccount).length;
 
   const change = (teacherId: string, token: string | null) =>
     setLinks((old) => {
@@ -85,7 +85,7 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
           <div className="mt-4 flex flex-wrap gap-2">
             {missing > 0 && (
               <button type="button" onClick={makeAll} disabled={pending} className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper disabled:opacity-60">
-                Maak wenslinks voor iedereen ({missing})
+                Maak wenslinks voor iedereen zonder account ({missing})
               </button>
             )}
             {links.size > 0 && (
@@ -103,7 +103,7 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
               const token = links.get(t.id);
               return (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5" data-wish-link={t.name}>
-                  <span className="min-w-40 text-sm font-medium">
+                  <span className="w-60 shrink-0 text-sm font-medium">
                     {t.name || "Naamloos"}
                     {t.hasAccount && <span className="ml-1 font-normal text-ink-soft">(heeft een account)</span>}
                   </span>
