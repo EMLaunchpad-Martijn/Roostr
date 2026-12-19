@@ -5,6 +5,7 @@
 import { teacherHours } from "./lesson-table";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
+import { longDate } from "./holidays";
 import { studentKey } from "./students";
 
 export type CareItem = {
@@ -24,7 +25,41 @@ export type CareItem = {
   inClass?: boolean;
   // Telkens twee lesuren na elkaar (bv. zwemmen of hippotherapie): elk uur staat als een eigen CareSlot, twee na elkaar.
   pair?: boolean;
+  // Een begeleiding die maar een tijd loopt (bv. kine van februari tot juni): eerste en laatste dag (JJJJ-MM-DD).
+  from?: string;
+  until?: string;
 };
+
+/** Loopt deze begeleiding op deze datum (JJJJ-MM-DD)? Zonder van of tot: het hele schooljaar. */
+export const activeOn = (item: Pick<CareItem, "from" | "until">, date: string) => (!item.from || item.from <= date) && (!item.until || date <= item.until);
+
+/** Lopen twee begeleidingen ooit tegelijk? Alleen dan kunnen ze botsen op hetzelfde uur. */
+export const overlapping = (a: Pick<CareItem, "from" | "until">, b: Pick<CareItem, "from" | "until">) =>
+  (!a.from || !b.until || a.from <= b.until) && (!b.from || !a.until || b.from <= a.until);
+
+/** Het plan met alleen de begeleidingen die op deze datum lopen (en hun uren). */
+export function carePlanOn(plan: CarePlan, date: string): CarePlan {
+  if (!plan.items.some((i) => i.from || i.until)) return plan;
+  const items = plan.items.filter((i) => activeOn(i, date));
+  const ids = new Set(items.map((i) => i.id));
+  return { ...plan, items, slots: plan.slots.filter((s) => ids.has(s.itemId)) };
+}
+
+/** Het plan zonder begeleidingen die voor deze datum al voorbij zijn (voor het weekrooster en de agenda). */
+export function carePlanFrom(plan: CarePlan, date: string): CarePlan {
+  if (!plan.items.some((i) => i.until)) return plan;
+  const items = plan.items.filter((i) => !i.until || i.until >= date);
+  const ids = new Set(items.map((i) => i.id));
+  return { ...plan, items, slots: plan.slots.filter((s) => ids.has(s.itemId)) };
+}
+
+/** "van maandag 1 februari 2027 tot en met woensdag 30 juni 2027", "vanaf …", "tot en met …", of leeg. */
+export function careWhen(item: Pick<CareItem, "from" | "until">): string {
+  if (item.from && item.until) return `van ${longDate(item.from)} tot en met ${longDate(item.until)}`;
+  if (item.from) return `vanaf ${longDate(item.from)}`;
+  if (item.until) return `tot en met ${longDate(item.until)}`;
+  return "";
+}
 
 /** Hoeveel lesuren per week een begeleiding vraagt: het aantal keer, maal twee bij twee lesuren na elkaar. */
 export const careHours = (item: Pick<CareItem, "sessions" | "pair">) => item.sessions * (item.pair ? 2 : 1);
@@ -160,6 +195,7 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
     const other = items.get(o.itemId);
     if (!other) continue;
     if (other.id === item.id) return "Dit uur staat er al.";
+    if (!overlapping(other, item)) continue;
     if (other.staffId === item.staffId) return `${other.label} heeft dan al begeleiding bij ${staff.name}.`;
     if (sameStudent(other, item)) return `${item.label} heeft dan al andere begeleiding.`;
     if (room && other.roomId === room.id) return `In ${room.name} heeft ${other.label} dan al begeleiding.`;
@@ -187,11 +223,11 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
   const staff = data.teachers.find((t) => t.id === item.staffId);
   const mine = plan.slots.filter((s) => s.itemId === item.id);
   const items = new Map(plan.items.map((i) => [i.id, i]));
-  const staffSlots = plan.slots.filter((s) => items.get(s.itemId)?.staffId === item.staffId);
+  const staffSlots = plan.slots.filter((s) => { const other = items.get(s.itemId); return other?.staffId === item.staffId && overlapping(other, item); });
   const missedBefore = new Map<string, number>();
   const lessonsAt = (day: number, period: number) => item.classIds.flatMap((c) => index.classAt.get(`${c}@${day}@${period}`) ?? []);
   // Wat dezelfde leerling al mist, ook bij een andere begeleider (bv. kine en logo), behalve begeleiding in de klas.
-  const sameKid = new Set(plan.items.filter((i) => !i.inClass && sameStudent(i, item)).map((i) => i.id));
+  const sameKid = new Set(plan.items.filter((i) => !i.inClass && sameStudent(i, item) && overlapping(i, item)).map((i) => i.id));
   for (const s of plan.slots.filter((x) => sameKid.has(x.itemId))) {
     for (const l of lessonsAt(s.day, s.period)) missedBefore.set(norm(l.subject), (missedBefore.get(norm(l.subject)) ?? 0) + 1);
   }
@@ -333,14 +369,16 @@ export function careLoadText(load: CareLoad): string {
 }
 
 /** Een lokaal dat elke week op een lesuur bezet is door begeleiding: zonder leerling, voor reserveren en het deurbordje. */
-export type CareRoomSlot = { roomId: string; day: number; period: number; staffId: string };
+export type CareRoomSlot = { roomId: string; day: number; period: number; staffId: string; from?: string; until?: string };
 
 /** De uren waarop een lokaal bezet is door begeleiding. Alleen lokaal, uur en begeleider, nooit de leerling. */
 export function careRoomSlots(plan: CarePlan): CareRoomSlot[] {
   const items = new Map(plan.items.map((i) => [i.id, i]));
   return plan.slots.flatMap((s) => {
     const item = items.get(s.itemId);
-    return item?.roomId && !item.inClass ? [{ roomId: item.roomId, day: s.day, period: s.period, staffId: item.staffId }] : [];
+    return item?.roomId && !item.inClass
+      ? [{ roomId: item.roomId, day: s.day, period: s.period, staffId: item.staffId, ...(item.from ? { from: item.from } : {}), ...(item.until ? { until: item.until } : {}) }]
+      : [];
   });
 }
 
@@ -395,7 +433,23 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     // Een lokaal dat niet (meer) bestaat, valt stil weg: de begeleiding heeft dan geen vast lokaal. In de klas: geen lokaal.
     const roomId = !inClass && typeof i.roomId === "string" && rooms.has(i.roomId) ? i.roomId : undefined;
     const pair = i.pair === true;
-    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid, ...(roomId ? { roomId } : {}), ...(inClass ? { inClass } : {}), ...(pair ? { pair } : {}) });
+    const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+    const from = day(i.from);
+    const until = day(i.until);
+    if (from && until && from > until) return { ok: false, error: `${label}: de begeleiding begint na de laatste dag.` };
+    items.push({
+      id,
+      staffId: i.staffId,
+      label,
+      classIds,
+      sessions,
+      avoid,
+      ...(roomId ? { roomId } : {}),
+      ...(inClass ? { inClass } : {}),
+      ...(pair ? { pair } : {}),
+      ...(from ? { from } : {}),
+      ...(until ? { until } : {}),
+    });
   }
   const slots: CareSlot[] = [];
   for (const entry of rawSlots) {

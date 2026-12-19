@@ -189,6 +189,11 @@ assert.equal(await zw.locator("[data-care-slot][title]").count(), 0);
 // Een uur weghalen: het andere uur heeft dan geen partner meer.
 await zw.getByRole("button", { name: /^Uur weghalen: / }).first().click();
 assert.match(await zw.locator("[data-care-slot]").first().innerText(), /het andere lesuur ontbreekt/);
+// Een begeleiding die maar een tijd loopt: tot gisteren = voorbij.
+const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+await zw.getByLabel("Begeleiding van Z.W. loopt tot en met").fill(yesterday);
+await zw.locator("[data-care-ended]").waitFor();
+assert.match(await zw.locator("[data-care-settings] summary").innerText(), /Loopt tot en met \w+ \d+ \w+ \d{4}\./);
 await zw.getByRole("button", { name: "Begeleiding van Z.W. weghalen" }).click();
 await zw.waitFor({ state: "detached" });
 // Niet altijd op school: K.L. is op het uur van zijn begeleiding niet op school, dan klopt dat uur niet meer.

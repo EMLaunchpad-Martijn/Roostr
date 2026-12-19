@@ -3,7 +3,7 @@
 // toezichten, begeleiding van leerlingen en reservaties van lokalen.
 import { classTestKindLabels, type ClassTest } from "./class-tests";
 import type { Booking } from "./bookings";
-import type { CarePlan } from "./care";
+import { carePlanOn, type CarePlan } from "./care";
 import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { clock, councilMembers, councilsOn, type CouncilPlan } from "./councils";
 import { breakName, breakNeedsPeriod, breaksOf, type DutyPlan } from "./duties";
@@ -88,6 +88,8 @@ const ord = (n: number) => `${n}${n === 1 || n === 8 || n >= 20 ? "ste" : "de"}`
 /** Alles van één leerkracht op één datum. `bookings` zijn de reservaties van het account dat bij die leerkracht hoort. */
 export function myDay(data: SchoolData, placements: Placement[], teacherId: string, date: string, input: MyDayInput): MyDay {
   placements = withMoves(data, placements, date, input.day.moves);
+  // Alleen de begeleiding die op deze datum loopt.
+  if (input.care) input = { ...input, care: carePlanOn(input.care, date) };
   const index = dayIndexOf(data.grid, date);
   const d = parseIsoDate(date);
   if (index === null || !d) return { closed: "Op deze dag is er geen les.", absence: null, entries: [] };

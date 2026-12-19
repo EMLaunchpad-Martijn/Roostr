@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Begeleiding voor een tijd",
+    text: "Loopt een begeleiding maar een paar maanden? Vul bij Begeleiding in van wanneer tot wanneer. Daarbuiten is de begeleider vrij en staat ze niet bij Mijn dag.",
+    path: "begeleiding",
+  },
+  {
+    date: "2026-12-19",
     title: "Zoeken bij Stages",
     text: "Bij Stages zoek je op leerling of stageplaats en toon je de stages van één begeleider of klas. Voorbije stages staan uit het zicht tot je ze vraagt.",
     path: "stages",

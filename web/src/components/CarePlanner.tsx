@@ -7,6 +7,7 @@ import { saveCarePlan } from "@/app/scholen/care-actions";
 import {
   careHours,
   careIssues,
+  careWhen,
   sessionsText,
   careLoad,
   careLoadText,
@@ -426,8 +427,9 @@ export function CarePlanner(props: Props) {
                       onRemove={() => remove(item.id)}
                       onRemoveSlot={removeSlot}
                       onAddSlot={(value) => addSlot(item.id, value)}
-                      weekHref={savedIds.has(item.id) ? weekHref(item.id) : null}
+                      weekHref={savedIds.has(item.id) && !(item.until && item.until < props.today) ? weekHref(item.id) : null}
                       isNew={!savedIds.has(item.id)}
+                      today={props.today}
                       stages={stagesOf.get(item.id) ?? new Map()}
                       away={away}
                     />
@@ -633,6 +635,7 @@ function ItemRow(props: {
   weekHref: string | null;
   // Nog niet bewaard: de instellingen staan open.
   isNew: boolean;
+  today: string;
   stages: Map<number, StagePlacement>;
   away: CareAway;
 }) {
@@ -646,12 +649,14 @@ function ItemRow(props: {
     return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
   };
   const roomName = item.roomId ? (school.rooms.find((r) => r.id === item.roomId)?.name ?? "") : "";
+  const ended = !!item.until && item.until < props.today;
   // Wat er ingesteld is, in één regel (ook als de instellingen dicht staan).
   const settingsText = [
     item.classIds.length > 1 ? `Groepje uit ${props.className(item.classIds)}.` : "",
     item.pair ? "Telkens 2 lesuren na elkaar." : "",
     !item.inClass && roomName ? `Lokaal: ${roomName}.` : "",
     !item.inClass && item.avoid.length > 0 ? `Niet tijdens ${item.avoid.join(", ")}.` : "",
+    careWhen(item) ? `Loopt ${careWhen(item)}.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -668,6 +673,11 @@ function ItemRow(props: {
             {item.inClass ? ", in de klas" : roomName ? `, in ${roomName}` : ""}
           </span>
         </p>
+        {ended && (
+          <span className="rounded-md bg-mist px-2 py-0.5 text-sm" data-care-ended>
+            voorbij
+          </span>
+        )}
         {props.weekHref && (
           <Link href={props.weekHref} className="text-sm font-medium underline underline-offset-2" aria-label={`Weekrooster van ${item.label}`}>
             Weekrooster
@@ -785,6 +795,32 @@ function ItemRow(props: {
                   </select>
                 </label>
               )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm" data-care-period>
+              <span className="text-ink-soft">Loopt:</span>
+              <label className="flex items-center gap-2">
+                van
+                <input
+                  type="date"
+                  value={item.from ?? ""}
+                  max={item.until}
+                  onChange={(e) => props.onChange({ from: e.target.value || undefined })}
+                  className={field}
+                  aria-label={`Begeleiding van ${item.label} loopt vanaf`}
+                />
+              </label>
+              <label className="flex items-center gap-2">
+                tot en met
+                <input
+                  type="date"
+                  value={item.until ?? ""}
+                  min={item.from}
+                  onChange={(e) => props.onChange({ until: e.target.value || undefined })}
+                  className={field}
+                  aria-label={`Begeleiding van ${item.label} loopt tot en met`}
+                />
+              </label>
+              <span className="text-ink-soft">Leeg: het hele schooljaar.</span>
             </div>
             {!item.inClass && subjects.length > 0 && (
               <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

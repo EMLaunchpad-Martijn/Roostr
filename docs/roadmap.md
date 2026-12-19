@@ -453,6 +453,11 @@ pull request.
 99. **Stages met veel leerlingen (klaar, na de MVP).** Vanaf vier stages zoeken op leerling of stageplaats en tonen
    per stagebegeleider of klas; voorbije stages zijn verborgen tot je "Ook voorbije stages" aanvinkt. Niet bewaard:
    Stages bewaren blijft onderaan het scherm staan.
+100. **Begeleiding die maar een tijd loopt (klaar, na de MVP).** Per begeleiding optioneel "Loopt van … tot en
+   met …" (`from`/`until` op CareItem, geen migratie). `carePlanOn(plan, datum)` laat alleen wat op die datum loopt:
+   Mijn dag, Waar is wie?, vervangingen (de begeleider is anders vrij), Lokalen en het deurbordje, en de agenda
+   (reeks binnen de datums). Begeleidingen die nooit tegelijk lopen, botsen niet op hetzelfde uur. Een voorbije
+   begeleiding is gemarkeerd en staat niet meer in het weekrooster of bij het rooster van de begeleider.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

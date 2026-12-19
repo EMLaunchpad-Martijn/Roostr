@@ -2,7 +2,7 @@
 // wie kan ze overnemen, en wat is er beslist (een vervanger, opvang of de les vervalt)?
 // Alles hier rekent op het gepubliceerde rooster en de gegevens van de school.
 import { addDays, isoDate, freeAt, freeDay, freeFor, holidaysOf, parseIsoDate, partOfPeriod } from "./holidays";
-import type { CareItem, CarePlan, CareSlot } from "./care";
+import { carePlanOn, type CareItem, type CarePlan, type CareSlot } from "./care";
 import { meetingBusy, standbyOn, type MeetingPlan } from "./meetings";
 import { onStage, visitBusy, type StagePlan } from "./stages";
 import {
@@ -886,6 +886,8 @@ export function careOn(
   const day = dayIndexOf(data.grid, date);
   const d = parseIsoDate(date);
   if (!plan || day === null || !d) return { cancelled, busy };
+  // Een begeleiding die op deze datum (nog) niet loopt, telt niet mee.
+  plan = carePlanOn(plan, date);
   const items = new Map(plan.items.map((i) => [i.id, i]));
   const holidays = holidaysOf(data.grid);
   for (const slot of plan.slots) {

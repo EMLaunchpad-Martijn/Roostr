@@ -14,7 +14,7 @@ import { listScheduleComments } from "@/lib/server/approval";
 import { getSchoolData, listSchedules, previousPublished } from "@/lib/server/schools";
 import { teacherChanges } from "@/lib/compare";
 import { getMembership, requireSession } from "@/lib/server/session";
-import { careOf, onlyStaff, pruneCarePlan } from "@/lib/care";
+import { carePlanFrom, careOf, onlyStaff, pruneCarePlan } from "@/lib/care";
 import { pruneMeetingPlan } from "@/lib/meetings";
 import { dutiesOf } from "@/lib/duties";
 import { getDutyPlan } from "@/lib/server/duties";
@@ -90,7 +90,7 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
       : null;
   // Toezichten en begeleiding bij het rooster van een leerkracht; begeleiding van anderen alleen voor wie ze regelt.
   const outside = published
-    ? { duties: allDuties, care: canPublish ? fullCare : onlyStaff(fullCare, myTeacherId) }
+    ? { duties: allDuties, care: carePlanFrom(canPublish ? fullCare : onlyStaff(fullCare, myTeacherId), dayOf(new Date())) }
     : null;
   const myCare = myTeacherId ? careOf(fullCare, myTeacherId).length : 0;
   // Een nieuw rooster: wat er voor deze leerkracht verandert tegenover het vorige gepubliceerde rooster.

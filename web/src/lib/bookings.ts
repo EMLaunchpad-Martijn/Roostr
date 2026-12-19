@@ -46,7 +46,7 @@ export function roomUse(data: SchoolData, placements: Placement[], date: string,
   // Begeleiding in een vast lokaal (bv. het kinelokaal): bezet, met de begeleider maar zonder de leerling.
   for (const c of care) {
     const key = `${c.roomId}@${c.period}`;
-    if (c.day !== day || out.get(key)?.kind !== "vrij") continue;
+    if (c.day !== day || out.get(key)?.kind !== "vrij" || (c.from && date < c.from) || (c.until && date > c.until)) continue;
     const staff = data.teachers.find((t) => t.id === c.staffId)?.name;
     out.set(key, { kind: "les", text: staff ? `Begeleiding (${staff})` : "Begeleiding" });
   }

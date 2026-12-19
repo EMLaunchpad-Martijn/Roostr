@@ -2,7 +2,7 @@
 // secretariaat (een ouder belt, een leerling moet opgehaald worden) en voor wie een collega zoekt.
 // Een afwezige leerkracht staat er als "afwezig", zonder reden of notitie.
 import { activitiesOn, withActivities, type ActivityPlan } from "./activities";
-import type { CarePlan } from "./care";
+import { carePlanOn, type CarePlan } from "./care";
 import { visitsOn, type StagePlan } from "./stages";
 import { isStandby, meetingsOn, type MeetingPlan } from "./meetings";
 import { classDay } from "./class-day";
@@ -112,7 +112,7 @@ export function whereAt(
   const lessons = new Map(data.lessons.map((l) => [l.id, l]));
   // Begeleiding van leerlingen die doorgaat (niet weggevallen door afwezigheid of een klas die er niet is).
   // Zonder de initialen van de leerling: die ziet alleen de begeleider zelf en wie het rooster maakt.
-  const care = plans.care ?? null;
+  const care = plans.care ? carePlanOn(plans.care, date) : null;
   const dayIndex = dayIndexOf(data.grid, date);
   const cancelledCare = new Set(careOn(data, care, date, day.absences, plans.stages ?? null).cancelled.map((c) => c.slot));
   const careItems = new Map((care?.items ?? []).map((i) => [i.id, i]));

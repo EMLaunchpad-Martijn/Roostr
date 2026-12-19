@@ -7,7 +7,7 @@ import { ClassWeekGrid } from "@/components/ClassWeekGrid";
 import { PrintButton } from "@/components/PrintButton";
 import { TopBar } from "@/components/TopBar";
 import { scheduleOn } from "@/lib/approval";
-import { pruneCarePlan } from "@/lib/care";
+import { carePlanFrom, pruneCarePlan } from "@/lib/care";
 import { can } from "@/lib/permissions";
 import { getCarePlan } from "@/lib/server/care";
 import { getClassDisplay } from "@/lib/server/class-display";
@@ -51,8 +51,9 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
   const stored = await getSchoolData(id);
   if (!stored) notFound();
   const school = stored.data;
-  const plan = pruneCarePlan(school, await getCarePlan(id));
   const today = dayOf(new Date());
+  // Begeleiding die al voorbij is, staat niet meer in het weekrooster.
+  const plan = carePlanFrom(pruneCarePlan(school, await getCarePlan(id)), today);
   const schedule = scheduleOn(await listSchedules(id), today);
   if (!schedule) notFound();
   const display = await getClassDisplay(id);

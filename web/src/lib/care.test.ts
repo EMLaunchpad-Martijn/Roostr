@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careHours, careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyStaff, periodsFollow, planCare, pruneCarePlan, sessionsText, subjectsOfClasses, type CarePlan } from "./care";
+import { activeOn, carePlanOn, careWhen, overlapping, careRoomSlots, careHours, careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyStaff, periodsFollow, planCare, pruneCarePlan, sessionsText, subjectsOfClasses, type CarePlan } from "./care";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -213,4 +213,29 @@ test("twee lesuren na elkaar: een uur zonder partner wordt gemeld en opnieuw ing
   assert.ok(cleaned.ok);
   assert.equal(cleaned.value.items[0].pair, true);
   assert.equal(cleaned.value.slots.length, 4, "vier lesuren per week");
+});
+
+test("een begeleiding die maar een tijd loopt", () => {
+  const data = school();
+  const feb = item("k", "kine", { from: "2027-02-01", until: "2027-06-30" });
+  assert.ok(activeOn(feb, "2027-02-01") && activeOn(feb, "2027-06-30"));
+  assert.ok(!activeOn(feb, "2027-01-31") && !activeOn(feb, "2027-07-01"));
+  assert.ok(activeOn({}, "2027-01-01"));
+  assert.equal(careWhen(feb), "van maandag 1 februari 2027 tot en met woensdag 30 juni 2027");
+  assert.equal(careWhen({ from: "2027-02-01" }), "vanaf maandag 1 februari 2027");
+  assert.equal(careWhen({}), "");
+  // Tot januari en vanaf februari lopen nooit tegelijk: dan mogen ze hetzelfde uur hebben bij dezelfde begeleider.
+  const jan = item("j", "kine", { label: "X.Y.", until: "2027-01-31" });
+  assert.ok(!overlapping(feb, jan));
+  assert.ok(overlapping(feb, item("z", "kine")), "zonder datums loopt een begeleiding altijd");
+  const plan: CarePlan = { items: [feb, jan], slots: [{ itemId: "k", day: 0, period: 1 }, { itemId: "j", day: 0, period: 1 }] };
+  assert.equal(careIssues(data, placements, plan).slots.size, 0);
+  assert.deepEqual(carePlanOn(plan, "2027-01-15").items.map((i) => i.id), ["j"]);
+  assert.deepEqual(carePlanOn(plan, "2027-01-15").slots, [{ itemId: "j", day: 0, period: 1 }]);
+  assert.deepEqual(careRoomSlots({ ...plan, items: [{ ...feb, roomId: "r" }, jan] }), [{ roomId: "r", day: 0, period: 1, staffId: "kine", from: "2027-02-01", until: "2027-06-30" }]);
+  // Bewaren: datums blijven, een begin na het einde wordt geweigerd.
+  const cleaned = cleanCarePlan(data, plan);
+  assert.ok(cleaned.ok && cleaned.value.items[0].from === "2027-02-01" && cleaned.value.items[1].until === "2027-01-31");
+  const wrong = cleanCarePlan(data, { items: [item("w", "kine", { from: "2027-03-01", until: "2027-02-01" })], slots: [] });
+  assert.ok(!wrong.ok && wrong.error === "J.D.: de begeleiding begint na de laatste dag.");
 });

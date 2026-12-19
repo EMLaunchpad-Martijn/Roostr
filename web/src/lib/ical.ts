@@ -66,6 +66,7 @@ export function schoolYearEnd(today: Date): Date {
 }
 
 const ymd = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+const ymdIso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 const hm = (minutes: number) => `${pad(Math.floor(minutes / 60))}${pad(minutes % 60)}00`;
 
 const timezone = [
@@ -234,6 +235,9 @@ export type WeeklyEvent = {
   description?: string;
   // Valt weg als deze klassen allemaal vrij zijn (uitstap); leeg = alleen vakanties van de hele school.
   classIds?: string[];
+  // Alleen tussen deze datums (JJJJ-MM-DD), bv. een begeleiding die maar een tijd loopt.
+  from?: string;
+  until?: string;
 };
 
 /**
@@ -263,7 +267,8 @@ export function weeklyIcs(school: SchoolData, calendarName: string, events: Week
     // Zonder klassen telt alleen een vrije dag van de hele school.
     const dates = mondays
       .map((m) => addDays(m, e.day))
-      .filter((date) => date.getTime() <= end.getTime() && !freeFor(holidays, date, part, e.classIds ?? []));
+      .filter((date) => date.getTime() <= end.getTime() && !freeFor(holidays, date, part, e.classIds ?? []))
+      .filter((date) => (!e.from || ymdIso(date) >= e.from) && (!e.until || ymdIso(date) <= e.until));
     if (dates.length === 0) continue;
     count++;
     toSeries(dates, 7).forEach((series, index) => {
@@ -344,6 +349,8 @@ export function careIcs(school: SchoolData, plan: CarePlan, staffId: string, tod
       summary: `Begeleiding ${item.label}${item.inClass ? " in de klas" : ""} (${item.classIds.map((c) => classes.get(c) ?? "").join(", ")})`,
       location: item.roomId && !item.inClass ? school.rooms.find((r) => r.id === item.roomId)?.name : undefined,
       classIds: item.classIds,
+      ...(item.from ? { from: item.from } : {}),
+      ...(item.until ? { until: item.until } : {}),
     });
   }
   return weeklyIcs(school, `Begeleiding ${name}`.trim(), events, today);
