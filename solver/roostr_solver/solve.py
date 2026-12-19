@@ -239,6 +239,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
     built = _Built(model=model, x=x, y=y)
     # (les, dag) -> 1 als er die dag een blokuur van die les staat.
     block_on_day: dict[tuple[str, int], cp_model.LinearExpr] = {}
+    pair_on_day: dict[tuple[str, int], cp_model.IntVar] = {}
     # Alleen zonder lokalen: welke lessen precies deze verzameling lokalen kunnen gebruiken.
     room_sets: dict[frozenset[str], list[Lesson]] = defaultdict(list)
     suitable: dict[str, list[str]] = {}
@@ -343,9 +344,21 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 add(x[(lesson.id, slots[0])] >= 2, lit)  # nergens plaats voor een blokuur
             for d in range(n_days):
                 on_day = [b for s, b in block_vars.items() if s[0] == d]
-                if on_day:
+                if not on_day:
+                    continue
+                block_on_day[(lesson.id, d)] = sum(on_day)
+                if lesson.blocks_same_day:
+                    # Per twee op dezelfde dag (bv. voormiddag en namiddag), zonder dat ze elkaar overlappen.
+                    pair = model.NewBoolVar(f"bp_{lesson.id}_{d}")
+                    add(sum(on_day) == 2 * pair, lit)
+                    model.Add(2 * pair <= sum(on_day))  # ook bij een versoepelde regel telt een paar pas met twee blokken
+                    pair_on_day[(lesson.id, d)] = pair
+                    for p in {s[1] + i for s in block_vars if s[0] == d for i in range(lesson.block_size)}:
+                        covering = [b for s, b in block_vars.items() if s[0] == d and s[1] <= p < s[1] + lesson.block_size]
+                        if len(covering) > 1:
+                            model.Add(sum(covering) <= 1)
+                else:
                     model.Add(sum(on_day) <= 1)
-                    block_on_day[(lesson.id, d)] = sum(on_day)
 
     # Campussen: wie op twee campussen les heeft, kan niet van de ene naar de andere
     # tussen twee lesuren die op elkaar volgen (hard), en een leerkracht geeft liefst
@@ -657,7 +670,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             day_slots = [s for s in slots if s[0] == d]
             on_day = sum(x[(lesson.id, s)] for s in day_slots)
             # Een blok telt als één keer: het neemt al zijn lesuren op één na voor zijn rekening.
-            block = (lesson.block_size - 1) * block_on_day.get((lesson.id, d), 0)
+            block = (lesson.block_size - 1) * block_on_day.get((lesson.id, d), 0) + pair_on_day.get((lesson.id, d), 0)
             if units <= n_days and len(day_slots) >= 2:
                 excess = model.NewIntVar(0, len(day_slots), f"sp_{lesson.id}_{d}")
                 model.Add(excess >= on_day - 1 - block)

@@ -329,6 +329,64 @@ def test_class_day_starts_at_first_period_when_possible():
     assert s.score.class_late_starts == 0
 
 
+def test_two_blocks_on_the_same_day_make_a_full_practice_day(monkeypatch):
+    # Praktijk van 8 uur in twee blokken van 4, per twee op dezelfde dag: een hele praktijkdag.
+    for staged in (False, True):
+        if staged:
+            monkeypatch.setattr(sys.modules["roostr_solver.solve"], "STAGED_FROM", 0)
+        p = block_school()
+        p.weights.teacher_single_day = 0
+        p.lessons = [lesson for lesson in p.lessons if lesson.id != "ned"]
+        p.lessons[0].blocks_same_day = True
+        s = solve(p)
+        assert_valid(p, s)
+        assert list(runs_of(s, "prak").values()) == [[0, 1, 2, 3, 4, 5, 6, 7]], staged
+        # Een paar blokken telt als één keer: geen strafpunten voor spreiding.
+        assert (s.score.spread, s.score.spread_heavy) == (0, 0)
+        assert score_of(p, s.placements) == s.score
+
+
+def test_pair_counts_as_one_in_the_score():
+    p = block_school()
+    p.lessons = [lesson for lesson in p.lessons if lesson.id == "prak"]
+    p.lessons[0].blocks_same_day = True
+    full_day = [Placement(lesson_id="prak", day=0, period=n, room_id="w1") for n in range(8)]
+    assert (score_of(p, full_day).spread, score_of(p, full_day).spread_heavy) == (0, 0)
+    # Zonder vinkje telt maar één blok als één keer: de rest van de dag is te veel (spreiding 4).
+    p.lessons[0].blocks_same_day = False
+    assert score_of(p, full_day).spread == 4
+
+
+def test_blocks_on_the_same_day_are_explained():
+    p = block_school()
+    p.lessons = [lesson for lesson in p.lessons if lesson.id == "prak"]
+    p.lessons[0].blocks_same_day = True
+    p.lessons[0].hours = 12
+    p.lessons[0].double_periods = 3
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokken_per_twee_oneven"
+
+    p.lessons[0].hours = 8
+    p.lessons[0].double_periods = 2
+    p.lessons[0].max_per_day = 4
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokken_per_twee_max_per_dag"
+    assert "Zet het maximum per dag op 8" in s.issues[0].message
+
+    # De middag na het 4de lesuur van zes: twee blokken van drie passen nergens naast elkaar.
+    p = block_school(grid={"days": ["Ma", "Di"], "periods": [str(n) for n in range(1, 7)], "lunch_after": 3})
+    p.lessons = [lesson for lesson in p.lessons if lesson.id == "tech"]
+    p.lessons[0].hours = 6
+    p.lessons[0].double_periods = 2
+    p.lessons[0].blocks_same_day = True
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "blokken_per_twee_past_niet"
+    assert "maar 0 dagen" in s.issues[0].message
+
+
 def test_demo_school_has_no_gaps_or_late_starts():
     s = solve(demo())
     assert s.score.class_gaps == 0

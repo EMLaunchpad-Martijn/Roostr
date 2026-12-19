@@ -192,6 +192,13 @@ class Lesson(BaseModel):
         le=4,
         description="Hoeveel lesuren elk blok telt: 2 (blokuur), 3 of 4.",
     )
+    blocks_same_day: bool = Field(
+        default=False,
+        description=(
+            "De blokken staan per twee op dezelfde dag, bv. een hele praktijkdag: een blok in de voormiddag "
+            "en een in de namiddag. Vraagt een even aantal blokken; een paar telt als één keer voor de spreiding."
+        ),
+    )
     cluster: str | None = Field(
         default=None,
         description=(

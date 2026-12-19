@@ -429,6 +429,7 @@ export function applyImport(
         max_per_day: upTo(get(row, "max"), 16),
         double_periods: blockCount,
         ...(blockCount > 0 && blockLength !== 2 ? { block_size: blockLength } : {}),
+        ...(blocks?.sameDay && blockCount >= 2 ? { blocks_same_day: true } : {}),
         cluster: get(row, "cluster").slice(0, 40) || null,
         ...(get(row, "apartedag").trim() && !/^(geen|-)$/i.test(get(row, "apartedag").trim()) ? { day_group: get(row, "apartedag").trim().slice(0, 40) } : {}),
         ...(week ? { week } : {}),

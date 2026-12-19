@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import cases from "./fixtures/solver-parity.json";
-import { blockLabel, blockSize, looseUnits, maxBlocks, parseBlocks } from "./blocks";
+import { blockLabel, blocksCell, blockSize, looseUnits, maxBlocks, parseBlocks } from "./blocks";
 import { applyImport, guessMapping, parseTable } from "./import";
 import { blockOf, checkAllMoves, checkMove, findConflicts, scoreOf } from "./schedule-check";
 import { parseSchoolData, type SchoolData } from "./school-schema";
@@ -30,14 +30,46 @@ test("blokken benoemen en tellen", () => {
 });
 
 test("een cel met blokken lezen: 2, 1x3, 2 × 4", () => {
-  assert.deepEqual(parseBlocks(""), { count: 0, size: 2 });
-  assert.deepEqual(parseBlocks("2"), { count: 2, size: 2 });
-  assert.deepEqual(parseBlocks("1x3"), { count: 1, size: 3 });
-  assert.deepEqual(parseBlocks(" 2 × 4 "), { count: 2, size: 4 });
-  assert.deepEqual(parseBlocks("1X3"), { count: 1, size: 3 });
+  assert.deepEqual(parseBlocks(""), { count: 0, size: 2, sameDay: false });
+  assert.deepEqual(parseBlocks("2"), { count: 2, size: 2, sameDay: false });
+  assert.deepEqual(parseBlocks("1x3"), { count: 1, size: 3, sameDay: false });
+  assert.deepEqual(parseBlocks(" 2 × 4 "), { count: 2, size: 4, sameDay: false });
+  assert.deepEqual(parseBlocks("1X3"), { count: 1, size: 3, sameDay: false });
+  assert.deepEqual(parseBlocks("2x4 op één dag"), { count: 2, size: 4, sameDay: true });
+  assert.deepEqual(parseBlocks("2x4 op een dag"), { count: 2, size: 4, sameDay: true });
+  assert.deepEqual(parseBlocks("2 op dezelfde dag"), { count: 2, size: 2, sameDay: true });
+  // Eén blok kan niet per twee: dan gewoon één blok.
+  assert.deepEqual(parseBlocks("1x4 op één dag"), { count: 1, size: 4, sameDay: false });
   assert.equal(parseBlocks("1x5"), null);
   assert.equal(parseBlocks("1x1"), null);
   assert.equal(parseBlocks("veel"), null);
+});
+
+test("blokken per twee op één dag: Excel-cel, losse keren en de controle", () => {
+  assert.equal(blocksCell({ double_periods: 2, block_size: 4, blocks_same_day: true }), "2x4 op één dag");
+  assert.equal(blocksCell({ double_periods: 2, blocks_same_day: true }), "2x2 op één dag");
+  assert.equal(blocksCell({ double_periods: 2 }), 2);
+  assert.equal(blocksCell({ double_periods: 1, block_size: 3 }), "1x3");
+  assert.equal(blocksCell({ double_periods: 1, block_size: 4, blocks_same_day: true }), "1x4");
+  assert.equal(blocksCell({}), null);
+  // Een paar blokken telt als één keer.
+  assert.equal(looseUnits({ hours: 8, double_periods: 2, block_size: 4, blocks_same_day: true }), 1);
+  assert.equal(looseUnits({ hours: 8, double_periods: 2, block_size: 4 }), 2);
+  assert.equal(looseUnits({ hours: 5, double_periods: 2, blocks_same_day: true }), 2);
+
+  const day: SchoolData = {
+    ...school,
+    lessons: [{ id: "verz", subject: "Verzorging", teacher_ids: [school.teachers[0].id], class_ids: [school.classes[0].id], hours: 8, room_type: "klas", double_periods: 2, block_size: 4, blocks_same_day: true }],
+  };
+  const room = school.rooms[0].id;
+  const fullDay = Array.from({ length: 8 }, (_, period) => ({ lesson_id: "verz", day: 0, period, room_id: room }));
+  // Maandag de hele dag: in orde, en voor de spreiding telt het paar als één keer.
+  assert.deepEqual(findConflicts(day, fullDay).filter((c) => c.code === "blokuur"), []);
+  assert.equal(scoreOf(day, fullDay).spread, 0);
+  // Over twee dagen gespreid: dat is geen paar op één dag.
+  const split = [...fullDay.slice(0, 4), ...fullDay.slice(4).map((p) => ({ ...p, day: 1 }))];
+  const conflict = findConflicts(day, split).find((c) => c.code === "blokuur");
+  assert.match(conflict?.message ?? "", /telkens twee op dezelfde dag/);
 });
 
 test("een blok van drie of vier dat niet als blok staat, wordt gemeld", () => {

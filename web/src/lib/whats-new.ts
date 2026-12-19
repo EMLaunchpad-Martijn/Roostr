@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Een hele praktijkdag",
+    text: "Twee blokken van een vak op dezelfde dag, zoals vier lesuren praktijk in de voormiddag en vier in de namiddag. Kies \"per twee op één dag\" bij de lesopdracht.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Afmelden op een ander toestel",
     text: "Vergat je af te melden op een computer op school? Bij Mijn account zie je waar je aangemeld bent en meld je elk ander toestel af.",
     path: null,

@@ -565,7 +565,8 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, da
           onChange={(e) => {
             const hours = Math.max(1, toNumber(e.target.value, 1));
             // Minder uren: er passen dan ook minder blokken in.
-            patch({ hours, double_periods: Math.min(lesson.double_periods ?? 0, maxBlocks(hours, blockSize(lesson))) });
+            const blocks = Math.min(lesson.double_periods ?? 0, maxBlocks(hours, blockSize(lesson)));
+            patch({ hours, double_periods: blocks, ...(blocks < 2 ? { blocks_same_day: undefined } : {}) });
           }}
           className={num}
         />
@@ -599,7 +600,11 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, da
             min={0}
             max={maxBlocks(lesson.hours, blockSize(lesson))}
             value={lesson.double_periods || ""}
-            onChange={(e) => patch({ double_periods: Math.min(maxBlocks(lesson.hours, blockSize(lesson)), toNumber(e.target.value, 0)) })}
+            onChange={(e) => {
+              const count = Math.min(maxBlocks(lesson.hours, blockSize(lesson)), toNumber(e.target.value, 0));
+              // Per twee op één dag kan pas vanaf twee blokken.
+              patch({ double_periods: count, ...(count < 2 ? { blocks_same_day: undefined } : {}) });
+            }}
             placeholder="geen"
             className={`${num} w-14`}
           />
@@ -611,7 +616,8 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, da
               onChange={(e) => {
                 const size = Number(e.target.value);
                 // Langere blokken: er passen er dan minder in de uren van de les.
-                patch({ block_size: size === 2 ? undefined : size, double_periods: Math.min(lesson.double_periods ?? 0, maxBlocks(lesson.hours, size)) });
+                const blocks = Math.min(lesson.double_periods ?? 0, maxBlocks(lesson.hours, size));
+                patch({ block_size: size === 2 ? undefined : size, double_periods: blocks, ...(blocks < 2 ? { blocks_same_day: undefined } : {}) });
               }}
               className={`${cell} w-auto`}
             >
@@ -622,6 +628,19 @@ const LessonRow = memo(function LessonRow({ lesson, teachers, classes, types, da
                     × {size} u
                   </option>
                 ))}
+            </select>
+          )}
+          {(lesson.double_periods ?? 0) >= 2 && (
+            <select
+              aria-label={`Blokken van ${lesson.subject || "deze les"} per dag`}
+              title="Een hele praktijkdag: twee blokken op dezelfde dag, bv. in de voormiddag en de namiddag"
+              value={lesson.blocks_same_day ? "dag" : ""}
+              onChange={(e) => patch({ blocks_same_day: e.target.value === "dag" ? true : undefined })}
+              className={`${cell} w-auto`}
+              data-blocks-same-day={lesson.blocks_same_day ? "ja" : "nee"}
+            >
+              <option value="">elk op een eigen dag</option>
+              <option value="dag">per twee op één dag</option>
             </select>
           )}
         </div>

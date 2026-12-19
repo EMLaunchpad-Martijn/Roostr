@@ -238,5 +238,31 @@ const staff = (await readExcelFile(file)).find((s) => s.sheet === "Leerkrachten"
 const janssens = staff.find((row) => row[0] === "Janssens");
 assert.equal(janssens[staff[0].indexOf("Max na elkaar")], 2);
 
+// 6. Een hele praktijkdag: de twee blokken van Praktijk op dezelfde dag.
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+const sameDay = lessonRow("Praktijk").getByLabel("Blokken van Praktijk per dag");
+assert.equal(await sameDay.getAttribute("data-blocks-same-day"), "nee");
+assert.equal(await lessonRow("Technologie").getByLabel("Blokken van Technologie per dag").count(), 0, "één blok heeft geen keuze");
+await sameDay.selectOption({ label: "per twee op één dag" });
+await save();
+await page.reload();
+await openData(page);
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+assert.equal(await lessonRow("Praktijk").getByLabel("Blokken van Praktijk per dag").getAttribute("data-blocks-same-day"), "ja");
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByLabel("Rekentijd").selectOption("snel");
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText(/^(Beste rooster|Rooster) gevonden$/).waitFor({ timeout: 90_000 });
+await page.locator("[data-lesson]").first().waitFor();
+assert.equal(await page.locator("[data-conflicts]").count(), 0, "het rooster met een hele praktijkdag overtreedt geen regels");
+const fullDay = await where("Praktijk");
+assert.equal(fullDay.length, 1, "praktijk staat op één dag");
+assert.equal(fullDay[0].map((x) => x.period).join(","), "0,1,2,3,4,5,6,7", "praktijk vult de hele dag");
+await shot("7-hele-praktijkdag");
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+const [again] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Gegevens downloaden als Excel" }).click()]);
+const lessonsAgain = (await readExcelFile(await again.path())).find((s) => s.sheet === "Lesopdrachten").data;
+assert.equal(lessonsAgain.find((row) => row[0] === "Praktijk")[column], "2x4 op één dag");
+
 await browser.close();
 console.log("Alle controles geslaagd.");

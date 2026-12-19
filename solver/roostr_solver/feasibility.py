@@ -229,8 +229,18 @@ def consecutive_cap(problem: Problem, free: set[tuple[int, int]], most: int) -> 
 
 
 def loose_units(lesson: Lesson) -> int:
-    """Hoe vaak de les in een week staat als elk blok als één keer telt."""
-    return lesson.hours - lesson.double_periods * (lesson.block_size - 1)
+    """Hoe vaak de les in een week staat als elk blok als één keer telt (twee blokken op dezelfde dag: samen één keer)."""
+    pairs = lesson.double_periods // 2 if lesson.blocks_same_day else 0
+    return lesson.hours - lesson.double_periods * (lesson.block_size - 1) - pairs
+
+
+def pair_starts(starts: set[tuple[int, int]], size: int, usable: set[tuple[int, int]] | None = None) -> set[int]:
+    """Dagen waarop twee blokken van `size` lesuren naast elkaar passen zonder te overlappen."""
+    by_day: dict[int, list[int]] = defaultdict(list)
+    for d, p in starts:
+        if usable is None or all((d, p + i) in usable for i in range(size)):
+            by_day[d].append(p)
+    return {d for d, ps in by_day.items() if max(ps) - min(ps) >= size}
 
 
 def block_word(lesson: Lesson, n: int | None = None) -> str:
@@ -650,6 +660,32 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                     ),
                     refs=[lesson.id],
                 ))
+            elif lesson.blocks_same_day and n % 2:
+                issues.append(Issue(
+                    code="blokken_per_twee_oneven",
+                    message=f"{label} zet de blokken per twee op dezelfde dag, maar heeft er {n}. Kies een even aantal blokken.",
+                    refs=[lesson.id],
+                ))
+            elif lesson.blocks_same_day and lesson.max_per_day is not None and lesson.max_per_day < 2 * size:
+                issues.append(Issue(
+                    code="blokken_per_twee_max_per_dag",
+                    message=(
+                        f"{label} zet twee {block_word(lesson, 2)} op dezelfde dag, maar mag maar {lesson.max_per_day} uur per dag staan. "
+                        f"Zet het maximum per dag op {2 * size} of zet de blokken elk op een eigen dag."
+                    ),
+                    refs=[lesson.id],
+                ))
+            elif lesson.blocks_same_day:
+                pair_days = pair_starts(block_starts(problem, size), size, free)
+                if n // 2 > len(pair_days):
+                    issues.append(Issue(
+                        code="blokken_per_twee_past_niet",
+                        message=(
+                            f"{label} heeft {n // 2} {'dag' if n // 2 == 1 else 'dagen'} met twee {block_word(lesson, 2)} nodig, "
+                            f"maar er {'is' if len(pair_days) == 1 else 'zijn'} maar {len(pair_days)} {'dag' if len(pair_days) == 1 else 'dagen'} waarop dat kan."
+                        ),
+                        refs=[lesson.id, *lesson.teacher_ids],
+                    ))
             else:
                 block_days = {d for (d, p) in block_starts(problem, size) if all((d, p + i) in free for i in range(size))}
                 if n > len(block_days):

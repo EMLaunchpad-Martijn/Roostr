@@ -509,6 +509,11 @@ pull request.
 110. **Afmelden op een ander toestel (klaar, na de MVP).** Mijn account toont waar je aangemeld bent ("Chrome op
    Windows, aangemeld gisteren", "Dit toestel") met Afmelden per toestel en Overal anders afmelden. Alleen een grove
    naam uit de browser, geen IP-adres op het scherm; de server meldt nooit de aanmelding van iemand anders af.
+111. **Een hele praktijkdag (klaar, na de MVP).** Bij een lesopdracht met twee of meer blokken kies je "per twee op
+   één dag": twee blokken op dezelfde dag zonder overlap, bv. praktijk 4 + 4 voor en na de middag, in plaats van twee
+   aparte lesopdrachten. De rekendienst en de controle in de browser rekenen het gelijk (ook de spreiding: zo'n dag telt
+   als één keer), en de rekendienst legt uit als het niet past (oneven aantal blokken, maximum per dag te laag, te
+   weinig dagen). In Excel: "2x4 op één dag".
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

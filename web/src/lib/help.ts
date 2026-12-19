@@ -82,6 +82,7 @@ export const helpTopics: HelpTopic[] = [
       "Kies bij Rekentijd hoe lang Roostr mag zoeken. Kreeg de berekening weinig rekenkracht (bv. op een gratis server), dan zegt Roostr dat onder het resultaat, met een knop om grondiger opnieuw te rekenen.",
       "Bij Gegevens, Voorkeuren kies je wat het zwaarst weegt: springuren, laat beginnen, een vak twee keer op een dag, een vak van twee of drie uur op twee dagen na elkaar, of een leerkracht die voor één lesuur naar school komt.",
       "Moet een vak in de voormiddag of de namiddag staan? Kies bij Gegevens, Lesopdrachten in de kolom Moment \"liefst\" (een voorkeur) of \"alleen\" (altijd zo).",
+      "Moet een vak in blokken staan, zoals praktijk in twee keer vier lesuren? Vul bij Gegevens, Lesopdrachten het aantal blokken en de lesuren per blok in. Voor een hele praktijkdag kies je daarnaast \"per twee op één dag\": twee blokken op dezelfde dag, een in de voormiddag en een in de namiddag. In Excel schrijf je \"2x4 op één dag\".",
       "Mag een vak nooit op een bepaald lesuur, zoals LO meteen na de middag? Vink bij Gegevens, Lesopdrachten in de kolom Niet op die lesuren aan. Dat geldt voor elke dag.",
       "Mag een vak op een bepaalde dag nooit, zoals zwemmen op maandag omdat het zwembad dan niet vrij is? Vink in dezelfde kolom Niet op die dag aan.",
       "Komt een klas met de bus, zodat ze niet later kan beginnen of vroeger stoppen? Vink bij Gegevens, Klassen \"Busvervoer\" aan. Roostr zet dan elke dag een les op het eerste en het laatste lesuur waarop de klas op school is.",

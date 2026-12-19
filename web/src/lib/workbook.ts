@@ -1,6 +1,6 @@
 // Schoolgegevens en roosters als Excel-werkmap: wat erin komt te staan, en hoe
 // Roostr in een werkmap van de school herkent welk tabblad wat is.
-import { blockSize } from "./blocks";
+import { blocksCell } from "./blocks";
 import { classesOf, holidaysOf, parseDate, partOf, weekdayNames, weekdaysOf } from "./holidays";
 import { usesWeeks } from "./weeks";
 import { momentText } from "./moments";
@@ -128,7 +128,7 @@ export function schoolSheets(data: SchoolData): SheetSpec[] {
           l.hours,
           typeLabel(l.room_type),
           // Een blokuur als getal; langere blokken als "1x3" (één blok van drie lesuren).
-          l.double_periods ? (blockSize(l) === 2 ? l.double_periods : `${l.double_periods}x${blockSize(l)}`) : null,
+          blocksCell(l),
           l.max_per_day ?? null,
           l.cluster ?? null,
           (l.room_ids ?? []).map((id) => rooms.get(id) ?? "").filter(Boolean).join(" + ") || null,
@@ -252,7 +252,7 @@ export function aboutSheet(logo: SheetImage | null, today: string): SheetSpec {
       ["Je kan de lijsten in Excel aanvullen en dit bestand weer inlezen in Roostr met “Hele school inlezen uit Excel”."],
       ["Laat de eerste rij van elk tabblad staan: aan die kolomnamen herkent Roostr wat er staat."],
       ["Wat al in Roostr staat, wordt bij het inlezen niet verdubbeld."],
-      ["Bij Blokuren staat hoeveel blokuren een lesopdracht heeft. Een langer blok schrijf je als 1x3 of 2x4: één blok van drie lesuren, of twee blokken van vier."],
+      ["Bij Blokuren staat hoeveel blokuren een lesopdracht heeft. Een langer blok schrijf je als 1x3 of 2x4: één blok van drie lesuren, of twee blokken van vier. Met 2x4 op één dag staan beide blokken op dezelfde dag (een hele praktijkdag)."],
     ],
   };
 }

@@ -84,6 +84,7 @@ function newLesson(data: SchoolData, subject: string, classId: string, teacherId
   if (like.block_size) lesson.block_size = like.block_size;
   const blocks = Math.min(like.double_periods ?? 0, maxBlocks(hours, blockSize(like)));
   if (blocks > 0) lesson.double_periods = blocks;
+  if (like.blocks_same_day && blocks >= 2) lesson.blocks_same_day = true;
   return lesson;
 }
 
@@ -102,7 +103,10 @@ export function setCellHours(data: SchoolData, subject: string, classId: string,
     if (hours === 0) return { ...data, lessons: data.lessons.filter((l) => l.id !== own.id) };
     // Minder uren: er passen dan ook minder blokken in.
     const blocks = Math.min(own.double_periods ?? 0, maxBlocks(hours, blockSize(own)));
-    return { ...data, lessons: data.lessons.map((l) => (l.id === own.id ? { ...l, hours, double_periods: blocks } : l)) };
+    return {
+      ...data,
+      lessons: data.lessons.map((l) => (l.id === own.id ? { ...l, hours, double_periods: blocks, ...(blocks < 2 ? { blocks_same_day: undefined } : {}) } : l)),
+    };
   }
   if (hours === 0) return data;
   if (!subject.trim() || !data.classes.some((c) => c.id === classId)) return data;

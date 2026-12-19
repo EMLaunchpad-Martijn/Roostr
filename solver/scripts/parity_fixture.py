@@ -199,6 +199,31 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Een hele praktijkdag: twee blokken van vier op dezelfde dag (voormiddag en namiddag), en een vak
+    # met twee blokuren op één dag plus een los uur.
+    out.append((
+        "hele praktijkdag",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di", "Wo"], "periods": [str(n) for n in range(1, 9)], "lunch_after": 3, "breaks_after": [1, 5]},
+            "teachers": [
+                {"id": "an", "name": "An", "wishes": [{"slot": {"day": 0, "period": 0}, "weight": 3}]},
+                {"id": "bert", "name": "Bert"},
+                {"id": "cas", "name": "Cas", "unavailable": [{"day": 2, "period": p} for p in range(8)]},
+            ],
+            "classes": [{"id": "2vz", "name": "2VZ", "size": 12}],
+            "rooms": [
+                {"id": "k1", "name": "K1", "type": "klas", "capacity": 25},
+                {"id": "vz", "name": "Verzorgingslokaal", "type": "verzorging", "capacity": 14},
+            ],
+            "lessons": [
+                {"id": "verz", "subject": "Verzorging", "teacher_ids": ["an"], "class_ids": ["2vz"], "hours": 8, "room_type": "verzorging",
+                 "double_periods": 2, "block_size": 4, "blocks_same_day": True},
+                {"id": "huis", "subject": "Huishoudkunde", "teacher_ids": ["bert"], "class_ids": ["2vz"], "hours": 5, "double_periods": 2, "blocks_same_day": True},
+                {"id": "ned", "subject": "Nederlands", "teacher_ids": ["cas"], "class_ids": ["2vz"], "hours": 4},
+            ],
+        }),
+    ))
+
     # Twee leerkrachten die elk maar één lesuur kunnen: de klas krijgt springuren.
     out.append((
         "springuren",

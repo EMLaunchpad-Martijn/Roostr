@@ -115,6 +115,7 @@ export const schoolDataSchema = z.object({
         max_per_day: z.number().int().min(1).max(16).nullish(),
         double_periods: z.number().int().min(0).max(20).optional(),
         block_size: z.number().int().min(2).max(4).optional(),
+        blocks_same_day: z.boolean().optional(),
         cluster: z.string().trim().max(40).nullish(),
         week: z.enum(["A", "B"]).nullish(),
         moment: z.enum(["voormiddag", "namiddag", "enkel_voormiddag", "enkel_namiddag"]).nullish(),

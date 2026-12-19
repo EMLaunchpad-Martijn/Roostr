@@ -235,6 +235,7 @@ const fieldNames: Record<string, string> = {
   code: "code",
   double_periods: "blokuren",
   block_size: "lesuren per blok",
+  blocks_same_day: "blokken op dezelfde dag",
   cluster: "cluster",
   week: "week",
   moment: "moment van de dag",

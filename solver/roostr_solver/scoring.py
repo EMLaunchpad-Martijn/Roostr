@@ -57,12 +57,46 @@ def _block_days(problem: Problem, lesson: Lesson, placed: list[Placement]) -> li
     ]
 
 
+def _pair_days(problem: Problem, lesson: Lesson, placed: list[Placement]) -> list[int]:
+    """Dagen met twee blokken van deze les die elkaar niet overlappen (een reeks in één lokaal, niet over de middag)."""
+    by_day: dict[int, dict[int, str]] = defaultdict(dict)
+    for p in placed:
+        by_day[p.day][p.period] = p.room_id
+    lunch = problem.grid.lunch_after
+    size = lesson.block_size
+    days = []
+    for day, periods in by_day.items():
+        blocks, period = 0, min(periods) if periods else 0
+        last = max(periods) if periods else -1
+        while period <= last:
+            room = periods.get(period)
+            if room is not None and all(periods.get(period + i) == room for i in range(1, size)) and all(period + i != lunch for i in range(size - 1)):
+                blocks += 1
+                period += size
+            else:
+                period += 1
+        if blocks >= 2:
+            days.append(day)
+    return days
+
+
+def _block_savings(problem: Problem, lesson: Lesson, placed: list[Placement]) -> dict[int, int]:
+    """Per dag hoeveel lesuren de blokken als "één keer" laten tellen (blokken per twee: een paar telt als één keer)."""
+    size = lesson.block_size
+    if lesson.blocks_same_day:
+        days = _pair_days(problem, lesson, placed)[: lesson.double_periods // 2]
+        return {day: 2 * (size - 1) + 1 for day in days}
+    return {day: size - 1 for day in _block_days(problem, lesson, placed)}
+
+
 def _spread(problem: Problem, lesson: Lesson, placed: list[Placement]) -> int:
     """Keren te veel op één dag; een blok telt als één keer."""
     if loose_units(lesson) > len(problem.grid.days):
         return 0
     per_day = Counter(p.day for p in placed)
     excess = sum(max(0, n - 1) for n in per_day.values())
+    if lesson.blocks_same_day:
+        return max(0, excess - sum(_block_savings(problem, lesson, placed).values()))
     counted = min(lesson.double_periods, len(_block_days(problem, lesson, placed)))
     return max(0, excess - (lesson.block_size - 1) * counted)
 
@@ -73,6 +107,9 @@ def _spread_heavy(problem: Problem, lesson: Lesson, placed: list[Placement]) -> 
         return 0
     per_day = Counter(p.day for p in placed)
     heavy = sum(max(0, n - 2) for n in per_day.values())
+    if lesson.blocks_same_day:
+        saving = _block_savings(problem, lesson, placed)
+        return heavy - sum(max(0, per_day[day] - 2) - max(0, per_day[day] - 2 - save) for day, save in saving.items())
     # Een blok telt het liefst op de dag waar het de meeste derde uren wegwerkt.
     size = lesson.block_size
     saved = sorted(
