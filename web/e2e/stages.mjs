@@ -237,6 +237,8 @@ await page.getByLabel("Geplakte stages").fill(
     "Leerling\tKlas\tStageplaats\tGemeente\tVan\tTot\tDagen\tBegeleider",
     `Z.D.\t3VZ\tRusthuis De Linde\tGent\t${be(start)}\t${be(end)}\tdonderdag\tMevr. Wouters`,
     `A.B.\t9ZZ\tGarage\tGent\t${be(start)}\t${be(end)}\tdonderdag\t`,
+    `X.X.\t3VZ\tBloemenwinkel Roos\tBrugge\t${be(start)}\t${be(end)}\tdonderdag\tMevr. Wouters`,
+    `Y.Y.\t3VZ\tBakkerij Smet\tBrugge\t${be(inDays(-70))}\t${be(inDays(-30))}\tdonderdag\tMevr. Wouters`,
   ].join("\n"),
 );
 await page.getByRole("button", { name: "Stages toevoegen" }).click();
@@ -244,6 +246,22 @@ await page.locator('[data-stage="Z.D."]').waitFor();
 assert.match(await page.locator('[data-stage="Z.D."]').innerText(), /Rusthuis De Linde, Gent/);
 assert.equal(await page.locator("[data-stage-paste-errors]").getAttribute("data-stage-paste-errors"), "1");
 assert.match(await page.locator("[data-stage-paste-errors]").innerText(), /Rij 3 \(A\.B\.\): klas "9ZZ" bestaat niet/);
+// Een voorbije stage staat verborgen tot je ze vraagt; met vier stages kan je zoeken op leerling of stageplaats.
+assert.equal(await page.locator('[data-stage="Y.Y."]').count(), 0, "voorbije stage verborgen");
+await page.getByRole("checkbox", { name: "Ook voorbije stages (1)" }).check();
+await page.locator('[data-stage="Y.Y."]').waitFor();
+await page.getByRole("checkbox", { name: "Ook voorbije stages (1)" }).uncheck();
+await page.locator('[data-stage="Y.Y."]').waitFor({ state: "detached" });
+await page.getByLabel("Zoek een leerling of stageplaats bij de stages").fill("rusthuis");
+await page.locator('[data-stage-filtered="1"]').waitFor();
+assert.deepEqual(await page.locator("[data-stage]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stage"))), ["Z.D."]);
+await page.getByLabel("Zoek een leerling of stageplaats bij de stages").fill("kp");
+await page.locator('[data-stage="K.P."]').waitFor();
+assert.equal(await page.locator("[data-stage]").count(), 1);
+await page.getByRole("button", { name: "Toon alles" }).click();
+await page.locator("[data-stage-filtered]").waitFor({ state: "detached" });
+assert.equal(await page.locator("[data-stage]").count(), 4);
+assert.equal(await page.locator("[data-stage-actions]").evaluate((el) => getComputedStyle(el).position), "sticky");
 await page.getByRole("button", { name: "Stages bewaren" }).click();
 await page.getByRole("status").filter({ hasText: "De stages zijn bewaard." }).waitFor();
 

@@ -450,6 +450,9 @@ pull request.
    zoekveld voor initialen (zonder punten of spaties) en een keuze per begeleider en per klas. Zolang er iets niet
    bewaard is, blijft de balk met Begeleiding bewaren onderaan het scherm staan. Bij een bewaarde begeleiding staan klas, lokaal
    en vakken ingeklapt onder "Klas, lokaal en vakken", met in één regel wat er ingesteld is; een nieuwe staat open.
+99. **Stages met veel leerlingen (klaar, na de MVP).** Vanaf vier stages zoeken op leerling of stageplaats en tonen
+   per stagebegeleider of klas; voorbije stages zijn verborgen tot je "Ook voorbije stages" aanvinkt. Niet bewaard:
+   Stages bewaren blijft onderaan het scherm staan.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

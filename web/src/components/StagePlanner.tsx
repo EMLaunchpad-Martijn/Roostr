@@ -13,7 +13,7 @@ import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { longDate, weekdayNames } from "@/lib/holidays";
 import type { SchoolData } from "@/lib/school-schema";
-import { knownStudents, type KnownStudent } from "@/lib/students";
+import { knownStudents, studentKey, type KnownStudent } from "@/lib/students";
 import { StudentSuggestions } from "./StudentSuggestions";
 import {
   LABEL_MAX,
@@ -79,6 +79,17 @@ export function StagePlanner(props: Props) {
   const teachers = useMemo(() => [...school.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")), [school.teachers]);
   const issues = useMemo(() => stageIssues(school, input, plan), [school, input, plan]);
   const dirty = JSON.stringify(plan) !== saved;
+  // Bij veel stages: zoeken op leerling of stageplaats, tonen per begeleider of klas, voorbije stages verbergen.
+  const [filter, setFilter] = useState({ query: "", mentorId: "", classId: "", past: false });
+  const pastCount = plan.placements.filter((p) => p.end < today).length;
+  const filtering = filter.query.trim() !== "" || filter.mentorId !== "" || filter.classId !== "";
+  const shownPlacements = plan.placements.filter(
+    (p) =>
+      (filter.past || p.end >= today) &&
+      (!filter.query.trim() || studentKey(p.label).includes(studentKey(filter.query)) || p.place.toLowerCase().includes(filter.query.trim().toLowerCase())) &&
+      (!filter.mentorId || p.mentorId === filter.mentorId) &&
+      (!filter.classId || p.classId === filter.classId),
+  );
   // Hoeveel stagedagen met school (zonder vakanties), en hoeveel daarvan nog komen.
   const dayCount = (p: StagePlacement) => {
     const dates = stageDates(school, p);
@@ -379,8 +390,68 @@ export function StagePlanner(props: Props) {
                     </button>
                   </div>
                 )}
+                {(plan.placements.length > 3 || pastCount > 0) && (
+                  <div className="mt-4 flex flex-wrap items-end gap-3 text-sm" data-stage-filter>
+                    {plan.placements.length > 3 && (
+                      <>
+                        <label className="flex flex-col gap-1">
+                          Zoek
+                          <input
+                            type="search"
+                            value={filter.query}
+                            onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+                            placeholder="leerling of stageplaats"
+                            className={`${field} w-44`}
+                            aria-label="Zoek een leerling of stageplaats bij de stages"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          Stagebegeleider
+                          <select value={filter.mentorId} onChange={(e) => setFilter({ ...filter, mentorId: e.target.value })} className={field} aria-label="Toon de stages begeleid door">
+                            <option value="">Alle begeleiders</option>
+                            {teachers
+                              .filter((t) => plan.placements.some((p) => p.mentorId === t.id))
+                              .map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          Klas
+                          <select value={filter.classId} onChange={(e) => setFilter({ ...filter, classId: e.target.value })} className={field} aria-label="Toon de stages uit klas">
+                            <option value="">Alle klassen</option>
+                            {school.classes
+                              .filter((c) => plan.placements.some((p) => p.classId === c.id))
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      </>
+                    )}
+                    {pastCount > 0 && (
+                      <label className="flex items-center gap-2 pb-1.5">
+                        <input type="checkbox" checked={filter.past} onChange={(e) => setFilter({ ...filter, past: e.target.checked })} className="size-4 accent-ink" data-stage-past />
+                        Ook voorbije stages ({pastCount})
+                      </label>
+                    )}
+                    {filtering && (
+                      <p className="flex items-center gap-3 pb-1.5" data-stage-filtered={shownPlacements.length}>
+                        {shownPlacements.length} van {plan.placements.length} stages
+                        <button type="button" onClick={() => setFilter({ ...filter, query: "", mentorId: "", classId: "" })} className="font-medium underline underline-offset-2">
+                          Toon alles
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                )}
+                {shownPlacements.length === 0 && <p className="mt-4 text-sm text-ink-soft">Geen stage die past bij je keuze.</p>}
                 <ul className="mt-4 flex flex-col divide-y divide-rule">
-                  {[...plan.placements]
+                  {[...shownPlacements]
                     .sort((a, b) => a.start.localeCompare(b.start) || a.label.localeCompare(b.label, "nl"))
                     .map((p) => {
                       const visits = sortedVisits(plan.visits.filter((v) => v.placementId === p.id));
@@ -519,7 +590,11 @@ export function StagePlanner(props: Props) {
         )
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
+      {/* Niet bewaard: de knop blijft onderaan het scherm staan, ook in een lange lijst. */}
+      <div
+        className={`mt-6 flex flex-wrap items-center gap-4 print:hidden ${canEdit && dirty ? "sticky bottom-0 z-10 rounded-xl bg-paper px-6 py-3 shadow-[0_-4px_16px_rgba(0,25,94,0.12)]" : ""}`}
+        data-stage-actions
+      >
         {canEdit && published && (
           <button type="button" onClick={save} disabled={pending || !dirty} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
             {pending ? "Bezig met bewaren…" : "Stages bewaren"}
