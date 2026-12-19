@@ -23,6 +23,7 @@ import {
   type StudentAway,
   MAX_AWAY_SLOTS,
 } from "@/lib/care";
+import { awayColumns, parseAwayRows } from "@/lib/away-import";
 import { careColumns, parseCareRows } from "@/lib/care-import";
 import { pasteTemplate } from "@/lib/paste-template";
 import { careSheets } from "@/lib/daily-sheets";
@@ -770,6 +771,15 @@ function AwaySection(props: {
   const list = plan.away ?? [];
   const [label, setLabel] = useState("");
   const [classId, setClassId] = useState(school.classes[0]?.id ?? "");
+  const [pasted, setPasted] = useState("");
+  const [pasteErrors, setPasteErrors] = useState<string[]>([]);
+  const importPasted = () => {
+    const result = parseAwayRows(pasted, school, newId, list);
+    setPasteErrors(result.errors);
+    // De goede rijen komen erbij; wat niet klopt, wordt gemeld en blijft staan om te verbeteren.
+    if (JSON.stringify(result.away) !== JSON.stringify(list)) props.onChange(result.away);
+    if (result.errors.length === 0) setPasted("");
+  };
   const closed = new Set(school.grid.closed.map((s) => `${s.day}-${s.period}`));
   const open = school.grid.days.flatMap((_, day) => school.grid.periods.map((_, period) => ({ day, period })).filter((s) => !closed.has(`${s.day}-${s.period}`)));
   const set = (id: string, patch: Partial<StudentAway>) => props.onChange(list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
@@ -817,6 +827,38 @@ function AwaySection(props: {
           Leerling toevoegen
         </button>
       </div>
+      <details className="mt-3 text-sm" data-away-paste>
+        <summary className="cursor-pointer font-medium">Plakken uit Excel</summary>
+        <p className="mt-2 text-ink-soft">
+          Eén rij per leerling en dag. Met een kopregel herkent Roostr de kolommen; zonder kopregel geldt deze volgorde: {awayColumns.map((c) => c.name).join(", ")}.
+          Zonder lesuren: de hele dag.
+        </p>
+        <textarea aria-label="Geplakte leerlingen die niet altijd op school zijn" value={pasted} onChange={(e) => setPasted(e.target.value)} rows={4} className={`${field} mt-2 w-full`} />
+        <div className="mt-2 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={importPasted}
+            disabled={!pasted.trim()}
+            className="rounded-lg px-4 py-2 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-60"
+          >
+            Leerlingen toevoegen
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadBlob("roostr-niet-altijd-op-school-invullen.xlsx", new Blob([writeWorkbook(pasteTemplate("Niet altijd op school", awayColumns))], { type: xlsxMime }))}
+            className="font-medium underline underline-offset-2"
+          >
+            Leeg Excel-blad voor niet altijd op school
+          </button>
+        </div>
+        {pasteErrors.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1 text-alarm" role="alert" data-away-paste-errors={pasteErrors.length}>
+            {pasteErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
+      </details>
       {list.length > 0 && (
         <ul className="mt-4 flex flex-col divide-y divide-rule text-sm">
           {list.map((a) => (

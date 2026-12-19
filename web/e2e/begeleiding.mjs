@@ -179,6 +179,17 @@ assert.ok((await ria.locator('[data-week-cell^="4-"]', { hasText: "Niet op schoo
 assert.equal(await ria.locator('[data-week-cell^="0-"]', { hasText: "Niet op school" }).count(), 0, "maandag wel op school");
 await ria.getByRole("link", { name: "Terug naar de begeleiding" }).click();
 await ria.locator('[data-away="P.Q."]').waitFor();
+// Plakken uit Excel: R.S. is maandag het 7de en 8ste lesuur niet op school.
+await ria.locator("[data-away-paste] summary").click();
+const awayTemplate = await downloadWorkbook(ria, ria.getByRole("button", { name: "Leeg Excel-blad voor niet altijd op school" }));
+assert.deepEqual(awayTemplate.sheets, ["Niet altijd op school", "Uitleg"]);
+await ria.getByLabel("Geplakte leerlingen die niet altijd op school zijn").fill("Leerling\tKlas\tDag\tVan lesuur\tTot lesuur\nR.S.\t1A\tmaandag\t7\t8\nT.U.\t9ZZ\tmaandag\t\t");
+await ria.getByRole("button", { name: "Leerlingen toevoegen" }).click();
+await ria.locator('[data-away="R.S."] [data-away-slot]').nth(1).waitFor();
+assert.equal(await ria.locator('[data-away="R.S."] [data-away-slot]').count(), 2);
+assert.match(await ria.locator("[data-away-paste-errors]").innerText(), /Rij 3 \(T\.U\.\): klas "9ZZ" bestaat niet\./);
+await ria.getByRole("button", { name: "R.S. weghalen bij niet altijd op school" }).click();
+await ria.locator('[data-away="R.S."]').waitFor({ state: "detached" });
 
 // 3c. Het weekrooster van J.D.: het rooster van 1A met de twee begeleidingen, de gemiste les doorstreept.
 const klHref = await ria.locator('[data-care-item="K.L."]').getByRole("link", { name: "Weekrooster van K.L." }).getAttribute("href");
