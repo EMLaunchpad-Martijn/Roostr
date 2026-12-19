@@ -388,7 +388,11 @@ def test_blocks_on_the_same_day_are_explained():
 
 
 def test_demo_school_has_no_gaps_or_late_starts():
-    s = solve(demo())
+    # Lokaal is dit na ~10 s optimaal; een trage CI-machine haalde dat niet altijd in 20 s. De solver stopt zodra het
+    # optimum bewezen is, dus een ruimere limiet kost niets als het snel gaat.
+    p = demo()
+    p.time_limit_s = 90
+    s = solve(p)
     assert s.score.class_gaps == 0
     assert s.score.class_late_starts == 0
 
