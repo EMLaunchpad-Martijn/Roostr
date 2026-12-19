@@ -58,6 +58,10 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 30 },
       "/sign-up/email": { window: 60, max: 30 },
+      // Ook de code van de tweestapsverificatie (standaard 3 per 10 seconden per adres). Een account blokkeert
+      // zelf na te veel foute codes, dus raden blijft onmogelijk.
+      "/two-factor/verify-totp": { window: 60, max: 30 },
+      "/two-factor/verify-backup-code": { window: 60, max: 30 },
     },
   },
   user: {

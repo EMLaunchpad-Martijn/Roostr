@@ -42,8 +42,9 @@ export const rateLimitMessage =
 
 /** Een fout van de Better Auth-client in het Nederlands, ook als er te veel pogingen waren. */
 export function authErrorMessage(error: { code?: string; status?: number } | null | undefined, fallback: string): string {
-  if (error?.status === 429) return rateLimitMessage;
-  return dutchError(error?.code, fallback);
+  // Een bekende code gaat voor: een geblokkeerd account (tweestapsverificatie) is ook status 429.
+  if (error?.code && messages[error.code]) return messages[error.code];
+  return error?.status === 429 ? rateLimitMessage : fallback;
 }
 
 export function dutchError(code: string | undefined, fallback: string): string {
