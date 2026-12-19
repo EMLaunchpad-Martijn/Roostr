@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entityItems, normalize, pageItems, parseShow, searchQuick } from "./quick-nav";
+import { entityItems, normalize, pageItems, parseShow, searchQuick, cleanHiddenPages, visiblePages } from "./quick-nav";
 
 const data = {
   classes: [
@@ -58,4 +58,13 @@ test("?toon= opent alleen een klas, leerkracht of lokaal dat bestaat", () => {
   assert.equal(parseShow("klas", data), null);
   assert.equal(parseShow(["klas:c1"], data), null);
   assert.equal(parseShow(undefined, data), null);
+});
+
+test("onderdelen uit de bovenbalk halen: alleen wat weg mag, en de pagina waar je bent blijft", () => {
+  assert.deepEqual(cleanHiddenPages(["stages", "rooster", "examens", "stages", 3, "onzin"]), ["stages", "examens"]);
+  assert.deepEqual(cleanHiddenPages(null), []);
+  const keys = (hidden: string[], active?: string) => visiblePages(hidden, active).map((p) => p.key);
+  assert.ok(!keys(["stages", "examens"]).includes("stages"));
+  assert.ok(keys(["stages"], "stages").includes("stages"), "wie op Stages is, ziet het nog");
+  assert.ok(keys(["rooster", "vervangingen"]).includes("rooster") && keys(["vervangingen"]).includes("vervangingen"), "vaste onderdelen blijven");
 });

@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { classDisplay, member, schedule, scheduleComment, schoolData, schoolLogo, teacherLink, user, wishRequest } from "@/db/schema";
+import { classDisplay, member, schedule, scheduleComment, schoolData, schoolLogo, schoolPagesHidden, teacherLink, user, wishRequest } from "@/db/schema";
 import { plannable, publishBlocker } from "@/lib/approval";
 import { auth } from "@/lib/auth";
 import { dutchError } from "@/lib/errors";
@@ -120,6 +120,9 @@ export async function copySchoolForNextYear(organizationId: string, _prev: Actio
     });
     const [logo] = await tx.select().from(schoolLogo).where(eq(schoolLogo.organizationId, organizationId)).limit(1);
     if (logo) await tx.insert(schoolLogo).values({ organizationId: copyId, mime: logo.mime, base64: logo.base64, updatedBy: userId });
+    // Wat de school uit de bovenbalk haalde, geldt ook volgend schooljaar.
+    const [pages] = await tx.select().from(schoolPagesHidden).where(eq(schoolPagesHidden.organizationId, organizationId)).limit(1);
+    if (pages) await tx.insert(schoolPagesHidden).values({ organizationId: copyId, hidden: pages.hidden, updatedBy: userId });
     const [display] = await tx.select({ pictos: classDisplay.pictos }).from(classDisplay).where(eq(classDisplay.organizationId, organizationId)).limit(1);
     if (display) await tx.insert(classDisplay).values({ organizationId: copyId, pictos: display.pictos, updatedBy: userId });
     if (form.get("team") === "on") {

@@ -39,6 +39,20 @@ export const schoolPages: { key: SchoolPage; label: string; path: string; words:
   { key: "kalender", label: "Jaarkalender", path: "/kalender", words: "vakantie vrije dagen activiteiten uitstap" },
 ];
 
+/** De onderdelen die een school uit de bovenbalk kan halen. Rooster, Mijn dag, Vervangingen en de Jaarkalender blijven altijd. */
+export const optionalPages: SchoolPage[] = ["waar", "dagplanning", "toezichten", "begeleiding", "stages", "lokalen", "klassenraden", "overleg", "oudercontact", "examens"];
+
+/** Alleen geldige onderdelen die weg mogen, elk één keer, in de volgorde van de bovenbalk. */
+export function cleanHiddenPages(input: unknown): SchoolPage[] {
+  const wanted = new Set(Array.isArray(input) ? input.filter((x): x is string => typeof x === "string") : []);
+  return optionalPages.filter((p) => wanted.has(p));
+}
+
+/** De onderdelen in de bovenbalk: zonder wat de school uitzette, maar de pagina waar je bent blijft altijd staan. */
+export function visiblePages(hidden: readonly string[], active?: string) {
+  return schoolPages.filter((p) => p.key === active || !hidden.includes(p.key) || !optionalPages.includes(p.key));
+}
+
 /** Pagina's die niet in de rij van de bovenbalk staan. */
 const otherPages: { label: string; path: string; words: string }[] = [
   { label: "Lessen tellen", path: "/lessen", words: "aantal lessen jaarplanning" },

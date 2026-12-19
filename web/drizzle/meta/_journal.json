@@ -232,6 +232,13 @@
       "when": 1797647419940,
       "tag": "0032_begeleiding_niet_op_school",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797668280258,
+      "tag": "0033_onderdelen_bovenbalk",
+      "breakpoints": true
     }
   ]
 }

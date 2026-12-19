@@ -228,6 +228,16 @@ export const meetingPlan = pgTable("meeting_plan", {
 });
 
 // Het logo van een school (PNG of JPEG, al verkleind in de browser), voor afdrukken en schermen. Eén rij per school.
+/** Welke onderdelen een school niet in de bovenbalk wil (bv. Stages in een school zonder stages). Leeg = alles. */
+export const schoolPagesHidden = pgTable("school_pages_hidden", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  hidden: jsonb("hidden").$type<string[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+});
+
 export const schoolLogo = pgTable("school_logo", {
   organizationId: text("organization_id")
     .primaryKey()

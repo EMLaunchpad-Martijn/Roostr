@@ -11,6 +11,7 @@ import { cleanCovers } from "./gap-cover";
 import { parseIsoDate } from "./holidays";
 import type { SwapStatus } from "./lesson-swaps";
 import { parseLogo } from "./logo";
+import { cleanHiddenPages } from "./quick-nav";
 import { cleanMeetingPlan, type MeetingPlan } from "./meetings";
 import { cleanParentEvening, type ParentEvening } from "./parent-evening";
 import { roles, type RoleName } from "./permissions";
@@ -102,6 +103,8 @@ export type Backup = {
   pictos: PictoChoices | null;
   testLimits: TestLimits | null;
   logo: { mime: string; base64: string } | null;
+  // De onderdelen die de school uit de bovenbalk haalde (oudere back-ups: leeg).
+  hiddenPages: string[];
   bookings: BackupBooking[];
   swaps: BackupSwap[];
   tests: BackupTest[];
@@ -316,6 +319,8 @@ export function readBackup(text: string): ReadBackup {
     else drop("het logo");
   }
 
+  const hiddenPages = cleanHiddenPages(raw.hiddenPages);
+
   const roomIds = new Set(data.rooms.map((r) => r.id));
   const bookings: BackupBooking[] = [];
   for (const b of list(raw.bookings, LIMIT.bookings) ?? []) {
@@ -396,6 +401,7 @@ export function readBackup(text: string): ReadBackup {
     pictos,
     testLimits,
     logo,
+    hiddenPages,
     bookings,
     swaps,
     tests,

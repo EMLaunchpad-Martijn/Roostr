@@ -87,6 +87,28 @@ assert.equal(await leoSchool.getByLabel("Naam van de school").count(), 0);
 // Alleen een beheerder kiest het logo.
 assert.equal(await section(leo, "Logo van de school").count(), 0);
 
+// 2a. Bea haalt Stages en Examens uit de bovenbalk, voor iedereen. Wie de pagina opent, ziet ze toch staan.
+const pages = section(bea, "Onderdelen in de bovenbalk");
+await pages.getByRole("checkbox", { name: "Stages", exact: true }).uncheck();
+await pages.getByRole("checkbox", { name: "Examens", exact: true }).uncheck();
+await pages.getByRole("button", { name: "Bovenbalk bewaren" }).click();
+await pages.getByRole("status").getByText(/^Bewaard\./).waitFor();
+const schoolNav = (page) => page.getByRole("navigation", { name: "School" });
+await bea.reload();
+await schoolNav(bea).getByRole("link", { name: "Rooster", exact: true }).waitFor();
+assert.equal(await schoolNav(bea).getByRole("link", { name: "Stages", exact: true }).count(), 0);
+assert.equal(await section(bea, "Onderdelen in de bovenbalk").getByRole("checkbox", { name: "Stages", exact: true }).isChecked(), false, "de keuze blijft bewaard");
+await leo.goto(schoolUrl);
+await schoolNav(leo).getByRole("link", { name: "Mijn dag", exact: true }).waitFor();
+assert.equal(await schoolNav(leo).getByRole("link", { name: "Examens", exact: true }).count(), 0);
+assert.equal(await schoolNav(leo).getByRole("link", { name: "Stages", exact: true }).count(), 0);
+await leo.goto(`${schoolUrl}/stages`);
+await schoolNav(leo).getByRole("link", { name: "Stages", exact: true }).waitFor();
+assert.equal(await schoolNav(leo).getByRole("link", { name: "Examens", exact: true }).count(), 0);
+await leo.goto(`${schoolUrl}/team`);
+assert.equal(await section(leo, "Onderdelen in de bovenbalk").count(), 0, "alleen een beheerder kiest de bovenbalk");
+await shot(bea, "beheer-2a-bovenbalk");
+
 // 2b. Bea haalt het logo weer weg.
 await bea.goto(`${schoolUrl}/team`);
 const beaLogo = section(bea, "Logo van de school");

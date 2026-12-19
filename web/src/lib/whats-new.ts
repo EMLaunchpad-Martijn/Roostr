@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Een kortere bovenbalk",
+    text: "Gebruikt je school geen stages of examens? Een beheerder haalt zulke onderdelen bij Team uit de bovenbalk, voor iedereen in de school.",
+    path: "team",
+  },
+  {
+    date: "2026-12-19",
     title: "Jouw stages en meldingen",
     text: "Bij Stages zie je de stages die je begeleidt of bezoekt, en als klastitularis die van je klas. Komt er een stage of bezoek bij of verandert het, dan krijg je een melding.",
     path: "stages",

@@ -13,6 +13,8 @@ import { parseLogo } from "@/lib/logo";
 import { isAdmin } from "@/lib/permissions";
 import { listExitMemberships } from "@/lib/server/account";
 import { storeSchoolLogo } from "@/lib/server/logo";
+import { storeHiddenPages } from "@/lib/server/school-pages";
+import { cleanHiddenPages } from "@/lib/quick-nav";
 import { getMembership, requireSession } from "@/lib/server/session";
 
 export type SchoolResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -56,6 +58,16 @@ export async function saveSchoolLogo(organizationId: string, input: string | nul
   await storeSchoolLogo(organizationId, logo.value, session.user.id);
   revalidatePath("/scholen", "layout");
   return { ok: true, message: "Het logo is bewaard." };
+}
+
+/** Welke onderdelen de school niet in de bovenbalk wil. Alleen een beheerder kiest dat, voor iedereen in de school. */
+export async function saveHiddenPages(organizationId: string, input: unknown): Promise<SchoolResult> {
+  const session = await requireSession(`/scholen/${organizationId}/team`);
+  const membership = await getMembership(organizationId, session.user.id);
+  if (!isAdmin(membership?.role)) return { ok: false, error: "Alleen een beheerder mag kiezen wat in de bovenbalk staat." };
+  await storeHiddenPages(organizationId, cleanHiddenPages(input), session.user.id);
+  revalidatePath(`/scholen/${organizationId}`, "layout");
+  return { ok: true, message: "Bewaard. De bovenbalk is aangepast voor iedereen in de school." };
 }
 
 /** Verwijdert de school met alles erin. Wie dat vraagt, typt eerst de naam van de school over. */

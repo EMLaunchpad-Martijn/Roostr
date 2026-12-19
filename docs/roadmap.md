@@ -479,6 +479,11 @@ pull request.
    weekrooster (`stagesFor`). Bij bewaren krijgen de (oude en nieuwe) stagebegeleider, wie een bezoek erbij krijgt of
    verliest, en de klastitularis een melding van de soort "stage" (`stageChangeNotes` in stage-notes.ts), zonder
    de leerling te noemen. Voorbije stages en bezoeken tellen niet.
+105. **Onderdelen in de bovenbalk kiezen (klaar, na de MVP).** Een beheerder vinkt bij Team onderdelen uit die de
+   school niet gebruikt (Waar is wie?, Dagplanning, Toezichten, Begeleiding, Stages, Lokalen, Klassenraden, Overleg,
+   Oudercontact, Examens). Ze verdwijnen voor iedereen uit de bovenbalk; Rooster, Mijn dag, Vervangingen en
+   Jaarkalender blijven. De pagina zelf blijft werken (via Zoeken of een link) en staat in de balk zolang je erop
+   bent. Tabel `school_pages_hidden` (migratie 0033), ook in de kopie voor volgend schooljaar.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -1,6 +1,7 @@
 import { HeaderLogo } from "./Brand";
 import Link from "next/link";
-import { schoolPages } from "@/lib/quick-nav";
+import { visiblePages } from "@/lib/quick-nav";
+import { getHiddenPages } from "@/lib/server/school-pages";
 import { NotificationBell } from "./NotificationBell";
 import { QuickNav } from "./QuickNav";
 import { SignOutForm } from "./SignOutForm";
@@ -12,7 +13,9 @@ type Props = {
   children?: React.ReactNode;
 };
 
-export function TopBar({ userName, school, active, children }: Props) {
+export async function TopBar({ userName, school, active, children }: Props) {
+  // Wat de school niet in de bovenbalk wil (bij Team); de pagina waar je bent, blijft altijd staan.
+  const pages = school ? visiblePages(await getHiddenPages(school.id), active) : [];
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-rule bg-paper px-6 py-3 print:hidden">
       {/* Voor wie met het toetsenbord werkt: meteen voorbij de navigatie naar de inhoud van de pagina. */}
@@ -29,7 +32,7 @@ export function TopBar({ userName, school, active, children }: Props) {
         <>
           <span className="text-sm font-medium">{school.name}</span>
           <nav className="order-last -mx-2 flex basis-full gap-0.5 overflow-x-auto whitespace-nowrap text-sm" aria-label="School">
-            {schoolPages.map((p) => (
+            {pages.map((p) => (
               <NavLink key={p.key} href={`/scholen/${school.id}${p.path}`} current={active === p.key}>
                 {p.label}
               </NavLink>
