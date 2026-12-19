@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { organization } from "better-auth/plugins";
+import { organization, twoFactor } from "better-auth/plugins";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { accountExit, exitBlockMessage } from "./account";
@@ -86,6 +86,9 @@ export const auth = betterAuth({
         }
       },
     }),
+    // Tweestapsverificatie met een code uit een app (Microsoft Authenticator, Google Authenticator, ...).
+    // Het geheim en de reservecodes staan versleuteld in de database; na tien foute codes een kwartier op slot.
+    twoFactor({ issuer: "Roostr", backupCodeOptions: { amount: 10, length: 10 } }),
     nextCookies(), // moet de laatste plugin zijn
   ],
 });

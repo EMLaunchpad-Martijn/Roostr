@@ -494,6 +494,12 @@ pull request.
    (WCAG 2.1 A en AA) los op Mijn week, Mijn dag, Begeleiding en Stages zoals een klastitularis ze ziet. Daarbij
    bleek de link per dag op Mijn week een schermlezernaam te hebben zonder de zichtbare tekst ("maandag 21/12"):
    wie met spraak "klik maandag" zegt, vond ze niet. Nu staat de extra uitleg als verborgen tekst achter de zichtbare.
+108. **Tweestapsverificatie (klaar, na de MVP).** Bij Mijn account zet je met je wachtwoord een code uit een app
+   aan (Microsoft Authenticator, Google Authenticator, ...): QR-code of sleutel om over te typen, tien reservecodes
+   om te downloaden, nieuwe reservecodes en uitzetten. Bij het aanmelden volgt na het wachtwoord "Nog één stap",
+   met de keuze voor een reservecode en "30 dagen geen code op deze computer". Na tien foute codes een kwartier op
+   slot. Plugin two-factor van Better Auth, geheim en reservecodes versleuteld (tabel `two_factor`, migratie 0034).
+   Wie zich aanmeldt via Microsoft of Google, regelt het daar. Nog te doen: verplicht maken voor beheerders.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

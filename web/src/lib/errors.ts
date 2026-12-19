@@ -27,6 +27,13 @@ const messages: Record<string, string> = {
   CREDENTIAL_ACCOUNT_NOT_FOUND: "Dit account heeft geen wachtwoord: je meldt je aan via Microsoft of Google.",
   YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION: "Alleen een beheerder mag de school verwijderen.",
   YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION: "Alleen een beheerder mag de naam van de school wijzigen.",
+  INVALID_CODE: "Die code klopt niet. Kijk of de tijd op je telefoon juist staat en typ de nieuwste code.",
+  INVALID_BACKUP_CODE: "Die reservecode klopt niet of werd al gebruikt.",
+  INVALID_TWO_FACTOR_COOKIE: "Dat duurde te lang. Meld je opnieuw aan met je e-mailadres en wachtwoord.",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Te veel pogingen. Meld je opnieuw aan.",
+  ACCOUNT_TEMPORARILY_LOCKED: "Te veel foute codes. Je account is een kwartier geblokkeerd; probeer het daarna opnieuw.",
+  TOTP_NOT_ENABLED: "Tweestapsverificatie staat niet aan voor dit account.",
+  TWO_FACTOR_NOT_ENABLED: "Tweestapsverificatie staat niet aan voor dit account.",
 };
 
 export function dutchError(code: string | undefined, fallback: string): string {

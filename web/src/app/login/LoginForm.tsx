@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { dutchError } from "@/lib/errors";
+import { cleanCode } from "@/lib/two-factor";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -25,6 +26,8 @@ export function LoginForm({ searchParams, providers, mailEnabled }: Props) {
   // Na het registreren met een mailserver: wachten tot het e-mailadres bevestigd is.
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  // Tweestapsverificatie: na een juist wachtwoord nog een code uit de app of een reservecode.
+  const [secondStep, setSecondStep] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,12 +50,21 @@ export function LoginForm({ searchParams, providers, mailEnabled }: Props) {
       setBusy(false);
       return;
     }
+    if (result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect) {
+      setSecondStep(true);
+      setBusy(false);
+      return;
+    }
     if (mode === "registreren" && mailEnabled && !result.data?.token) {
       setSentTo(email);
       setBusy(false);
       return;
     }
     window.location.assign(next);
+  }
+
+  if (secondStep) {
+    return <SecondStep next={next} onRestart={() => setSecondStep(false)} />;
   }
 
   if (sentTo) {
@@ -142,6 +154,81 @@ export function LoginForm({ searchParams, providers, mailEnabled }: Props) {
           {busy ? "Even geduld…" : mode === "aanmelden" ? "Aanmelden" : "Account maken"}
         </button>
       </form>
+    </div>
+  );
+}
+
+function SecondStep({ next, onRestart }: { next: string; onRestart: () => void }) {
+  const [backup, setBackup] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const form = new FormData(e.currentTarget);
+    // Een reservecode heeft een streepje en hoofdletters die tellen; uit een code van de app mogen spaties weg.
+    const raw = String(form.get("code"));
+    const code = backup ? raw.replace(/\s/g, "") : cleanCode(raw);
+    const trustDevice = form.get("trust") === "on";
+    const result = backup
+      ? await authClient.twoFactor.verifyBackupCode({ code, trustDevice })
+      : await authClient.twoFactor.verifyTotp({ code, trustDevice });
+    if (result.error) {
+      setError(dutchError(result.error.code, "Die code klopt niet. Probeer het opnieuw."));
+      setBusy(false);
+      return;
+    }
+    window.location.assign(next);
+  }
+
+  return (
+    <div data-second-step>
+      <h1 className="text-3xl font-semibold tracking-tight">Nog één stap</h1>
+      <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        {backup
+          ? "Typ een van je reservecodes. Elke code werkt één keer."
+          : "Open je app voor codes (bv. Microsoft Authenticator) en typ de code die bij Roostr staat."}
+      </p>
+      <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4" key={backup ? "reserve" : "app"}>
+        {backup ? (
+          <Field label="Reservecode" name="code" autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+        ) : (
+          <Field label="Code uit je app" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required />
+        )}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="trust" className="h-4 w-4" />
+          Vraag op deze computer 30 dagen geen code meer
+        </label>
+        {error && (
+          <p role="alert" className="rounded-md bg-alarm-bg px-3 py-2 text-sm text-alarm">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper hover:bg-ink-deep disabled:opacity-80"
+        >
+          {busy ? "Even geduld…" : "Verder"}
+        </button>
+      </form>
+      <div className="mt-6 flex flex-col items-start gap-2 text-sm">
+        <button
+          type="button"
+          className="font-medium underline underline-offset-2"
+          onClick={() => {
+            setBackup(!backup);
+            setError(null);
+          }}
+        >
+          {backup ? "Gebruik de code uit je app" : "Telefoon niet bij? Gebruik een reservecode"}
+        </button>
+        <button type="button" className="text-ink-soft underline underline-offset-2" onClick={onRestart}>
+          Opnieuw aanmelden
+        </button>
+      </div>
     </div>
   );
 }

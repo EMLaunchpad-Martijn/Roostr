@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Tweestapsverificatie",
+    text: "Bij Mijn account zet je tweestapsverificatie aan: na je wachtwoord vraagt Roostr een code uit een app op je telefoon. Aangeraden voor wie een school beheert.",
+    path: null,
+  },
+  {
+    date: "2026-12-19",
     title: "Een kortere bovenbalk",
     text: "Gebruikt je school geen stages of examens? Een beheerder haalt zulke onderdelen bij Team uit de bovenbalk, voor iedereen in de school.",
     path: "team",

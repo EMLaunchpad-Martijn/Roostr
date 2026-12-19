@@ -386,6 +386,20 @@ export const helpTopics: HelpTopic[] = [
     ],
   },
   {
+    id: "tweestaps",
+    group: "Je account en de school",
+    title: "Tweestapsverificatie",
+    path: null,
+    page: "Mijn account",
+    steps: [
+      "Bij Mijn account (je naam rechtsboven) zet je Tweestapsverificatie aan met je wachtwoord. Scan de QR-code met een app voor codes, zoals Microsoft Authenticator of Google Authenticator, en typ de code van zes cijfers.",
+      "Bewaar de tien reservecodes die Roostr dan toont, bv. als tekstbestand of op papier. Elke code werkt één keer.",
+      "Bij het aanmelden vraagt Roostr na je wachtwoord de code uit je app. Vink aan dat je computer 30 dagen geen code meer vraagt als het je eigen computer is.",
+      "Telefoon niet bij? Kies Gebruik een reservecode. Telefoon kwijt? Meld je aan met een reservecode en zet bij Mijn account tweestapsverificatie uit en opnieuw aan met je nieuwe telefoon.",
+      "Meld je je aan via Microsoft of Google, dan zet je tweestapsverificatie daar aan.",
+    ],
+  },
+  {
     id: "volgend-jaar",
     group: "Je account en de school",
     title: "Volgend schooljaar voorbereiden",

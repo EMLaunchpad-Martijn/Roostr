@@ -239,6 +239,13 @@
       "when": 1797668280258,
       "tag": "0033_onderdelen_bovenbalk",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797670361504,
+      "tag": "0034_tweestapsverificatie",
+      "breakpoints": true
     }
   ]
 }

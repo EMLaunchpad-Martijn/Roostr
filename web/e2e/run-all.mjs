@@ -92,6 +92,7 @@ const tests = [
   { name: "offline", base: MAIN },
   { name: "backup", base: MAIN },
   { name: "beveiliging", base: MAIN },
+  { name: "tweestaps", base: MAIN },
   { name: "stages", base: MAIN },
   { name: "assistent", base: MAIN },
   { name: "email", base: MAIL },

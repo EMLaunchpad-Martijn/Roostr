@@ -91,3 +91,23 @@ export async function axeViolations(page) {
     return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
   });
 }
+
+/** De code van zes cijfers die een app als Microsoft Authenticator nu toont voor dit base32-geheim (RFC 6238). */
+export async function totpCode(secret, time = Date.now()) {
+  const { createHmac } = await import("node:crypto");
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(time / 30_000)));
+  const hmac = createHmac("sha1", key).update(counter).digest();
+  const offset = hmac[hmac.length - 1] & 0xf;
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+/** Wacht tot er nog minstens `seconds` seconden over zijn in de huidige periode van 30 s, zodat een code niet net verloopt. */
+export async function freshTotpWindow(seconds = 5) {
+  const left = 30 - (Math.floor(Date.now() / 1000) % 30);
+  if (left < seconds) await new Promise((r) => setTimeout(r, (left + 1) * 1000));
+}

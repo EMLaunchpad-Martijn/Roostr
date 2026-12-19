@@ -7,6 +7,7 @@ import { accountExit } from "@/lib/account";
 import { hasPassword, listExitMemberships } from "@/lib/server/account";
 import { requireSession } from "@/lib/server/session";
 import { DeleteAccountForm, NameForm, PasswordForm } from "./AccountForms";
+import { TwoFactorForm } from "./TwoFactorForm";
 
 export const metadata: Metadata = { title: "Mijn account · Roostr" };
 
@@ -52,6 +53,19 @@ async function Account() {
           ) : (
             <p className="mt-3 max-w-prose text-sm text-ink-soft">
               Je meldt je aan via Microsoft of Google. Je wachtwoord beheer je daar.
+            </p>
+          )}
+        </section>
+
+        <section className={card} aria-labelledby="two-factor-title">
+          <h2 id="two-factor-title" className="text-lg font-semibold">
+            Tweestapsverificatie
+          </h2>
+          {withPassword ? (
+            <TwoFactorForm enabled={session.user.twoFactorEnabled === true} email={session.user.email} />
+          ) : (
+            <p className="mt-3 max-w-prose text-sm text-ink-soft">
+              Je meldt je aan via Microsoft of Google. Zet tweestapsverificatie daar aan.
             </p>
           )}
         </section>

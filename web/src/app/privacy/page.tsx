@@ -38,6 +38,11 @@ export default function PrivacyPage() {
               je wachtwoord, in een vorm waaruit het niet terug te lezen is. Meld je je aan via Microsoft of Google,
               dan bewaart Roostr geen wachtwoord, wel de koppeling met dat account;
             </li>
+            <li>
+              zet je tweestapsverificatie aan: het geheim voor de codes uit je app en je reservecodes, versleuteld. Een
+              gebruikte reservecode verdwijnt. Kies je dat een computer 30 dagen geen code meer vraagt, dan onthoudt die
+              browser dat met een cookie;
+            </li>
             <li>bij elke aanmelding het tijdstip, het IP-adres en het soort browser.</li>
           </ul>
           <p>Van een school, alles wat de school zelf invoert of maakt:</p>
