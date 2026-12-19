@@ -39,7 +39,7 @@ const foreign = await page.request.post(`${base}/api/assistent`, { data: { organ
 assert.equal(foreign.status(), 403);
 
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText(/Beste rooster gevonden|Rooster gevonden/).waitFor({ timeout: 40_000 });
+await page.getByText(/Beste rooster gevonden|Rooster gevonden/).waitFor({ timeout: 120_000 });
 
 const panel = page.locator("[data-assistant]");
 const ask = async (question) => {

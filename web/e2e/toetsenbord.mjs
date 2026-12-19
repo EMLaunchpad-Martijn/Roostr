@@ -52,6 +52,9 @@ const named = (text) => (f) => (text instanceof RegExp ? text.test(f.name) : f.n
 
 // 1. Een account maken.
 await page.goto(`${base}/login?mode=registreren&next=/scholen`);
+// Het formulier verschijnt pas na het laden van de scripts (de keuze aanmelden of registreren staat in de URL);
+// zonder te wachten tabte de test in CI een keer 150 keer door een lege pagina.
+await page.getByLabel("Naam").waitFor();
 await tabTo(named("Naam"), { what: "Naam" });
 await page.keyboard.type(owner.name);
 await tabTo(named("E-mailadres"), { what: "E-mailadres" });
