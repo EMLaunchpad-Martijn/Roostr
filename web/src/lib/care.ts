@@ -399,6 +399,23 @@ export function onlyStaff(plan: CarePlan, staffId: string | null): CarePlan {
   return { items, slots: plan.slots.filter((s) => items.some((i) => i.id === s.itemId)), ...(away.length > 0 ? { away } : {}) };
 }
 
+/** De klassen waarvan dit personeelslid klastitularis is (bij Gegevens, Klassen). */
+export function titularClassIds(data: Pick<SchoolData, "classes">, teacherId: string | null): string[] {
+  return teacherId ? data.classes.filter((c) => c.titular_id === teacherId).map((c) => c.id) : [];
+}
+
+/**
+ * Alleen de leerlingen uit deze klassen, met hun uren en wanneer ze niet op school zijn: voor de klastitularis.
+ * Een groepje telt mee als een van zijn klassen erbij is.
+ */
+export function onlyClasses(plan: CarePlan, classIds: string[]): CarePlan {
+  const set = new Set(classIds);
+  const items = plan.items.filter((i) => i.classIds.some((c) => set.has(c)));
+  const ids = new Set(items.map((i) => i.id));
+  const away = (plan.away ?? []).filter((a) => set.has(a.classId));
+  return { items, slots: plan.slots.filter((s) => ids.has(s.itemId)), ...(away.length > 0 ? { away } : {}) };
+}
+
 /** De vakken die deze klassen volgens de lesopdrachten hebben, alfabetisch. */
 export function subjectsOfClasses(data: Pick<SchoolData, "lessons">, classIds: string[]): string[] {
   const seen = new Map<string, string>();

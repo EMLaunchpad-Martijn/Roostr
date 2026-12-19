@@ -320,6 +320,19 @@ export function onlyMentor(plan: StagePlan, teacherId: string | null): StagePlan
   return { placements, visits };
 }
 
+/**
+ * Wat iemand die de begeleiding niet regelt van de stages ziet: wat het zelf begeleidt of bezoekt, de stages van
+ * de leerlingen die het begeleidt en die van de klassen waarvan het klastitularis is.
+ */
+export function stagesFor(plan: StagePlan, teacherId: string | null, students: { label: string; classIds: string[] }[], classIds: string[]): StagePlan {
+  const own = onlyMentor(plan, teacherId);
+  const placements = plan.placements.filter(
+    (p) => own.placements.some((o) => o.id === p.id) || classIds.includes(p.classId) || students.some((s) => sameStudentAs(p, s.label, s.classIds)),
+  );
+  const ids = new Set(placements.map((p) => p.id));
+  return { placements, visits: plan.visits.filter((v) => ids.has(v.placementId)) };
+}
+
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Kies een datum.");
 const schema = z.object({
   placements: z

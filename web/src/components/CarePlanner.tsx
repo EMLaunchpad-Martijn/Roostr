@@ -55,6 +55,8 @@ type Props = {
   myTeacherId: string | null;
   // De stages van de school, om de stagedagen van een leerling over te slaan.
   stagePlan: StagePlan;
+  // Voor een klastitularis (die de begeleiding niet regelt): de leerlingen van de eigen klas(sen), alleen om te bekijken.
+  myClass?: { classIds: string[]; care: CarePlan } | null;
   today: string;
 };
 
@@ -227,6 +229,20 @@ export function CarePlanner(props: Props) {
             </button>
           )}
         </section>
+      )}
+
+      {props.myClass && (
+        <MyClassSection
+          organizationId={organizationId}
+          school={school}
+          myClass={props.myClass}
+          stagePlan={props.stagePlan}
+          today={props.today}
+          published={published !== null}
+          staffName={staffName}
+          classesName={classesName}
+          slotName={slotName}
+        />
       )}
 
       {!published ? (
@@ -1084,6 +1100,105 @@ function AwaySection(props: {
 }
 
 /** "Maandag 2de en 3de lesuur": twee lesuren na elkaar. */
+/** Voor de klastitularis: de leerlingen van de eigen klas met begeleiding, een stage of uren niet op school. */
+function MyClassSection(props: {
+  organizationId: string;
+  school: SchoolData;
+  myClass: { classIds: string[]; care: CarePlan };
+  stagePlan: StagePlan;
+  today: string;
+  published: boolean;
+  staffName: (id: string) => string;
+  classesName: (ids: string[]) => string;
+  slotName: (s: { day: number; period: number }) => string;
+}) {
+  const { organizationId, school, myClass, today } = props;
+  const stages = useMemo(() => ({ placements: props.stagePlan.placements.filter((p) => myClass.classIds.includes(p.classId)), visits: [] }), [props.stagePlan, myClass.classIds]);
+  const students = useMemo(() => studentSummaries(school, myClass.care, stages, today), [school, myClass.care, stages, today]);
+  const several = myClass.classIds.length > 1;
+  const base = `/scholen/${organizationId}/begeleiding/weekrooster`;
+  const slotsOf = (itemId: string) =>
+    myClass.care.slots.filter((s) => s.itemId === itemId).sort((a, b) => a.day - b.day || a.period - b.period);
+  return (
+    <section className="mt-6 rounded-xl bg-paper p-6 print:hidden" aria-labelledby="my-class" data-my-class={students.length}>
+      <h2 id="my-class" className="text-lg font-semibold">
+        Leerlingen van {several ? "jouw klassen" : "jouw klas"} ({props.classesName(myClass.classIds)})
+      </h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        Als klastitularis zie je wanneer leerlingen van je klas begeleiding hebben, op stage zijn of niet op school zijn. Aanpassen doet wie de begeleiding regelt.
+      </p>
+      {students.length === 0 ? (
+        <p className="mt-2 text-sm text-ink-soft">Geen leerlingen met begeleiding, een stage of uren niet op school.</p>
+      ) : (
+        <ul className="mt-3 flex flex-col divide-y divide-rule text-sm">
+          {students.map((st) => {
+            // Het weekrooster toont het rooster van de eerste klas (bij een groepje): alleen als dat een klas van de titularis is.
+            const href = !props.published || !myClass.classIds.includes((st.care[0]?.classIds ?? st.classIds)[0])
+              ? null
+              : st.care[0]
+                ? `${base}?item=${encodeURIComponent(st.care[0].id)}`
+                : st.stages[0]
+                  ? `${base}?stage=${encodeURIComponent(st.stages[0].id)}`
+                  : st.away[0]
+                    ? `${base}?niet=${encodeURIComponent(st.away[0].id)}`
+                    : null;
+            return (
+              <li key={st.key} className="flex flex-col gap-1 py-2" data-class-student={st.label}>
+                <span className="flex flex-wrap items-baseline gap-x-4">
+                  <span className="font-medium">
+                    {st.label} ({props.classesName(st.classIds)})
+                  </span>
+                  {href && (
+                    <Link href={href} className="font-medium underline underline-offset-2" aria-label={`Weekrooster van ${st.label} (${props.classesName(st.classIds)})`}>
+                      Weekrooster
+                    </Link>
+                  )}
+                </span>
+                <ul className="text-ink-soft">
+                  {st.care.map((i) => {
+                    const slots = slotsOf(i.id);
+                    const when = careWhen(i);
+                    return (
+                      <li key={i.id} data-class-care>
+                        Bij {props.staffName(i.staffId)}
+                        {i.inClass ? " in de klas" : ""}: {slots.length > 0 ? slots.map((sl) => props.slotName(sl).toLowerCase()).join(", ") : "nog geen vaste uren"}
+                        {when ? `, ${when}` : ""}.
+                      </li>
+                    );
+                  })}
+                  {st.stages.map((p) => (
+                    <li key={p.id} data-class-stage>
+                      Op stage bij {p.place}
+                      {p.town ? ` in ${p.town}` : ""}, {stageWhen(p)}.
+                    </li>
+                  ))}
+                  {st.away.map((a) => (
+                    <li key={a.id} data-class-away>
+                      Niet op school: {awayText(a, school.grid.days)}.
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {props.published && students.some((st) => st.classIds.length === 1) && (
+        <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm" data-my-class-weeks>
+          <span>Alle weekroosters afdrukken:</span>
+          {myClass.classIds
+            .filter((c) => students.some((st) => st.classIds.length === 1 && st.classIds[0] === c))
+            .map((c) => (
+              <Link key={c} href={`${base}?klas=${encodeURIComponent(c)}`} className="font-medium underline underline-offset-2" aria-label={`Alle weekroosters van ${props.classesName([c])}`}>
+                {props.classesName([c])}
+              </Link>
+            ))}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function pairName(school: Pick<SchoolData, "grid">, o: { day: number; period: number }): string {
   return `${school.grid.days[o.day]} ${ordinal(String(o.period + 1))} en ${ordinal(String(o.period + 2))} lesuur`;
 }

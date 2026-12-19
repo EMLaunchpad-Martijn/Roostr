@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanStagePlan, onStage, onlyMentor, studentStages, planVisits, pruneStagePlan, stageDates, stageIssues, stageWhen, visitHours, visitOptions, visitsOn, type StagePlan, type StagePlacement } from "./stages";
+import { cleanStagePlan, onStage, onlyMentor, studentStages, planVisits, pruneStagePlan, stageDates, stageIssues, stageWhen, stagesFor, visitHours, visitOptions, visitsOn, type StagePlan, type StagePlacement } from "./stages";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -235,4 +235,15 @@ test("op stage: dezelfde leerling op een stagedag tussen begin en einde, en de s
   assert.deepEqual(now.own.map((p) => p.id), ["a", "b"]);
   assert.deepEqual([...now.byDay].map(([d, p]) => [d, p.id]), [[1, "a"], [3, "b"]]);
   assert.deepEqual([...studentStages(data, plan, "L.V.", ["ov3"], "2027-03-01").byDay].map(([d, p]) => [d, p.id]), [[1, "b"], [3, "b"]]);
+});
+
+test("wie de begeleiding niet regelt, ziet alleen de stages van de eigen leerlingen en de eigen klas", () => {
+  const plan: StagePlan = {
+    placements: [stage("eigen", { mentorId: "an" }), stage("klas", { label: "K.L.", classId: "2a", mentorId: "bert" }), stage("begeleid", { label: "j.d.", classId: "1a", mentorId: "bert" }), stage("ander", { label: "Z.Z.", classId: "3a", mentorId: "bert" })],
+    visits: [{ id: "v1", placementId: "klas", date: "2027-02-16", from: 2, to: 3, teacherId: "bert" }, { id: "v2", placementId: "ander", date: "2027-02-16", from: 4, to: 5, teacherId: "bert" }],
+  };
+  const seen = stagesFor(plan, "an", [{ label: "J.D.", classIds: ["1a"] }], ["2a"]);
+  assert.deepEqual(seen.placements.map((p) => p.id), ["eigen", "klas", "begeleid"]);
+  assert.deepEqual(seen.visits.map((v) => v.id), ["v1"]);
+  assert.deepEqual(stagesFor(plan, null, [], []), { placements: [], visits: [] });
 });

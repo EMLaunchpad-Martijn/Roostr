@@ -4,10 +4,10 @@ import { Suspense } from "react";
 import { PoweredBy } from "@/components/Brand";
 import { CarePlanner } from "@/components/CarePlanner";
 import { getStagePlan } from "@/lib/server/stages";
-import { pruneStagePlan } from "@/lib/stages";
+import { pruneStagePlan, stagesFor } from "@/lib/stages";
 import { dayOf } from "@/lib/wish-period";
 import { TopBar } from "@/components/TopBar";
-import { onlyStaff, pruneCarePlan } from "@/lib/care";
+import { carePlanFrom, onlyClasses, onlyStaff, pruneCarePlan, titularClassIds } from "@/lib/care";
 import { can } from "@/lib/permissions";
 import { getCarePlan } from "@/lib/server/care";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
@@ -39,6 +39,13 @@ async function Care({ params }: { params: Promise<{ id: string }> }) {
   const seesAll = can(membership.role, "rooster", "publiceren");
   const full = pruneCarePlan(school, await getCarePlan(id));
   const plan = seesAll ? full : onlyStaff(full, myTeacherId);
+  const today = dayOf(new Date());
+  // Een klastitularis ziet ook de begeleiding, de stages en de uren niet op school van de leerlingen van de eigen klas.
+  const myClassIds = seesAll ? [] : titularClassIds(school, myTeacherId);
+  const classCare = onlyClasses(full, myClassIds);
+  const allStages = pruneStagePlan(school, await getStagePlan(id));
+  // Wie de begeleiding niet regelt, krijgt van de stages alleen wat de eigen leerlingen en de eigen klas aanbelangt.
+  const stagePlan = seesAll ? allStages : stagesFor(allStages, myTeacherId, [...plan.items, ...classCare.items], myClassIds);
 
   return (
     <>
@@ -53,8 +60,9 @@ async function Care({ params }: { params: Promise<{ id: string }> }) {
           canEdit={can(membership.role, "gegevens", "bewerken")}
           seesAll={seesAll}
           myTeacherId={myTeacherId}
-          stagePlan={pruneStagePlan(school, await getStagePlan(id))}
-          today={dayOf(new Date())}
+          stagePlan={stagePlan}
+          myClass={myClassIds.length > 0 ? { classIds: myClassIds, care: carePlanFrom(classCare, today) } : null}
+          today={today}
         />
       </main>
       <div className="print:hidden">

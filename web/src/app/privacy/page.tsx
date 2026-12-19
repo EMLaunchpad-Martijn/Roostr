@@ -94,7 +94,8 @@ export default function PrivacyPage() {
           <p>
             De gegevens van een school zijn alleen zichtbaar voor wie door die school is uitgenodigd. Elk lid kan de
             gegevens van de school lezen, behalve de begeleiding van leerlingen: die zien alleen de beheerder, de
-            roostermaker, de directie en de begeleider zelf (alleen de eigen leerlingen), en het oudercontact: een
+            roostermaker, de directie, de begeleider zelf (alleen de eigen leerlingen) en de klastitularis (alleen de
+            leerlingen van de eigen klas), en het oudercontact: een
             leerkracht ziet daar alleen de eigen gesprekken. Wat iemand kan wijzigen,
             hangt af van de rol:
           </p>

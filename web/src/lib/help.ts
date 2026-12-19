@@ -256,6 +256,7 @@ export const helpTopics: HelpTopic[] = [
       "Loopt een begeleiding maar een tijd (bv. kine van februari tot juni), vul dan bij Klas, lokaal en vakken de datums in bij Loopt. Buiten die datums staat ze niet bij Mijn dag, Waar is wie?, Lokalen en in de agenda, en is de begeleider vrij om te vervangen. Twee begeleidingen die nooit tegelijk lopen, mogen hetzelfde uur hebben. Plakken uit Excel kan met de kolommen Van en Tot.",
       "Bij het invullen van de initialen stelt Roostr de leerlingen voor die het al kent in die klas (uit Begeleiding, Niet altijd op school en Stages). Hoofdletters, spaties en punten tellen niet: C.D. en CD in dezelfde klas zijn dezelfde leerling. Schrijf je een leerling anders dan eerder, dan zegt Roostr dat en kan je de bekende schrijfwijze overnemen.",
       "Het weekoverzicht per begeleider toont hoeveel uren begeleiding ingepland zijn, de eigen lesuren en, als die bij Leerkrachten ingevuld is, de opdracht.",
+      "Een leerkracht ziet hier alleen de eigen begeleidingen. Is die leerkracht bij Gegevens, Klassen de klastitularis van een klas, dan staat er ook Leerlingen van jouw klas: wanneer elke leerling van die klas begeleiding heeft (en bij wie), op stage is of niet op school is, met het weekrooster van de leerling en Alle weekroosters afdrukken. Aanpassen kan alleen wie de begeleiding regelt.",
       "Staat de leerling bij Stages, dan stelt Plan alles in geen uur voor op een stagedag. Op een dag dat de leerling op stage is, valt de begeleiding weg en is de begeleider vrij om te vervangen.",
     ],
   },

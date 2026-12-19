@@ -61,11 +61,14 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
   const abWeek = weekOn(school, today);
   const weekOf = (r: StudentRef) => studentWeek(school, schedule.placements, plan, r, abWeek, display.pictos, { plan: stagePlan, today });
   const seesAll = can(membership.role, "rooster", "publiceren");
+  const linked = seesAll ? null : await getTeacherLink(id, session.user.id);
+  // De klastitularis ziet de weekroosters van de leerlingen van de eigen klas.
+  const titularOf = (c: string | undefined) => linked !== null && c !== undefined && school.classes.some((k) => k.id === c && k.titular_id === linked);
 
   let weeks: StudentWeek[];
   if (classId) {
-    // Alle leerlingen van de klas met begeleiding of een stage: alleen voor wie de begeleiding regelt.
-    if (!seesAll || !school.classes.some((c) => c.id === classId)) notFound();
+    // Alle leerlingen van de klas met begeleiding of een stage: voor wie de begeleiding regelt en de klastitularis.
+    if (!school.classes.some((c) => c.id === classId) || !(seesAll || titularOf(classId))) notFound();
     weeks = studentSummaries(school, plan, stagePlan, today)
       .filter((st) => st.classIds.includes(classId) && st.classIds.length === 1)
       .flatMap((st) => {
@@ -76,11 +79,10 @@ async function StudentWeekView({ params, searchParams }: { params: Promise<{ id:
   } else {
     const week = weekOf(ref);
     if (!week) notFound();
-    // Alleen niet altijd op school, zonder begeleiding: alleen voor wie de begeleiding regelt.
-    if ("away" in ref && !seesAll) notFound();
-    // Zoals bij de begeleiding: wie ze regelt ziet elke leerling, een begeleider (ook van de stage) alleen de eigen leerlingen.
-    const linked = await getTeacherLink(id, session.user.id);
-    if (!seesAll && !(linked && week.staffIds.includes(linked))) notFound();
+    // Zoals bij de begeleiding: wie ze regelt ziet elke leerling, een begeleider (ook van de stage) de eigen leerlingen
+    // en de klastitularis de leerlingen van de eigen klas. Alleen niet altijd op school, zonder begeleiding: geen begeleider.
+    const own = !("away" in ref) && linked !== null && week.staffIds.includes(linked);
+    if (!seesAll && !own && !titularOf(week.classId)) notFound();
     weeks = [week];
   }
   const fromStage = !classId && "stage" in ref;

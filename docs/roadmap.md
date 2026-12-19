@@ -460,6 +460,11 @@ pull request.
    begeleiding is gemarkeerd en staat niet meer in het weekrooster of bij het rooster van de begeleider. Plakken uit
    Excel met de kolommen Van en Tot; Naar Excel heeft een kolom Loopt. De BuSO-demo heeft hippotherapie voor I.J. (2GR):
    twee lesuren na elkaar, alleen tijdens de stageperiode.
+101. **Leerlingen van jouw klas (klaar, na de MVP).** Een leerkracht die klastitularis is (bij Gegevens, Klassen)
+   ziet bij Begeleiding ook de leerlingen van de eigen klas: bij wie en wanneer ze begeleiding hebben, hun stages en
+   de uren dat ze niet op school zijn, met hun weekrooster en alle weekroosters van de klas om af te drukken. Alleen
+   bekijken. De server stuurt alleen die gegevens mee (`onlyClasses`, `titularClassIds` in care.ts); van de stages
+   krijgt wie de begeleiding niet regelt nu alleen die van de eigen leerlingen en de eigen klas (`stagesFor`).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

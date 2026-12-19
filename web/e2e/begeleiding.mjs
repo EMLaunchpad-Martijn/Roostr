@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { downloadWorkbook } from "./lib.mjs";
+import { downloadWorkbook, openData } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -295,6 +295,32 @@ const ics = await calendar;
 assert.equal(ics.suggestedFilename(), "begeleiding-mevr-peeters.ics");
 const icsText = await readFile(await ics.path(), "utf8");
 assert.ok(icsText.startsWith("BEGIN:VCALENDAR") && icsText.includes("RRULE:FREQ=WEEKLY") && icsText.includes("SUMMARY:Begeleiding J.D. (1A)"), icsText.slice(0, 400));
+
+
+// 4c. Mevr. Peeters wordt klastitularis van 1A: dan ziet ze ook de begeleiding van de andere leerlingen van 1A
+// (K.L. bij Dhr. Janssens), zonder iets te kunnen wijzigen, en hun weekroosters.
+assert.equal(await kp.locator("[data-my-class]").count(), 0, "nog geen klastitularis");
+await ria.goto(schoolUrl);
+await openData(ria);
+await ria.getByRole("button", { name: /^Klassen/ }).click();
+await ria.getByLabel("Klastitularis van 1A").selectOption({ label: "Mevr. Peeters" });
+await ria.getByRole("button", { name: "Wijzigingen bewaren" }).click();
+await ria.getByRole("button", { name: /^(Wijzigingen bewaren|Bezig…)$/ }).waitFor({ state: "detached" });
+await kp.goto(`${schoolUrl}/begeleiding`);
+const myClass = kp.locator("[data-my-class]");
+await myClass.getByRole("heading", { name: "Leerlingen van jouw klas (1A)" }).waitFor();
+assert.match(await myClass.locator('[data-class-student="K.L."]').innerText(), /Bij Dhr\. Janssens: \w+ \d+(ste|de) lesuur\./);
+assert.match(await myClass.locator('[data-class-student="J.D."]').innerText(), /Bij Mevr\. Peeters: \w+ \d+(ste|de) lesuur, \w+ \d+(ste|de) lesuur\./);
+assert.match(await myClass.locator('[data-class-student="P.Q."]').innerText(), /Niet op school: vrijdag/);
+assert.equal(await myClass.locator('[data-class-student="Sova"]').count(), 1, "een groepje met 1A erbij");
+assert.equal(await kp.locator("[data-care-item]").count(), 0, "niets om te wijzigen");
+await shot(kp, "begeleiding-3b-klastitularis");
+await myClass.getByRole("link", { name: "Weekrooster van K.L. (1A)" }).click();
+await kp.locator('[data-student-week="K.L."] [data-care-cell]').first().waitFor();
+await kp.goBack();
+await myClass.getByRole("link", { name: "Alle weekroosters van 1A", exact: true }).click();
+await kp.locator('[data-student-sheet="K.L."]').waitFor();
+await kp.locator('[data-student-sheet="J.D."]').waitFor();
 
 
 // 4b. Waar is wie? Op een lesuur met begeleiding staat Mevr. Peeters bij de klas van de leerling, zonder initialen.

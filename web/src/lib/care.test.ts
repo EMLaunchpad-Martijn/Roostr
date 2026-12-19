@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeOn, carePlanOn, careWhen, overlapping, careRoomSlots, careHours, careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyStaff, periodsFollow, planCare, pruneCarePlan, sessionsText, subjectsOfClasses, type CarePlan } from "./care";
+import { activeOn, carePlanOn, careWhen, overlapping, careRoomSlots, careHours, careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyClasses, onlyStaff, periodsFollow, planCare, pruneCarePlan, sessionsText, subjectsOfClasses, titularClassIds, type CarePlan } from "./care";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -238,4 +238,21 @@ test("een begeleiding die maar een tijd loopt", () => {
   assert.ok(cleaned.ok && cleaned.value.items[0].from === "2027-02-01" && cleaned.value.items[1].until === "2027-01-31");
   const wrong = cleanCarePlan(data, { items: [item("w", "kine", { from: "2027-03-01", until: "2027-02-01" })], slots: [] });
   assert.ok(!wrong.ok && wrong.error === "J.D.: de begeleiding begint na de laatste dag.");
+});
+
+test("de klastitularis ziet de leerlingen van de eigen klas, ook in een groepje", () => {
+  const plan: CarePlan = {
+    items: [item("k", "kine"), item("g", "logo", { label: "Leesgroep", classIds: ["1b", "1a"] }), item("x", "kine", { label: "X.Y.", classIds: ["1b"] })],
+    slots: [{ itemId: "k", day: 0, period: 1 }, { itemId: "g", day: 1, period: 2 }, { itemId: "x", day: 2, period: 0 }],
+    away: [{ id: "a", label: "J.D.", classId: "1a", slots: [{ day: 3, period: 0 }] }, { id: "b", label: "X.Y.", classId: "1b", slots: [{ day: 3, period: 0 }] }],
+  };
+  const mine = onlyClasses(plan, ["1a"]);
+  assert.deepEqual(mine.items.map((i) => i.id), ["k", "g"]);
+  assert.deepEqual(mine.slots.map((s) => s.itemId), ["k", "g"]);
+  assert.deepEqual(mine.away?.map((a) => a.id), ["a"]);
+  assert.deepEqual(onlyClasses(plan, []), { items: [], slots: [] });
+  const data = { classes: [{ id: "1a", name: "1A", size: 20, titular_id: "an" }, { id: "1b", name: "1B", size: 20, titular_id: "an" }, { id: "2a", name: "2A", size: 20 }] };
+  assert.deepEqual(titularClassIds(data, "an"), ["1a", "1b"]);
+  assert.deepEqual(titularClassIds(data, "bert"), []);
+  assert.deepEqual(titularClassIds(data, null), []);
 });
