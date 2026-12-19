@@ -446,6 +446,9 @@ pull request.
    (`pair` op CareItem, geen migratie): elk uur blijft een eigen CareSlot, dus weekrooster, Mijn dag, agenda en
    vervangingen werken zoals voor één uur. Plan alles in en de keuzes zoeken twee lesuren na elkaar zonder middagpauze
    ertussen; een uur zonder partner wordt gemeld en bij opnieuw inplannen vervangen. Kolom Na elkaar bij het plakken.
+98. **Begeleiding met veel leerlingen (klaar, na de MVP).** Vanaf vier begeleidingen staat boven de lijst een
+   zoekveld voor initialen (zonder punten of spaties) en een keuze per begeleider en per klas. Zolang er iets niet
+   bewaard is, blijft de balk met Begeleiding bewaren onderaan het scherm staan.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

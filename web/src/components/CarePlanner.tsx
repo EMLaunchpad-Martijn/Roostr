@@ -37,7 +37,7 @@ import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import { stageWhen, studentStages, type StagePlacement, type StagePlan } from "@/lib/stages";
 import { missedPerWeek, missedText, missesMuch, studentSummaries } from "@/lib/student-week";
-import { knownStudents, type KnownStudent } from "@/lib/students";
+import { knownStudents, studentKey, type KnownStudent } from "@/lib/students";
 import type { Placement } from "@/lib/types";
 import { StudentSuggestions } from "./StudentSuggestions";
 
@@ -98,6 +98,15 @@ export function CarePlanner(props: Props) {
   }, [school, savedPlan, props.stagePlan, props.today]);
   const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
   const dirty = JSON.stringify(plan) !== saved;
+  // Bij veel begeleidingen: zoeken op initialen en tonen per begeleider of klas.
+  const [filter, setFilter] = useState({ query: "", staffId: "", classId: "" });
+  const filtering = filter.query.trim() !== "" || filter.staffId !== "" || filter.classId !== "";
+  const shownItems = plan.items.filter(
+    (i) =>
+      (!filter.query.trim() || studentKey(i.label).includes(studentKey(filter.query))) &&
+      (!filter.staffId || i.staffId === filter.staffId) &&
+      (!filter.classId || i.classIds.includes(filter.classId)),
+  );
   const open = [...issues.short.values()].reduce((a, b) => a + b, 0);
 
   const update = (next: CarePlan) => {
@@ -348,8 +357,58 @@ export function CarePlanner(props: Props) {
                     )}
                   </div>
                 )}
+                {plan.items.length > 3 && (
+                  <div className="mt-4 flex flex-wrap items-end gap-3 text-sm" data-care-filter>
+                    <label className="flex flex-col gap-1">
+                      Zoek een leerling
+                      <input
+                        type="search"
+                        value={filter.query}
+                        onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+                        placeholder="bv. J.D."
+                        className={`${field} w-36`}
+                        aria-label="Zoek een leerling bij de begeleidingen"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      Begeleider
+                      <select value={filter.staffId} onChange={(e) => setFilter({ ...filter, staffId: e.target.value })} className={field} aria-label="Toon de begeleidingen van">
+                        <option value="">Alle begeleiders</option>
+                        {staff
+                          .filter((t) => plan.items.some((i) => i.staffId === t.id))
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      Klas
+                      <select value={filter.classId} onChange={(e) => setFilter({ ...filter, classId: e.target.value })} className={field} aria-label="Toon de begeleidingen uit klas">
+                        <option value="">Alle klassen</option>
+                        {school.classes
+                          .filter((c) => plan.items.some((i) => i.classIds.includes(c.id)))
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    {filtering && (
+                      <p className="flex items-center gap-3 pb-1.5" data-care-filtered={shownItems.length}>
+                        {shownItems.length} van {plan.items.length} begeleidingen
+                        <button type="button" onClick={() => setFilter({ query: "", staffId: "", classId: "" })} className="font-medium underline underline-offset-2">
+                          Toon alles
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                )}
+                {filtering && shownItems.length === 0 && <p className="mt-4 text-sm text-ink-soft">Geen begeleiding die past bij je zoekopdracht.</p>}
                 <ul className="mt-4 flex flex-col divide-y divide-rule">
-                  {plan.items.map((item) => (
+                  {shownItems.map((item) => (
                     <ItemRow
                       key={item.id}
                       item={item}
@@ -523,7 +582,11 @@ export function CarePlanner(props: Props) {
         )
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-4 print:hidden">
+      {/* Niet bewaard: de knop blijft onderaan het scherm staan, ook in een lange lijst. */}
+      <div
+        className={`mt-6 flex flex-wrap items-center gap-4 print:hidden ${canEdit && dirty ? "sticky bottom-0 z-10 rounded-xl bg-paper px-6 py-3 shadow-[0_-4px_16px_rgba(0,25,94,0.12)]" : ""}`}
+        data-care-actions
+      >
         {canEdit && published && (
           <button type="button" onClick={save} disabled={pending || !dirty} className="rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper disabled:opacity-60">
             {pending ? "Bezig met bewaren…" : "Begeleiding bewaren"}

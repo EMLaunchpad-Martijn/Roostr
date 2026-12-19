@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Zoeken bij Begeleiding",
+    text: "Bij veel begeleidingen zoek je een leerling op initialen of toon je alleen die van één begeleider of klas. Bewaren blijft onderaan het scherm staan.",
+    path: "begeleiding",
+  },
+  {
+    date: "2026-12-19",
     title: "Begeleiding van twee lesuren",
     text: "Duurt een begeleiding telkens twee lesuren na elkaar, zoals zwemmen? Vink het aan bij Begeleiding: Roostr zoekt dan twee uren na elkaar, nooit over de middag.",
     path: "begeleiding",

@@ -144,6 +144,20 @@ assert.match(await ria.locator('[data-student-list] [data-student="Sova"]').inne
 // Begeleiding in de klas: geen vakken om te vermijden, de keuzes zeggen "tijdens" in plaats van "mist". Daarna weer weg.
 await add("Q.R.", "1A", "Dhr. Willems", 1);
 const qr = ria.locator('[data-care-item="Q.R."]');
+// Vier begeleidingen: zoeken op initialen (zonder punten) en tonen per begeleider.
+await ria.locator("[data-care-filter]").waitFor();
+await ria.getByLabel("Zoek een leerling bij de begeleidingen").fill("jd");
+await ria.locator('[data-care-filtered="1"]').waitFor();
+assert.deepEqual(await ria.locator("[data-care-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-care-item"))), ["J.D."]);
+await ria.getByLabel("Zoek een leerling bij de begeleidingen").fill("");
+await ria.getByLabel("Toon de begeleidingen van").selectOption({ label: "Dhr. Willems" });
+await ria.locator('[data-care-filtered="2"]').waitFor();
+assert.deepEqual((await ria.locator("[data-care-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-care-item")))).sort(), ["Q.R.", "Sova"]);
+await ria.getByRole("button", { name: "Toon alles" }).click();
+await ria.locator("[data-care-filtered]").waitFor({ state: "detached" });
+assert.equal(await ria.locator("[data-care-item]").count(), 4);
+// Niet bewaard: de knop Begeleiding bewaren blijft onderaan het scherm.
+assert.equal(await ria.locator("[data-care-actions]").evaluate((el) => getComputedStyle(el).position), "sticky");
 await qr.getByLabel("Q.R. krijgt begeleiding in de klas").check();
 await qr.locator("[data-care-in-class-note]").waitFor();
 assert.match(await qr.locator("p").first().innerText(), /in de klas/);
