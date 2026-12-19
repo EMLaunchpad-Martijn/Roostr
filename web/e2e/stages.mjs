@@ -161,6 +161,9 @@ assert.ok(careChoices.length > 1 && careChoices.every((t) => !/^donderdag/i.test
 const careAb = page.locator('[data-care-item="A.B."]');
 assert.match(await careAb.locator("p").first().innerText(), /bij Kine Karel, in Kinelokaal/);
 assert.equal(await careAb.getByLabel("Lokaal voor A.B.").inputValue(), "kinelokaal");
+// De demo-begeleidingen zijn bewaard: de instellingen staan dicht tot je ze opent.
+assert.match(await careAb.locator("[data-care-settings] summary").innerText(), /Lokaal: Kinelokaal\./);
+await page.locator('[data-care-item="C.D."] [data-care-settings] summary').click();
 await page.getByLabel("Lokaal voor C.D.").selectOption({ label: "Kinelokaal" });
 await page.getByRole("button", { name: "Plan alles in" }).click();
 await page.locator('[data-care-item="C.D."] [data-care-slot]').first().waitFor();

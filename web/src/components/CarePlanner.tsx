@@ -427,6 +427,7 @@ export function CarePlanner(props: Props) {
                       onRemoveSlot={removeSlot}
                       onAddSlot={(value) => addSlot(item.id, value)}
                       weekHref={savedIds.has(item.id) ? weekHref(item.id) : null}
+                      isNew={!savedIds.has(item.id)}
                       stages={stagesOf.get(item.id) ?? new Map()}
                       away={away}
                     />
@@ -630,6 +631,8 @@ function ItemRow(props: {
   onRemoveSlot: (slot: CareSlot) => void;
   onAddSlot: (value: string) => void;
   weekHref: string | null;
+  // Nog niet bewaard: de instellingen staan open.
+  isNew: boolean;
   stages: Map<number, StagePlacement>;
   away: CareAway;
 }) {
@@ -643,6 +646,15 @@ function ItemRow(props: {
     return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
   };
   const roomName = item.roomId ? (school.rooms.find((r) => r.id === item.roomId)?.name ?? "") : "";
+  // Wat er ingesteld is, in één regel (ook als de instellingen dicht staan).
+  const settingsText = [
+    item.classIds.length > 1 ? `Groepje uit ${props.className(item.classIds)}.` : "",
+    item.pair ? "Telkens 2 lesuren na elkaar." : "",
+    !item.inClass && roomName ? `Lokaal: ${roomName}.` : "",
+    !item.inClass && item.avoid.length > 0 ? `Niet tijdens ${item.avoid.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const toggleAvoid = (subject: string) =>
     props.onChange({ avoid: item.avoid.includes(subject) ? item.avoid.filter((s) => s !== subject) : [...item.avoid, subject] });
 
@@ -689,106 +701,113 @@ function ItemRow(props: {
         )}
       </div>
 
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-ink-soft">{item.classIds.length > 1 ? "Groepje uit:" : "Klas:"}</span>
-          {item.classIds.map((c) => (
-            <span key={c} className="flex items-center gap-1.5 rounded-md bg-mist px-2 py-0.5" data-care-class={props.className([c])}>
-              {props.className([c])}
-              {item.classIds.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => props.onChange({ classIds: item.classIds.filter((x) => x !== c) })}
-                  aria-label={`${props.className([c])} weghalen bij ${item.label}`}
-                  className="font-semibold"
+      {canEdit ? (
+        <details className="text-sm" open={props.isNew || undefined} data-care-settings>
+          <summary className="cursor-pointer">
+            <span className="font-medium underline underline-offset-2">Klas, lokaal en vakken</span>
+            {settingsText && <span className="text-ink-soft"> {settingsText}</span>}
+          </summary>
+          <div className="mt-2 flex flex-col gap-3 border-l-2 border-rule pl-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-ink-soft">{item.classIds.length > 1 ? "Groepje uit:" : "Klas:"}</span>
+              {item.classIds.map((c) => (
+                <span key={c} className="flex items-center gap-1.5 rounded-md bg-mist px-2 py-0.5" data-care-class={props.className([c])}>
+                  {props.className([c])}
+                  {item.classIds.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => props.onChange({ classIds: item.classIds.filter((x) => x !== c) })}
+                      aria-label={`${props.className([c])} weghalen bij ${item.label}`}
+                      className="font-semibold"
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+              {item.classIds.length < MAX_CLASSES && props.classes.some((c) => !item.classIds.includes(c.id)) && (
+                <select
+                  value=""
+                  onChange={(e) => e.target.value && props.onChange({ classIds: [...item.classIds, e.target.value] })}
+                  aria-label={`Klas toevoegen bij ${item.label} (groepje)`}
+                  className={field}
                 >
-                  ×
-                </button>
+                  <option value="">Klas toevoegen (groepje)…</option>
+                  {props.classes
+                    .filter((c) => !item.classIds.includes(c.id))
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
               )}
-            </span>
-          ))}
-          {item.classIds.length < MAX_CLASSES && props.classes.some((c) => !item.classIds.includes(c.id)) && (
-            <select
-              value=""
-              onChange={(e) => e.target.value && props.onChange({ classIds: [...item.classIds, e.target.value] })}
-              aria-label={`Klas toevoegen bij ${item.label} (groepje)`}
-              className={field}
-            >
-              <option value="">Klas toevoegen (groepje)…</option>
-              {props.classes
-                .filter((c) => !item.classIds.includes(c.id))
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
+              <label className="ml-2 flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={!!item.inClass}
+                  onChange={(e) => props.onChange(e.target.checked ? { inClass: true, roomId: undefined, avoid: [] } : { inClass: undefined })}
+                  className="size-4 accent-ink"
+                  aria-label={`${item.label} krijgt begeleiding in de klas`}
+                  data-care-in-class
+                />
+                In de klas
+              </label>
+              <label className="ml-2 flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={!!item.pair}
+                  onChange={(e) => props.onChange({ pair: e.target.checked ? true : undefined })}
+                  className="size-4 accent-ink"
+                  aria-label={`${item.label} krijgt telkens twee lesuren na elkaar`}
+                  data-care-pair
+                />
+                Telkens 2 lesuren na elkaar
+              </label>
+              {school.rooms.length > 0 && !item.inClass && (
+                <label className="ml-2 flex items-center gap-2">
+                  <span className="text-ink-soft">Lokaal:</span>
+                  <select
+                    value={item.roomId ?? ""}
+                    onChange={(e) => props.onChange({ roomId: e.target.value || undefined })}
+                    aria-label={`Lokaal voor ${item.label}`}
+                    className={field}
+                    data-care-room
+                  >
+                    <option value="">Geen vast lokaal</option>
+                    {[...school.rooms]
+                      .sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }))
+                      .map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {!item.inClass && subjects.length > 0 && (
+              <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <legend className="sr-only">Vakken die {item.label} niet mag missen</legend>
+                <span className="text-ink-soft">Niet tijdens:</span>
+                {subjects.map((s) => (
+                  <label key={s} className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={item.avoid.includes(s)} onChange={() => toggleAvoid(s)} className="size-4 accent-ink" aria-label={`${item.label} mist geen ${s}`} />
+                    {s}
+                  </label>
                 ))}
-            </select>
-          )}
-          <label className="ml-2 flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={!!item.inClass}
-              onChange={(e) => props.onChange(e.target.checked ? { inClass: true, roomId: undefined, avoid: [] } : { inClass: undefined })}
-              className="size-4 accent-ink"
-              aria-label={`${item.label} krijgt begeleiding in de klas`}
-              data-care-in-class
-            />
-            In de klas
-          </label>
-          <label className="ml-2 flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={!!item.pair}
-              onChange={(e) => props.onChange({ pair: e.target.checked ? true : undefined })}
-              className="size-4 accent-ink"
-              aria-label={`${item.label} krijgt telkens twee lesuren na elkaar`}
-              data-care-pair
-            />
-            Telkens 2 lesuren na elkaar
-          </label>
-          {school.rooms.length > 0 && !item.inClass && (
-            <label className="ml-2 flex items-center gap-2">
-              <span className="text-ink-soft">Lokaal:</span>
-              <select
-                value={item.roomId ?? ""}
-                onChange={(e) => props.onChange({ roomId: e.target.value || undefined })}
-                aria-label={`Lokaal voor ${item.label}`}
-                className={field}
-                data-care-room
-              >
-                <option value="">Geen vast lokaal</option>
-                {[...school.rooms]
-                  .sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }))
-                  .map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-        </div>
+              </fieldset>
+            )}
+          </div>
+        </details>
+      ) : (
+        settingsText && <p className="text-sm text-ink-soft">{settingsText}</p>
       )}
 
       {item.inClass && (
         <p className="text-sm text-ink-soft" data-care-in-class-note>
           De begeleider komt tijdens de les in de klas: de leerling mist niets.
         </p>
-      )}
-
-      {!item.inClass && subjects.length > 0 && (canEdit || item.avoid.length > 0) && (
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <legend className="sr-only">Vakken die {item.label} niet mag missen</legend>
-          <span className="text-ink-soft">Niet tijdens:</span>
-          {canEdit
-            ? subjects.map((s) => (
-                <label key={s} className="flex items-center gap-1.5">
-                  <input type="checkbox" checked={item.avoid.includes(s)} onChange={() => toggleAvoid(s)} className="size-4 accent-ink" aria-label={`${item.label} mist geen ${s}`} />
-                  {s}
-                </label>
-              ))
-            : item.avoid.join(", ")}
-        </fieldset>
       )}
 
       {stageList.length > 0 && (

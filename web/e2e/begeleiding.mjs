@@ -88,6 +88,11 @@ await ria.reload();
 await ria.locator('[data-care-open="0"]').waitFor();
 assert.equal(await ria.locator("[data-care-slot]").count(), 3);
 assert.ok(await ria.locator('[data-care-item="J.D."]').getByLabel("J.D. mist geen Wiskunde").isChecked());
+// Bewaard: de instellingen staan dicht, met in één regel wat er ingesteld is.
+const jdSettings = ria.locator('[data-care-item="J.D."] [data-care-settings]');
+assert.equal(await jdSettings.evaluate((el) => el.open), false);
+assert.match(await jdSettings.locator("summary").innerText(), /Klas, lokaal en vakken\s+Niet tijdens Wiskunde\./);
+assert.equal(await ria.getByLabel("J.D. mist geen Wiskunde").isVisible(), false);
 
 // Als Excel-werkmap: elk ingepland uur met begeleider, leerling, klas en wat de leerling niet mag missen.
 const careBook = await downloadWorkbook(ria, ria.getByRole("button", { name: "Naar Excel" }));
@@ -128,7 +133,8 @@ await ria.locator('[data-care-week="Dhr. Willems"]').getByText("Sova (1A en 1B)"
 await ria.getByRole("button", { name: "Begeleiding bewaren" }).click();
 await ria.getByRole("status").getByText("De begeleiding is bewaard.").waitFor();
 await ria.reload();
-await ria.locator('[data-care-item="Sova"] [data-care-class]').nth(1).waitFor();
+await ria.locator('[data-care-item="Sova"] [data-care-class]').nth(1).waitFor({ state: "attached" });
+assert.match(await ria.locator('[data-care-item="Sova"] [data-care-settings] summary').innerText(), /Groepje uit 1A en 1B\./);
 await ria.locator('[data-care-week="Dhr. Willems"]').getByText("Sova (1A en 1B)").waitFor();
 assert.equal(await ria.locator('[data-care-item="Sova"] [data-care-class]').count(), 2);
 await shot(ria, "begeleiding-2b-groepje");
