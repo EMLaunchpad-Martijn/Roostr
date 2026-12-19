@@ -78,6 +78,16 @@ export function StagePlanner(props: Props) {
   const className = (id: string) => school.classes.find((c) => c.id === id)?.name ?? "?";
   const teachers = useMemo(() => [...school.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")), [school.teachers]);
   const issues = useMemo(() => stageIssues(school, input, plan), [school, input, plan]);
+  // De mogelijke bezoeken per stage, één keer per wijziging van het plan (niet bij elke toets in een ander veld).
+  const optionsOf = useMemo(
+    () =>
+      new Map(
+        canEdit
+          ? plan.placements.filter((p) => p.mentorId && (issues.short.get(p.id) ?? 0) > 0).map((p) => [p.id, visitOptions(school, input, plan, p.id, today).slice(0, 12)] as const)
+          : [],
+      ),
+    [canEdit, plan, issues, school, input, today],
+  );
   const dirty = JSON.stringify(plan) !== saved;
   // Bij veel stages: zoeken op leerling of stageplaats, tonen per begeleider of klas, voorbije stages verbergen.
   const [filter, setFilter] = useState({ query: "", mentorId: "", classId: "", past: false });
@@ -456,7 +466,7 @@ export function StagePlanner(props: Props) {
                     .map((p) => {
                       const visits = sortedVisits(plan.visits.filter((v) => v.placementId === p.id));
                       const short = issues.short.get(p.id) ?? 0;
-                      const options = canEdit && p.mentorId && short > 0 ? visitOptions(school, input, plan, p.id, today).slice(0, 12) : [];
+                      const options = optionsOf.get(p.id) ?? [];
                       return (
                         <li key={p.id} className="py-4" data-stage={p.label}>
                           <div className="flex flex-wrap items-baseline justify-between gap-3">

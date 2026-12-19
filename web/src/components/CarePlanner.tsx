@@ -20,6 +20,7 @@ import {
   subjectsOfClasses,
   MAX_CLASSES,
   type CareAway,
+  type CareOption,
   type CareItem,
   type CarePlan,
   type CareSlot,
@@ -98,6 +99,18 @@ export function CarePlanner(props: Props) {
     return school.classes.filter((c) => ids.has(c.id));
   }, [school, savedPlan, props.stagePlan, props.today]);
   const away: CareAway = useMemo(() => new Map([...stagesOf].map(([id, days]) => [id, new Set(days.keys())])), [stagesOf]);
+  // De keuzes per begeleiding, één keer per wijziging van het plan (niet bij elke toets in een ander veld).
+  const optionsOf = useMemo(
+    () =>
+      new Map(
+        props.canEdit
+          ? plan.items
+              .filter((item) => plan.slots.filter((s) => s.itemId === item.id).length < careHours(item))
+              .map((item) => [item.id, careOptions(school, placements, plan, item.id, away)] as const)
+          : [],
+      ),
+    [props.canEdit, plan, school, placements, away],
+  );
   const dirty = JSON.stringify(plan) !== saved;
   // Bij veel begeleidingen: zoeken op initialen en tonen per begeleider of klas.
   const [filter, setFilter] = useState({ query: "", staffId: "", classId: "" });
@@ -429,6 +442,7 @@ export function CarePlanner(props: Props) {
                       onAddSlot={(value) => addSlot(item.id, value)}
                       weekHref={savedIds.has(item.id) && !(item.until && item.until < props.today) ? weekHref(item.id) : null}
                       isNew={!savedIds.has(item.id)}
+                      options={optionsOf.get(item.id)}
                       today={props.today}
                       stages={stagesOf.get(item.id) ?? new Map()}
                       away={away}
@@ -635,6 +649,8 @@ function ItemRow(props: {
   weekHref: string | null;
   // Nog niet bewaard: de instellingen staan open.
   isNew: boolean;
+  // De uren die nog kunnen (berekend in CarePlanner).
+  options?: CareOption[];
   today: string;
   stages: Map<number, StagePlacement>;
   away: CareAway;
@@ -643,7 +659,7 @@ function ItemRow(props: {
   const stageList = [...new Set(props.stages.values())];
   const slots = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
   const subjects = subjectsOfClasses(school, item.classIds);
-  const options = canEdit && slots.length < careHours(item) ? careOptions(school, props.placements, plan, item.id, props.away) : [];
+  const options = props.options ?? [];
   const missed = (s: CareSlot) => {
     const ids = new Set(props.placements.filter((p) => p.day === s.day && p.period === s.period).map((p) => p.lesson_id));
     return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
