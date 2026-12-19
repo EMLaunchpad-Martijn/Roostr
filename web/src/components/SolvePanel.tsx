@@ -29,6 +29,8 @@ type Props = {
   onClearPins: () => void;
   // De klas, leerkracht of het lokaal op het scherm: al zijn lessen in één keer vastzetten of losmaken.
   shown?: { label: string; state: "alle" | "enkele" | "geen"; toggle: () => void } | null;
+  // Alleen de lessen van wat op het scherm staat opnieuw berekenen; de rest blijft staan.
+  solveOnly?: { label: string; busy: boolean; run: () => void } | null;
   hasPlacements: boolean;
   // Voor botsende regels: de gegevens, en wat de roostermaker er meteen aan kan doen.
   school: School;
@@ -199,6 +201,20 @@ export function SolvePanel(props: Props) {
             >
               {props.shown.state === "alle" ? `Alle lessen van ${props.shown.label} losmaken` : `Alle lessen van ${props.shown.label} vastzetten`}
             </button>
+          )}
+          {props.solveOnly && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={props.solveOnly.run}
+                disabled={props.solveOnly.busy}
+                className="rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-50"
+                data-solve-only
+              >
+                Verbeter alleen {props.solveOnly.label}
+              </button>
+              <p className="mt-1 text-ink-soft">De lessen van {props.solveOnly.label} zoeken een betere plaats; al de rest blijft staan.</p>
+            </div>
           )}
           {pinCount > 0 && (
             <div className="mt-3 flex items-center justify-between">

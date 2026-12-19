@@ -114,6 +114,29 @@ await pinShown.click();
 await page.locator('[data-pin-shown="geen"]').waitFor();
 assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0, "losmaken haalt ook de eerder vastgezette les weg");
 
+// Alleen 1A opnieuw berekenen: de lessen van 2A (die niets met 1A delen) blijven waar ze stonden.
+const snapshot = () =>
+  page.locator("[role=gridcell]").evaluateAll((cells) =>
+    cells.map((c) => `${c.dataset.slot}:${[...c.querySelectorAll("[data-lesson]")].map((l) => l.textContent.trim()).join("|")}`).join(" "),
+  );
+await page.getByRole("button", { name: /^2A/ }).click();
+await page.getByRole("heading", { name: "2A", exact: true }).waitFor();
+const twoA = await snapshot();
+await page.getByRole("button", { name: /^1A/ }).click();
+await page.getByRole("heading", { name: "1A", exact: true }).waitFor();
+const onlyButton = page.locator("[data-solve-only]");
+assert.equal(await onlyButton.innerText(), "Verbeter alleen 1A");
+await onlyButton.click();
+await page.locator("[data-solve-only]:disabled").waitFor();
+await page.locator("[data-solve-only]:enabled").waitFor({ timeout: 120_000 });
+await page.getByText(/verschoven tegenover het vorige rooster/).first().waitFor();
+assert.equal(await page.locator("[data-lesson][data-pinned]").count(), 0, "de rest stond maar voor die ene berekening vast");
+await page.getByRole("button", { name: /^2A/ }).click();
+await page.getByRole("heading", { name: "2A", exact: true }).waitFor();
+assert.equal(await snapshot(), twoA, "2A staat nog net zo");
+await page.getByRole("button", { name: /^1A/ }).click();
+await page.getByRole("heading", { name: "1A", exact: true }).waitFor();
+
 // Kwaliteit per leerkracht, klas en lokaal; doorklikken opent het rooster.
 await page.getByRole("button", { name: "Kwaliteit", exact: true }).click();
 await page.getByRole("heading", { name: "Kwaliteit van dit rooster" }).waitFor();

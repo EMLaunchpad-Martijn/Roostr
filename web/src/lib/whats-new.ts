@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Alleen één klas verbeteren",
+    text: "Bij Zelf plannen staat Verbeter alleen 3A: alleen de lessen van die klas (of leerkracht, of lokaal) zoeken een betere plaats, de rest van het rooster blijft staan.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Toon de les bij een overtreden regel",
     text: "Overtreedt het rooster een regel, dan springt Toon de les naar die les in het rooster. Maak die les los laat Opnieuw berekenen ze weer verplaatsen.",
     path: "",

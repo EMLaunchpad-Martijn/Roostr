@@ -110,6 +110,7 @@ export const helpTopics: HelpTopic[] = [
       "Met het toetsenbord: ga met Tab naar de les en druk Enter, kies Verplaatsen, ga met Tab naar het nieuwe lesuur en druk Enter. Escape laat de les weer los.",
       "Roostr kijkt meteen na of dat kan en legt uit waarom niet. Een les die vastligt, blijft staan bij een nieuwe berekening.",
       "Breekt de verplaatsing een regel en wil je ze toch, bv. omdat je de regel daarna aanpast? Klik dan op Toch verplaatsen. Roostr toont rechts welke regel het rooster dan overtreedt; met Toon de les zie je meteen welke les erbij hoort. Met Maak die les los mag Opnieuw berekenen ze weer verplaatsen.",
+      "Met Verbeter alleen … (rechts, bij Zelf plannen) zoeken alleen de lessen van de klas, leerkracht of het lokaal op het scherm een betere plaats; al de rest blijft staan.",
       "Met Alle lessen van … vastzetten (rechts, bij Zelf plannen) zet je een hele klas, leerkracht of lokaal in één keer vast, bijvoorbeeld om een klas te houden zoals ze is en de rest opnieuw te berekenen.",
       "Met Ongedaan maken (Ctrl+Z) zet je een verplaatsing terug, met Opnieuw doen (Ctrl+Shift+Z of Ctrl+Y) komt ze terug. Opnieuw berekenen houdt zoveel mogelijk van wat je al had.",
     ],

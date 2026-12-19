@@ -407,7 +407,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setTab("rooster");
   }
 
-  async function generate(how: Thoroughness = depth) {
+  /**
+   * Berekent opnieuw. Met `only`: alleen die lessen mogen bewegen (bv. de klas op het scherm), al de rest staat
+   * voor deze ene berekening vast. Die extra vastgezette lessen blijven daarna niet vast.
+   */
+  async function generate(how: Thoroughness = depth, only?: Placement[]) {
     if (how !== depth) setDepth(how);
     setBusy(true);
     setError(null);
@@ -415,7 +419,12 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     setProgress(null);
     setStopping(false);
     const started = Date.now();
-    const request = problem(how);
+    const base = problem(how);
+    const free = only ? new Set(only.map(pinKey)) : null;
+    const request: Problem =
+      free && placements
+        ? { ...base, pins: [...base.pins!, ...placements.filter((p) => !free.has(pinKey(p)) && !pins.has(pinKey(p))).map(toPin)] }
+        : base;
     timer.current = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
     try {
       const result = await solveNow(request);
@@ -1752,6 +1761,11 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 pinCount={pins.size}
                 onClearPins={() => setPins(new Map())}
                 shown={shownPlacements.length > 0 ? { label: entityName, state: shownPinState, toggle: toggleShownPins } : null}
+                solveOnly={
+                  shownPlacements.length > 0 && shownPinState !== "alle"
+                    ? { label: entityName, busy, run: () => void generate(depth, shownPlacements) }
+                    : null
+                }
                 hasPlacements={placements !== null}
                 school={school}
                 retryLonger={
