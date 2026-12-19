@@ -154,6 +154,9 @@ const slotsOf = async (label) => page.locator(`[data-care-item="${label}"] [data
 const kineSlots = new Set([...(await slotsOf("A.B.")), ...(await slotsOf("E.F."))]);
 assert.ok(kineSlots.size >= 2, "de kine staat ingepland");
 assert.ok((await slotsOf("C.D.")).every((s) => !kineSlots.has(s)), "logo en kine nooit tegelijk in het kinelokaal");
+// De demo zegt ook dat C.D. op maandagvoormiddag niet op school is (revalidatiecentrum): geen logo op die uren.
+assert.match(await page.locator('[data-away="C.D."]').innerText(), /C\.D\./);
+assert.ok((await slotsOf("C.D.")).every((s) => !["0-0", "0-1", "0-2"].includes(s)), "geen logo als C.D. niet op school is");
 assert.equal(await page.locator('[data-care-item] [data-care-slot][title]').count(), 0, "geen uur met een probleem");
 // Bewaren (zonder L.V.): bij Lokalen is het kinelokaal dan bezet door de begeleiding, zonder de leerling.
 await page.getByRole("button", { name: "Begeleiding van L.V. weghalen" }).click();

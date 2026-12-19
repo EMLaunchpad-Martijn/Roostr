@@ -34,6 +34,8 @@ export function demoBusoPlans(today: string): { care: CarePlan; stages: StagePla
         { id: "demo-k3", staffId: "kine", label: "E.F.", classIds: ["3vz"], sessions: 1, avoid: [], roomId: "kinelokaal" },
       ],
       slots: [],
+      // C.D. gaat op maandagvoormiddag naar het revalidatiecentrum: geen logo op die uren.
+      away: [{ id: "demo-n1", label: "C.D.", classId: "2vz", slots: [{ day: 0, period: 0 }, { day: 0, period: 1 }, { day: 0, period: 2 }] }],
     },
     stages: {
       placements: [

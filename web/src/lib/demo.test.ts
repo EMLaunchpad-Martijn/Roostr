@@ -51,6 +51,11 @@ test("de BuSO-demo begint met begeleidingen en stages die kloppen met de demogeg
   const plans = demoBusoPlans("2026-12-18");
   const care = cleanCarePlan(school, plans.care);
   assert.ok(care.ok && care.value.items.length === 3, JSON.stringify(care));
+  assert.equal(care.value.away?.length, 1, "één leerling die niet altijd op school is");
+  const { awayAt } = await import("./care");
+  const cd = care.value.items.find((i) => i.label === "C.D.")!;
+  assert.ok(awayAt(care.value, cd, { day: 0, period: 1 }), "C.D. is op maandagvoormiddag niet op school");
+  assert.equal(awayAt(care.value, cd, { day: 1, period: 1 }), undefined);
   const stages = cleanStagePlan(school, plans.stages);
   assert.ok(stages.ok && stages.value.placements.length === 2, JSON.stringify(stages));
   // Op donderdag, over twee weken, acht weken lang (de kerstvakantie van de demo telt niet mee).
