@@ -1,6 +1,7 @@
 // De hulpmiddelen van de AI-assistent: zuivere functies over de schoolgegevens en
 // het rooster op het scherm. Ze geven tekst terug die het model leest. Niets hier
 // wijzigt iets; `wijziging_voorstellen` legt alleen een voorstel klaar.
+import { lunchPeriods, lunchText } from "../lunch";
 import { momentLabel } from "../moments";
 import { blockLabel, blockSize, maxBlocks } from "../blocks";
 import { campusesOf, usesCampuses } from "../campuses";
@@ -150,6 +151,10 @@ export function overview(ctx: AssistantContext): string {
     `School: ${ctx.schoolName}.`,
     `Lesdagen: ${school.grid.days.join(", ")}. ${school.grid.periods.length} lesuren per dag (beginuren: ${school.grid.periods.join(", ")})${
       school.grid.lunch_after != null ? `, middagpauze na lesuur ${school.grid.lunch_after + 1}` : ""
+    }${
+      lunchPeriods(school.grid).length > 0
+        ? `, verspringende middagpauze in ${lunchText(lunchPeriods(school.grid))} (elke klas en leerkracht houdt er elke dag een vrij)`
+        : ""
     }. ${closed}`,
     `Klassen (${school.classes.length}): ${school.classes.map((c) => c.name).join(", ")}.`,
     `Leerkrachten (${school.teachers.length}): ${school.teachers.map((t) => `${t.name} (${teacherHours(t.id)} u)`).join(", ")}.`,

@@ -14,6 +14,9 @@ export type TimeGrid = {
   // Na welke lesuren een pauze of de middag valt. Een blokuur loopt nooit over de middag.
   breaks_after?: number[];
   lunch_after?: number;
+  // Verspringende middagpauze: de lesuren waarin ze kan vallen (minstens twee). Elke klas en leerkracht houdt er elke
+  // dag één van vrij, en dat lesuur telt niet als springuur. Dan is er meestal geen vaste lunch_after.
+  lunch_window?: number[];
   // Een dag (jjjj-mm-dd) in een A-week, voor scholen met A- en B-weken. Zonder: de week van 1 september.
   a_week_start?: string | null;
   // Vakanties en lesvrije dagen: de agenda slaat ze over.

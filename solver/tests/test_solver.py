@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from roostr_solver.api import app
 from roostr_solver.feasibility import in_moment, morning_periods
-from roostr_solver.models import Placement, Problem, Slot, Solution, Status, Wish
+from roostr_solver.models import Pin, Placement, Problem, Slot, Solution, Status, Wish
 from roostr_solver.scoring import score_of
 from roostr_solver.solve import solve
 
@@ -2004,3 +2004,69 @@ def test_solution_reports_cpu_used_after_a_longer_search():
         assert solution.cpu_used is not None and solution.cpu_used > 0
     else:
         assert solution.cpu_used is None
+
+
+def lunch_school(hours: int = 25) -> Problem:
+    """Vijf dagen van zes lesuren, middagpauze in het 3de of 4de lesuur; twee klassen delen een leerkracht."""
+    return Problem.model_validate({
+        "grid": {"days": ["Ma", "Di", "Wo", "Do", "Vr"], "periods": [str(n) for n in range(1, 7)], "lunch_window": [2, 3]},
+        "teachers": [{"id": "an", "name": "An"}, {"id": "bert", "name": "Bert"}, {"id": "cas", "name": "Cas"}],
+        "classes": [{"id": "1a", "name": "1A"}, {"id": "1b", "name": "1B"}],
+        "rooms": [{"id": "k1", "name": "K1"}, {"id": "k2", "name": "K2"}],
+        "lessons": [
+            {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": hours - 10},
+            {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["cas"], "class_ids": ["1a"], "hours": 10},
+            {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": hours - 10},
+            {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 10},
+        ],
+        "weights": {"teacher_single_day": 0},
+        "time_limit_s": 20,
+    })
+
+
+def test_staggered_lunch_gives_every_class_and_teacher_a_break():
+    p = lunch_school()
+    s = solve(p)
+    assert_valid(p, s)
+    by_class: dict[tuple[str, int], set[int]] = defaultdict(set)
+    by_teacher: dict[tuple[str, int], set[int]] = defaultdict(set)
+    lessons = {lesson.id: lesson for lesson in p.lessons}
+    for pl in s.placements:
+        by_class[(lessons[pl.lesson_id].class_ids[0], pl.day)].add(pl.period)
+        for t in lessons[pl.lesson_id].teacher_ids:
+            by_teacher[(t, pl.day)].add(pl.period)
+    for busy in [*by_class.values(), *by_teacher.values()]:
+        assert not {2, 3} <= busy, busy
+    # 25 lesuren in 30: elke dag één lesuur vrij, en dat is de middagpauze, geen springuur.
+    assert s.score.class_gaps == 0
+    assert score_of(p, s.placements) == s.score
+
+
+def test_lunch_period_is_not_a_gap_in_the_score():
+    p = lunch_school()
+    # 1A op maandag: les op het 1ste, 2de, 5de en 6de uur; twee lege lesuren in het venster: één is de pauze.
+    placements = [Placement(lesson_id="ned-a", day=0, period=n, room_id="k1") for n in (0, 1, 4, 5)]
+    assert score_of(p, placements).class_gaps == 1
+    p.grid.lunch_window = []
+    assert score_of(p, placements).class_gaps == 2
+
+
+def test_staggered_lunch_is_explained():
+    p = lunch_school(hours=26)
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "klas_middagpauze"
+    assert "passen er maar 25" in s.issues[0].message
+    # De leerkracht die beide klassen Wiskunde geeft: 30 lesuren zonder pauze kan niet.
+    p = lunch_school()
+    p.lessons[1].hours = p.lessons[3].hours = 13
+    p.lessons[0].hours = p.lessons[2].hours = 12
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert any(i.code == "leerkracht_middagpauze" and i.refs == ["cas"] for i in s.issues)
+    # Twee lessen vast in beide lesuren van de pauze: de botsende regels noemen de middagpauze.
+    p = lunch_school(hours=20)
+    p.pins = [Pin(lesson_id="ned-a", slot=Slot(day=0, period=n)) for n in (2, 3)]
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert "regel_middagpauze" in {r.code for i in s.issues for r in i.rules}

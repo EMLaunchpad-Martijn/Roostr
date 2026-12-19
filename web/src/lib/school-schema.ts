@@ -28,6 +28,7 @@ export const schoolDataSchema = z.object({
     closed: z.array(slot).max(112),
     breaks_after: z.array(z.number().int().min(0).max(15)).max(16).optional(),
     lunch_after: z.number().int().min(0).max(15).optional(),
+    lunch_window: z.array(z.number().int().min(0).max(15)).max(16).optional(),
     a_week_start: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)

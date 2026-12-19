@@ -17,6 +17,7 @@ from .feasibility import (
     in_moment,
     in_week,
     loose_units,
+    lunch_periods,
     moment_of,
     morning_periods,
     next_day_applies,
@@ -31,13 +32,15 @@ from .feasibility import (
 from .models import Lesson, Placement, Problem, Score
 
 
-def _gaps_of_day(busy: list[bool]) -> tuple[int, int]:
-    """Springuren en lege lesuren vóór de eerste les op één dag."""
+def _gaps_of_day(busy: list[bool], lunch: set[int] = frozenset()) -> tuple[int, int]:
+    """Springuren en lege lesuren vóór de eerste les op één dag. Eén leeg lesuur van een verspringende
+    middagpauze (`lunch`, plaatsen in `busy`) is de pauze en telt niet als springuur."""
     if True not in busy:
         return 0, 0
     first = busy.index(True)
     last = len(busy) - 1 - busy[::-1].index(True)
-    return sum(1 for p in range(first + 1, last) if not busy[p]), first
+    empty = [p for p in range(first + 1, last) if not busy[p]]
+    return len(empty) - (1 if any(p in lunch for p in empty) else 0), first
 
 
 def _block_days(problem: Problem, lesson: Lesson, placed: list[Placement]) -> list[int]:
@@ -122,6 +125,7 @@ def _spread_heavy(problem: Problem, lesson: Lesson, placed: list[Placement]) -> 
 def score_of(problem: Problem, placements: list[Placement]) -> Score:
     grid = problem.grid
     n_days, n_periods = len(grid.days), len(grid.periods)
+    window = set(lunch_periods(problem))
     slots = open_slots(problem)
     lessons = {lesson.id: lesson for lesson in problem.lessons}
     # In een rooster met A- en B-weken tellen springuren, late starts en wensen per week,
@@ -151,7 +155,11 @@ def score_of(problem: Problem, placements: list[Placement]) -> Score:
 
     def days_of(busy: set[tuple[int, int]], away: set[tuple[int, int]] = frozenset()) -> list[tuple[int, int]]:
         # Lesuren waarop een klas niet op school is, vallen weg (zie solve.py).
-        return [_gaps_of_day([(d, p) in busy for p in range(n_periods) if (d, p) not in away]) for d in range(n_days)]
+        days = []
+        for d in range(n_days):
+            kept = [p for p in range(n_periods) if (d, p) not in away]
+            days.append(_gaps_of_day([(d, p) in busy for p in kept], {i for i, p in enumerate(kept) if p in window}))
+        return days
 
     class_gaps = class_late = teacher_gaps = 0
     for cls in problem.classes:

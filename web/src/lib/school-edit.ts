@@ -190,7 +190,7 @@ export function setPeriods(data: SchoolData, periods: string[]): SchoolData {
     (s) => (s.period < n ? s : null),
     (l) => ({ ...l, not_periods: remap(l.not_periods, (p) => (p < n ? p : undefined)) }),
   );
-  const { lunch_after, breaks_after } = clipped.grid;
+  const { lunch_after, breaks_after, lunch_window } = clipped.grid;
   return {
     ...clipped,
     grid: {
@@ -198,6 +198,7 @@ export function setPeriods(data: SchoolData, periods: string[]): SchoolData {
       periods,
       breaks_after: breaks_after?.filter((p) => p < n - 1),
       lunch_after: lunch_after !== undefined && lunch_after < n - 1 ? lunch_after : undefined,
+      ...(lunch_window ? { lunch_window: lunch_window.filter((p) => p < n) } : {}),
     },
   };
 }

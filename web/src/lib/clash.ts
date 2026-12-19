@@ -30,6 +30,7 @@ export function ruleTarget(rule: RuleCheck, school: Data): RuleTarget | null {
     case "regel_lokaal_dicht":
       return school.rooms?.some((r) => r.id === id) ? { section: "lokalen", id } : null;
     case "regel_campus":
+    case "regel_middagpauze":
       // De regel hoort bij een leerkracht of bij een klas.
       return teacher ? { section: "leerkrachten", id } : cls ? { section: "klassen", id } : null;
     default:
@@ -58,6 +59,8 @@ export function ruleAdvice(rule: RuleCheck): string {
       return "Vraag minder blokken of kortere blokken voor deze lesopdracht.";
     case "regel_campus":
       return "Zet deze lessen op één campus, of laat bij Dagindeling toe dat wisselen in een korte pauze kan.";
+    case "regel_middagpauze":
+      return "Kies bij Dagindeling meer lesuren waarin de middagpauze kan vallen, of maak een les los die daar vastgezet staat.";
     case "regel_vastgezet":
       return "Maak deze les los, dan mag ze op een ander lesuur staan.";
     case "regel_niet_op":

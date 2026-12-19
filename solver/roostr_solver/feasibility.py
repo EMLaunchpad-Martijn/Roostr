@@ -84,6 +84,21 @@ def open_slots(problem: Problem) -> set[tuple[int, int]]:
     }
 
 
+def lunch_periods(problem: Problem) -> list[int]:
+    """Verspringende middagpauze: de lesuren waarin ze kan vallen (minstens twee, binnen de dagindeling), anders leeg."""
+    n = len(problem.grid.periods)
+    window = sorted({p for p in problem.grid.lunch_window if 0 <= p < n})
+    return window if len(window) >= 2 else []
+
+
+def lunch_loss(problem: Problem, free: set[tuple[int, int]]) -> int:
+    """Hoeveel lesuren de verspringende middagpauze kost: één per dag waarop alle lesuren ervan open zijn."""
+    window = lunch_periods(problem)
+    if not window:
+        return 0
+    return sum(1 for d in range(len(problem.grid.days)) if all((d, p) in free for p in window))
+
+
 def block_starts(problem: Problem, size: int = 2) -> set[tuple[int, int]]:
     """Slots waar een blok van `size` lesuren kan beginnen: al die lesuren zijn open,
     en de middagpauze valt er niet tussen."""
@@ -469,6 +484,17 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                     refs=[cls.id],
                 ))
                 break
+            lost = lunch_loss(problem, present)
+            if hours > len(present) - lost:
+                issues.append(Issue(
+                    code="klas_middagpauze",
+                    message=(
+                        f"Klas {cls.name} heeft{week_label(week)} {hours} lesuren, maar met elke dag een middagpauze "
+                        f"passen er maar {len(present) - lost}."
+                    ),
+                    refs=[cls.id],
+                ))
+                break
             if cls.max_periods_per_day is not None:
                 per_day = defaultdict(int)
                 for d, _ in present:
@@ -493,6 +519,15 @@ def check_feasibility(problem: Problem) -> list[Issue]:
             issues.append(Issue(
                 code="leerkracht_te_veel_uren",
                 message=f"{teacher.name} heeft{week_label(week)} {hours} lesuren opdracht, maar is maar {len(available)} lesuren beschikbaar.",
+                refs=[teacher.id],
+            ))
+        elif hours > len(available) - lunch_loss(problem, available):
+            issues.append(Issue(
+                code="leerkracht_middagpauze",
+                message=(
+                    f"{teacher.name} heeft{week_label(week)} {hours} lesuren opdracht, maar met elke dag een middagpauze "
+                    f"passen er maar {len(available) - lunch_loss(problem, available)}."
+                ),
                 refs=[teacher.id],
             ))
         if teacher.max_periods_per_day is not None:

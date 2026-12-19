@@ -3,6 +3,7 @@
 // (solver/roostr_solver/solve.py); de test schedule-check.test.ts bewaakt dat.
 import { blockLabel, blockSize, blockWord, looseUnits, pairsBlocks, sizeWord } from "./blocks";
 import { canSwitchCampusAfter, suitableRooms, usesCampuses } from "./campuses";
+import { lunchPeriods, lunchText } from "./lunch";
 import { freeHalfDaysWanted, halfDays, inMoment, momentOf } from "./moments";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement, Room, SchoolClass, Score, Slot, TimeGrid } from "./types";
@@ -173,13 +174,20 @@ export function longestRun(grid: Pick<TimeGrid, "lunch_after">, busy: boolean[])
   return best;
 }
 
-function gapsOfDay(busy: boolean[]): { gaps: number; late: number } {
+/** Springuren en lege lesuren voor de eerste les. Eén leeg lesuur van een verspringende middagpauze (`lunch`: plaatsen
+ * in `busy`) is de pauze en telt niet als springuur, zoals `_gaps_of_day` in scoring.py. */
+export function gapsOfDay(busy: boolean[], lunch: ReadonlySet<number> = new Set()): { gaps: number; late: number } {
   const first = busy.indexOf(true);
   if (first === -1) return { gaps: 0, late: 0 };
   const last = busy.lastIndexOf(true);
   let gaps = 0;
-  for (let p = first + 1; p < last; p++) if (!busy[p]) gaps++;
-  return { gaps, late: first };
+  let inLunch = false;
+  for (let p = first + 1; p < last; p++) {
+    if (busy[p]) continue;
+    gaps++;
+    if (lunch.has(p)) inLunch = true;
+  }
+  return { gaps: gaps - (inLunch ? 1 : 0), late: first };
 }
 
 type Index = {
@@ -433,6 +441,8 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
   };
 
   const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  const lunch = new Set(lunchPeriods(school.grid));
+  const day0 = school.grid.periods;
   const halves = halfDays(school.grid);
   const teachers = school.teachers.map((t): TeacherReport => {
     const wantedHalves = freeHalfDaysWanted(school.grid, t);
@@ -443,7 +453,7 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
       return {
         hours: total(perDay),
         days: perDay.filter((n) => n > 0).length,
-        gaps: total(grid.map((day) => gapsOfDay(day).gaps)),
+        gaps: total(grid.map((day) => gapsOfDay(day, lunch).gaps)),
         longestDay: Math.max(0, ...perDay),
         wishesBroken: broken.length,
         wishPenalty: total(broken.map((w) => w.weight)),
@@ -475,11 +485,13 @@ export function qualityReport(school: SchoolData, placements: Placement[]): Qual
   const classes = school.classes.map((c): ClassReport => {
     // Lesuren waarop de klas niet op school is, vallen weg: geen springuur, geen late start.
     const away = new Set((c.unavailable ?? []).map((s) => slotKey(s.day, s.period)));
-    const present = (day: boolean[], d: number) => day.filter((_, p) => !away.has(slotKey(d, p)));
+    const kept = (d: number) => day0.map((_, p) => p).filter((p) => !away.has(slotKey(d, p)));
+    const present = (day: boolean[], d: number) => kept(d).map((p) => day[p]);
+    const lunchAt = (d: number) => new Set(kept(d).flatMap((p, i) => (lunch.has(p) ? [i] : [])));
     const perWeek = weeks.map((week) => {
       const grid = busyGrid(school, index, "class", c.id, week);
       const perDay = grid.map((day) => day.filter(Boolean).length);
-      const days = grid.map((day, d) => gapsOfDay(present(day, d)));
+      const days = grid.map((day, d) => gapsOfDay(present(day, d), lunchAt(d)));
       const broken = (c.wishes ?? []).filter((w) => grid[w.slot.day]?.[w.slot.period]);
       const own = titularOn ? titularLessons(school, c, week) : [];
       const titularMisses = own.length
@@ -770,6 +782,23 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
         return n > c.max_periods_per_day! ? `Klas ${c.name} heeft op ${dayName.toLowerCase()} ${n} lesuren, maar maximaal ${c.max_periods_per_day} per dag.` : null;
       }),
     );
+  }
+  // Verspringende middagpauze: elke klas en leerkracht houdt elke dag een lesuur van het venster vrij.
+  const lunchWindow = lunchPeriods(grid);
+  if (lunchWindow.length > 0) {
+    const who: [kind: "class" | "teacher", id: string, label: string][] = [
+      ...school.classes.map((c): ["class", string, string] => ["class", c.id, `Klas ${c.name}`]),
+      ...school.teachers.map((t): ["teacher", string, string] => ["teacher", t.id, t.name]),
+    ];
+    for (const [kind, id, label] of who) {
+      grid.days.forEach((dayName, d) =>
+        addPerWeek("middagpauze", (week) => {
+          const busy = busyGrid(school, index, kind, id, week)[d] ?? [];
+          if (!lunchWindow.every((p) => busy[p])) return null;
+          return `${label} heeft op ${dayName.toLowerCase()} les in ${lunchText(lunchWindow)} en dus geen middagpauze.`;
+        }),
+      );
+    }
   }
   // Busvervoer: elke dag les op het eerste en het laatste lesuur waarop de klas op school is.
   for (const c of school.classes) {

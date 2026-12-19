@@ -264,5 +264,48 @@ const [again] = await Promise.all([page.waitForEvent("download"), page.getByRole
 const lessonsAgain = (await readExcelFile(await again.path())).find((s) => s.sheet === "Lesopdrachten").data;
 assert.equal(lessonsAgain.find((row) => row[0] === "Praktijk")[column], "2x4 op één dag");
 
+// 7. Verspringende middagpauze: niet iedereen eet tegelijk. Met een hele praktijkdag kan 3A dan nooit eten.
+await page.getByRole("button", { name: "Dagindeling" }).click();
+await page.getByLabel("Middagpauze", { exact: true }).selectOption({ label: "verspringend: niet iedereen tegelijk" });
+const lunchWindow = page.locator("[data-lunch-window]");
+assert.equal(await lunchWindow.getAttribute("data-lunch-window"), "3,4", "standaard het 4de en 5de lesuur");
+await page.getByLabel("Middagpauze kan in lesuur 4").uncheck();
+await page.getByText("Kies minstens twee lesuren.").waitFor();
+await page.getByLabel("Middagpauze kan in lesuur 6").check();
+assert.equal(await lunchWindow.getAttribute("data-lunch-window"), "4,5");
+await shot("8-verspringende-middag");
+await save();
+await page.reload();
+await openData(page);
+await page.getByRole("button", { name: "Dagindeling" }).click();
+assert.equal(await page.locator("[data-lunch-window]").getAttribute("data-lunch-window"), "4,5");
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByLabel("Rekentijd").selectOption("snel");
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText("Geen rooster mogelijk").waitFor({ timeout: 90_000 });
+// De hele praktijkdag botst met de middagpauze van 3A en van Aerts; de lijst noemt er minstens een.
+const lunchRules = await page.locator('[data-clash-rule="regel_middagpauze"]').allInnerTexts();
+assert.ok(
+  lunchRules.some((t) => /(Klas 3A|Aerts) krijgt elke dag een middagpauze in lesuur 5 en 6/.test(t)),
+  `de botsende regels noemen de middagpauze: ${await page.locator("[data-clash]").innerText()}`,
+);
+await shot("9-geen-middagpauze");
+// Praktijk weer elk blok op een eigen dag: dan krijgt iedereen elke dag een pauze in het 5de of 6de lesuur.
+await page.getByRole("button", { name: "Gegevens", exact: true }).click();
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+await lessonRow("Praktijk").getByLabel("Blokken van Praktijk per dag").selectOption({ label: "elk op een eigen dag" });
+await save();
+await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
+await page.getByRole("button", { name: "Rooster maken" }).click();
+await page.getByText(/^(Beste rooster|Rooster) gevonden$/).waitFor({ timeout: 90_000 });
+await page.locator("[data-lesson]").first().waitFor();
+assert.equal(await page.locator("[data-conflicts]").count(), 0, "het rooster met een verspringende middag overtreedt geen regels");
+const lunchBusy = await page
+  .locator("[role=gridcell]", { has: page.locator("[data-lesson]") })
+  .evaluateAll((cells) => cells.map((c) => c.dataset.slot).filter((slot) => ["4", "5"].includes(slot.split("-")[1])));
+for (let day = 0; day < 5; day++) {
+  assert.ok(!(lunchBusy.includes(`${day}-4`) && lunchBusy.includes(`${day}-5`)), `3A heeft op dag ${day} een middagpauze`);
+}
+
 await browser.close();
 console.log("Alle controles geslaagd.");

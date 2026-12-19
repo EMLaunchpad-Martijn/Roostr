@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Verspringende middagpauze",
+    text: "Eet niet iedereen tegelijk? Kies bij Dagindeling de lesuren waarin de middagpauze kan vallen. Elke klas en leerkracht houdt er elke dag een vrij.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Een hele praktijkdag",
     text: "Twee blokken van een vak op dezelfde dag, zoals vier lesuren praktijk in de voormiddag en vier in de namiddag. Kies \"per twee op één dag\" bij de lesopdracht.",
     path: "",

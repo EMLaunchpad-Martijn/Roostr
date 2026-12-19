@@ -47,6 +47,13 @@ class TimeGrid(BaseModel):
         default_factory=list,
         description="Na deze lesuren (index) is er een korte pauze.",
     )
+    lunch_window: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Verspringende middagpauze: de lesuren (index) waarin de middagpauze kan vallen, bv. het 5de en 6de. "
+            "Elke klas en leerkracht houdt elke dag minstens één van die lesuren vrij; dat lesuur telt niet als springuur."
+        ),
+    )
     campus_switch_in_break: bool = Field(
         default=False,
         description=(

@@ -43,11 +43,13 @@ from .feasibility import (
     lesson_banned,
     lesson_campus,
     loose_units,
+    lunch_periods,
     moment_label,
     moment_of,
     morning_periods,
     next_day_applies,
     open_slots,
+    periods_text,
     preferred_room,
     room_closed,
     same_period_floor,
@@ -161,12 +163,13 @@ class _Built:
 
 
 def _gap_vars(
-    model: cp_model.CpModel, busy: list, prefix: str, late_starts: list | None = None
+    model: cp_model.CpModel, busy: list, prefix: str, late_starts: list | None = None, lunch: set[int] | None = None
 ) -> list[cp_model.IntVar]:
     """Springuren op één dag: lesuren zonder les met zowel ervoor als erna een les.
 
     Met `late_starts` worden ook de lege lesuren vóór de eerste les van de dag
-    geteld (een klas die pas het 4de uur begint).
+    geteld (een klas die pas het 4de uur begint). `lunch` zijn de plaatsen van een
+    verspringende middagpauze: één leeg lesuur daarvan is de pauze, geen springuur.
     """
     n = len(busy)
     if n < 2:
@@ -180,10 +183,16 @@ def _gap_vars(
     for p in range(n - 2, -1, -1):
         model.AddMaxEquality(after[p], [after[p + 1], busy[p + 1]])
     gaps = []
+    in_lunch = []
     for p in range(1, n - 1):
         g = model.NewBoolVar(f"{prefix}_g{p}")
         model.Add(g >= before[p] + after[p] - busy[p] - 1)
-        gaps.append(g)
+        (in_lunch if lunch and p in lunch else gaps).append(g)
+    if in_lunch:
+        # Alle lege lesuren van de middagpauze op één na tellen.
+        extra = model.NewIntVar(0, len(in_lunch), f"{prefix}_gl")
+        model.Add(extra >= sum(in_lunch) - 1)
+        gaps.append(extra)
     if late_starts is not None:
         for p in range(n - 1):
             late = model.NewBoolVar(f"{prefix}_l{p}")
@@ -326,7 +335,7 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         # Blokken: twee (blokuur), drie of vier lesuren na elkaar, zelfde dag, zelfde lokaal, niet over de middag.
         if lesson.double_periods:
             n = lesson.double_periods
-            lit = switch(Issue(code="regel_blokuur", message=f"{_label(problem, lesson)}: {n} {block_word(lesson)}", refs=[lesson.id]))
+            lit = switch(Issue(code="regel_blokuur", message=f"{_label(problem, lesson)}: {n} {block_word(lesson)}{', telkens twee op dezelfde dag' if lesson.blocks_same_day and n >= 2 else ''}", refs=[lesson.id]))
             block_vars: dict[SlotKey, cp_model.IntVar] = {}
             for s in starts_by_size[lesson.block_size]:
                 run = [(s[0], s[1] + i) for i in range(lesson.block_size)]
@@ -532,6 +541,25 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
                 for d in range(n_days):
                     add(sum(busy[s] for s in slots if s[0] == d) <= cls.max_periods_per_day, lit)
 
+    # Verspringende middagpauze: elke klas en leerkracht houdt elke dag minstens één lesuur van het venster vrij.
+    lunch_window = lunch_periods(problem)
+    if lunch_window:
+        window_text = periods_text(lunch_window)
+        groups = (
+            [(class_busy.get(c.id, []), f"Klas {c.name}", c.id) for c in problem.classes]
+            + [(teacher_busy.get(t.id, []), t.name, t.id) for t in problem.teachers]
+        )
+        for entries, label, ref in groups:
+            lunch_lit = None
+            for busy, _repeat, _tag in entries:
+                for d in range(n_days):
+                    parts = [busy[(d, p)] for p in lunch_window if (d, p) in busy]
+                    if len(parts) < len(lunch_window):
+                        continue  # een lesuur van het venster is dicht: daar is de pauze
+                    if lunch_lit is None:
+                        lunch_lit = switch(Issue(code="regel_middagpauze", message=f"{label} krijgt elke dag een middagpauze in {window_text}", refs=[ref]))
+                    add(sum(parts) <= len(lunch_window) - 1, lunch_lit)
+
     # De dag begint liefst bij de klastitularis: per lesdag 1 als het eerste lesuur van de klas geen les van
     # de titularis is. miss >= bezet(s) - titularis(s) - bezet vóór s, voor elk lesuur s van de dag.
     if problem.weights.titular_first > 0:
@@ -635,13 +663,15 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         for busy, repeat, tag in per_week:
             for d in range(n_days):
                 late: list[cp_model.IntVar] = []
-                day = [b for p, b in enumerate(day_busy(busy, d)) if (d, p) not in class_away.get(cid, ())]
-                built.class_gaps += _gap_vars(model, day, f"cg_{tag}_{d}", late) * repeat
+                kept = [p for p in range(n_periods) if (d, p) not in class_away.get(cid, ())]
+                day = [day_busy(busy, d)[p] for p in kept]
+                lunch = {i for i, p in enumerate(kept) if p in lunch_window}
+                built.class_gaps += _gap_vars(model, day, f"cg_{tag}_{d}", late, lunch) * repeat
                 built.class_late_starts += late * repeat
     for per_week in teacher_busy.values():
         for busy, repeat, tag in per_week:
             for d in range(n_days):
-                built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}") * repeat
+                built.teacher_gaps += _gap_vars(model, day_busy(busy, d), f"tg_{tag}_{d}", None, set(lunch_window)) * repeat
                 built.single_days += _single_day_var(model, day_busy(busy, d), f"td_{tag}_{d}") * repeat
 
     # Vrije halve dagen: per halve dag 1 als de leerkracht er geen les heeft; wat ontbreekt telt.

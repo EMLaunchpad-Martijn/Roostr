@@ -38,6 +38,7 @@ import { aboutSheet, schoolSheets, sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { DayPart, Holiday, Issue, Lesson, Room, SchoolClass, Slot, StaffRole, Teacher } from "@/lib/types";
 import { sameSubject } from "@/lib/lesson-table";
+import { lunchPeriods, toggleLunchPeriod } from "@/lib/lunch";
 import { momentOptions } from "@/lib/moments";
 import { teacherCodes } from "@/lib/untis-export";
 import { ImportDialog } from "./ImportDialog";
@@ -1760,6 +1761,7 @@ const allDays = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zate
 
 function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; update: Update; onImportHolidays: () => void }) {
   const { days, periods, lunch_after } = data.grid;
+  const staggered = data.grid.lunch_window !== undefined;
   const breaks = data.grid.breaks_after ?? [];
   const toggleBreak = (period: number) =>
     update((x) => {
@@ -1858,26 +1860,63 @@ function GridSettings({ data, update, onImportHolidays }: { data: SchoolData; up
             </div>
           </fieldset>
 
-          <label className="flex items-center gap-3 text-sm font-semibold">
-            Middagpauze na
-            <select
-              value={lunch_after ?? ""}
-              onChange={(e) =>
-                update((x) => ({
-                  ...x,
-                  grid: { ...x.grid, lunch_after: e.target.value === "" ? undefined : Number(e.target.value) },
-                }))
-              }
-              className="rounded-md border border-rule bg-paper px-2 py-1 font-normal"
-            >
-              <option value="">niet tonen</option>
-              {periods.slice(0, -1).map((_, i) => (
-                <option key={i} value={i}>
-                  lesuur {i + 1}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-2" data-lunch-settings>
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              Middagpauze
+              <select
+                aria-label="Middagpauze"
+                value={staggered ? "verspringend" : (lunch_after ?? "")}
+                onChange={(e) =>
+                  update((x) => {
+                    const { lunch_window: _window, ...grid } = x.grid;
+                    void _window;
+                    if (e.target.value === "verspringend") {
+                      // Standaard de twee lesuren rond het midden van de dag.
+                      const middle = Math.max(1, Math.ceil(x.grid.periods.length / 2) - 1);
+                      return { ...x, grid: { ...grid, lunch_after: undefined, lunch_window: [middle, middle + 1].filter((p) => p < x.grid.periods.length) } };
+                    }
+                    return { ...x, grid: { ...grid, lunch_after: e.target.value === "" ? undefined : Number(e.target.value) } };
+                  })
+                }
+                className="rounded-md border border-rule bg-paper px-2 py-1 font-normal"
+              >
+                <option value="">niet tonen</option>
+                {periods.slice(0, -1).map((_, i) => (
+                  <option key={i} value={i}>
+                    na lesuur {i + 1}
+                  </option>
+                ))}
+                <option value="verspringend">verspringend: niet iedereen tegelijk</option>
+              </select>
+            </label>
+            {staggered && (
+              <fieldset className="flex flex-col gap-2" data-lunch-window={lunchPeriods(data.grid).join(",")}>
+                <legend className="text-sm text-ink-soft">
+                  In welke lesuren kan de middagpauze vallen? Elke klas en elke leerkracht houdt elke dag een van die lesuren vrij om te eten. Dat
+                  lesuur telt niet als springuur.
+                </legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {periods.map((_, i) => (
+                    <label key={i} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        aria-label={`Middagpauze kan in lesuur ${i + 1}`}
+                        checked={(data.grid.lunch_window ?? []).includes(i)}
+                        onChange={() => update((x) => ({ ...x, grid: toggleLunchPeriod(x.grid, i) }))}
+                        className="accent-ink"
+                      />
+                      {ordinal(i + 1)} uur
+                    </label>
+                  ))}
+                </div>
+                {lunchPeriods(data.grid).length === 0 && (
+                  <p className="text-sm text-alarm" role="status">
+                    Kies minstens twee lesuren. Met één lesuur eet iedereen tegelijk: kies dan &ldquo;na lesuur …&rdquo;.
+                  </p>
+                )}
+              </fieldset>
+            )}
+          </div>
 
           {usesCampuses(data) && (
             <div className="flex flex-col gap-2" data-campus-switch>

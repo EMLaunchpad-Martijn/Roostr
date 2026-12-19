@@ -514,6 +514,10 @@ pull request.
    aparte lesopdrachten. De rekendienst en de controle in de browser rekenen het gelijk (ook de spreiding: zo'n dag telt
    als één keer), en de rekendienst legt uit als het niet past (oneven aantal blokken, maximum per dag te laag, te
    weinig dagen). In Excel: "2x4 op één dag".
+112. **Verspringende middagpauze (klaar, na de MVP).** Voor scholen waar niet iedereen tegelijk eet: bij Dagindeling
+   kies je de lesuren waarin de middagpauze kan vallen. Elke klas en leerkracht houdt er elke dag een vrij; dat lesuur
+   telt niet als springuur. Rekendienst, controle in de browser en zelf plannen volgen dezelfde regel, en de
+   rekendienst legt uit als het niet past (te veel lesuren, of een les die er vast staat).
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -224,6 +224,31 @@ def scenarios() -> list[tuple[str, Problem]]:
         }),
     ))
 
+    # Verspringende middagpauze in het 4de of 5de lesuur: elke klas en leerkracht houdt er een vrij, en dat lesuur
+    # telt niet als springuur (ook niet voor een klas die het eerste lesuur niet op school is).
+    out.append((
+        "verspringende middag",
+        Problem.model_validate({
+            "grid": {"days": ["Ma", "Di"], "periods": [str(n) for n in range(1, 8)], "lunch_window": [3, 4], "breaks_after": [1]},
+            "teachers": [
+                {"id": "an", "name": "An"},
+                {"id": "bert", "name": "Bert", "unavailable": [{"day": d, "period": 2} for d in range(2)]},
+                {"id": "cas", "name": "Cas"},
+            ],
+            "classes": [
+                {"id": "1a", "name": "1A", "size": 20},
+                {"id": "1b", "name": "1B", "size": 20, "unavailable": [{"day": 0, "period": 0}]},
+            ],
+            "rooms": [{"id": "k1", "name": "K1", "capacity": 25}, {"id": "k2", "name": "K2", "capacity": 25}],
+            "lessons": [
+                {"id": "ned-a", "subject": "Nederlands", "teacher_ids": ["an"], "class_ids": ["1a"], "hours": 8},
+                {"id": "wis-a", "subject": "Wiskunde", "teacher_ids": ["bert"], "class_ids": ["1a"], "hours": 4},
+                {"id": "ned-b", "subject": "Nederlands", "teacher_ids": ["cas"], "class_ids": ["1b"], "hours": 6},
+                {"id": "wis-b", "subject": "Wiskunde", "teacher_ids": ["bert"], "class_ids": ["1b"], "hours": 5},
+            ],
+        }),
+    ))
+
     # Twee leerkrachten die elk maar één lesuur kunnen: de klas krijgt springuren.
     out.append((
         "springuren",
