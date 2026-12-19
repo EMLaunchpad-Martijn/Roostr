@@ -346,6 +346,9 @@ const classToday = kp.locator("[data-class-today]");
 await classToday.getByRole("heading", { name: "Jouw klas 1A vandaag" }).waitFor();
 assert.match(await classToday.locator('[data-class-pupil="J.D."]').innerText(), /Bij Mevr\. Peeters uit de klas: \d+(ste|de)( en \d+(ste|de))? lesuur\./);
 await shot(kp, "begeleiding-3c-mijn-dag");
+// En bij Mijn week, onder die dag.
+await kp.goto(`${schoolUrl}/mijn-dag/week?datum=${whereDate}`);
+assert.match(await kp.locator(`[data-week-day="${whereDate}"] [data-week-pupil="J.D."]`).innerText(), /Bij Mevr\. Peeters uit de klas/);
 
 // 4d. Meldingen zonder initialen: K.L. (1A) krijgt een ander uur en T.U. (1A) gaat op stage. Mevr. Peeters hoort het
 // als klastitularis, en ziet de stage bij Jouw stages.

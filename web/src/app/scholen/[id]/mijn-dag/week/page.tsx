@@ -178,6 +178,20 @@ function DayColumn({ date, today, day, href, weekday, own }: { date: string; tod
               ))}
             </ul>
           )}
+          {day.classPupils && day.classPupils.length > 0 && (
+            <div className="mt-3 border-t border-rule pt-2 text-sm" data-week-class={day.classPupils.length}>
+              <h3 className="text-xs font-medium text-ink-soft">{own ? "Uit je klas" : "Uit de klas"}</h3>
+              <ul className="mt-1 flex flex-col gap-1">
+                {day.classPupils.map((p) => (
+                  <li key={`${p.label}-${p.classIds.join()}`} data-week-pupil={p.label}>
+                    <span className="font-medium">{p.label}</span>
+                    {p.classIds.length > 1 && <span className="text-ink-soft"> ({p.classes})</span>}
+                    <span className="block text-xs text-ink-soft">{p.lines.join(" ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
     </li>

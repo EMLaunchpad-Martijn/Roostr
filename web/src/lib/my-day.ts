@@ -58,6 +58,8 @@ export type MyDay = {
   // De afwezigheid van deze leerkracht op die dag, als die gemeld is.
   absence: Absence | null;
   entries: DayEntry[];
+  // Alleen voor een klastitularis in Mijn week: wie van de klas die dag (een tijd) niet in de klas is.
+  classPupils?: ClassPupilToday[];
 };
 
 export type MyDayInput = {

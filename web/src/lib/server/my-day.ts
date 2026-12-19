@@ -2,7 +2,8 @@ import "server-only";
 import { scheduleOn } from "@/lib/approval";
 import type { ActivityPlan } from "@/lib/activities";
 import { pruneMeetingPlan } from "@/lib/meetings";
-import { myDay, type MyDay } from "@/lib/my-day";
+import { classToday, myDay, type MyDay } from "@/lib/my-day";
+import { pruneCarePlan, titularClassIds } from "@/lib/care";
 import type { SchoolData } from "@/lib/school-schema";
 import { listBookings } from "./bookings";
 import { getCarePlan } from "./care";
@@ -45,6 +46,8 @@ export async function myDays(
   const userIds = new Set(links.filter((l) => l.teacherId === teacherId).map((l) => l.userId));
   const prunedMeetings = pruneMeetingPlan(school, meetings);
   const prunedStages = pruneStagePlan(school, stages);
+  const myClassIds = titularClassIds(school, teacherId);
+  const prunedCare = pruneCarePlan(school, care);
   const out = new Map<string, MyDay | null>();
   await Promise.all(
     dates.map(async (date) => {
@@ -67,6 +70,8 @@ export async function myDays(
         tests,
         stages: prunedStages,
       });
+      // De klastitularis ziet per dag wie van de klas er (een tijd) niet in de klas is.
+      if (myClassIds.length > 0 && !day.closed) day.classPupils = classToday(school, myClassIds, date, { care: prunedCare, stages: prunedStages, absences: substitutionDay.absences });
       out.set(date, day);
     }),
   );

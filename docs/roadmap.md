@@ -468,7 +468,8 @@ pull request.
 102. **Jouw klas vandaag (klaar, na de MVP).** Bij Mijn dag ziet de klastitularis onder de eigen dag welke
    leerlingen van de klas die dag begeleiding hebben (bij wie, welke lesuren, in of uit de klas, of dat het wegvalt
    omdat de begeleider afwezig is), op stage zijn of niet op school zijn, ook buiten de eigen lessen
-   (`classToday` in my-day.ts). Niet in het agenda-abonnement.
+   (`classToday` in my-day.ts), en in Mijn week onder elke dag ("Uit je klas", `MyDay.classPupils` uit myDays).
+   Niet in het agenda-abonnement.
 103. **Melding bij een andere begeleiding (klaar, na de MVP).** Bewaart de roostermaker de begeleiding, dan krijgt
    elke begeleider voor wie iets verandert een melding (welke lesuren erbij komen en wegvallen, met de klas) en de
    klastitularis hoeveel leerlingen van de klas het aangaat, en wie les geeft op een lesuur dat een leerling
