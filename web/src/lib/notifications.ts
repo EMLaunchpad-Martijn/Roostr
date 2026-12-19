@@ -3,7 +3,7 @@
  * Een melding draagt nooit een reden of opmerking bij een afwezigheid en nooit gegevens van leerlingen.
  */
 
-export type NotificationKind = "vervanging" | "ruil" | "wensen" | "rooster" | "afwezig" | "goedkeuring";
+export type NotificationKind = "vervanging" | "ruil" | "wensen" | "rooster" | "afwezig" | "goedkeuring" | "begeleiding";
 
 export const notificationLabels: Record<NotificationKind, string> = {
   vervanging: "Vervanging",
@@ -12,6 +12,7 @@ export const notificationLabels: Record<NotificationKind, string> = {
   rooster: "Nieuw rooster",
   afwezig: "Afwezigheid",
   goedkeuring: "Goedkeuring",
+  begeleiding: "Begeleiding",
 };
 
 export const notificationKinds = Object.keys(notificationLabels) as NotificationKind[];
@@ -24,6 +25,7 @@ export const notificationHints: Record<NotificationKind, string> = {
   rooster: "Er is een nieuw rooster gepubliceerd.",
   afwezig: "Een collega meldt zich afwezig (alleen voor wie vervangingen regelt).",
   goedkeuring: "Een rooster wacht op je goedkeuring of werd beoordeeld.",
+  begeleiding: "Je eigen begeleiding verandert, of die van leerlingen uit je klas (als klastitularis).",
 };
 
 /** Stille uren: van dit uur 's avonds tot dat uur 's morgens geen pushberichten (tijd in België). */

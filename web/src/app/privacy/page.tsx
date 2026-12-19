@@ -64,7 +64,7 @@ export default function PrivacyPage() {
             <li>overleg (zoals het MDO van een klasteam) en permanentie: een naam, welke collega&apos;s deelnemen en op welke lesuren;</li>
             <li>het logo van de school, als de beheerder er een kiest;</li>
             <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>
-            <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid;</li>
+            <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid en zonder leerlingen te noemen (een melding over begeleiding noemt alleen de klas en de lesuren);</li>
             <li>wie op dit moment niet-bewaarde wijzigingen aan de gegevens heeft (om collega&apos;s te tonen dat iemand anders ook bezig is), tot een minuut na het laatste teken van leven;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
             <li>

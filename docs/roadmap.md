@@ -469,6 +469,11 @@ pull request.
    leerlingen van de klas die dag begeleiding hebben (bij wie, welke lesuren, in of uit de klas, of dat het wegvalt
    omdat de begeleider afwezig is), op stage zijn of niet op school zijn, ook buiten de eigen lessen
    (`classToday` in my-day.ts). Niet in het agenda-abonnement.
+103. **Melding bij een andere begeleiding (klaar, na de MVP).** Bewaart de roostermaker de begeleiding, dan krijgt
+   elke begeleider voor wie iets verandert een melding (welke lesuren erbij komen en wegvallen, met de klas) en de
+   klastitularis hoeveel leerlingen van de klas het aangaat, en wie les geeft op een lesuur dat een leerling
+   voortaan (of niet meer) bij begeleiding is, welke les (`careChangeNotes` in care-notes.ts, soort
+   "begeleiding", ook als pushbericht). Een melding noemt nooit een leerling: ze kan op een vergrendeld scherm staan.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
