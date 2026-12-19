@@ -490,6 +490,10 @@ pull request.
    uitkomst. planCare bewaart de keuzes van een begeleiding tot een nieuw uur van dezelfde begeleider, leerling of
    lokaal ze verandert; blocked kijkt alleen naar uren op hetzelfde lesuur. Stagebezoeken (60 stages: 0,2 s) en
    vervangingen (8 afwezigen: 45 ms) waren al snel genoeg.
+107. **Toegankelijkheid voor de klastitularis (klaar, na de MVP).** De browsertest voor begeleiding laat axe
+   (WCAG 2.1 A en AA) los op Mijn week, Mijn dag, Begeleiding en Stages zoals een klastitularis ze ziet. Daarbij
+   bleek de link per dag op Mijn week een schermlezernaam te hebben zonder de zichtbare tekst ("maandag 21/12"):
+   wie met spraak "klik maandag" zegt, vond ze niet. Nu staat de extra uitleg als verborgen tekst achter de zichtbare.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

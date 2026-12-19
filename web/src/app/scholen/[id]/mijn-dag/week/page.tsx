@@ -6,7 +6,7 @@ import { PoweredBy } from "@/components/Brand";
 import { PrintButton } from "@/components/PrintButton";
 import { OfflineReady } from "@/components/OfflineReady";
 import { TopBar } from "@/components/TopBar";
-import { longDate, parseIsoDate, weekdayNames } from "@/lib/holidays";
+import { parseIsoDate, weekdayNames } from "@/lib/holidays";
 import { daySummary, type DayEntry, type MyDay } from "@/lib/my-day";
 import { shiftWeeks, weekRangeText, weekSummaryText } from "@/lib/my-week";
 import { can } from "@/lib/permissions";
@@ -152,8 +152,9 @@ function DayColumn({ date, today, day, href, weekday, own }: { date: string; tod
       aria-current={isToday ? "date" : undefined}
     >
       <h2 className="font-semibold">
-        <Link href={href} className="underline-offset-2 hover:underline" aria-label={`${longDate(date)}${isToday ? " (vandaag)" : ""}, open de dag`}>
+        <Link href={href} className="underline-offset-2 hover:underline">
           <span className="capitalize">{weekday}</span> <span className="font-normal text-ink-soft">{Number(date.slice(8, 10))}/{Number(date.slice(5, 7))}</span>
+          <span className="sr-only">{`${isToday ? " (vandaag)" : ""}, open de dag`}</span>
         </Link>
       </h2>
       {!day ? (

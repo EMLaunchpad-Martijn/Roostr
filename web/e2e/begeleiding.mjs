@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { downloadWorkbook, openData } from "./lib.mjs";
+import { axeViolations, downloadWorkbook, openData } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -349,6 +349,13 @@ await shot(kp, "begeleiding-3c-mijn-dag");
 // En bij Mijn week, onder die dag.
 await kp.goto(`${schoolUrl}/mijn-dag/week?datum=${whereDate}`);
 assert.match(await kp.locator(`[data-week-day="${whereDate}"] [data-week-pupil="J.D."]`).innerText(), /Bij Mevr\. Peeters uit de klas/);
+assert.deepEqual(await axeViolations(kp), [], "Mijn week met Uit je klas");
+await kp.goto(`${schoolUrl}/mijn-dag?datum=${whereDate}`);
+await kp.locator("[data-class-today]").waitFor();
+assert.deepEqual(await axeViolations(kp), [], "Mijn dag met Jouw klas vandaag");
+await kp.goto(`${schoolUrl}/begeleiding`);
+await kp.locator("[data-my-class]").waitFor();
+assert.deepEqual(await axeViolations(kp), [], "Begeleiding met Leerlingen van jouw klas");
 
 // 4d. Meldingen zonder initialen: K.L. (1A) krijgt een ander uur en T.U. (1A) gaat op stage. Mevr. Peeters hoort het
 // als klastitularis, en ziet de stage bij Jouw stages.
@@ -380,6 +387,7 @@ assert.ok(kpSees.every((t) => !/K\.L\.|T\.U\./.test(t)), "geen initialen in een 
 await kp.goto(`${schoolUrl}/stages`);
 const myStage = kp.locator('[data-my-stage="T.U."]');
 assert.match(await myStage.innerText(), /T\.U\. \(1A\) bij Garage Claes, Gent\s*van .*Begeleider: Dhr\. Willems\./s);
+assert.deepEqual(await axeViolations(kp), [], "Stages met Jouw stages");
 await myStage.getByRole("link", { name: "Weekrooster van T.U. (1A)" }).click();
 await kp.locator('[data-student-week="T.U."]').waitFor();
 await shot(kp, "begeleiding-3d-meldingen");

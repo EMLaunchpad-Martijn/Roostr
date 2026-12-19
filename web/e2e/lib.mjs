@@ -77,3 +77,17 @@ export async function chooseLogo(page) {
   }
   await preview.waitFor();
 }
+
+/** De fouten van axe-core (WCAG 2.1 A en AA) op de pagina die nu open staat; leeg = in orde. */
+export async function axeViolations(page) {
+  const { readFile } = await import("node:fs/promises");
+  const { createRequire } = await import("node:module");
+  const source = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(500);
+  await page.addScriptTag({ content: source });
+  return page.evaluate(async () => {
+    const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+    return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
+  });
+}
