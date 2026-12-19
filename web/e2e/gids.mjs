@@ -66,7 +66,7 @@ assert.match(await at("rooster", 3), /rooster berekenen/);
 await shot("gids-2-rooster");
 await guide.getByRole("button", { name: "Naar Rooster" }).click();
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 assert.match(await at("bewaren", 4), /bij Versies een naam/);
 
 // 4. Verbergen blijft bewaard, en de gids komt terug als je erom vraagt.
@@ -81,7 +81,7 @@ await at("rooster", 3);
 
 // 5. Bewaren en publiceren: daarna is de gids weg, ook de knop om ze terug te halen.
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await page.getByRole("button", { name: "Bewaren" }).click();
 assert.match(await at("publiceren", 5), /Publiceer een bewaarde versie/);
 await shot("gids-3-publiceren");

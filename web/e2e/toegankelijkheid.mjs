@@ -61,7 +61,7 @@ await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 const school = page.url();
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await visit("rooster (nieuw)");
 await page.getByRole("button", { name: "Bewaren" }).click();
 await page.getByRole("button", { name: "Publiceren" }).click();

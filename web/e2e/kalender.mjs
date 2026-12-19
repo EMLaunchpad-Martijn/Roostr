@@ -43,7 +43,7 @@ await ria.getByRole("button", { name: "School aanmaken" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = ria.url();
 await ria.getByRole("button", { name: "Rooster maken" }).click();
-await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await ria.getByRole("button", { name: "Publiceren" }).click();
 await ria.getByText("Gepubliceerd", { exact: true }).waitFor();

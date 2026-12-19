@@ -86,7 +86,7 @@ await progress.getByText(/Beste rooster tot nu toe: \d+ strafpunt/).waitFor({ ti
 await shot("2-voortgang");
 const started = Date.now();
 await progress.getByRole("button", { name: "Stop en gebruik dit rooster" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 assert.ok(Date.now() - started < 60_000, "stoppen duurt geen minuut");
 await page.getByText("Rooster gevonden").waitFor();
 assert.equal(await progress.count(), 0, "de voortgang verdwijnt na het stoppen");

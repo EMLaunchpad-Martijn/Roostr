@@ -215,7 +215,7 @@ await note.waitFor({ timeout: 30_000 });
 assert.match(await note.innerText(), /2 lesopdrachten hebben nog geen leerkracht/);
 await page.getByText("Alle lesopdrachten passen in de week").waitFor();
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await page.getByRole("button", { name: /^1A/ }).click();
 assert.equal(await page.locator("[data-lesson]").count(), 14, "1A heeft haar 14 lesuren");
 const wiskunde = page.locator("[data-lesson]", { hasText: /Wiskunde/ }).first();

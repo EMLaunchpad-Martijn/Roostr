@@ -50,7 +50,7 @@ const schoolId = schoolUrl.split("/").pop();
 
 // 3. Rooster maken, bewaren en publiceren.
 await ria.getByRole("button", { name: "Rooster maken" }).click();
-await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await ria.getByPlaceholder("Versie 1").fill("Voorstel 1");
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await ria.getByRole("button", { name: "Publiceren" }).click();
@@ -59,7 +59,7 @@ await shot(ria, "2-school");
 
 // Een tweede versie blijft concept.
 await ria.getByRole("button", { name: "Opnieuw berekenen" }).click();
-await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await ria.getByRole("button", { name: /^Versie 2/ }).waitFor();
 

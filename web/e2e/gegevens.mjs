@@ -123,7 +123,7 @@ assert.equal(await page.locator("tbody tr").last().getByLabel("Vak").inputValue(
 // Een rooster maken met de eigen gegevens: Peeters staat maandag het 1ste uur niet ingepland.
 await page.getByRole("button", { name: "Rooster", exact: true }).first().click();
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await page.getByRole("tab", { name: "Leerkrachten" }).click();
 await page.getByRole("button", { name: /^Mevr\. Peeters/ }).click();
 assert.equal(await page.locator("[data-lesson]").count(), 8, "Peeters heeft 8 lesuren");

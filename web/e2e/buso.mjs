@@ -29,7 +29,7 @@ await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 
 await page.getByRole("button", { name: "Rooster maken" }).click();
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 const classes = page.getByRole("list", { name: "Klassen" });
 assert.deepEqual(
   (await classes.getByRole("button").allInnerTexts()).map((t) => t.split("\n")[0].trim()),

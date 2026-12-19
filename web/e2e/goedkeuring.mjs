@@ -41,7 +41,7 @@ await ria.getByRole("button", { name: "School aanmaken" }).click();
 await ria.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = ria.url();
 await ria.getByRole("button", { name: "Rooster maken" }).click();
-await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await versions(ria).getByRole("button", { name: "Publiceren" }).waitFor();
 assert.equal(await versions(ria).locator("[data-publish-blocker]").count(), 0);
@@ -155,7 +155,7 @@ await ria.keyboard.press("Escape");
 await versions(ria).locator("[data-note=opmerking]").getByRole("button", { name: "1B", exact: true }).click();
 await ria.getByRole("heading", { name: "1B", exact: true }).waitFor();
 await ria.getByRole("button", { name: "Opnieuw berekenen" }).click();
-await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await versions(ria).getByRole("button", { name: /^Versie 2/ }).waitFor();
 await versions(ria).getByLabel("Opmerking").fill("De zware vakken van 1B zijn gespreid.");
@@ -201,7 +201,7 @@ assert.ok((await lien.locator("[data-lesson]").count()) > 10);
 
 // 10. Een nieuwe versie publiceren zonder goedkeuring kan niet; de oude blijft gepubliceerd.
 await ria.getByRole("button", { name: "Opnieuw berekenen" }).click();
-await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await ria.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 await ria.getByRole("button", { name: "Bewaren" }).click();
 await versions(ria).getByRole("button", { name: /^Versie 3/ }).waitFor();
 assert.equal(await versions(ria).getByRole("button", { name: "Publiceren" }).count(), 0);

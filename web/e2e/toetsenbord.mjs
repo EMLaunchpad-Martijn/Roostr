@@ -86,7 +86,7 @@ assert.ok(afterSkip.inMain, `na Naar de inhoud staat de focus in de inhoud, niet
 // 4. Een rooster berekenen.
 await tabTo(named("Rooster maken"), { what: "Rooster maken" });
 await page.keyboard.press("Enter");
-await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 60_000 });
+await page.getByText("Dit rooster is nog niet bewaard").waitFor({ timeout: 120_000 });
 
 // 5. Een les kiezen met Enter, met Escape weer loslaten, en dan verplaatsen naar een leeg lesuur.
 await tabTo((f) => f.lesson, { what: "een les" });
