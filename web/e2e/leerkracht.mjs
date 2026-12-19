@@ -260,7 +260,9 @@ assert.match(guestFeed.headers.get("content-type") ?? "", /text\/calendar/);
 const guestIcs = await guestFeed.text();
 assert.match(guestIcs, /BEGIN:VCALENDAR/);
 assert.match(guestIcs, /Mevr\. Maes/);
-assert.equal((await fetch(`${maesLink.slice(0, -1)}x/agenda.ics`)).status, 404, "een verzonnen sleutel geeft niets");
+// Een andere laatste letter (nooit dezelfde, anders blijft het de echte sleutel).
+const fakeLink = `${maesLink.slice(0, -1)}${maesLink.endsWith("x") ? "y" : "x"}`;
+assert.equal((await fetch(`${fakeLink}/agenda.ics`)).status, 404, "een verzonnen sleutel geeft niets");
 await guest.goto(maesLink);
 // Ria krijgt een melding, ook zonder dat Maes een account heeft.
 await ria.goto(`${schoolUrl}/meldingen`);
