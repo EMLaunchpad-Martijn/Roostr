@@ -225,6 +225,12 @@ await page.keyboard.press("Escape");
 assert.equal(await page.locator("button[data-lesson][aria-pressed=true]").count(), 0);
 await page.getByRole("button", { name: /^Toon de les in het rooster: .*mag alleen in de voormiddag/ }).click();
 await page.locator(`[role=gridcell][data-slot="${afternoon[0]}"] button[data-lesson][aria-pressed=true]`, { hasText: "Nederlands" }).waitFor();
+// De vastgezette les die de regel breekt, in één keer losmaken (daarna kan Opnieuw berekenen ze verplaatsen).
+const forcedCell = page.locator(`[role=gridcell][data-slot="${afternoon[0]}"] [data-lesson]`, { hasText: "Nederlands" });
+assert.notEqual(await forcedCell.getAttribute("data-pinned"), null, "toch verplaatst = vastgezet");
+await page.locator("[data-loosen-conflicts]").click();
+await page.locator("[data-loosen-conflicts]").waitFor({ state: "detached" });
+assert.equal(await forcedCell.getAttribute("data-pinned"), null);
 await page.getByRole("button", { name: "Verplaatsing ongedaan maken" }).click();
 await page.locator("[data-conflicts]").waitFor({ state: "detached" });
 await page.keyboard.press("Escape");

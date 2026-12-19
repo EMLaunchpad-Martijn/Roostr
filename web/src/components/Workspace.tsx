@@ -658,6 +658,25 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
     else downloadText(`${fileSlug(`rooster ${entityName}`)}.ics`, result.ics, "text/calendar;charset=utf-8");
   }
 
+  // Vastgezette lessen (met hun blok) die een regel breken: in één keer losmaken, dan kan Opnieuw berekenen ze verplaatsen.
+  const conflictPinned = useMemo(() => {
+    if (!placements) return [];
+    const out = new Map<string, Placement>();
+    for (const p of conflictAt.values()) {
+      if (!pins.has(pinKey(p))) continue;
+      for (const q of blockOf(rules, placements, p)) out.set(pinKey(q), q);
+    }
+    return [...out.values()];
+  }, [conflictAt, pins, placements, rules]);
+
+  function loosenConflicts() {
+    setPins((current) => {
+      const next = new Map(current);
+      for (const p of conflictPinned) next.delete(pinKey(p));
+      return next;
+    });
+  }
+
   /** Duidt de les aan die bij een overtreden regel hoort: in het rooster van haar klas, of hoe je nu kijkt als ze daar staat. */
   function showConflict(message: string) {
     const p = conflictAt.get(message);
@@ -1724,6 +1743,8 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
                 conflicts={conflicts}
                 conflictShown={new Set(conflictAt.keys())}
                 onShowConflict={showConflict}
+                conflictPinned={conflictPinned.length}
+                onLoosenConflicts={loosenConflicts}
                 changes={changes}
                 onShowQuality={() => setTab("kwaliteit")}
                 checkIssues={checkIssues}

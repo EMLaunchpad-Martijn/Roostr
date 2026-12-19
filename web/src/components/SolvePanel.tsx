@@ -17,6 +17,9 @@ type Props = {
   // Overtreden regels waarbij Roostr de les kent: een knop "Toon de les" springt ernaartoe in het rooster.
   conflictShown?: Set<string>;
   onShowConflict?: (message: string) => void;
+  // Zoveel vastgezette lesuren horen bij een overtreden regel: in één keer losmaken.
+  conflictPinned?: number;
+  onLoosenConflicts?: () => void;
   // Na opnieuw berekenen met "zo weinig mogelijk wijzigen": hoeveel lesuren verschoven zijn.
   changes: number | null;
   onShowQuality: () => void;
@@ -167,6 +170,16 @@ export function SolvePanel(props: Props) {
             {conflicts.length > 3 && `En nog ${conflicts.length - 3} andere. `}
             Verplaats die lessen zelf, of maak ze los en klik op Opnieuw berekenen.
           </p>
+          {!!props.conflictPinned && props.onLoosenConflicts && (
+            <button
+              type="button"
+              onClick={props.onLoosenConflicts}
+              className="mt-3 rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)]"
+              data-loosen-conflicts={props.conflictPinned}
+            >
+              {props.conflictPinned === 1 ? "Maak die les los" : `Maak die ${props.conflictPinned} lesuren los`}
+            </button>
+          )}
         </div>
       )}
 

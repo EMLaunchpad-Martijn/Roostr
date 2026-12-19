@@ -533,7 +533,8 @@ pull request.
    invulveld of een venster. Een nieuwe verplaatsing, een nieuwe berekening of een andere versie wist wat je opnieuw kon doen.
 117. **Toon de les bij een overtreden regel (klaar, na de MVP).** Bij elke regel die het rooster overtreedt, staat "Toon
    de les": Roostr opent het rooster van de klas en duidt de les aan. Welke les erbij hoort, zoekt Roostr door lessen weg
-   te laten tot de melding verdwijnt (vastgezette lessen eerst, hoogstens 400 lessen en een kwart seconde).
+   te laten tot de melding verdwijnt (vastgezette lessen eerst, hoogstens 400 lessen en een kwart seconde). "Maak die
+   lessen los" haalt de vastgezette lessen (met hun blok) die een regel breken in één keer los voor Opnieuw berekenen.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

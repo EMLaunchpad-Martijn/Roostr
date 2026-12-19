@@ -14,7 +14,7 @@ export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
     title: "Toon de les bij een overtreden regel",
-    text: "Overtreedt het rooster een regel, dan staat er rechts Toon de les. Roostr springt naar die les in het rooster, zodat je ze meteen kan verplaatsen.",
+    text: "Overtreedt het rooster een regel, dan springt Toon de les naar die les in het rooster. Maak die les los laat Opnieuw berekenen ze weer verplaatsen.",
     path: "",
   },
   {
