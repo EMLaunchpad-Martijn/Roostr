@@ -1,13 +1,14 @@
 // Begeleiding plakken uit Excel of een CSV: één rij per leerling en begeleider. Met een kopregel herkent
 // Roostr de kolommen aan hun naam; zonder kopregel geldt de volgorde Leerling, Klas, Begeleider, Keer per
-// week, Niet missen, Lokaal. Een groepje uit meer klassen: de klassen met "en" of een puntkomma ertussen. Vakken die
+// week, Niet missen, Lokaal, Na elkaar. Een groepje uit meer klassen: de klassen met "en" of een puntkomma ertussen. Vakken die
 // de leerling niet mag missen ook met een puntkomma of "en". Wat niet klopt, wordt per rij gemeld.
 // Alleen initialen of een code: geen naam en geen diagnose (dat staat ook bij het plakken).
 import { LABEL_MAX, MAX_CLASSES, MAX_SESSIONS, subjectsOfClasses, type CareItem } from "./care";
 import { parseTable } from "./import";
 import type { SchoolData } from "./school-schema";
+import { studentKey } from "./students";
 
-type Field = "label" | "klas" | "staff" | "sessions" | "avoid" | "room";
+type Field = "label" | "klas" | "staff" | "sessions" | "avoid" | "room" | "pair";
 
 export const careColumns: { field: Field; name: string; synonyms: string[]; help: string }[] = [
   { field: "label", name: "Leerling", synonyms: ["leerling", "initialen", "code", "leerlingcode", "groepje"], help: "Initialen of een code van de leerling (of een naam voor een groepje), geen naam en geen diagnose." },
@@ -16,6 +17,7 @@ export const careColumns: { field: Field; name: string; synonyms: string[]; help
   { field: "sessions", name: "Keer per week", synonyms: ["keer per week", "per week", "uren per week", "aantal", "keer", "uren"], help: "Hoeveel lesuren per week (1 tot 10); leeg is 1." },
   { field: "avoid", name: "Niet missen", synonyms: ["niet missen", "mag niet missen", "vakken niet missen", "niet tijdens"], help: "Vakken die de leerling niet mag missen, bv. Wiskunde en PAV (mag leeg)." },
   { field: "room", name: "Lokaal", synonyms: ["lokaal", "ruimte", "therapielokaal", "waar"], help: "Het lokaal zoals in Roostr, bv. het kinelokaal, of in de klas als de begeleider tijdens de les in de klas komt (mag leeg)." },
+  { field: "pair", name: "Na elkaar", synonyms: ["na elkaar", "lesuren na elkaar", "dubbel lesuur", "dubbel uur", "blok"], help: "2 (of ja) als de begeleiding telkens twee lesuren na elkaar duurt, bv. zwemmen; leeg is één lesuur." },
 ];
 
 const norm = (s: string) =>
@@ -90,6 +92,9 @@ export function parseCareRows(
     const inClass = norm(roomRaw) === "in de klas" || norm(roomRaw) === "klas";
     const room = roomRaw && !inClass ? data.rooms.find((r) => norm(r.name) === norm(roomRaw)) : undefined;
     if (roomRaw && !inClass && !room) problems.push(`lokaal "${roomRaw}" bestaat niet`);
+    const pairRaw = norm(cell("pair"));
+    const pair = ["2", "ja", "x", "2 lesuren", "twee", "twee lesuren"].includes(pairRaw);
+    if (pairRaw && !pair && !["1", "nee", "0"].includes(pairRaw)) problems.push(`na elkaar: 2 of leeg`);
     const classIds = [...new Set(classes.flatMap((c) => (c ? [c.id] : [])))];
     // Vakken zoals ze in de lesopdrachten van die klassen staan; een onbekend vak wordt gemeld.
     const subjects = subjectsOfClasses(data, classIds);
@@ -99,13 +104,13 @@ export function parseCareRows(
       if (subject) avoid.push(subject);
       else if (classIds.length === classes.length) problems.push(`vak "${raw}" staat niet bij de lesopdrachten van die klas`);
     }
-    const same = (o: CareItem) => staff && o.staffId === staff.id && norm(o.label) === norm(label) && o.classIds.length === classIds.length && o.classIds.every((c) => classIds.includes(c));
+    const same = (o: CareItem) => staff && o.staffId === staff.id && studentKey(o.label) === studentKey(label) && o.classIds.length === classIds.length && o.classIds.every((c) => classIds.includes(c));
     if (problems.length === 0 && [...existing, ...items].some(same)) problems.push(`staat er al bij ${staff!.name}`);
     if (problems.length > 0) {
       errors.push(`Rij ${line} (${label}): ${problems.join(", ")}.`);
       return;
     }
-    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: inClass ? [] : [...new Set(avoid)], ...(room ? { roomId: room.id } : {}), ...(inClass ? { inClass } : {}) });
+    items.push({ id: newId(), staffId: staff!.id, label: label.slice(0, LABEL_MAX), classIds, sessions, avoid: inClass ? [] : [...new Set(avoid)], ...(room ? { roomId: room.id } : {}), ...(inClass ? { inClass } : {}), ...(pair ? { pair } : {}) });
   });
   if (items.length === 0 && errors.length === 0) errors.push("Er staan geen leerlingen in.");
   return { items, errors };

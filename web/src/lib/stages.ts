@@ -12,6 +12,7 @@ import { ordinal } from "./lesson-table";
 import type { SchoolData } from "./school-schema";
 import { absentAt, dayIndexOf, lessonsOn, schoolOpen, type Absence } from "./substitutions";
 import type { Placement } from "./types";
+import { studentKey } from "./students";
 
 export type StagePlacement = {
   id: string;
@@ -77,7 +78,7 @@ export function stageWhen(p: Pick<StagePlacement, "start" | "end" | "weekdays">)
 }
 
 /** Dezelfde leerling: dezelfde initialen (hoofdletters tellen niet) in een van deze klassen. */
-const sameStudentAs = (p: Pick<StagePlacement, "label" | "classId">, label: string, classIds: string[]) => norm(p.label) === norm(label) && classIds.includes(p.classId);
+const sameStudentAs = (p: Pick<StagePlacement, "label" | "classId">, label: string, classIds: string[]) => studentKey(p.label) === studentKey(label) && classIds.includes(p.classId);
 
 /** De stage waarop deze leerling op deze datum is (een stagedag tussen begin en einde), of null. */
 export function onStage(data: Pick<SchoolData, "grid">, plan: StagePlan | null, label: string, classIds: string[], date: string): StagePlacement | null {

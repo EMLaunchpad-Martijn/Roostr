@@ -54,6 +54,15 @@ await page.locator('[data-stage="E.F."]').waitFor();
 assert.equal(await page.locator("[data-stage]").count(), 2);
 for (const label of ["E.F.", "G.H."]) await page.getByRole("button", { name: `Stage van ${label} verwijderen` }).click();
 await page.locator("[data-stage]").first().waitFor({ state: "detached" });
+// Roostr kent E.F. al uit Begeleiding: "ef" in 3VZ is dezelfde leerling, met een knop voor de bekende schrijfwijze.
+await page.getByLabel("Leerling", { exact: true }).fill("ef");
+await page.getByLabel("Klas", { exact: true }).selectOption({ label: "3VZ" });
+assert.match(await page.locator("[data-student-written-otherwise]").innerText(), /Roostr kent deze leerling in 3VZ al als E\.F\. en ziet het als dezelfde leerling\./);
+await page.getByRole("button", { name: "Schrijf E.F." }).click();
+assert.equal(await page.getByLabel("Leerling", { exact: true }).inputValue(), "E.F.");
+assert.equal(await page.locator("[data-student-written-otherwise]").count(), 0);
+assert.deepEqual(await page.locator("#known-stage-students option").evaluateAll((els) => els.map((e) => e.getAttribute("value"))), ["E.F."]);
+await page.getByLabel("Leerling", { exact: true }).fill("");
 const start = inDays(21);
 const end = inDays(77);
 const addStage = async (label, place, visits, length) => {
@@ -134,6 +143,11 @@ await page.getByRole("heading", { name: "Stages", exact: true }).waitFor();
 
 // Begeleiding voor L.V.: Begeleiding zegt dat L.V. op donderdag op stage is en stelt die dag geen uur voor.
 await page.goto(`${schoolUrl}/begeleiding`);
+// Suggesties: in 2VZ kent Roostr C.D.; "cd" is dezelfde leerling.
+await page.getByLabel("Klas", { exact: true }).selectOption({ label: "2VZ" });
+assert.deepEqual(await page.locator("#known-care-students option").evaluateAll((els) => els.map((e) => e.getAttribute("value"))), ["C.D."]);
+await page.getByLabel("Leerling of groepje").fill("cd");
+assert.match(await page.locator("[data-student-written-otherwise]").innerText(), /al als C\.D\./);
 await page.getByLabel("Leerling of groepje").fill("L.V.");
 await page.getByLabel("Klas", { exact: true }).selectOption({ label: "3VZ" });
 await page.getByLabel("Keer per week", { exact: true }).fill("1");

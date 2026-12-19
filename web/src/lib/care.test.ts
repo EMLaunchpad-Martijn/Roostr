@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyStaff, planCare, pruneCarePlan, subjectsOfClasses, type CarePlan } from "./care";
+import { careHours, careIssues, careLoad, careLoadText, careOf, careOptions, cleanCarePlan, onlyStaff, periodsFollow, planCare, pruneCarePlan, sessionsText, subjectsOfClasses, type CarePlan } from "./care";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
 
@@ -180,4 +180,37 @@ test("een leerling die op vaste uren niet op school is: daar geen begeleiding; b
   assert.equal(pruneCarePlan({ ...data, classes: [] }, plan).away, undefined);
   assert.equal(onlyStaff(plan, "logo").away, undefined, "wie J.D. niet begeleidt, ziet het niet");
   assert.equal(onlyStaff(plan, "kine").away?.length, 1);
+});
+
+test("twee lesuren na elkaar: nooit over de middagpauze, beide uren moeten kunnen", () => {
+  const data = school();
+  assert.ok(periodsFollow(data.grid, 0));
+  assert.ok(!periodsFollow(data.grid, 1), "middagpauze na het 2de lesuur");
+  assert.ok(!periodsFollow(data.grid, 2), "geen lesuur erna");
+  const plan: CarePlan = { items: [item("l", "logo", { pair: true })], slots: [] };
+  assert.equal(careHours(plan.items[0]), 2);
+  assert.equal(sessionsText(plan.items[0]), "1 keer per week, telkens 2 lesuren na elkaar");
+  const options = careOptions(data, placements, plan, "l");
+  // Dinsdag is Lien het 1ste lesuur niet beschikbaar en heeft 1A het 3de lesuur geen les.
+  assert.deepEqual(options.map((o) => `${o.day}-${o.period}`), ["0-0"]);
+  assert.equal(options[0].pair, true);
+  assert.deepEqual(options[0].subjects, ["Wiskunde", "PAV"]);
+  const next = planCare(data, placements, plan);
+  assert.deepEqual(next.slots, [{ itemId: "l", day: 0, period: 0 }, { itemId: "l", day: 0, period: 1 }]);
+  assert.equal(careIssues(data, placements, next).slots.size, 0);
+  assert.equal(careLoad(data, next, "logo").asked, 2);
+});
+
+test("twee lesuren na elkaar: een uur zonder partner wordt gemeld en opnieuw ingepland", () => {
+  const data = school();
+  const plan: CarePlan = { items: [item("l", "logo", { pair: true })], slots: [{ itemId: "l", day: 0, period: 1 }] };
+  const { slots, short } = careIssues(data, placements, plan);
+  assert.equal([...slots.values()][0], "Twee lesuren na elkaar: het andere lesuur ontbreekt.");
+  assert.equal(short.get("l"), 2);
+  assert.deepEqual(planCare(data, placements, plan).slots, [{ itemId: "l", day: 0, period: 0 }, { itemId: "l", day: 0, period: 1 }]);
+  // Bewaren houdt pair bij; zonder pair blijft het een gewone begeleiding.
+  const cleaned = cleanCarePlan(data, { items: [item("l", "logo", { pair: true, sessions: 2 })], slots: [0, 1, 2, 0].map((period, i) => ({ itemId: "l", day: i < 3 ? 0 : 1, period })) });
+  assert.ok(cleaned.ok);
+  assert.equal(cleaned.value.items[0].pair, true);
+  assert.equal(cleaned.value.slots.length, 4, "vier lesuren per week");
 });

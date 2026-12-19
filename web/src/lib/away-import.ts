@@ -4,6 +4,7 @@
 import { LABEL_MAX, MAX_AWAY_SLOTS, type StudentAway } from "./care";
 import { parseTable } from "./import";
 import type { SchoolData } from "./school-schema";
+import { studentKey } from "./students";
 
 type Field = "label" | "klas" | "day" | "from" | "to";
 
@@ -76,7 +77,7 @@ export function parseAwayRows(text: string, data: Pick<SchoolData, "classes" | "
       errors.push(`Rij ${line} (${label}): ${problems.join(", ")}.`);
       return;
     }
-    let entry = away.find((a) => a.classId === klas!.id && norm(a.label) === norm(label));
+    let entry = away.find((a) => a.classId === klas!.id && studentKey(a.label) === studentKey(label));
     if (!entry) {
       entry = { id: newId(), label: label.slice(0, LABEL_MAX), classId: klas!.id, slots: [] };
       away.push(entry);

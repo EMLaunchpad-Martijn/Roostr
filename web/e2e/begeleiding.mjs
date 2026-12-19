@@ -152,6 +152,25 @@ const qrChoices = (await qr.getByLabel("Uur toevoegen voor Q.R.").locator("optio
 assert.ok(qrChoices.length > 0 && qrChoices.every((t) => /, tijdens /.test(t)), "de leerling mist niets");
 await qr.getByRole("button", { name: "Begeleiding van Q.R. weghalen" }).click();
 await qr.waitFor({ state: "detached" });
+// Telkens twee lesuren na elkaar (bv. zwemmen): de keuzes zijn twee uren na elkaar, toevoegen zet er twee.
+await add("Z.W.", "1A", "Dhr. Willems", 1);
+const zw = ria.locator('[data-care-item="Z.W."]');
+await zw.getByLabel("Z.W. krijgt telkens twee lesuren na elkaar").check();
+const zwSelect = zw.getByLabel("Uur toevoegen voor Z.W.");
+const zwChoices = (await zwSelect.locator("option").allInnerTexts()).slice(1);
+assert.ok(zwChoices.length > 0 && zwChoices.every((t) => / \d+(ste|de) en \d+(ste|de) lesuur, mist /.test(t)), zwChoices.join(" | "));
+const zwValue = await zwSelect.locator("option").nth(1).getAttribute("value");
+await zwSelect.selectOption(zwValue);
+await zw.locator("[data-care-slot]").nth(1).waitFor();
+const [zwDay, zwPeriod] = zwValue.split("-").map(Number);
+assert.deepEqual(await zw.locator("[data-care-slot]").evaluateAll((els) => els.map((e) => e.getAttribute("data-care-slot"))), [`${zwDay}-${zwPeriod}`, `${zwDay}-${zwPeriod + 1}`]);
+assert.equal(await zw.locator("[data-care-short]").count(), 0, "beide uren staan er");
+assert.equal(await zw.locator("[data-care-slot][title]").count(), 0);
+// Een uur weghalen: het andere uur heeft dan geen partner meer.
+await zw.getByRole("button", { name: /^Uur weghalen: / }).first().click();
+assert.match(await zw.locator("[data-care-slot]").first().innerText(), /het andere lesuur ontbreekt/);
+await zw.getByRole("button", { name: "Begeleiding van Z.W. weghalen" }).click();
+await zw.waitFor({ state: "detached" });
 // Niet altijd op school: K.L. is op het uur van zijn begeleiding niet op school, dan klopt dat uur niet meer.
 const klSlot = await ria.locator('[data-care-item="K.L."] [data-care-slot]').first().getAttribute("data-care-slot");
 await ria.getByLabel("Leerling die niet altijd op school is", { exact: true }).fill("K.L.");

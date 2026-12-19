@@ -8,6 +8,7 @@ import type { PictoChoices } from "./pictos";
 import type { SchoolData } from "./school-schema";
 import { stageWhen, studentStages, type StagePlan } from "./stages";
 import type { Lesson, Placement } from "./types";
+import { studentKey } from "./students";
 
 /** Welke leerling: via een begeleiding of via een stage. */
 export type StudentRef = { item: string } | { stage: string } | { away: string };
@@ -125,9 +126,8 @@ export type StudentSummary = {
  * initialen in dezelfde klas horen samen. Gesorteerd op klas en initialen. Voor het overzicht per leerling.
  */
 export function studentSummaries(data: Pick<SchoolData, "classes" | "grid">, care: CarePlan, stages: StagePlan | null, today: string): StudentSummary[] {
-  const norm = (s: string) => s.trim().toLowerCase();
   const out: StudentSummary[] = [];
-  const find = (label: string, classIds: string[]) => out.find((s) => norm(s.label) === norm(label) && s.classIds.some((c) => classIds.includes(c)));
+  const find = (label: string, classIds: string[]) => out.find((s) => studentKey(s.label) === studentKey(label) && s.classIds.some((c) => classIds.includes(c)));
   for (const item of care.items) {
     const found = find(item.label, item.classIds);
     if (found) {

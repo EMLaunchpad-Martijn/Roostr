@@ -436,6 +436,16 @@ pull request.
    zijn (deeltijds, later beginnen, vroeger naar huis), met alleen initialen, klas en lesuren. Geen begeleiding op die
    uren; het weekrooster van de leerling (ook zonder begeleiding, `?niet=`) en Mijn dag tonen het. Kolom `away` in
    `care_plan` (migratie 0032). Plakken uit Excel met één rij per leerling en dag (Van lesuur, Tot lesuur).
+96. **Dezelfde leerling herkennen (klaar, na de MVP).** Hoofdletters, spaties en punten tellen niet mee bij het
+   herkennen van een leerling (`studentKey` in `lib/students.ts`): C.D. en CD in dezelfde klas zijn dezelfde leerling
+   in Per leerling, het weekrooster, Plan alles in, stages en het plakken. Bij Begeleiding, Niet altijd op school en
+   Stages stelt Roostr de initialen voor die het al kent in de gekozen klas, en zegt het wanneer een leerling anders
+   geschreven wordt dan eerder (met een knop om de bekende schrijfwijze over te nemen). De BuSO-demo heeft ook een
+   leerling die op maandagvoormiddag niet op school is.
+97. **Begeleiding van twee lesuren na elkaar (klaar, na de MVP).** Per begeleiding "Telkens 2 lesuren na elkaar"
+   (`pair` op CareItem, geen migratie): elk uur blijft een eigen CareSlot, dus weekrooster, Mijn dag, agenda en
+   vervangingen werken zoals voor één uur. Plan alles in en de keuzes zoeken twee lesuren na elkaar zonder middagpauze
+   ertussen; een uur zonder partner wordt gemeld en bij opnieuw inplannen vervangen. Kolom Na elkaar bij het plakken.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

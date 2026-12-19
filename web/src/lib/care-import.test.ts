@@ -56,7 +56,7 @@ test("het lege Excel-blad heeft de kolommen die het plakken herkent, en een uitl
   const { careColumns } = await import("./care-import");
   const [sheet, guide] = pasteTemplate("Begeleiding", careColumns);
   const header = sheet.rows[0].map((c) => (typeof c === "object" && c ? c.value : c));
-  assert.deepEqual(header, ["Leerling", "Klas", "Begeleider", "Keer per week", "Niet missen", "Lokaal"]);
+  assert.deepEqual(header, ["Leerling", "Klas", "Begeleider", "Keer per week", "Niet missen", "Lokaal", "Na elkaar"]);
   assert.equal(sheet.rows.length, 1, "geen voorbeeldrij die mee geplakt wordt");
   assert.equal(guide.name, "Uitleg");
   assert.equal(guide.rows.length, careColumns.length + 3);
@@ -77,4 +77,11 @@ test("begeleiding plakken met in de klas als lokaal", () => {
   const { items, errors } = parseCareRows("Leerling\tKlas\tBegeleider\tLokaal\nY.Z.\t1A\tKim\tin de klas\n", data, newId);
   assert.deepEqual(errors, []);
   assert.deepEqual(items.map((i) => [i.label, i.inClass, i.roomId]), [["Y.Z.", true, undefined]]);
+});
+
+test("begeleiding plakken met twee lesuren na elkaar", () => {
+  const text = "Leerling\tKlas\tBegeleider\tKeer per week\tNa elkaar\nA.A.\t1A\tKim\t1\t2\nB.B.\t1A\tKim\t1\tja\nC.C.\t1A\tKim\t1\t\nD.D.\t1A\tKim\t1\tsoms\n";
+  const { items, errors } = parseCareRows(text, data, newId);
+  assert.deepEqual(items.map((i) => [i.label, i.pair]), [["A.A.", true], ["B.B.", true], ["C.C.", undefined]]);
+  assert.deepEqual(errors, ["Rij 5 (D.D.): na elkaar: 2 of leeg."]);
 });

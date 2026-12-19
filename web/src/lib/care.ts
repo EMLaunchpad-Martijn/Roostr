@@ -5,6 +5,7 @@
 import { teacherHours } from "./lesson-table";
 import type { SchoolData } from "./school-schema";
 import type { Lesson, Placement } from "./types";
+import { studentKey } from "./students";
 
 export type CareItem = {
   id: string;
@@ -13,7 +14,7 @@ export type CareItem = {
   label: string;
   // De klas van de leerling; bij een groepje de klassen waaruit de leerlingen komen.
   classIds: string[];
-  // Hoeveel keer per week (telkens één lesuur).
+  // Hoeveel keer per week (telkens één lesuur, of twee lesuren na elkaar met `pair`).
   sessions: number;
   // Vakken die de leerling niet mag missen (zoals ze in de lesopdrachten staan).
   avoid: string[];
@@ -21,7 +22,46 @@ export type CareItem = {
   roomId?: string;
   // Begeleiding in de klas, tijdens de les: de leerling mist niets (dan geen lokaal en geen vakken om te vermijden).
   inClass?: boolean;
+  // Telkens twee lesuren na elkaar (bv. zwemmen of hippotherapie): elk uur staat als een eigen CareSlot, twee na elkaar.
+  pair?: boolean;
 };
+
+/** Hoeveel lesuren per week een begeleiding vraagt: het aantal keer, maal twee bij twee lesuren na elkaar. */
+export const careHours = (item: Pick<CareItem, "sessions" | "pair">) => item.sessions * (item.pair ? 2 : 1);
+
+/** "2 keer per week", "1 keer per week, telkens 2 lesuren na elkaar". */
+export function sessionsText(item: Pick<CareItem, "sessions" | "pair">): string {
+  return `${item.sessions} keer per week${item.pair ? ", telkens 2 lesuren na elkaar" : ""}`;
+}
+
+/** Volgen twee lesuren elkaar op (zonder middagpauze ertussen)? Een gewone pauze mag. */
+export function periodsFollow(grid: Pick<SchoolData["grid"], "periods" | "lunch_after">, period: number): boolean {
+  return period >= 0 && period + 1 < grid.periods.length && grid.lunch_after !== period;
+}
+
+/**
+ * Uren van een begeleiding met twee lesuren na elkaar die geen partner hebben: per dag de reeksen uren na elkaar,
+ * en bij een oneven reeks het laatste uur.
+ */
+function unpaired(data: Pick<SchoolData, "grid">, plan: CarePlan): Set<CareSlot> {
+  const out = new Set<CareSlot>();
+  for (const item of plan.items) {
+    if (!item.pair) continue;
+    const mine = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
+    let run: CareSlot[] = [];
+    const close = () => {
+      if (run.length % 2 === 1) out.add(run[run.length - 1]);
+      run = [];
+    };
+    for (const slot of mine) {
+      const last = run[run.length - 1];
+      if (last && !(last.day === slot.day && last.period + 1 === slot.period && periodsFollow(data.grid, last.period))) close();
+      run.push(slot);
+    }
+    close();
+  }
+  return out;
+}
 
 export type CareSlot = { itemId: string; day: number; period: number };
 
@@ -50,12 +90,13 @@ export const MAX_CLASSES = 10;
 
 type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export type CareOption = { day: number; period: number; subjects: string[]; score: number; reasons: string[] };
+// Bij twee lesuren na elkaar is `period` het eerste uur en `pair` true: het uur erna hoort erbij.
+export type CareOption = { day: number; period: number; subjects: string[]; score: number; reasons: string[]; pair?: true };
 
 const norm = (s: string) => s.trim().toLowerCase();
 const sameSlot = (a: { day: number; period: number }, b: { day: number; period: number }) => a.day === b.day && a.period === b.period;
 // Dezelfde leerling: dezelfde initialen in dezelfde klas (bv. kine en logo voor dezelfde leerling).
-export const sameStudent = (a: Pick<CareItem, "label" | "classIds">, b: Pick<CareItem, "label" | "classIds">) => norm(a.label) === norm(b.label) && a.classIds.some((c) => b.classIds.includes(c));
+export const sameStudent = (a: Pick<CareItem, "label" | "classIds">, b: Pick<CareItem, "label" | "classIds">) => studentKey(a.label) === studentKey(b.label) && a.classIds.some((c) => b.classIds.includes(c));
 
 /** Alles wat in het rooster op een lesuur gebeurt, per les, met de vakken van een klas en de bezetting van leerkrachten. */
 function weekIndex(data: Pick<SchoolData, "lessons">, placements: Placement[]) {
@@ -163,7 +204,9 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
       const slot = { day, period };
       if (away?.get(item.id)?.has(day)) return;
       if (blocked(data, index, plan, item, slot, plan.slots)) return;
-      const lessons = lessonsAt(day, period);
+      // Twee lesuren na elkaar: het uur erna moet ook kunnen (zonder middagpauze ertussen).
+      if (item.pair && (!periodsFollow(data.grid, period) || blocked(data, index, plan, item, { day, period: period + 1 }, [...plan.slots, { itemId: item.id, day, period }]))) return;
+      const lessons = item.pair ? [...new Set([...lessonsAt(day, period), ...lessonsAt(day, period + 1)])] : lessonsAt(day, period);
       const reasons: string[] = [];
       let score = 0;
       if (mine.some((s) => s.day === day)) {
@@ -175,7 +218,7 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
         score += 2;
         reasons.push("begeleider is die dag op school");
       }
-      const adjacent = [period - 1, period + 1].some(
+      const adjacent = [period - 1, period + (item.pair ? 2 : 1)].some(
         (p) => index.staffAt.has(`${item.staffId}@${day}@${p}`) || staffSlots.some((s) => s.day === day && s.period === p),
       );
       if (adjacent) {
@@ -188,9 +231,11 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
         reasons.push("mist dat vak al");
       }
       // De leerling zou dan de helft of meer van een vak missen: liever niet.
+      // Bij twee lesuren na elkaar telt een vak dat in beide uren valt, twee keer.
+      const hereCount = (subject: string) => (item.pair ? [period, period + 1] : [period]).filter((p) => lessonsAt(day, p).some((l) => norm(l.subject) === norm(subject))).length;
       const half = !item.inClass && lessons.some((l) => {
         const total = subjectHours(l.subject);
-        return total > 0 && ((missedBefore.get(norm(l.subject)) ?? 0) + 1) * 2 >= total;
+        return total > 0 && ((missedBefore.get(norm(l.subject)) ?? 0) + hereCount(l.subject)) * 2 >= total;
       });
       if (half) {
         score -= 3;
@@ -200,7 +245,7 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
         score -= 2;
         reasons.push("begeleider liever niet");
       }
-      out.push({ day, period, subjects: [...new Set(lessons.map((l) => l.subject))], score, reasons });
+      out.push({ day, period, subjects: [...new Set(lessons.map((l) => l.subject))], score, reasons, ...(item.pair ? { pair: true as const } : {}) });
     });
   });
   return out.sort((a, b) => b.score - a.score || a.day - b.day || a.period - b.period);
@@ -217,10 +262,11 @@ export function careIssues(data: SchoolData, placements: Placement[], plan: Care
     const why = blocked(data, index, plan, item, slot, othersThan(plan, slot));
     if (why) slots.set(slot, why);
   }
+  for (const slot of unpaired(data, plan)) if (!slots.has(slot)) slots.set(slot, "Twee lesuren na elkaar: het andere lesuur ontbreekt.");
   const short = new Map<string, number>();
   for (const item of plan.items) {
     const have = plan.slots.filter((s) => s.itemId === item.id && !slots.has(s)).length;
-    if (have < item.sessions) short.set(item.id, item.sessions - have);
+    if (have < careHours(item)) short.set(item.id, careHours(item) - have);
   }
   return { slots, short };
 }
@@ -238,10 +284,13 @@ export function planCare(data: SchoolData, placements: Placement[], plan: CarePl
     ...next,
     slots: next.slots.filter((s, i, all) => {
       const item = plan.items.find((x) => x.id === s.itemId)!;
-      return all.slice(0, i + 1).filter((x) => x.itemId === s.itemId).length <= item.sessions;
+      return all.slice(0, i + 1).filter((x) => x.itemId === s.itemId).length <= careHours(item);
     }),
   };
-  const missing = () => plan.items.filter((i) => next.slots.filter((s) => s.itemId === i.id).length < i.sessions);
+  // Een uur van twee na elkaar zonder partner valt ook weg; Roostr zoekt dan twee nieuwe uren.
+  const alone = unpaired(data, next);
+  next = { ...next, slots: next.slots.filter((s) => !alone.has(s)) };
+  const missing = () => plan.items.filter((i) => next.slots.filter((s) => s.itemId === i.id).length < careHours(i));
   for (let guard = 0; guard < MAX_ITEMS * MAX_SESSIONS; guard++) {
     const open = missing()
       .map((item) => ({ item, options: optionsWith(data, index, next, item, away) }))
@@ -249,7 +298,9 @@ export function planCare(data: SchoolData, placements: Placement[], plan: CarePl
       .sort((a, b) => a.options.length - b.options.length || a.item.label.localeCompare(b.item.label, "nl"));
     if (open.length === 0) break;
     const { item, options } = open[0];
-    next = { ...next, slots: [...next.slots, { itemId: item.id, day: options[0].day, period: options[0].period }] };
+    const [best] = options;
+    const added = best.pair ? [best.period, best.period + 1] : [best.period];
+    next = { ...next, slots: [...next.slots, ...added.map((period) => ({ itemId: item.id, day: best.day, period }))] };
   }
   return next;
 }
@@ -265,7 +316,7 @@ export function careLoad(data: Pick<SchoolData, "lessons" | "teachers">, plan: C
   const ids = new Set(items.map((i) => i.id));
   return {
     planned: plan.slots.filter((s) => ids.has(s.itemId)).length,
-    asked: items.reduce((n, i) => n + i.sessions, 0),
+    asked: items.reduce((n, i) => n + careHours(i), 0),
     teaching: teacherHours(data).get(staffId) ?? 0,
     target: data.teachers.find((t) => t.id === staffId)?.target_hours ?? null,
   };
@@ -343,7 +394,8 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     const avoid = inClass ? [] : [...new Set((Array.isArray(i.avoid) ? i.avoid : []).filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean))].slice(0, 40);
     // Een lokaal dat niet (meer) bestaat, valt stil weg: de begeleiding heeft dan geen vast lokaal. In de klas: geen lokaal.
     const roomId = !inClass && typeof i.roomId === "string" && rooms.has(i.roomId) ? i.roomId : undefined;
-    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid, ...(roomId ? { roomId } : {}), ...(inClass ? { inClass } : {}) });
+    const pair = i.pair === true;
+    items.push({ id, staffId: i.staffId, label, classIds, sessions, avoid, ...(roomId ? { roomId } : {}), ...(inClass ? { inClass } : {}), ...(pair ? { pair } : {}) });
   }
   const slots: CareSlot[] = [];
   for (const entry of rawSlots) {
@@ -353,7 +405,7 @@ export function cleanCarePlan(data: SchoolData, input: unknown): Clean<CarePlan>
     const period = typeof s.period === "number" && Number.isInteger(s.period) ? s.period : -1;
     if (!item || day < 0 || day >= data.grid.days.length || period < 0 || period >= data.grid.periods.length) continue;
     if (slots.some((x) => x.itemId === item.id && x.day === day && x.period === period)) continue;
-    if (slots.filter((x) => x.itemId === item.id).length >= item.sessions) continue;
+    if (slots.filter((x) => x.itemId === item.id).length >= careHours(item)) continue;
     slots.push({ itemId: item.id, day, period });
   }
   const rawAway = Array.isArray(raw.away) ? raw.away : [];

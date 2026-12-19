@@ -1,7 +1,7 @@
 // Excel-bladen voor de dagelijkse werking: het toezichtrooster, de begeleiding van leerlingen en de
 // vervangingen van één dag. Telkens een lijst (goed om te filteren en te sorteren in Excel) en waar
 // het helpt een overzicht per persoon.
-import type { CarePlan } from "./care";
+import { sessionsText, careHours, type CarePlan } from "./care";
 import { sortedVisits, stageDates, stageWhen, visitHours, type StagePlan } from "./stages";
 import { clock, councilClasses, councilMembers, slotTime, sortedSessions, teacherCouncils, type CouncilPlan } from "./councils";
 import { breakName, breaksOfPost, dutyCounts, type DutyPlan } from "./duties";
@@ -114,7 +114,7 @@ export function careSheets(
         a.item.label.localeCompare(b.item.label, "nl"),
     );
   const missing = plan.items
-    .map((item) => ({ item, left: item.sessions - plan.slots.filter((s) => s.itemId === item.id).length }))
+    .map((item) => ({ item, left: careHours(item) - plan.slots.filter((s) => s.itemId === item.id).length }))
     .filter((x) => x.left > 0);
   return withBrand(
     [
@@ -159,7 +159,7 @@ export function careSheets(
                 ...studentSummaries(data, plan, perStudent.stages, perStudent.today).map((s): SheetCell[] => [
                   s.label,
                   name.classes(s.classIds),
-                  s.care.map((i) => `${name.teacher(i.staffId)} ${i.sessions} keer per week${i.inClass ? " in de klas" : ""}`).join("; "),
+                  s.care.map((i) => `${name.teacher(i.staffId)} ${sessionsText(i)}${i.inClass ? " in de klas" : ""}`).join("; "),
                   s.stages.map((p) => `${p.place}, ${stageWhen(p)}`).join("; "),
                   missedPerWeek(data, perStudent.placements, s.care, plan.slots).map(missedText).join(", "),
                 ]),

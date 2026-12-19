@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { saveCarePlan } from "@/app/scholen/care-actions";
 import {
+  careHours,
   careIssues,
+  sessionsText,
   careLoad,
   careLoadText,
   careOf,
@@ -35,7 +37,9 @@ import { ordinal } from "@/lib/lesson-table";
 import type { SchoolData } from "@/lib/school-schema";
 import { stageWhen, studentStages, type StagePlacement, type StagePlan } from "@/lib/stages";
 import { missedPerWeek, missedText, missesMuch, studentSummaries } from "@/lib/student-week";
+import { knownStudents, type KnownStudent } from "@/lib/students";
 import type { Placement } from "@/lib/types";
+import { StudentSuggestions } from "./StudentSuggestions";
 
 type Props = {
   organizationId: string;
@@ -83,6 +87,8 @@ export function CarePlanner(props: Props) {
     () => new Map(plan.items.map((i) => [i.id, studentStages(school, props.stagePlan, i.label, i.classIds, props.today).byDay])),
     [school, plan.items, props.stagePlan, props.today],
   );
+  // De leerlingen die Roostr al kent (Begeleiding, Niet altijd op school, Stages): suggesties bij het invullen.
+  const known = useMemo(() => knownStudents(plan, props.stagePlan), [plan, props.stagePlan]);
   const students = useMemo(() => studentSummaries(school, plan, props.stagePlan, props.today), [school, plan, props.stagePlan, props.today]);
   // Klassen met minstens één leerling (geen groepje) met een bewaarde begeleiding of een stage: die weekroosters kunnen samen op papier.
   const savedPlan = useMemo(() => JSON.parse(saved) as CarePlan, [saved]);
@@ -122,9 +128,11 @@ export function CarePlanner(props: Props) {
   const remove = (id: string) => update({ items: plan.items.filter((i) => i.id !== id), slots: plan.slots.filter((s) => s.itemId !== id) });
   const removeSlot = (slot: CareSlot) => update({ ...plan, slots: plan.slots.filter((s) => s !== slot) });
   const addSlot = (itemId: string, value: string) => {
-    const [day, period] = value.split("-").map(Number);
+    // "dag-lesuur", of "dag-lesuur-2" voor twee lesuren na elkaar.
+    const [day, period, length] = value.split("-").map(Number);
     if (Number.isNaN(day) || Number.isNaN(period)) return;
-    update({ ...plan, slots: [...plan.slots, { itemId, day, period }] });
+    const added = length === 2 ? [period, period + 1] : [period];
+    update({ ...plan, slots: [...plan.slots, ...added.map((p) => ({ itemId, day, period: p }))] });
   };
 
   const save = () =>
@@ -230,6 +238,8 @@ export function CarePlanner(props: Props) {
                       maxLength={LABEL_MAX}
                       onChange={(e) => setDraft({ ...draft, label: e.target.value })}
                       placeholder="bv. J.D."
+                      list="known-care-students"
+                      autoComplete="off"
                       className={`${field} w-36`}
                     />
                   </label>
@@ -243,6 +253,14 @@ export function CarePlanner(props: Props) {
                       ))}
                     </select>
                   </label>
+                  <StudentSuggestions
+                    id="known-care-students"
+                    known={known}
+                    label={draft.label}
+                    classId={draft.classId}
+                    className={classesName([draft.classId])}
+                    onUse={(label) => setDraft({ ...draft, label })}
+                  />
                   <label className="flex flex-col gap-1 text-sm">
                     Begeleider
                     <select aria-label="Begeleider" value={draft.staffId} onChange={(e) => setDraft({ ...draft, staffId: e.target.value })} className={field}>
@@ -364,6 +382,7 @@ export function CarePlanner(props: Props) {
                 school={school}
                 slotName={slotName}
                 className={classesName}
+                known={known}
                 onChange={(away) => update({ ...plan, ...(away.length > 0 ? { away } : { away: undefined }) })}
               />
             )}
@@ -407,7 +426,7 @@ export function CarePlanner(props: Props) {
                         </span>
                         <span className="text-ink-soft">
                           {[
-                            ...s.care.map((i) => `bij ${staffName(i.staffId)} ${i.sessions === 1 ? "1 keer" : `${i.sessions} keer`} per week${i.inClass ? " in de klas" : ""}`),
+                            ...s.care.map((i) => `bij ${staffName(i.staffId)} ${sessionsText(i)}${i.inClass ? " in de klas" : ""}`),
                             ...s.stages.map((p) => `op stage bij ${p.place}, ${stageWhen(p)}`),
                             ...s.away.map((a) => `niet op school: ${awayText(a, school.grid.days)}`),
                           ].join("; ")}
@@ -555,7 +574,7 @@ function ItemRow(props: {
   const stageList = [...new Set(props.stages.values())];
   const slots = plan.slots.filter((s) => s.itemId === item.id).sort((a, b) => a.day - b.day || a.period - b.period);
   const subjects = subjectsOfClasses(school, item.classIds);
-  const options = canEdit && slots.length < item.sessions ? careOptions(school, props.placements, plan, item.id, props.away) : [];
+  const options = canEdit && slots.length < careHours(item) ? careOptions(school, props.placements, plan, item.id, props.away) : [];
   const missed = (s: CareSlot) => {
     const ids = new Set(props.placements.filter((p) => p.day === s.day && p.period === s.period).map((p) => p.lesson_id));
     return [...new Set(school.lessons.filter((l) => ids.has(l.id) && l.class_ids.some((c) => item.classIds.includes(c))).map((l) => l.subject))].join(", ");
@@ -593,7 +612,7 @@ function ItemRow(props: {
             keer per week
           </label>
         ) : (
-          <span className="text-sm">{item.sessions} keer per week</span>
+          <span className="text-sm">{sessionsText(item)}</span>
         )}
         {props.short > 0 && (
           <span className="rounded-md bg-warn-bg px-2 py-0.5 text-sm" data-care-short={props.short}>
@@ -652,6 +671,17 @@ function ItemRow(props: {
               data-care-in-class
             />
             In de klas
+          </label>
+          <label className="ml-2 flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={!!item.pair}
+              onChange={(e) => props.onChange({ pair: e.target.checked ? true : undefined })}
+              className="size-4 accent-ink"
+              aria-label={`${item.label} krijgt telkens twee lesuren na elkaar`}
+              data-care-pair
+            />
+            Telkens 2 lesuren na elkaar
           </label>
           {school.rooms.length > 0 && !item.inClass && (
             <label className="ml-2 flex items-center gap-2">
@@ -729,12 +759,12 @@ function ItemRow(props: {
             </span>
           );
         })}
-        {canEdit && slots.length < item.sessions && (
+        {canEdit && slots.length < careHours(item) && (
           <select value="" onChange={(e) => props.onAddSlot(e.target.value)} aria-label={`Uur toevoegen voor ${item.label}`} className={field} disabled={options.length === 0}>
             <option value="">{options.length === 0 ? "Geen uur meer mogelijk" : "Uur toevoegen…"}</option>
             {options.map((o) => (
-              <option key={`${o.day}-${o.period}`} value={`${o.day}-${o.period}`}>
-                {props.slotName(o)}, {item.inClass ? "tijdens" : "mist"} {o.subjects.join(", ")}
+              <option key={`${o.day}-${o.period}`} value={o.pair ? `${o.day}-${o.period}-2` : `${o.day}-${o.period}`}>
+                {o.pair ? pairName(school, o) : props.slotName(o)}, {item.inClass ? "tijdens" : "mist"} {o.subjects.join(", ")}
                 {o.reasons.length > 0 ? ` (${o.reasons.join(", ")})` : ""}
               </option>
             ))}
@@ -765,6 +795,7 @@ function AwaySection(props: {
   school: SchoolData & { name: string };
   slotName: (s: { day: number; period: number }) => string;
   className: (ids: string[]) => string;
+  known: KnownStudent[];
   onChange: (away: StudentAway[]) => void;
 }) {
   const { plan, school } = props;
@@ -811,7 +842,7 @@ function AwaySection(props: {
       <div className="mt-3 flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1">
           Leerling
-          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="bv. J.D." maxLength={LABEL_MAX} className={field} aria-label="Leerling die niet altijd op school is" />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="bv. J.D." maxLength={LABEL_MAX} className={field} list="known-away-students" autoComplete="off" aria-label="Leerling die niet altijd op school is" />
         </label>
         <label className="flex flex-col gap-1">
           Klas
@@ -826,6 +857,7 @@ function AwaySection(props: {
         <button type="button" onClick={add} disabled={!label.trim()} className="rounded-lg bg-ink px-4 py-2 font-medium text-paper disabled:opacity-60">
           Leerling toevoegen
         </button>
+        <StudentSuggestions id="known-away-students" known={props.known} label={label} classId={classId} className={props.className([classId])} onUse={setLabel} />
       </div>
       <details className="mt-3 text-sm" data-away-paste>
         <summary className="cursor-pointer font-medium">Plakken uit Excel</summary>
@@ -915,4 +947,9 @@ function AwaySection(props: {
       )}
     </section>
   );
+}
+
+/** "Maandag 2de en 3de lesuur": twee lesuren na elkaar. */
+function pairName(school: Pick<SchoolData, "grid">, o: { day: number; period: number }): string {
+  return `${school.grid.days[o.day]} ${ordinal(String(o.period + 1))} en ${ordinal(String(o.period + 2))} lesuur`;
 }

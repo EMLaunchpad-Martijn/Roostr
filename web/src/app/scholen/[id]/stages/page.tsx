@@ -12,6 +12,9 @@ import { getActivityPlan } from "@/lib/server/activities";
 import { getSchoolData, listSchedules } from "@/lib/server/schools";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { getStagePlan } from "@/lib/server/stages";
+import { getCarePlan } from "@/lib/server/care";
+import { pruneCarePlan } from "@/lib/care";
+import { knownStudents } from "@/lib/students";
 import { getTeacherLink } from "@/lib/server/teachers";
 import { dayOf } from "@/lib/wish-period";
 
@@ -45,6 +48,8 @@ async function Stages({ params }: { params: Promise<{ id: string }> }) {
   const full = pruneStagePlan(school, stagePlan);
   // Wie op een dag van een stage afwezig gemeld is (alleen wie en welk dagdeel, geen opmerking): daar geen bezoek.
   const today = dayOf(new Date());
+  // Wie alles ziet, krijgt de leerlingen van Begeleiding als suggestie (alleen initialen en klas).
+  const careStudents = seesAll ? knownStudents(pruneCarePlan(school, await getCarePlan(id)), null) : [];
   const last = full.placements.reduce((max, p) => (p.end > max ? p.end : max), today);
   const absences: AbsencesByDate = {};
   if (seesAll && full.placements.length > 0)
@@ -66,6 +71,7 @@ async function Stages({ params }: { params: Promise<{ id: string }> }) {
           seesAll={seesAll}
           myTeacherId={myTeacherId}
           today={today}
+          careStudents={careStudents}
         />
       </main>
       <div className="print:hidden">

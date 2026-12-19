@@ -13,6 +13,18 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Begeleiding van twee lesuren",
+    text: "Duurt een begeleiding telkens twee lesuren na elkaar, zoals zwemmen? Vink het aan bij Begeleiding: Roostr zoekt dan twee uren na elkaar, nooit over de middag.",
+    path: "begeleiding",
+  },
+  {
+    date: "2026-12-19",
+    title: "Dezelfde leerling herkennen",
+    text: "Bij Begeleiding en Stages stelt Roostr de initialen voor die het al kent in die klas. C.D. en CD zijn voortaan dezelfde leerling.",
+    path: "begeleiding",
+  },
+  {
+    date: "2026-12-19",
     title: "Niet altijd op school",
     text: "Bij Begeleiding duid je aan wanneer een leerling elke week niet op school is, bv. deeltijds. Geen begeleiding op die uren, en de leerkracht ziet het bij Mijn dag.",
     path: "begeleiding",

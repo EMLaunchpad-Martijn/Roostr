@@ -1,7 +1,7 @@
 // De lesverdeling: per leerkracht welke lessen, toezichten en begeleiding ze heeft, tegenover haar
 // opdracht; per klas hoeveel lesuren ze heeft en welke vakken nog geen leerkracht hebben. Om bij het
 // begin van het schooljaar na te kijken en aan elke leerkracht haar opdracht te geven (afdrukken).
-import type { CarePlan } from "./care";
+import { careHours, type CarePlan } from "./care";
 import { dutyCounts, type DutyPlan } from "./duties";
 import { openPeriods } from "./lesson-table";
 import type { SchoolData } from "./school-schema";
@@ -51,7 +51,7 @@ export function assignments(data: SchoolData, duties: DutyPlan | null, care: Car
   const teacherName = (id: string) => data.teachers.find((t) => t.id === id)?.name ?? "?";
   const dutyOf = duties ? dutyCounts(duties) : new Map<string, number>();
   const careOf = new Map<string, number>();
-  for (const item of care?.items ?? []) careOf.set(item.staffId, (careOf.get(item.staffId) ?? 0) + item.sessions);
+  for (const item of care?.items ?? []) careOf.set(item.staffId, (careOf.get(item.staffId) ?? 0) + careHours(item));
 
   const teachers = data.teachers.map((t): TeacherAssignment => {
     const own = data.lessons.filter((l) => l.teacher_ids.includes(t.id));

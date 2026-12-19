@@ -13,6 +13,8 @@ import { sheetLogo } from "@/lib/workbook";
 import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import { longDate, weekdayNames } from "@/lib/holidays";
 import type { SchoolData } from "@/lib/school-schema";
+import { knownStudents, type KnownStudent } from "@/lib/students";
+import { StudentSuggestions } from "./StudentSuggestions";
 import {
   LABEL_MAX,
   MAX_LENGTH,
@@ -47,6 +49,8 @@ type Props = {
   seesAll: boolean;
   myTeacherId: string | null;
   today: string;
+  // De leerlingen die Begeleiding al kent (alleen voor wie alles ziet): suggesties bij het invullen.
+  careStudents?: KnownStudent[];
 };
 
 const field = "rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm";
@@ -64,6 +68,7 @@ export function StagePlanner(props: Props) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const input = useMemo(() => ({ schedules: props.schedules, activities: props.activities, absences: props.absences }), [props.schedules, props.activities, props.absences]);
   const days = school.grid.days.length;
+  const known = useMemo(() => knownStudents(null, plan, props.careStudents ?? []), [plan, props.careStudents]);
   const blank = (): Draft => ({ id: null, label: "", classId: school.classes[0]?.id ?? "", place: "", town: "", start: today, end: today, weekdays: [], mentorId: null, visits: 2, length: 2 });
   const [draft, setDraft] = useState<Draft>(blank);
   const [pasted, setPasted] = useState("");
@@ -218,7 +223,15 @@ export function StagePlanner(props: Props) {
                 >
                   <label className="flex flex-col gap-1 text-sm">
                     Leerling
-                    <input value={draft.label} maxLength={LABEL_MAX} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder="bv. L.V." className={`${field} w-28`} />
+                    <input
+                      value={draft.label}
+                      maxLength={LABEL_MAX}
+                      onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                      placeholder="bv. L.V."
+                      list="known-stage-students"
+                      autoComplete="off"
+                      className={`${field} w-28`}
+                    />
                   </label>
                   <label className="flex flex-col gap-1 text-sm">
                     Klas
@@ -230,6 +243,14 @@ export function StagePlanner(props: Props) {
                       ))}
                     </select>
                   </label>
+                  <StudentSuggestions
+                    id="known-stage-students"
+                    known={known}
+                    label={draft.label}
+                    classId={draft.classId}
+                    className={school.classes.find((c) => c.id === draft.classId)?.name}
+                    onUse={(label) => setDraft({ ...draft, label })}
+                  />
                   <label className="flex flex-col gap-1 text-sm">
                     Stageplaats
                     <input value={draft.place} maxLength={PLACE_MAX} onChange={(e) => setDraft({ ...draft, place: e.target.value })} placeholder="bv. Bakkerij Smet" className={`${field} w-48`} />
