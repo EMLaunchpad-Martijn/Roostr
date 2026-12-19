@@ -553,7 +553,8 @@ pull request.
    dezelfde periode als voor wie een account heeft. Een nieuwe link of intrekken maakt de oude onbruikbaar.
 123. **Aanmelden als iedereen tegelijk begint (klaar, na de MVP).** Op een school zitten alle collega's achter
    hetzelfde internetadres. Roostr laat nu 30 aanmeldingen per minuut per adres toe (in plaats van 3 per 10 seconden),
-   en zegt duidelijk dat er te veel pogingen vanaf dit netwerk waren als het toch eens te veel wordt.
+   en zegt duidelijk dat er te veel pogingen vanaf dit netwerk waren als het toch eens te veel wordt. De minuut
+   begint bij de eerste poging en loopt vast af, ook als er intussen elke paar seconden iemand aanmeldt.
 124. **Wenslinks op papier (klaar, na de MVP).** Niet iedereen leest berichten op het schoolplatform. Bij Team drukt de
    roostermaker voor elke collega met een wenslink een kaartje af met een QR-code, de naam en de periode, om in het
    vakje te leggen. Met de telefoon scannen is genoeg; een nieuwe link of intrekken maakt het oude kaartje onbruikbaar.
@@ -561,6 +562,9 @@ pull request.
 125. **Melding bij nieuwe wensen (klaar, na de MVP).** Geeft een collega wensen door (met een account of via een
    wenslink), dan krijgt wie de gegevens bewerkt een melding in Roostr (en een pushbericht, wie dat aanzette). Past de
    collega wensen aan die nog niemand bekeek, dan komt er geen tweede melding.
+126. **Je week via de wenslink (klaar, na de MVP).** Een collega zonder account ziet op de pagina van de wenslink ook
+   de eigen week (en de volgende) zodra er een gepubliceerd rooster is: lessen, vervangingen, toezichten en overleg,
+   zoals in Mijn week. Zonder begeleiding, stages of leerlingen, net als het agenda-abonnement.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

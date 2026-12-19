@@ -238,6 +238,19 @@ await guest.locator("[data-wish-sent]").waitFor();
 await guest.locator('[data-wish-status="nieuw"]').waitFor();
 await guest.getByRole("button", { name: "Dinsdag, lesuur 3: niet beschikbaar" }).waitFor();
 await shot(guest, "7b-wensen-via-link");
+// Er is een gepubliceerd rooster: Maes ziet via dezelfde link ook haar week, zonder begeleiding of leerlingen.
+const guestWeek = guest.locator("[data-guest-week]");
+await guestWeek.getByRole("heading", { name: /^Jouw week/ }).waitFor();
+assert.equal(await guestWeek.locator("[data-week-day]").count(), 5);
+assert.equal(await guestWeek.locator('[data-entry="begeleiding"]').count(), 0);
+await guestWeek.getByRole("link", { name: "Volgende week" }).click();
+await guest.getByRole("link", { name: "Terug naar deze week" }).waitFor();
+assert.equal(await guest.locator("[data-guest-week] [data-week-day]").count(), 5);
+assert.match(guest.url(), /\?week=volgende#jouw-week$/);
+// Het rooster geldt ook volgende week (wat erin staat, hangt af van de datum: een vakantie kan).
+await guest.locator("[data-guest-week] [data-week-summary]").waitFor();
+await guestWeek.screenshot({ path: shots ? `${shots}/7b2-week-via-link.png` : undefined });
+await guest.goto(maesLink);
 // Ria krijgt een melding, ook zonder dat Maes een account heeft.
 await ria.goto(`${schoolUrl}/meldingen`);
 await ria.getByText("Mevr. Maes gaf wensen door voor het rooster (via een wenslink). Bekijk ze bij Wensen van leerkrachten.").waitFor();

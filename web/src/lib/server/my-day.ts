@@ -77,3 +77,56 @@ export async function myDays(
   );
   return out;
 }
+
+/**
+ * De week van een leerkracht zonder account, achter de wenslink. Zoals het agenda-abonnement: geen leerlingen
+ * (geen begeleiding, geen stages, niemand uit de klas), geen reservaties van een account.
+ */
+export async function guestDays(
+  organizationId: string,
+  school: SchoolData,
+  activities: ActivityPlan | null,
+  teacherId: string,
+  dates: string[],
+): Promise<Map<string, MyDay | null>> {
+  const sorted = [...dates].sort();
+  const [schedules, duties, councils, parentEvening, exams, meetings, tests] = await Promise.all([
+    listSchedules(organizationId),
+    getDutyPlan(organizationId),
+    getCouncilPlan(organizationId),
+    getParentEvening(organizationId),
+    getExamPlan(organizationId),
+    getMeetingPlan(organizationId),
+    sorted.length ? listClassTests(organizationId, sorted[0], sorted[sorted.length - 1]) : Promise.resolve([]),
+  ]);
+  const prunedMeetings = pruneMeetingPlan(school, meetings);
+  const out = new Map<string, MyDay | null>();
+  await Promise.all(
+    dates.map(async (date) => {
+      const published = scheduleOn(schedules, date);
+      if (!published) {
+        out.set(date, null);
+        return;
+      }
+      const substitutionDay = await getSubstitutionDay(organizationId, date);
+      out.set(
+        date,
+        myDay(school, published.placements, teacherId, date, {
+          day: substitutionDay,
+          duties,
+          care: null,
+          bookings: [],
+          councils,
+          parentEvening,
+          exams,
+          activities,
+          meetings: prunedMeetings,
+          tests,
+          stages: null,
+          pupilsOut: false,
+        }),
+      );
+    }),
+  );
+  return out;
+}

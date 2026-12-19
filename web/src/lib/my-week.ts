@@ -20,10 +20,10 @@ export function weekRangeText(dates: string[]): string {
   return `${start} tot ${shortDate(last, true)}`;
 }
 
-/** Eén zin over de hele week: hoeveel lessen, overnames en wat er wegvalt. */
-export function weekSummaryText(days: (MyDay | null)[]): string {
+/** Eén zin over de hele week: hoeveel lessen, overnames en wat er wegvalt. `label` noemt de week ("Volgende week"). */
+export function weekSummaryText(days: (MyDay | null)[], label = "Deze week"): string {
   const open = days.filter((d): d is MyDay => !!d && !d.closed);
-  if (open.length === 0) return "Deze week is er geen les.";
+  if (open.length === 0) return `${label} is er geen les.`;
   const entries = open.flatMap((d) => d.entries);
   const lessons = entries.filter((e) => (e.kind === "les" || e.kind === "overname") && e.status !== "vervalt").length;
   const extra = entries.filter((e) => e.kind === "overname").length;
@@ -34,5 +34,5 @@ export function weekSummaryText(days: (MyDay | null)[]): string {
   const absent = open.filter((d) => d.absence).length;
   if (absent > 0) parts.push(absent === 1 ? "1 dag afwezig" : `${absent} dagen afwezig`);
   const last = parts.pop();
-  return `Deze week: ${parts.length ? `${parts.join(", ")} en ${last}` : last}.`;
+  return `${label}: ${parts.length ? `${parts.join(", ")} en ${last}` : last}.`;
 }

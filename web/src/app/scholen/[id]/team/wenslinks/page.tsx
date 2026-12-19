@@ -116,7 +116,7 @@ async function WishLinksPrint({
                     <h2 className="text-lg font-semibold leading-tight print:text-[12pt]">{t.name || "Naamloos"}</h2>
                     <p className="text-sm leading-snug print:text-[8.5pt]">
                       <span className="font-semibold">Jouw wensen voor het rooster.</span> Scan de code met je telefoon en duid aan
-                      wanneer je niet kan of liever geen les hebt. Aanmelden hoeft niet.
+                      wanneer je niet kan of liever geen les hebt. Later zie je er ook je week. Aanmelden hoeft niet.
                     </p>
                     {periodText && <p className="text-sm font-medium leading-snug print:text-[8.5pt]">{periodText}</p>}
                     <p className="mt-auto break-all font-mono text-[0.625rem] leading-tight print:text-[6.5pt]" data-wish-link-url>

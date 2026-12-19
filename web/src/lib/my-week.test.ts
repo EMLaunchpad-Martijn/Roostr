@@ -24,6 +24,8 @@ test("één zin over de week", () => {
   const closed: MyDay = { closed: "Kerstvakantie: geen les.", absence: null, entries: [] };
   assert.equal(weekSummaryText([closed, null]), "Deze week is er geen les.");
   assert.equal(weekSummaryText([day([entry("les"), entry("les")]), closed]), "Deze week: 2 lessen.");
+  assert.equal(weekSummaryText([day([entry("les")])], "Volgende week"), "Volgende week: 1 les.");
+  assert.equal(weekSummaryText([closed], "Volgende week"), "Volgende week is er geen les.");
   assert.equal(
     weekSummaryText([day([entry("les"), entry("overname"), entry("les", "vervalt")]), day([entry("les", "vervalt")], true)]),
     "Deze week: 2 lessen, 1 overname, 2 onderdelen vallen weg en 1 dag afwezig.",

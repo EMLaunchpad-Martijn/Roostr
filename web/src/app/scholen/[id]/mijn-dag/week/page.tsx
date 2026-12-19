@@ -6,8 +6,9 @@ import { PoweredBy } from "@/components/Brand";
 import { PrintButton } from "@/components/PrintButton";
 import { OfflineReady } from "@/components/OfflineReady";
 import { TopBar } from "@/components/TopBar";
+import { WeekEntry } from "@/components/WeekEntry";
 import { parseIsoDate, weekdayNames } from "@/lib/holidays";
-import { daySummary, type DayEntry, type MyDay } from "@/lib/my-day";
+import { daySummary, type MyDay } from "@/lib/my-day";
 import { shiftWeeks, weekRangeText, weekSummaryText } from "@/lib/my-week";
 import { can } from "@/lib/permissions";
 import { getDailySchoolData } from "@/lib/server/activities";
@@ -195,20 +196,6 @@ function DayColumn({ date, today, day, href, weekday, own }: { date: string; tod
           )}
         </>
       )}
-    </li>
-  );
-}
-
-function WeekEntry({ entry: e }: { entry: DayEntry }) {
-  const off = e.status === "vervalt";
-  const extra = e.status === "erbij";
-  return (
-    <li className={`rounded-md px-2 py-1 text-sm ${extra ? "bg-good-bg" : ""}`} data-entry={e.kind} data-status={e.status}>
-      <span className="block text-xs text-ink-soft tabular-nums">{e.when}</span>
-      <span className={`font-medium ${off ? "text-ink-soft line-through" : ""}`}>{e.title}</span>
-      {e.place && <span className="text-ink-soft"> · {e.place}</span>}
-      {off && <span className="block text-xs text-alarm">Valt weg</span>}
-      {extra && <span className="block text-xs text-good">{e.kind === "overname" ? "Overname" : "Erbij"}</span>}
     </li>
   );
 }

@@ -75,7 +75,7 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
       </h2>
       <p className="mt-1 max-w-prose text-sm text-ink-soft">
         Heeft een collega (nog) geen account? Stuur een eigen geheime link, bv. in een bericht op het schoolplatform, of druk kaartjes met een QR-code af voor in het vakje. Daarmee duidt
-        die collega zelf aan wanneer hij of zij niet kan of liever geen les heeft, zonder aan te melden. Wat binnenkomt, zie je bij
+        die collega zelf aan wanneer hij of zij niet kan of liever geen les heeft, zonder aan te melden. Zodra er een gepubliceerd rooster is, ziet die collega er ook de eigen week. Wat binnenkomt, zie je bij
         Wensen van leerkrachten, en je beslist zelf of het in de gegevens komt. Dezelfde periode geldt als voor wie een account heeft.
         Wie de link heeft, kan wensen doorgeven voor die collega: trek hem in als hij bij de verkeerde persoon terechtkwam.
       </p>

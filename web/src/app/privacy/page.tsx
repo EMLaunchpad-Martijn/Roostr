@@ -189,7 +189,9 @@ export default function PrivacyPage() {
             <li>
               Met een wenslink geeft een leerkracht zonder account wensen door. De pagina toont alleen de naam van de school,
               de naam van die leerkracht, de lesuren en wat voor die leerkracht in de gegevens staat, en zoekmachines nemen
-              ze niet op. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Een nieuwe
+              ze niet op. Zodra er een gepubliceerd rooster is, toont ze ook de week van die leerkracht (lessen,
+              vervangingen, toezichten, overleg), zoals het agenda-abonnement: zonder begeleiding, stages, leerlingen of
+              de opmerking bij een afwezigheid. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Een nieuwe
               link of intrekken maakt de oude meteen onbruikbaar.
             </li>
             <li>

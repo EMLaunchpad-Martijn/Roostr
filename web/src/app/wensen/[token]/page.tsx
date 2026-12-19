@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Suspense } from "react";
 import { HeaderLogo, SchoolLogo } from "@/components/Brand";
+import { WeekEntry } from "@/components/WeekEntry";
+import { weekdayNames } from "@/lib/holidays";
+import { daySummary, type MyDay } from "@/lib/my-day";
+import { weekRangeText, weekSummaryText } from "@/lib/my-week";
+import { defaultMonday, shiftWeek } from "@/lib/public-week";
+import { getDailySchoolData } from "@/lib/server/activities";
+import { guestDays } from "@/lib/server/my-day";
+import { dayIndexOf, weekDates } from "@/lib/substitutions";
 import { isScreenToken } from "@/lib/screen";
 import { getSchoolLogo } from "@/lib/server/logo";
 import { latestWishRequest } from "@/lib/server/teachers";
@@ -16,16 +25,23 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default function WishLinkPage({ params }: PageProps<"/wensen/[token]">) {
+export default function WishLinkPage({ params, searchParams }: PageProps<"/wensen/[token]">) {
   return (
     <Suspense fallback={null}>
-      <WishLink params={params} />
+      <WishLink params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function WishLink({ params }: { params: Promise<{ token: string }> }) {
+async function WishLink({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { token } = await params;
+  const nextWeek = (await searchParams).week === "volgende";
   if (!isScreenToken(token)) notFound();
   const link = await findWishLink(token);
   const teacher = link?.data.teachers.find((t) => t.id === link.teacherId);
@@ -34,6 +50,13 @@ async function WishLink({ params }: { params: Promise<{ token: string }> }) {
   const request = await latestWishRequest(link.organizationId, teacher.id);
   const period = link.wishFrom && link.wishUntil ? { from: link.wishFrom, until: link.wishUntil } : null;
   const today = dayOf(new Date());
+  // Het eigen rooster, zodra er een gepubliceerd is: deze week (in het weekend al de volgende) of de week erna.
+  const daily = await getDailySchoolData(link.organizationId);
+  const monday = shiftWeek(defaultMonday(today), nextWeek ? 1 : 0);
+  const dates = weekDates(link.data, monday);
+  const days = await guestDays(link.organizationId, daily?.data ?? link.data, daily?.activities ?? null, teacher.id, dates);
+  const week = dates.map((d) => days.get(d) ?? null);
+  const showWeek = nextWeek || week.some((d) => d !== null);
 
   return (
     <main id="inhoud" className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
@@ -56,12 +79,81 @@ async function WishLink({ params }: { params: Promise<{ token: string }> }) {
           closed={wishPeriodRefusal(period, today) !== null}
         />
       </section>
+      {showWeek && (
+        <section className="flex flex-col gap-3 rounded-xl bg-paper p-4 text-ink sm:p-6" aria-labelledby="jouw-week" data-guest-week>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="jouw-week" className="scroll-mt-4 text-xl font-semibold">
+              Jouw week <span className="text-base font-normal text-ink-soft">{weekRangeText(dates)}</span>
+            </h2>
+            <Link href={nextWeek ? `/wensen/${token}#jouw-week` : `/wensen/${token}?week=volgende#jouw-week`} className="text-sm font-medium underline underline-offset-2">
+              {nextWeek ? "Terug naar deze week" : "Volgende week"}
+            </Link>
+          </div>
+          {week.every((d) => d === null) ? (
+            <p className="text-sm text-ink-soft">Er is nog geen gepubliceerd rooster voor deze week.</p>
+          ) : (
+            <>
+              <p className="text-sm font-medium" data-week-summary>
+                {weekSummaryText(week, nextWeek ? "Volgende week" : "Deze week")}
+              </p>
+              <ol className="flex flex-col gap-3" aria-label="Dagen van de week">
+                {dates.map((d, i) => (
+                  <GuestDay key={d} date={d} today={today} day={week[i]} weekday={weekdayNames[dayIndexOf(link.data.grid, d) ?? 0]} />
+                ))}
+              </ol>
+              <p className="text-xs text-ink-soft">
+                Met vervangingen en toezichten zoals ze nu gepland zijn. Begeleiding van leerlingen en stages staan hier niet.
+              </p>
+            </>
+          )}
+        </section>
+      )}
       <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 text-sm text-ink-soft">
         <p className="max-w-prose">
-          Deze link is alleen voor jou: wie hem heeft, kan jouw wensen doorgeven. De roostermaker kan hem intrekken.
+          Deze link is alleen voor jou: wie hem heeft, ziet jouw week en kan jouw wensen doorgeven. De roostermaker kan hem intrekken.
         </p>
         <HeaderLogo />
       </footer>
     </main>
+  );
+}
+
+function GuestDay({ date, today, day, weekday }: { date: string; today: string; day: MyDay | null; weekday: string }) {
+  const isToday = date === today;
+  return (
+    <li
+      className={`rounded-lg border border-rule p-3 ${isToday ? "shadow-[inset_4px_0_0_var(--color-marker)]" : ""}`}
+      data-week-day={date}
+      aria-current={isToday ? "date" : undefined}
+    >
+      <h3 className="font-semibold">
+        <span className="capitalize">{weekday}</span>{" "}
+        <span className="font-normal text-ink-soft">
+          {Number(date.slice(8, 10))}/{Number(date.slice(5, 7))}
+          {isToday && " (vandaag)"}
+        </span>
+      </h3>
+      {!day ? (
+        <p className="mt-1 text-sm text-ink-soft">Nog geen rooster.</p>
+      ) : day.closed ? (
+        <p className="mt-1 text-sm text-ink-soft">{day.closed}</p>
+      ) : (
+        <>
+          <p className="mt-0.5 text-sm text-ink-soft">{daySummary(day)}</p>
+          {day.absence && (
+            <p className="mt-2 rounded-md bg-warn-bg px-2 py-1 text-sm" data-absent>
+              Je bent afwezig{day.absence.part ? ` in de ${day.absence.part}` : ", de hele dag"}
+            </p>
+          )}
+          {day.entries.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1">
+              {day.entries.map((e) => (
+                <WeekEntry key={e.key} entry={e} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </li>
   );
 }
