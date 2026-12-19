@@ -175,6 +175,11 @@ assert.ok((await slotsOf("C.D.")).every((s) => !kineSlots.has(s)), "logo en kine
 assert.match(await page.locator('[data-away="C.D."]').innerText(), /C\.D\./);
 assert.ok((await slotsOf("C.D.")).every((s) => !["0-0", "0-1", "0-2"].includes(s)), "geen logo als C.D. niet op school is");
 assert.equal(await page.locator('[data-care-item] [data-care-slot][title]').count(), 0, "geen uur met een probleem");
+// I.J. (demo): hippotherapie van twee lesuren na elkaar, alleen tijdens de stageperiode.
+const ijSlots = (await slotsOf("I.J.")).map((x) => x.split("-").map(Number));
+assert.equal(ijSlots.length, 2);
+assert.ok(ijSlots[0][0] === ijSlots[1][0] && ijSlots[1][1] === ijSlots[0][1] + 1, "twee lesuren na elkaar");
+assert.match(await page.locator('[data-care-item="I.J."] [data-care-settings] summary').innerText(), /Telkens 2 lesuren na elkaar\. Loopt van /);
 // Bewaren (zonder L.V.): bij Lokalen is het kinelokaal dan bezet door de begeleiding, zonder de leerling.
 await page.getByRole("button", { name: "Begeleiding van L.V. weghalen" }).click();
 await page.getByRole("button", { name: "Begeleiding bewaren" }).click();

@@ -32,6 +32,8 @@ export function demoBusoPlans(today: string): { care: CarePlan; stages: StagePla
         { id: "demo-k1", staffId: "kine", label: "A.B.", classIds: ["1a"], sessions: 2, avoid: ["Zwemmen"], roomId: "kinelokaal" },
         { id: "demo-k2", staffId: "logo", label: "C.D.", classIds: ["2vz"], sessions: 1, avoid: [] },
         { id: "demo-k3", staffId: "kine", label: "E.F.", classIds: ["3vz"], sessions: 1, avoid: [], roomId: "kinelokaal" },
+        // Hippotherapie: telkens twee lesuren na elkaar, alleen tijdens de periode van de stages.
+        { id: "demo-k4", staffId: "kine", label: "I.J.", classIds: ["2gr"], sessions: 1, avoid: [], pair: true, from: start, until: end },
       ],
       slots: [],
       // C.D. gaat op maandagvoormiddag naar het revalidatiecentrum: geen logo op die uren.

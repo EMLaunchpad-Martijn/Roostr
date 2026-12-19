@@ -458,7 +458,8 @@ pull request.
    Mijn dag, Waar is wie?, vervangingen (de begeleider is anders vrij), Lokalen en het deurbordje, en de agenda
    (reeks binnen de datums). Begeleidingen die nooit tegelijk lopen, botsen niet op hetzelfde uur. Een voorbije
    begeleiding is gemarkeerd en staat niet meer in het weekrooster of bij het rooster van de begeleider. Plakken uit
-   Excel met de kolommen Van en Tot; Naar Excel heeft een kolom Loopt.
+   Excel met de kolommen Van en Tot; Naar Excel heeft een kolom Loopt. De BuSO-demo heeft hippotherapie voor I.J. (2GR):
+   twee lesuren na elkaar, alleen tijdens de stageperiode.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
