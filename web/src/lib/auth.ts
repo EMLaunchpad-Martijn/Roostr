@@ -51,6 +51,15 @@ export const auth = betterAuth({
     },
   },
   socialProviders,
+  // Better Auth laat standaard maar 3 aanmeldingen per 10 seconden toe per IP-adres. Op een school zitten alle
+  // collega's achter hetzelfde adres: 's ochtends lukte aanmelden dan niet voor wie tegelijk begon. Per minuut
+  // mogen er 30 per adres; dat blijft traag genoeg om geen wachtwoorden te kunnen raden.
+  rateLimit: {
+    customRules: {
+      "/sign-in/email": { window: 60, max: 30 },
+      "/sign-up/email": { window: 60, max: 30 },
+    },
+  },
   user: {
     deleteUser: {
       enabled: true,

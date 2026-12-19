@@ -547,6 +547,13 @@ pull request.
    of liever niet, met de namen bij een klik en een link naar hun beschikbaarheid. Rood is een lesuur waarop minder
    leerkrachten kunnen dan er klassen op school zijn. De assistent kent dat overzicht ook: vraag "Op welke lesuren kunnen
    de meeste collega's niet?".
+122. **Wensen zonder account (klaar, na de MVP).** Bij Team maakt de roostermaker voor elke leerkracht een geheime
+   wenslink (ook voor iedereen in één keer, en alle links kopiëren met de naam ervoor). Wie de link opent, duidt zonder
+   aan te melden aan wanneer hij of zij niet kan of liever niet; het komt binnen bij Wensen van leerkrachten, met
+   dezelfde periode als voor wie een account heeft. Een nieuwe link of intrekken maakt de oude onbruikbaar.
+123. **Aanmelden als iedereen tegelijk begint (klaar, na de MVP).** Op een school zitten alle collega's achter
+   hetzelfde internetadres. Roostr laat nu 30 aanmeldingen per minuut per adres toe (in plaats van 3 per 10 seconden),
+   en zegt duidelijk dat er te veel pogingen vanaf dit netwerk waren als het toch eens te veel wordt.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

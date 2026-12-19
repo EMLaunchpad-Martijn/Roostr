@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { dutchError } from "@/lib/errors";
+import { authErrorMessage } from "@/lib/errors";
 import { cleanCode } from "@/lib/two-factor";
 
 type Props = {
@@ -45,7 +45,7 @@ export function LoginForm({ searchParams, providers, mailEnabled }: Props) {
         // Bij het aanmelden stuurt Roostr vanzelf een nieuwe bevestigingsmail.
         setSentTo(email);
       } else {
-        setError(dutchError(result.error.code, "Aanmelden lukte niet. Probeer het opnieuw."));
+        setError(authErrorMessage(result.error, "Aanmelden lukte niet. Probeer het opnieuw."));
       }
       setBusy(false);
       return;
@@ -176,7 +176,7 @@ function SecondStep({ next, onRestart }: { next: string; onRestart: () => void }
       ? await authClient.twoFactor.verifyBackupCode({ code, trustDevice })
       : await authClient.twoFactor.verifyTotp({ code, trustDevice });
     if (result.error) {
-      setError(dutchError(result.error.code, "Die code klopt niet. Probeer het opnieuw."));
+      setError(authErrorMessage(result.error, "Die code klopt niet. Probeer het opnieuw."));
       setBusy(false);
       return;
     }

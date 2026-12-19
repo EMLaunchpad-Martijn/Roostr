@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { dutchError } from "@/lib/errors";
+import { authErrorMessage } from "@/lib/errors";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -53,7 +53,7 @@ export function ResetForm({ searchParams }: Props) {
         setError(null);
         const result = await authClient.resetPassword({ newPassword: password, token });
         setBusy(false);
-        if (result.error) setError(dutchError(result.error.code, "Het wachtwoord aanpassen lukte niet. Vraag een nieuwe link aan."));
+        if (result.error) setError(authErrorMessage(result.error, "Het wachtwoord aanpassen lukte niet. Vraag een nieuwe link aan."));
         else setDone(true);
       }}
     >

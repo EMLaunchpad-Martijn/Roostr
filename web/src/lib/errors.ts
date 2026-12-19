@@ -36,6 +36,16 @@ const messages: Record<string, string> = {
   TWO_FACTOR_NOT_ENABLED: "Tweestapsverificatie staat niet aan voor dit account.",
 };
 
+/** Wat Better Auth terugstuurt als er te veel pogingen na elkaar komen (HTTP 429). */
+export const rateLimitMessage =
+  "Er zijn net te veel pogingen gedaan vanaf dit netwerk (op school delen collega's vaak hetzelfde). Wacht een minuut en probeer het opnieuw.";
+
+/** Een fout van de Better Auth-client in het Nederlands, ook als er te veel pogingen waren. */
+export function authErrorMessage(error: { code?: string; status?: number } | null | undefined, fallback: string): string {
+  if (error?.status === 429) return rateLimitMessage;
+  return dutchError(error?.code, fallback);
+}
+
 export function dutchError(code: string | undefined, fallback: string): string {
   return (code && messages[code]) || fallback;
 }

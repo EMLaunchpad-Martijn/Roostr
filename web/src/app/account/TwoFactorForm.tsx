@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { encode } from "uqr";
 import { authClient } from "@/lib/auth-client";
-import { dutchError } from "@/lib/errors";
+import { authErrorMessage } from "@/lib/errors";
 import { backupCodesText, cleanCode, groupSecret, qrPath, totpSecretOf } from "@/lib/two-factor";
 
 const field = "rounded-lg border border-rule bg-paper px-3 py-2 font-normal outline-none focus:border-ink";
@@ -36,7 +36,7 @@ export function TwoFactorForm({ enabled, email }: { enabled: boolean; email: str
     const result = await call();
     setBusy(false);
     if (result.error || !result.data) {
-      setError(dutchError(result.error?.code, fallback));
+      setError(authErrorMessage(result.error, fallback));
       return null;
     }
     return result.data;
