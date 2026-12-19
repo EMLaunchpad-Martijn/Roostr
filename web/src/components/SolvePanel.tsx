@@ -216,7 +216,7 @@ export function SolvePanel(props: Props) {
                 className="rounded-lg px-3 py-1.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-50"
                 data-solve-only
               >
-                Verbeter alleen {props.solveOnly.label}
+                Verbeter de lessen van {props.solveOnly.label}
               </button>
               <p className="mt-1 text-ink-soft">De lessen van {props.solveOnly.label} zoeken een betere plaats; al de rest blijft staan.</p>
             </div>

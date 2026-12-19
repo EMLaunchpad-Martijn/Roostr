@@ -535,7 +535,7 @@ pull request.
    de les": Roostr opent het rooster van de klas en duidt de les aan. Welke les erbij hoort, zoekt Roostr door lessen weg
    te laten tot de melding verdwijnt (vastgezette lessen eerst, hoogstens 400 lessen en een kwart seconde). "Maak die
    lessen los" haalt de vastgezette lessen (met hun blok) die een regel breken in één keer los voor Opnieuw berekenen.
-118. **Alleen één klas verbeteren (klaar, na de MVP).** Bij Zelf plannen: "Verbeter alleen 3A" (of een
+118. **Alleen één klas verbeteren (klaar, na de MVP).** Bij Zelf plannen: "Verbeter de lessen van 3A" (of een
    leerkracht, of een lokaal). Voor die ene berekening staan alle andere lessen vast; de lessen van 3A (ook die ze met
    een andere klas deelt) zoeken een betere plaats. De extra vastgezette lessen blijven daarna niet vast.
 119. **Zien wat verschoven is (klaar, na de MVP).** Na opnieuw berekenen met "zo weinig mogelijk wijzigen" krijgen de

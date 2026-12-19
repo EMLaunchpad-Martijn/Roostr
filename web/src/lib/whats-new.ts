@@ -20,7 +20,7 @@ export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
     title: "Alleen één klas verbeteren",
-    text: "Bij Zelf plannen staat Verbeter alleen 3A: alleen de lessen van die klas (of leerkracht, of lokaal) zoeken een betere plaats, de rest van het rooster blijft staan.",
+    text: "Bij Zelf plannen staat Verbeter de lessen van 3A: alleen de lessen van die klas (of leerkracht, of lokaal) zoeken een betere plaats, de rest van het rooster blijft staan.",
     path: "",
   },
   {

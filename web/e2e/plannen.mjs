@@ -125,7 +125,7 @@ const twoA = await snapshot();
 await page.getByRole("button", { name: /^1A/ }).click();
 await page.getByRole("heading", { name: "1A", exact: true }).waitFor();
 const onlyButton = page.locator("[data-solve-only]");
-assert.equal(await onlyButton.innerText(), "Verbeter alleen 1A");
+assert.equal(await onlyButton.innerText(), "Verbeter de lessen van 1A");
 await onlyButton.click();
 await page.locator("[data-solve-only]:disabled").waitFor();
 await page.locator("[data-solve-only]:enabled").waitFor({ timeout: 120_000 });
