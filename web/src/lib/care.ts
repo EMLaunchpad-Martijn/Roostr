@@ -164,7 +164,15 @@ type Index = ReturnType<typeof weekIndex>;
  * Waarom een uur niet kan voor deze begeleiding, of null als het kan. `others` zijn de andere
  * ingeplande uren (zonder dit uur zelf).
  */
-function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem, slot: { day: number; period: number }, others: CareSlot[]): string | null {
+function blocked(
+  data: SchoolData,
+  index: Index,
+  plan: CarePlan,
+  item: CareItem,
+  slot: { day: number; period: number },
+  others: CareSlot[],
+  items: Map<string, CareItem> = new Map(plan.items.map((i) => [i.id, i])),
+): string | null {
   const { day, period } = slot;
   if (day < 0 || day >= data.grid.days.length || period < 0 || period >= data.grid.periods.length) return "Dat lesuur bestaat niet.";
   if (data.grid.closed.some((s) => sameSlot(s, slot))) return "De school is dan dicht.";
@@ -189,7 +197,6 @@ function blocked(data: SchoolData, index: Index, plan: CarePlan, item: CareItem,
   if (item.roomId && !item.inClass && !room) return "Het lokaal bestaat niet meer.";
   if (room?.unavailable?.some((s) => sameSlot(s, slot))) return `${room.name} is dan niet beschikbaar.`;
   if (room && index.roomAt.has(`${room.id}@${day}@${period}`)) return `${room.name} is dan bezet door een les.`;
-  const items = new Map(plan.items.map((i) => [i.id, i]));
   for (const o of others) {
     if (!sameSlot(o, slot)) continue;
     const other = items.get(o.itemId);
@@ -219,6 +226,17 @@ export function careOptions(data: SchoolData, placements: Placement[], plan: Car
   return optionsWith(data, index, plan, item, away);
 }
 
+/** De keuzes voor meerdere begeleidingen tegelijk (het rooster één keer doorlopen): per id. */
+export function careOptionsFor(data: SchoolData, placements: Placement[], plan: CarePlan, itemIds: string[], away?: CareAway): Map<string, CareOption[]> {
+  const index = weekIndex(data, placements);
+  const out = new Map<string, CareOption[]>();
+  for (const id of itemIds) {
+    const item = plan.items.find((i) => i.id === id);
+    if (item) out.set(id, optionsWith(data, index, plan, item, away));
+  }
+  return out;
+}
+
 function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareItem, away?: CareAway): CareOption[] {
   const staff = data.teachers.find((t) => t.id === item.staffId);
   const mine = plan.slots.filter((s) => s.itemId === item.id);
@@ -231,17 +249,26 @@ function optionsWith(data: SchoolData, index: Index, plan: CarePlan, item: CareI
   for (const s of plan.slots.filter((x) => sameKid.has(x.itemId))) {
     for (const l of lessonsAt(s.day, s.period)) missedBefore.set(norm(l.subject), (missedBefore.get(norm(l.subject)) ?? 0) + 1);
   }
-  // Hoeveel lesuren per week de klas van een vak heeft.
-  const subjectHours = (subject: string) =>
-    Math.max(0, ...item.classIds.map((c) => data.lessons.filter((l) => norm(l.subject) === norm(subject) && l.class_ids.includes(c)).reduce((n, l) => n + l.hours * (l.week ? 0.5 : 1), 0)));
+  // Hoeveel lesuren per week de klas van een vak heeft (één keer per vak).
+  const hoursOf = new Map<string, number>();
+  const subjectHours = (subject: string) => {
+    const key = norm(subject);
+    if (!hoursOf.has(key))
+      hoursOf.set(key, Math.max(0, ...item.classIds.map((c) => data.lessons.filter((l) => norm(l.subject) === key && l.class_ids.includes(c)).reduce((n, l) => n + l.hours * (l.week ? 0.5 : 1), 0))));
+    return hoursOf.get(key)!;
+  };
+  // De ingeplande uren per lesuur: blocked() kijkt alleen naar uren op hetzelfde lesuur.
+  const atSlot = new Map<string, CareSlot[]>();
+  for (const s of plan.slots) atSlot.set(`${s.day}-${s.period}`, [...(atSlot.get(`${s.day}-${s.period}`) ?? []), s]);
+  const othersAt = (day: number, period: number) => atSlot.get(`${day}-${period}`) ?? [];
   const out: CareOption[] = [];
   data.grid.days.forEach((_, day) => {
     data.grid.periods.forEach((_, period) => {
       const slot = { day, period };
       if (away?.get(item.id)?.has(day)) return;
-      if (blocked(data, index, plan, item, slot, plan.slots)) return;
+      if (blocked(data, index, plan, item, slot, othersAt(day, period), items)) return;
       // Twee lesuren na elkaar: het uur erna moet ook kunnen (zonder middagpauze ertussen).
-      if (item.pair && (!periodsFollow(data.grid, period) || blocked(data, index, plan, item, { day, period: period + 1 }, [...plan.slots, { itemId: item.id, day, period }]))) return;
+      if (item.pair && (!periodsFollow(data.grid, period) || blocked(data, index, plan, item, { day, period: period + 1 }, [...othersAt(day, period + 1), { itemId: item.id, day, period }], items))) return;
       const lessons = item.pair ? [...new Set([...lessonsAt(day, period), ...lessonsAt(day, period + 1)])] : lessonsAt(day, period);
       const reasons: string[] = [];
       let score = 0;
@@ -295,7 +322,7 @@ export function careIssues(data: SchoolData, placements: Placement[], plan: Care
   for (const slot of plan.slots) {
     const item = items.get(slot.itemId);
     if (!item) continue;
-    const why = blocked(data, index, plan, item, slot, othersThan(plan, slot));
+    const why = blocked(data, index, plan, item, slot, othersThan(plan, slot), items);
     if (why) slots.set(slot, why);
   }
   for (const slot of unpaired(data, plan)) if (!slots.has(slot)) slots.set(slot, "Twee lesuren na elkaar: het andere lesuur ontbreekt.");
@@ -327,9 +354,17 @@ export function planCare(data: SchoolData, placements: Placement[], plan: CarePl
   const alone = unpaired(data, next);
   next = { ...next, slots: next.slots.filter((s) => !alone.has(s)) };
   const missing = () => plan.items.filter((i) => next.slots.filter((s) => s.itemId === i.id).length < careHours(i));
+  // De keuzes van een begeleiding veranderen alleen door een nieuw uur van dezelfde begeleider, dezelfde leerling of
+  // in hetzelfde lokaal (zie blocked en de score): de andere keuzes blijven bewaard tussen twee stappen.
+  const cache = new Map<string, CareOption[]>();
+  const related = (a: CareItem, b: CareItem) =>
+    a.id === b.id || a.staffId === b.staffId || sameStudent(a, b) || (!!a.roomId && !a.inClass && a.roomId === b.roomId);
   for (let guard = 0; guard < MAX_ITEMS * MAX_SESSIONS; guard++) {
     const open = missing()
-      .map((item) => ({ item, options: optionsWith(data, index, next, item, away) }))
+      .map((item) => {
+        if (!cache.has(item.id)) cache.set(item.id, optionsWith(data, index, next, item, away));
+        return { item, options: cache.get(item.id)! };
+      })
       .filter((x) => x.options.length > 0)
       .sort((a, b) => a.options.length - b.options.length || a.item.label.localeCompare(b.item.label, "nl"));
     if (open.length === 0) break;
@@ -337,6 +372,7 @@ export function planCare(data: SchoolData, placements: Placement[], plan: CarePl
     const [best] = options;
     const added = best.pair ? [best.period, best.period + 1] : [best.period];
     next = { ...next, slots: [...next.slots, ...added.map((period) => ({ itemId: item.id, day: best.day, period }))] };
+    for (const other of plan.items) if (related(other, item)) cache.delete(other.id);
   }
   return next;
 }

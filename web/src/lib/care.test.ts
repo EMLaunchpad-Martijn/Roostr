@@ -256,3 +256,19 @@ test("de klastitularis ziet de leerlingen van de eigen klas, ook in een groepje"
   assert.deepEqual(titularClassIds(data, "bert"), []);
   assert.deepEqual(titularClassIds(data, null), []);
 });
+
+test("alles inplannen bij veel begeleidingen: geen uur dat botst (begeleider, leerling of lokaal)", () => {
+  const data = school();
+  data.grid = { ...data.grid, days: ["ma", "di", "wo", "do", "vr"], periods: ["1", "2", "3", "4", "5", "6"], lunch_after: 2 };
+  data.teachers.push({ id: "ergo", name: "Els", unavailable: [], wishes: [], role: "therapeut" } as SchoolData["teachers"][number]);
+  data.rooms.push({ id: "kl", name: "Kinelokaal", type: "klas", capacity: 4 } as SchoolData["rooms"][number]);
+  const many: Placement[] = [];
+  for (let day = 0; day < 5; day++) for (let period = 0; period < 6; period++) many.push({ lesson_id: ["wisk", "pav"][period % 2], day, period, room_id: "r" });
+  const staff = ["kine", "logo", "ergo"];
+  const items = Array.from({ length: 24 }, (_, i) =>
+    item(`k${i}`, staff[i % 3], { label: `L${i % 9}.`, sessions: 1 + (i % 2), ...(i % 4 === 0 ? { roomId: "kl" } : {}), ...(i % 7 === 0 ? { pair: true } : {}) }),
+  );
+  const planned = planCare(data, many, { items, slots: [] });
+  assert.ok(planned.slots.length > 20);
+  assert.equal(careIssues(data, many, planned).slots.size, 0);
+});

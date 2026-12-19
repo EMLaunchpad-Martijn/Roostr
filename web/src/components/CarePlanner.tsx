@@ -12,7 +12,7 @@ import {
   careLoad,
   careLoadText,
   careOf,
-  careOptions,
+  careOptionsFor,
   LABEL_MAX,
   MAX_ITEMS,
   MAX_SESSIONS,
@@ -104,13 +104,15 @@ export function CarePlanner(props: Props) {
   // De keuzes per begeleiding, één keer per wijziging van het plan (niet bij elke toets in een ander veld).
   const optionsOf = useMemo(
     () =>
-      new Map(
-        props.canEdit
-          ? plan.items
-              .filter((item) => plan.slots.filter((s) => s.itemId === item.id).length < careHours(item))
-              .map((item) => [item.id, careOptions(school, placements, plan, item.id, away)] as const)
-          : [],
-      ),
+      props.canEdit
+        ? careOptionsFor(
+            school,
+            placements,
+            plan,
+            plan.items.filter((item) => plan.slots.filter((s) => s.itemId === item.id).length < careHours(item)).map((item) => item.id),
+            away,
+          )
+        : new Map<string, CareOption[]>(),
     [props.canEdit, plan, school, placements, away],
   );
   const dirty = JSON.stringify(plan) !== saved;

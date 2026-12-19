@@ -484,6 +484,11 @@ pull request.
    Oudercontact, Examens). Ze verdwijnen voor iedereen uit de bovenbalk; Rooster, Mijn dag, Vervangingen en
    Jaarkalender blijven. De pagina zelf blijft werken (via Zoeken of een link) en staat in de balk zolang je erop
    bent. Tabel `school_pages_hidden` (migratie 0033), ook in de kopie voor volgend schooljaar.
+106. **Begeleiding inplannen voor een grote school (klaar, na de MVP).** Gemeten op een verzonnen school van 40
+   klassen met 150 begeleidingen: Plan alles in duurde 13 seconden in de browser, nu 0,8 seconden met dezelfde
+   uitkomst. planCare bewaart de keuzes van een begeleiding tot een nieuw uur van dezelfde begeleider, leerling of
+   lokaal ze verandert; blocked kijkt alleen naar uren op hetzelfde lesuur. Stagebezoeken (60 stages: 0,2 s) en
+   vervangingen (8 afwezigen: 45 ms) waren al snel genoeg.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.
