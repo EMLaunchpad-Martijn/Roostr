@@ -99,6 +99,19 @@ await shot("2-beschikbaarheid");
 await page.getByRole("button", { name: "Klaar" }).click();
 await page.getByRole("button", { name: "1 u niet" }).waitFor();
 
+// Overzicht van de beschikbaarheid van iedereen: maandag lesuur 1 toont Peeters, en via de naam pas je die aan.
+await page.getByRole("button", { name: "Overzicht van de beschikbaarheid" }).click();
+const overview = page.locator("[data-availability-overview]");
+await overview.getByRole("button", { name: /^Maandag, lesuur 1: / }).click();
+await overview.locator("[data-slot-details]").getByRole("button", { name: "Mevr. Peeters" }).click();
+await page.getByRole("heading", { name: "Beschikbaarheid van Mevr. Peeters" }).waitFor();
+await page.getByRole("button", { name: "Klaar" }).click();
+await page.getByRole("heading", { name: "Beschikbaarheid van iedereen" }).waitFor();
+assert.ok(await overview.locator("[data-tight-count]").count(), "het overzicht zegt of er genoeg leerkrachten zijn");
+await shot("2a-overzicht-beschikbaarheid");
+await page.getByRole("button", { name: "Sluiten" }).click();
+await overview.waitFor({ state: "detached" });
+
 // Lessen overdragen: alles van Willems naar een nieuwe interim, en daarna weer terug.
 const transfer = page.locator("[data-transfer]");
 const teacherRow = (name) => page.locator(`input[aria-label="Naam"][value="${name}"]`);

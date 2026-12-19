@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Beschikbaarheid van iedereen",
+    text: "Bij Gegevens, Leerkrachten toont Overzicht van de beschikbaarheid per lesuur wie niet kan. Rood: minder leerkrachten dan klassen op school. Klik op een naam om het aan te passen.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Een hele dag in één klik",
     text: "Bij de beschikbaarheid van een leerkracht, klas of lokaal en bij de dagindeling wisselt een klik op de dag of het lesuurnummer die hele rij. Zo duid je snel een vrije dag aan.",
     path: "",

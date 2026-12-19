@@ -543,6 +543,9 @@ pull request.
 120. **Een hele dag in één klik (klaar, na de MVP).** In de beschikbaarheid van een leerkracht, een klas of een lokaal,
    bij de wensen van een leerkracht en bij de lesuren zonder les wisselt een klik op een dag of een lesuurnummer de hele
    rij. Staan de vakjes door elkaar, dan worden ze allemaal "niet beschikbaar" (of "niet op school", "geen les").
+121. **Beschikbaarheid van iedereen (klaar, na de MVP).** Bij Leerkrachten: per lesuur hoeveel leerkrachten niet kunnen
+   of liever niet, met de namen bij een klik en een link naar hun beschikbaarheid. Rood is een lesuur waarop minder
+   leerkrachten kunnen dan er klassen op school zijn.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

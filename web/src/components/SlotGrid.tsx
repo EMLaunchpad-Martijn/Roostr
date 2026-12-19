@@ -69,7 +69,7 @@ export function SlotGrid({ days, periods, stateOf, onToggle, locked, compact, cy
             key={d}
             type="button"
             onClick={() => onToggleMany?.(whole.presses)}
-            aria-label={`Zet de hele ${d.toLowerCase()} op ${stateLabel[whole.target]}`}
+            aria-label={`${d.slice(0, 2)}: zet de hele ${d.toLowerCase()} op ${stateLabel[whole.target]}`}
             title={`Zet de hele ${d.toLowerCase()} op ${stateLabel[whole.target]}`}
             data-whole-day={day}
             className={`pb-1 font-medium ${lineButton}`}
@@ -88,13 +88,15 @@ export function SlotGrid({ days, periods, stateOf, onToggle, locked, compact, cy
               </>
             );
             if (!whole) return <span className="flex items-center justify-end pr-2 text-ink-soft">{text}</span>;
-            const label = `Zet lesuur ${period + 1} op elke dag op ${stateLabel[whole.target]}`;
+            // De zichtbare tekst eerst in de naam (WCAG 2.5.3).
+            const action = `Zet lesuur ${period + 1} op elke dag op ${stateLabel[whole.target]}`;
+            const label = `${period + 1}${compact ? "" : ` (${time})`}: ${action.toLowerCase()}`;
             return (
               <button
                 type="button"
                 onClick={() => onToggleMany?.(whole.presses)}
                 aria-label={label}
-                title={label}
+                title={action}
                 data-whole-period={period}
                 className={`flex items-center justify-end pr-2 text-ink-soft ${lineButton}`}
               >

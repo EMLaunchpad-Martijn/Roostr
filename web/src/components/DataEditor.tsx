@@ -47,6 +47,7 @@ import { WeightSettings } from "./WeightSettings";
 import { OptionBlocksDialog } from "./OptionBlocksDialog";
 import { WorkbookDialog } from "./WorkbookDialog";
 import { SlotGrid, SlotLegend } from "./SlotGrid";
+import { AvailabilityOverview } from "./AvailabilityOverview";
 import { Modal } from "./Modal";
 
 /** Past de gegevens aan via een functie, zodat rijen stabiel blijven en niet onnodig hertekenen. */
@@ -752,6 +753,12 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
 }) {
   const [openId, setOpenId] = useState<string | null>(openFirst);
   const open = data.teachers.find((t) => t.id === openId);
+  // Het overzicht van de beschikbaarheid van iedereen; vanuit het overzicht keer je na één leerkracht terug.
+  const [overview, setOverview] = useState<"dicht" | "open" | "terug">("dicht");
+  const closeTeacher = () => {
+    setOpenId(null);
+    if (overview === "terug") setOverview("open");
+  };
   // De leerkracht van wie je de lessen overdraagt (bv. aan een interim).
   const [transferId, setTransferId] = useState<string | null>(null);
   const transferFrom = data.teachers.find((t) => t.id === transferId) ?? null;
@@ -777,6 +784,11 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
         {data.teachers.length > 0 && (
           <button type="button" onClick={onImportAvailability} className="text-sm font-medium underline underline-offset-2">
             Beschikbaarheid importeren
+          </button>
+        )}
+        {data.teachers.length > 0 && (
+          <button type="button" onClick={() => setOverview("open")} className="text-sm font-medium underline underline-offset-2">
+            Overzicht van de beschikbaarheid
           </button>
         )}
       </Toolbar>
@@ -1006,7 +1018,7 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
       )}
 
       {open && (
-        <Modal labelledBy="beschikbaarheid-title" onClose={() => setOpenId(null)}>
+        <Modal labelledBy="beschikbaarheid-title" onClose={closeTeacher}>
           <div className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
             <h3 id="beschikbaarheid-title" className="text-xl font-semibold">
               Beschikbaarheid van {open.name || "deze leerkracht"}
@@ -1025,8 +1037,30 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
               onToggleMany={(presses) => patch(open.id, (t) => presses.reduce(cycleAvailability, t))}
             />
             <SlotLegend states={["vrij", "niet", "liever_niet", "gesloten"]} />
-            <button type="button" onClick={() => setOpenId(null)} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
+            <button type="button" onClick={closeTeacher} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
               Klaar
+            </button>
+          </div>
+        </Modal>
+      )}
+      {overview === "open" && (
+        <Modal labelledBy="overzicht-beschikbaarheid-title" onClose={() => setOverview("dicht")}>
+          <div className="flex w-full max-w-3xl flex-col gap-4 rounded-xl bg-paper p-6 text-ink">
+            <h3 id="overzicht-beschikbaarheid-title" className="text-xl font-semibold">
+              Beschikbaarheid van iedereen
+            </h3>
+            <p className="text-sm text-ink-soft">
+              Per lesuur hoeveel leerkrachten niet kunnen of liever geen les hebben. Klik op een lesuur voor de namen, en op een naam om die beschikbaarheid aan te passen.
+            </p>
+            <AvailabilityOverview
+              data={data}
+              onEdit={(id) => {
+                setOverview("terug");
+                setOpenId(id);
+              }}
+            />
+            <button type="button" onClick={() => setOverview("dicht")} className="self-end rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper">
+              Sluiten
             </button>
           </div>
         </Modal>

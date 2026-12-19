@@ -30,6 +30,7 @@ export const helpTopics: HelpTopic[] = [
       "Met \"Ook voor\" kopieer je de lesuren van een klas naar de andere klassen van hetzelfde leerjaar.",
       "Bij Lokalen maakt \"Geef elke klas een eigen klaslokaal\" in één keer een lokaal per klas.",
       "Kan een leerkracht op vaste uren niet? Klik bij Leerkrachten op Beschikbaarheid en klik die lesuren aan. Een klik op een dag (Ma, Di ...) of een lesuurnummer wisselt die hele rij in één keer, zo duid je snel een vrije dag aan. Dat werkt ook bij klassen, lokalen en de dagindeling.",
+      "Wil je zien op welke lesuren veel collega's niet kunnen? Klik bij Leerkrachten op \"Overzicht van de beschikbaarheid\". Rood is een lesuur waarop minder leerkrachten kunnen dan er klassen op school zijn; klik op een lesuur voor de namen.",
       "Neemt iemand de opdracht van een collega over, bv. een interim? Klik bij Leerkrachten op \"Overdragen\": alle lesopdrachten gaan in één keer naar die leerkracht, het rooster blijft gelijk.",
       "Klik op Wijzigingen bewaren. De gids \"Aan de slag\" bovenaan toont telkens de volgende stap.",
     ],

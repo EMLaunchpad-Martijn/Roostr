@@ -79,6 +79,13 @@ for (const name of sectionNames) {
   await page.getByRole("navigation", { name: "Soort gegevens" }).getByRole("button", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).click();
   await visit(`gegevens: ${name}`);
 }
+// Het overzicht van de beschikbaarheid van iedereen, met de namen van één lesuur open.
+await page.getByRole("navigation", { name: "Soort gegevens" }).getByRole("button", { name: /^Leerkrachten/ }).click();
+await page.getByRole("button", { name: "Overzicht van de beschikbaarheid" }).click();
+await page.locator("[data-availability-overview]").getByRole("button", { name: /^Maandag, lesuur 1: / }).click();
+await page.locator("[data-slot-details]").waitFor();
+await visit("overzicht van de beschikbaarheid");
+await page.getByRole("button", { name: "Sluiten" }).click();
 
 // Een afwezige leerkracht, zodat de vervangingen iets tonen.
 await page.goto(`${school}/vervangingen`);
