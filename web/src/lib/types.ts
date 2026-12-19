@@ -53,6 +53,8 @@ export type Teacher = {
   max_periods_per_day?: number | null;
   // Op hoogstens zoveel dagen les (deeltijdse leerkrachten).
   max_days_per_week?: number | null;
+  // Op een dag met les minstens zoveel lesuren (harde regel): niet voor één of twee lesuren naar school.
+  min_periods_per_day?: number | null;
   // Hoogstens zoveel lesuren na elkaar (harde regel); de middagpauze onderbreekt, een korte pauze niet.
   max_consecutive?: number | null;
   // Liefst minstens zoveel halve dagen per week zonder les (zachte regel); halve dagen waarop de school dicht is, tellen niet.

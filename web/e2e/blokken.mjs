@@ -94,6 +94,8 @@ await shot("1-lesopdrachten");
 // Janssens geeft hoogstens twee lesuren na elkaar.
 await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").fill("2");
+// En komt nooit voor één lesuur: minstens twee op een lesdag.
+await page.getByLabel("Minstens lesuren op een lesdag voor Janssens").fill("2");
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
 await save();
 await page.reload();
@@ -105,6 +107,7 @@ assert.equal(await lessonRow("Technologie").locator("details[name=niet-op-kiezer
 assert.equal(await lessonRow("Technologie").getByLabel("Aparte dag voor Technologie").inputValue(), "Sport");
 await page.getByRole("button", { name: /^Leerkrachten/ }).click();
 assert.equal(await page.getByLabel("Hoogstens lesuren na elkaar voor Janssens").inputValue(), "2");
+assert.equal(await page.getByLabel("Minstens lesuren op een lesdag voor Janssens").inputValue(), "2");
 assert.equal(await page.getByLabel("Problemen in de gegevens").count(), 0);
 
 // 3. Rooster maken: praktijk twee halve dagen, technologie drie uur na elkaar, nooit over de middag.
@@ -137,7 +140,9 @@ assert.equal(rest.length, 0, "technologie staat op één dag");
 assert.ok(["0,1,2", "1,2,3", "4,5,6", "5,6,7"].includes(technologie.map((x) => x.period).join(",")), "technologie staat drie lesuren na elkaar, niet over de middag");
 assert.notEqual(technologie[0].day, 1, "technologie staat nooit op dinsdag");
 assert.ok((await where("Engels")).flat().every((x) => x.day !== 0), "Engels staat nooit op maandag");
-const nederlands = (await where("Nederlands")).flat();
+const nederlandsDays = await where("Nederlands");
+assert.ok(nederlandsDays.every((day) => day.length >= 2), "Janssens heeft minstens twee lesuren op een lesdag");
+const nederlands = nederlandsDays.flat();
 assert.equal(nederlands.length, 4);
 assert.ok(nederlands.every((x) => x.period <= 3), "Nederlands staat alleen in de voormiddag");
 const wiskunde = (await where("Wiskunde")).flat();
@@ -237,6 +242,7 @@ assert.deepEqual(
 const staff = (await readExcelFile(file)).find((s) => s.sheet === "Leerkrachten").data;
 const janssens = staff.find((row) => row[0] === "Janssens");
 assert.equal(janssens[staff[0].indexOf("Max na elkaar")], 2);
+assert.equal(janssens[staff[0].indexOf("Min per dag")], 2);
 
 // 6. Een hele praktijkdag: de twee blokken van Praktijk op dezelfde dag.
 await page.getByRole("button", { name: /^Lesopdrachten/ }).click();

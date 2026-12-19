@@ -79,6 +79,11 @@ class Teacher(BaseModel):
         ge=1,
         description="Harde regel: op hoogstens zoveel dagen les (deeltijdse leerkrachten).",
     )
+    min_periods_per_day: int | None = Field(
+        default=None,
+        ge=1,
+        description="Harde regel: op een dag met les minstens zoveel lesuren (niet voor één of twee lesuren naar school).",
+    )
     max_consecutive: int | None = Field(
         default=None,
         ge=1,

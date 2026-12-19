@@ -43,6 +43,7 @@ export const fieldHelp: Record<ImportKind, Record<string, string>> = {
     max: "Hoeveel lesuren de leerkracht hoogstens op één dag geeft.",
     dagen: "Op hoeveel dagen per week de leerkracht hoogstens lesgeeft, bv. 3 voor een deeltijdse.",
     naelkaar: "Hoeveel lesuren de leerkracht hoogstens na elkaar geeft. De middagpauze onderbreekt de reeks.",
+    minperdag: "Hoeveel lesuren de leerkracht minstens geeft op een dag dat hij of zij komt, bv. 3. Leeg = geen minimum.",
     halvedagen: "Hoeveel voormiddagen of namiddagen per week de leerkracht liefst helemaal vrij heeft.",
     lokaal: "Het lokaal waar deze leerkracht liefst lesgeeft. Gebruik een naam van het tabblad Lokalen.",
     opdracht: "Hoeveel lesuren per week de opdracht telt, bv. 22. Roostr vergelijkt dat met de lessen bij Lesverdeling.",

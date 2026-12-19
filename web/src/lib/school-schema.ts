@@ -61,6 +61,7 @@ export const schoolDataSchema = z.object({
         max_periods_per_day: z.number().int().min(1).max(16).nullish(),
         max_days_per_week: z.number().int().min(1).max(7).nullish(),
         max_consecutive: z.number().int().min(1).max(16).nullish(),
+        min_periods_per_day: z.number().int().min(1).max(16).nullish(),
         free_half_days: z.number().int().min(1).max(10).nullish(),
         home_room_id: id.nullish(),
         target_hours: z.number().int().min(1).max(60).nullish(),

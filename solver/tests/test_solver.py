@@ -2100,3 +2100,39 @@ def test_many_gaps_for_one_teacher_count_extra():
     # Standaard telt het niet mee, en dan ook niet in de telling.
     p.weights.teacher_many_gaps = 0
     assert score_of(p, s.placements).many_gaps == 0
+
+
+def test_teacher_comes_for_at_least_so_many_periods():
+    p = lunch_school(hours=20)
+    p.grid.lunch_window = []
+    # Cas geeft Wiskunde aan 1A en 1B (20 lesuren); met minstens 5 per lesdag staat hij op hoogstens 4 dagen.
+    p.lessons[1].hours = p.lessons[3].hours = 5
+    p.lessons[0].hours = p.lessons[2].hours = 20
+    p.teachers[2].min_periods_per_day = 5
+    p.weights.teacher_single_day = 4
+    s = solve(p)
+    assert_valid(p, s)
+    per_day = Counter(pl.day for pl in s.placements if pl.lesson_id in ("wis-a", "wis-b"))
+    assert all(n >= 5 for n in per_day.values()), per_day
+
+
+def test_minimum_per_day_is_explained():
+    p = lunch_school(hours=20)
+    p.teachers[2].min_periods_per_day = 25
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert s.issues[0].code == "leerkracht_min_per_dag"
+    assert "minder dan de 25" in s.issues[0].message
+    p.teachers[2].min_periods_per_day = 4
+    p.teachers[2].max_periods_per_day = 3
+    s = solve(p)
+    assert any(i.code == "leerkracht_min_per_dag" and "mag er maar 3 per dag" in i.message for i in s.issues)
+    # Twee lessen vast op een dag waarop er dan maar twee kunnen: de botsende regels noemen het minimum.
+    p = lunch_school(hours=20)
+    p.grid.lunch_window = []
+    p.teachers[2].min_periods_per_day = 3
+    p.teachers[2].unavailable = [Slot(day=0, period=n) for n in range(2, 6)]
+    p.pins = [Pin(lesson_id="wis-a", slot=Slot(day=0, period=0))]
+    s = solve(p)
+    assert s.status == Status.INFEASIBLE
+    assert "regel_leerkracht_min_per_dag" in {r.code for i in s.issues for r in i.rules}

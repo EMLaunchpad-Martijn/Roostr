@@ -521,6 +521,10 @@ pull request.
 113. **Springuren eerlijk verdelen (klaar, na de MVP).** Een nieuwe voorkeur "Veel springuren voor één leerkracht":
    elk springuur boven de vier in een week voor dezelfde leerkracht telt extra, zodat niet één collega alle springuren
    krijgt. Standaard 0 (telt niet mee); in Kwaliteit, Varianten en Versies vergelijken verschijnt het aantal.
+114. **Minstens zoveel lesuren op een lesdag (klaar, na de MVP).** Per leerkracht "Min. per dag": op een dag met les
+   minstens zoveel lesuren, als harde regel in de rekendienst, de controle in de browser en zelf plannen. Met uitleg als
+   het niet kan (te weinig lesuren in de week, hoger dan het maximum per dag) en in de botsende regels. Ook in Excel,
+   bij plakken en voor de assistent.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

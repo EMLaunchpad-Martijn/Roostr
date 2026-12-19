@@ -785,6 +785,18 @@ export function findConflicts(school: SchoolData, placements: Placement[]): Conf
       }),
     );
   }
+  // Minstens zoveel lesuren op een dag waarop de leerkracht les heeft.
+  for (const t of school.teachers) {
+    const least = t.min_periods_per_day ?? 0;
+    if (least <= 1) continue;
+    grid.days.forEach((dayName, d) =>
+      addPerWeek("leerkracht_min_per_dag", (week) => {
+        const n = (busyGrid(school, index, "teacher", t.id, week)[d] ?? []).filter(Boolean).length;
+        if (n === 0 || n >= least) return null;
+        return `${t.name} heeft op ${dayName.toLowerCase()} maar ${n} ${n === 1 ? "lesuur" : "lesuren"}; op een lesdag moeten er minstens ${least} staan.`;
+      }),
+    );
+  }
   for (const c of school.classes) {
     if (c.max_periods_per_day == null) continue;
     grid.days.forEach((dayName, d) =>

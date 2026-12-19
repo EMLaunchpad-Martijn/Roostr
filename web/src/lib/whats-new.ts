@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-19",
+    title: "Minstens zoveel lesuren op een lesdag",
+    text: "Bij Leerkrachten vul je \"Min. per dag\" in, bv. 3: wie komt, heeft dan minstens drie lesuren en komt nooit voor één les naar school. Ook in Excel.",
+    path: "",
+  },
+  {
+    date: "2026-12-19",
     title: "Springuren eerlijker verdelen",
     text: "Bij Voorkeuren laat je \"Veel springuren voor één leerkracht\" meetellen: elk springuur boven de vier per week weegt dan extra, zodat niet één collega ze allemaal krijgt.",
     path: "",

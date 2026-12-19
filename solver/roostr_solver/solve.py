@@ -435,6 +435,12 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
         day_lit = days_lit = None
         if teacher.max_periods_per_day is not None:
             day_lit = switch(Issue(code="regel_leerkracht_max_per_dag", message=f"{teacher.name}: max. {teacher.max_periods_per_day} lesuren per dag", refs=[tid]))
+        least = teacher.min_periods_per_day if (teacher.min_periods_per_day or 0) > 1 else None
+        least_lit = (
+            switch(Issue(code="regel_leerkracht_min_per_dag", message=f"{teacher.name}: minstens {least} lesuren op een lesdag", refs=[tid]))
+            if least
+            else None
+        )
         run_lit = None
         most = teacher.max_consecutive
         windows = consecutive_windows(problem, most + 1) if most is not None else []
@@ -462,6 +468,15 @@ def _build(problem: Problem, with_switches: bool = False, rooms_too: bool = True
             if teacher.max_periods_per_day is not None:
                 for d in range(n_days):
                     add(sum(busy[s] for s in slots if s[0] == d) <= teacher.max_periods_per_day, day_lit)
+            if least:
+                for d in range(n_days):
+                    day = [busy[s] for s in slots if s[0] == d]
+                    if not day:
+                        continue
+                    teaches = model.NewBoolVar(f"tl_{tag}_{d}")
+                    for b in day:
+                        model.AddImplication(b, teaches)
+                    add(sum(day) >= least * teaches, least_lit)
             for window in windows:
                 parts = [busy[s] for s in window if s in busy]
                 if len(parts) > most:

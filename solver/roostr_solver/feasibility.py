@@ -545,6 +545,27 @@ def check_feasibility(problem: Problem) -> list[Issue]:
                     message=f"{teacher.name} heeft{week_label(week)} {hours} lesuren, maar met max. {teacher.max_periods_per_day} per dag passen er maar {cap}.",
                     refs=[teacher.id],
                 ))
+        least = teacher.min_periods_per_day or 0
+        if least > 1:
+            if teacher.max_periods_per_day is not None and teacher.max_periods_per_day < least:
+                issues.append(Issue(
+                    code="leerkracht_min_per_dag",
+                    message=f"{teacher.name} moet op een lesdag minstens {least} lesuren hebben, maar mag er maar {teacher.max_periods_per_day} per dag hebben.",
+                    refs=[teacher.id],
+                ))
+            else:
+                for w in weeks:
+                    week_hours = sum(lesson.hours for lesson in own if in_week(lesson, w))
+                    if 0 < week_hours < least:
+                        issues.append(Issue(
+                            code="leerkracht_min_per_dag",
+                            message=(
+                                f"{teacher.name} heeft{week_label(w)} maar {week_hours} {'lesuur' if week_hours == 1 else 'lesuren'}, "
+                                f"minder dan de {least} die op een lesdag minstens moeten staan."
+                            ),
+                            refs=[teacher.id],
+                        ))
+                        break
 
         if teacher.max_consecutive is not None:
             cap = consecutive_cap(problem, available, teacher.max_consecutive)

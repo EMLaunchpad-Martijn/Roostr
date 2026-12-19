@@ -805,6 +805,9 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                   <span title="Hoeveel lesuren per week deze leerkracht hoort te geven. Roostr toont wie er nog uren te geven heeft of er te veel heeft.">Opdracht</span>
                 </Th>
                 <Th className="w-28 text-right">Max. per dag</Th>
+                <Th className="w-28 text-right">
+                  <span title="Op een dag met les minstens zoveel lesuren, zodat niemand voor één of twee lesuren naar school komt.">Min. per dag</span>
+                </Th>
                 <Th className="w-28 text-right">Max. dagen</Th>
                 <Th className="w-28 text-right">
                   <span title="Hoogstens zoveel lesuren na elkaar. De middagpauze onderbreekt, een korte pauze niet.">Max. na elkaar</span>
@@ -884,6 +887,19 @@ function Teachers({ data, update, onImport, onImportAvailability, openFirst }: {
                       min={1}
                       value={t.max_periods_per_day ?? ""}
                       onChange={(e) => patch(t.id, (x) => ({ ...x, max_periods_per_day: toOptional(e.target.value) }))}
+                      placeholder="geen"
+                      className={num}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Minstens lesuren op een lesdag voor ${t.name || "deze leerkracht"}`}
+                      title="Op een dag met les minstens zoveel lesuren, zodat niemand voor één of twee lesuren naar school komt."
+                      type="number"
+                      min={1}
+                      max={data.grid.periods.length}
+                      value={t.min_periods_per_day ?? ""}
+                      onChange={(e) => patch(t.id, (x) => ({ ...x, min_periods_per_day: toOptional(e.target.value) }))}
                       placeholder="geen"
                       className={num}
                     />

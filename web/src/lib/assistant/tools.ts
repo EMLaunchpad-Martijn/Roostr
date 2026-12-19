@@ -251,7 +251,7 @@ export function viewTimetable(ctx: AssistantContext, input: { soort: Kind; naam:
       ? (() => {
           const t = school.teachers.find((x) => x.id === entity.id)!;
           const slots = (list: Slot[]) => list.map((s) => `${school.grid.days[s.day]?.slice(0, 2).toLowerCase()} ${s.period + 1}`).join(", ");
-          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Max. lesuren na elkaar: ${t.max_consecutive ?? "geen"}. Vrije halve dagen gevraagd: ${t.free_half_days ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
+          return `\nNiet beschikbaar: ${slots(t.unavailable) || "nooit"}. Liever geen les: ${slots(t.wishes.map((w) => w.slot)) || "geen wensen"}. Max. lesuren per dag: ${t.max_periods_per_day ?? "geen"}. Max. dagen per week: ${t.max_days_per_week ?? "geen"}. Max. lesuren na elkaar: ${t.max_consecutive ?? "geen"}. Min. lesuren op een lesdag: ${t.min_periods_per_day ?? "geen"}. Vrije halve dagen gevraagd: ${t.free_half_days ?? "geen"}. Eigen lokaal: ${school.rooms.find((r) => r.id === t.home_room_id)?.name ?? "geen"}.`;
         })()
       : input.soort === "klas"
         ? (() => {
