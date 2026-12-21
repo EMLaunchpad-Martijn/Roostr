@@ -74,7 +74,8 @@ export default function PrivacyPage() {
             <li>
               een accountaanvraag via een wenslink: welke leerkracht, het e-mailadres dat die invulde, wanneer en wat de
               roostermaker besliste. Een nieuwe aanvraag vervangt de vorige, en de aanvraag verdwijnt zodra die leerkracht
-              de uitnodiging aanvaardt (of met de school);
+              de uitnodiging aanvaardt (of met de school). Bij het hele team uitnodigen bewaart Roostr de geplakte lijst niet,
+              alleen de uitnodigingen en bij welke leerkracht elke uitnodiging hoort;
             </li>
             <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid en zonder leerlingen te noemen (een melding over begeleiding noemt alleen de klas en de lesuren);</li>
             <li>wie op dit moment niet-bewaarde wijzigingen aan de gegevens heeft (om collega&apos;s te tonen dat iemand anders ook bezig is), tot een minuut na het laatste teken van leven;</li>

@@ -390,6 +390,7 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       "Bij Team maak je een uitnodiging per collega en kies je een rol: beheerder, roostermaker, directie of leerkracht.",
       "Een roostermaker maakt het rooster, de directie keurt goed, een leerkracht ziet het rooster en geeft wensen door.",
+      "Het hele team in één keer: plak bij Het hele team uitnodigen een lijst met namen en e-mailadressen (uit Excel of de gebruikerslijst van het schoolplatform) en kies Uitnodigingen voorbereiden. Roostr zoekt bij elke naam de leerkracht in de gegevens; kijk de koppeling na, vink uit wie niet mee moet en kies Nodig … collega's uit. Wie aanvaardt, ziet meteen het eigen rooster.",
       "Een beheerder kan het logo van de school kiezen, de school hernoemen of verwijderen.",
       "Gebruikt de school iets niet, zoals stages, examens of oudercontact? Een beheerder vinkt het bij Team uit onder Onderdelen in de bovenbalk. Dan staat het voor niemand meer in de bovenbalk; Rooster, Mijn dag, Vervangingen en Jaarkalender blijven altijd. Met Zoeken vind je het nog wel.",
     ],

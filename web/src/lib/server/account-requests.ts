@@ -79,3 +79,17 @@ export async function takeRequestForInvitation(invitationId: string): Promise<{ 
     .returning({ organizationId: accountRequest.organizationId, teacherId: accountRequest.teacherId });
   return rows[0] ?? null;
 }
+
+/**
+ * Een uitnodiging die al bij een leerkracht hoort (bv. uit "Het hele team uitnodigen"): bij het aanvaarden
+ * wordt het account aan die leerkracht gekoppeld, net als na een aanvraag via de wenslink.
+ */
+export async function linkInvitationToTeacher(organizationId: string, teacherId: string, email: string, invitationId: string) {
+  await db
+    .insert(accountRequest)
+    .values({ id: randomUUID(), organizationId, teacherId, email, status: "uitgenodigd", invitationId })
+    .onConflictDoUpdate({
+      target: [accountRequest.organizationId, accountRequest.teacherId],
+      set: { email, status: "uitgenodigd", invitationId, createdAt: new Date() },
+    });
+}

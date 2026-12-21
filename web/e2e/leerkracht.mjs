@@ -350,5 +350,45 @@ await ria.reload();
 assert.equal(await ria.locator('[data-account-request="Mevr. Maes"]').count(), 0);
 assert.equal(await ria.getByLabel(`Leerkracht in het rooster voor ${annick.name}`).inputValue(), "maes");
 
+// 11. Het hele team in één keer: Ria plakt een gebruikerslijst uit het schoolplatform. Leerlingen vallen weg,
+// Jacobs wordt vanzelf herkend, de nieuwe collega koppelt Ria zelf aan Dhr. Willems, en Katrien werkt al mee.
+const nieuw = { name: "Wim Nieuwkomer", email: `wim-${stamp}@example.com`, password: "geheim-wachtwoord-5" };
+const teamInvite = ria.locator("[data-team-invite]");
+await hydrated(teamInvite.getByRole("button", { name: "Uitnodigingen voorbereiden" }));
+await teamInvite.getByLabel("Lijst met namen en adressen").fill(
+  [
+    "Voornaam;Naam;Basisrol;E-mail",
+    `Lien;Jacobs;Leerkracht;lien-${stamp}@example.com`,
+    `Jonas;De Vos;Leerling;jonas-${stamp}@example.com`,
+    `Wim;Nieuwkomer;Leerkracht;${nieuw.email}`,
+    "Zonder;Adres;Leerkracht;",
+    `Katrien;Peeters;Leerkracht;${katrien.email}`,
+  ].join("\n"),
+);
+await teamInvite.getByRole("button", { name: "Uitnodigingen voorbereiden" }).click();
+await teamInvite.locator('[data-team-invite-rows="3"]').waitFor();
+await teamInvite.getByText("3 collega's gevonden, waarvan 1 bij een leerkracht in de gegevens. 1 leerling of ouder overgeslagen.").waitFor();
+await teamInvite.locator('[data-team-invite-skipped="1"]').getByText("rij 5: Zonder Adres: geen e-mailadres").waitFor();
+assert.equal(await teamInvite.getByLabel("Koppelen aan een leerkracht: Lien Jacobs").inputValue(), "jacobs");
+assert.equal(await teamInvite.getByLabel("Koppelen aan een leerkracht: Katrien Peeters").inputValue(), "", "Peeters heeft al een account");
+await teamInvite.getByLabel("Koppelen aan een leerkracht: Wim Nieuwkomer").selectOption({ label: "Dhr. Willems" });
+await teamInvite.scrollIntoViewIfNeeded();
+await shot(ria, "9-team-uitnodigen");
+// Katrien werkt al mee: ze staat erin, maar niet aangevinkt.
+assert.equal(await teamInvite.getByLabel("Mee uitnodigen: Katrien Peeters").isChecked(), false);
+await teamInvite.getByText("(werkt al mee)").waitFor();
+await teamInvite.getByRole("button", { name: "Nodig 2 collega's uit" }).click();
+const inviteResult = teamInvite.locator("[data-team-invite-result]");
+await inviteResult.getByText(/^2 uitnodigingen gemaakt\./).waitFor();
+// De nieuwe collega maakt een account met de link en staat meteen aan Dhr. Willems gekoppeld.
+const wimInvite = await ria.locator("li", { hasText: nieuw.email }).locator("code").innerText();
+const wp = await signUp(nieuw, new URL(wimInvite).pathname);
+await wp.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await wp.waitForURL(/\/scholen\/[^/]+$/);
+await wp.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
+await wp.getByRole("heading", { name: "Dhr. Willems" }).waitFor();
+await ria.reload();
+assert.equal(await ria.getByLabel(`Leerkracht in het rooster voor ${nieuw.name}`).inputValue(), "willems");
+
 await browser.close();
 console.log("Alle controles geslaagd.");

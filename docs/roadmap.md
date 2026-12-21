@@ -570,6 +570,10 @@ pull request.
    een account aan met een e-mailadres. De roostermaker krijgt een melding en nodigt bij Team uit met één klik (of
    weigert); daarna staat op de wenspagina de knop om het account te maken, en dat account staat meteen aan de juiste
    leerkracht gekoppeld.
+128. **Het hele team in één keer uitnodigen (klaar, na de MVP).** Een school die vanaf nul begint, plakt bij Team de
+   gebruikerslijst uit het schoolplatform of een Excel-lijst met namen en e-mailadressen. Roostr slaat leerlingen en
+   ouders over, zoekt bij elke naam de leerkracht in de gegevens, toont alles om na te kijken en maakt de uitnodigingen
+   in één keer. Wie aanvaardt, staat meteen aan de juiste leerkracht gekoppeld.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

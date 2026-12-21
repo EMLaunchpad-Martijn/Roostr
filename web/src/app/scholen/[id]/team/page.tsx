@@ -28,6 +28,7 @@ import { BackupDownload } from "./BackupDownload";
 import { backupAgeText } from "@/lib/backup";
 import { PublicTimetableLink } from "./PublicTimetableLink";
 import { SchoolSettings } from "./SchoolSettings";
+import { TeamInvite } from "./TeamInvite";
 import { TeamManager } from "./TeamManager";
 import { WishLinks } from "./WishLinks";
 import { WishPeriodSetting } from "./WishPeriodSetting";
@@ -103,6 +104,14 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             .filter((i) => i.status === "pending")
             .map((i) => ({ id: i.id, email: i.email, role: i.role ?? "leerkracht" }))}
         />
+        {canLink && allowedRoles.includes("leerkracht") && (
+          <TeamInvite
+            organizationId={id}
+            teachers={teachers.map((t) => ({ ...t, hasAccount: [...linkOf.values()].includes(t.id) }))}
+            mailEnabled={mailEnabled()}
+            memberEmails={org.members.map((m) => m.user.email)}
+          />
+        )}
         {progress && (
           <WishPeriodSetting organizationId={id} period={wishPeriod} today={dayOf(new Date())} progress={progress} mailEnabled={mailEnabled()} />
         )}
