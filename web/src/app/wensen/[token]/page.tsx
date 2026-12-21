@@ -18,6 +18,9 @@ import { latestWishRequest } from "@/lib/server/teachers";
 import { findWishLink } from "@/lib/server/wish-links";
 import { dayOf, wishPeriodForTeacher, wishPeriodRefusal } from "@/lib/wish-period";
 import { LinkWishes } from "./LinkWishes";
+import { AccountRequest } from "./AccountRequest";
+import { getAccountRequest } from "@/lib/server/account-requests";
+import { listTeacherLinks } from "@/lib/server/teachers";
 
 export const metadata: Metadata = {
   title: "Wensen doorgeven · Roostr",
@@ -61,6 +64,9 @@ async function WishLink({
   const h = await headers();
   const origin = process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const feedUrl = `${origin}/wensen/${token}/agenda.ics`;
+  // Wie nog geen account heeft, kan er hier een aanvragen.
+  const hasAccount = (await listTeacherLinks(link.organizationId)).some((l) => l.teacherId === teacher.id);
+  const accountRequest = hasAccount ? null : await getAccountRequest(link.organizationId, teacher.id);
 
   return (
     <main id="inhoud" className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
@@ -134,6 +140,29 @@ async function WishLink({
               </details>
             </>
           )}
+        </section>
+      )}
+      {!hasAccount && (
+        <section className="flex flex-col gap-3 rounded-xl bg-paper p-4 text-ink sm:p-6" aria-labelledby="een-account" data-account-section>
+          <h2 id="een-account" className="text-xl font-semibold">
+            Een account voor Roostr
+          </h2>
+          <p className="text-sm text-ink-soft">
+            Met een account zie je ook Mijn dag met je vervangingen, krijg je meldingen en kan je lesuren ruilen. Laat je
+            e-mailadres achter: de roostermaker beslist en nodigt je uit.
+          </p>
+          <AccountRequest
+            token={token}
+            request={
+              accountRequest
+                ? {
+                    email: accountRequest.email,
+                    status: accountRequest.status,
+                    invitationId: accountRequest.invitationExpired ? null : accountRequest.invitationId,
+                  }
+                : null
+            }
+          />
         </section>
       )}
       <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 text-sm text-ink-soft">

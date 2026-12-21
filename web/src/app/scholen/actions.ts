@@ -28,6 +28,7 @@ import { listReaders, requiresApproval } from "@/lib/server/approval";
 import { mailEnabled, sendMail } from "@/lib/server/mail";
 import { notify } from "@/lib/server/notifications";
 import { notifyNewWishes } from "@/lib/server/wish-notify";
+import { takeRequestForInvitation } from "@/lib/server/account-requests";
 import { applyWishes, cleanWishInput, suggestTeacher } from "@/lib/wishes";
 import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { longDate, parseIsoDate } from "@/lib/holidays";
@@ -509,7 +510,12 @@ export async function acceptInvitation(invitationId: string): Promise<ActionResu
   } catch (e) {
     return { ok: false, error: errorMessage(e, "De uitnodiging kon niet aanvaard worden.") };
   }
-  if (organizationId) await linkByName(organizationId, session.user.id, session.user.name);
+  if (organizationId) {
+    // Kwam de uitnodiging uit een aanvraag via de wenslink, dan is duidelijk welke leerkracht het is.
+    const request = await takeRequestForInvitation(invitationId);
+    if (request) await db.insert(teacherLink).values({ organizationId, userId: session.user.id, teacherId: request.teacherId }).onConflictDoNothing();
+    else await linkByName(organizationId, session.user.id, session.user.name);
+  }
   redirect(organizationId ? `/scholen/${organizationId}` : "/scholen");
 }
 

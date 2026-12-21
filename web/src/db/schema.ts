@@ -170,6 +170,28 @@ export const wishLink = pgTable(
 );
 
 /**
+ * Een leerkracht zonder account vraagt via de wenslink een account aan. De roostermaker nodigt uit (dan staat
+ * de uitnodiging erbij) of weigert. Bij het aanvaarden van de uitnodiging wordt het account aan die leerkracht
+ * gekoppeld en verdwijnt de aanvraag.
+ */
+export const accountRequest = pgTable(
+  "account_request",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    teacherId: text("teacher_id").notNull(),
+    email: text("email").notNull(),
+    // nieuw, uitgenodigd of geweigerd
+    status: text("status").notNull().default("nieuw"),
+    invitationId: text("invitation_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("account_request_teacher_idx").on(t.organizationId, t.teacherId)],
+);
+
+/**
  * De vervangingen van één schooldag: welke leerkrachten afwezig zijn en wat er met hun lessen
  * gebeurt (een vervanger, opvang of de les valt weg). Eén rij per school en dag.
  */

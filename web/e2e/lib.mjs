@@ -111,3 +111,19 @@ export async function freshTotpWindow(seconds = 5) {
   const left = 30 - (Math.floor(Date.now() / 1000) % 30);
   if (left < seconds) await new Promise((r) => setTimeout(r, (left + 1) * 1000));
 }
+
+/**
+ * Wacht tot React het element gehydrateerd heeft. Wie vlak na het laden typt of klikt,
+ * verliest dat anders soms: React zet de beginwaarde terug of de klik heeft nog geen handler.
+ */
+export async function hydrated(locator) {
+  await locator.waitFor();
+  await locator.evaluate(
+    (el) =>
+      new Promise((resolve) => {
+        const ready = () => Object.keys(el).some((key) => key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"));
+        const check = () => (ready() ? resolve() : setTimeout(check, 25));
+        check();
+      }),
+  );
+}

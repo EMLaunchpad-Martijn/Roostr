@@ -4,6 +4,7 @@
 //   node e2e/leerkracht.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { hydrated } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -92,6 +93,7 @@ const dayFromNow = (days) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 async function setPeriod(from, until) {
   await ria.goto(`${schoolUrl}/team`);
+  await hydrated(ria.getByRole("button", { name: "Periode bewaren" }));
   await ria.getByLabel("Eerste dag").fill(dayFromNow(from));
   await ria.getByLabel("Laatste dag").fill(dayFromNow(until));
   await ria.getByRole("button", { name: "Periode bewaren" }).click();
@@ -103,6 +105,7 @@ await setting.locator('[data-wish-period-state="altijd"]').waitFor();
 await setting.getByText("Deze server verstuurt geen e-mail.").waitFor();
 await setting.locator('[data-wish-progress="0/2"]').getByText("0 van de 2 leerkrachten met een account of wenslink gaven wensen door.").waitFor();
 // De laatste dag kan niet voor de eerste liggen.
+await hydrated(ria.getByRole("button", { name: "Periode bewaren" }));
 await ria.getByLabel("Eerste dag").fill(dayFromNow(5));
 await ria.getByLabel("Laatste dag").fill(dayFromNow(2));
 await ria.getByRole("button", { name: "Periode bewaren" }).click();
@@ -307,6 +310,45 @@ await ria.getByRole("link", { name: "Wie nog geen wensen doorgaf (9)" }).click()
 await ria.locator('[data-wish-link-cards="9"]').waitFor();
 assert.equal(await ria.locator('[data-wish-link-card="Mevr. Maes"]').count(), 0);
 assert.equal(await ria.getByRole("link", { name: "Wie nog geen wensen doorgaf (9)" }).getAttribute("aria-current"), "page");
+
+// 10. Maes vraagt via haar (nieuwe) wenslink een account aan; Ria nodigt haar uit, en na het aanmelden
+// staat Maes meteen aan haar rooster gekoppeld, ook al past haar naam bij geen enkele leerkracht.
+const annick = { name: "Annick Verbruggen", email: `annick-${stamp}@example.com`, password: "geheim-wachtwoord-4" };
+await guest.goto(newMaesLink);
+const accountSection = guest.locator("[data-account-section]");
+await accountSection.getByRole("heading", { name: "Een account voor Roostr" }).waitFor();
+await accountSection.getByLabel("E-mailadres voor je account").fill(annick.email);
+await accountSection.getByRole("button", { name: "Account aanvragen" }).click();
+await accountSection.locator('[data-account-request="nieuw"]').getByText(annick.email).waitFor();
+await shot(guest, "8-account-aanvragen");
+await ria.goto(`${schoolUrl}/meldingen`);
+await ria.getByText("Mevr. Maes vraagt via de wenslink een account aan. Nodig uit of weiger bij Team.").waitFor();
+await ria.goto(`${schoolUrl}/team`);
+const accountRequest = ria.locator('[data-account-request="Mevr. Maes"]');
+await accountRequest.getByText(annick.email).waitFor();
+await accountRequest.scrollIntoViewIfNeeded();
+await shot(ria, "8b-aanvraag-bij-team");
+await accountRequest.getByRole("button", { name: "Uitnodigen: de aanvraag van Mevr. Maes" }).click();
+await ria.locator("[data-account-invited]").getByText(annick.email).waitFor();
+// Maes ziet op haar wenspagina nu de knop om haar account te maken.
+await guest.reload();
+await guest.locator('[data-account-request="uitgenodigd"]').waitFor();
+const signUpHref = await guest.getByRole("link", { name: "Maak je account" }).getAttribute("href");
+const invitePath = new URL(signUpHref, base).searchParams.get("next");
+assert.match(invitePath, /^\/uitnodiging\/[^/]+$/);
+const ap = await signUp(annick, invitePath);
+await ap.getByRole("button", { name: "Uitnodiging aanvaarden" }).click();
+await ap.waitForURL(/\/scholen\/[^/]+$/);
+await ap.getByRole("button", { name: "Mijn rooster", pressed: true }).waitFor();
+await ap.getByRole("heading", { name: "Mevr. Maes" }).waitFor();
+await shot(ap, "8c-account-gekoppeld");
+// De wenspagina biedt geen account meer aan, en bij Team staat de aanvraag niet meer.
+await guest.reload();
+await guest.getByRole("heading", { name: "Wensen van Mevr. Maes" }).waitFor();
+assert.equal(await guest.locator("[data-account-section]").count(), 0, "Maes heeft nu een account");
+await ria.reload();
+assert.equal(await ria.locator('[data-account-request="Mevr. Maes"]').count(), 0);
+assert.equal(await ria.getByLabel(`Leerkracht in het rooster voor ${annick.name}`).inputValue(), "maes");
 
 await browser.close();
 console.log("Alle controles geslaagd.");

@@ -12,6 +12,12 @@ export type NewItem = {
 
 export const whatsNew: NewItem[] = [
   {
+    date: "2026-12-21",
+    title: "Account aanvragen via de wenslink",
+    text: "Een collega met een wenslink vraagt er ook een account aan. Jij nodigt bij Team uit met één klik, en het nieuwe account staat meteen aan de juiste naam in het rooster gekoppeld.",
+    path: "/team",
+  },
+  {
     date: "2026-12-19",
     title: "Je week via de wenslink",
     text: "Een collega zonder account ziet via de wenslink ook de eigen week zodra het rooster gepubliceerd is, en kan die als abonnement in Outlook, Google of op de telefoon zetten.",

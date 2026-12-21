@@ -13,6 +13,7 @@ import { getSchoolData } from "@/lib/server/schools";
 import { mailEnabled } from "@/lib/server/mail";
 import { listTeacherLinks, listWishRequestDates } from "@/lib/server/teachers";
 import { listWishLinks } from "@/lib/server/wish-links";
+import { listAccountRequests } from "@/lib/server/account-requests";
 import { nextSchoolYear, nextYearName, schoolYearLabel } from "@/lib/next-year";
 import { dayOf, wishProgress } from "@/lib/wish-period";
 import { getMembership, requireSession } from "@/lib/server/session";
@@ -110,6 +111,7 @@ async function Team({ params }: { params: Promise<{ id: string }> }) {
             organizationId={id}
             teachers={teachers.map((t) => ({ ...t, hasAccount: [...linkOf.values()].includes(t.id) }))}
             initial={wishLinks}
+            requests={(await listAccountRequests(id)).map((r) => ({ teacherId: r.teacherId, email: r.email, status: r.status, expired: r.invitationExpired }))}
           />
         )}
         {can(membership.role, "rooster", "berekenen") || can(membership.role, "rooster", "goedkeuren") ? (

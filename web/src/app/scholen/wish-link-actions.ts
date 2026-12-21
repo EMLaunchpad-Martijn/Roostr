@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { db } from "@/db";
 import { wishRequest } from "@/db/schema";
 import { isScreenToken, newScreenToken } from "@/lib/screen";
@@ -14,6 +15,12 @@ import { dayOf, wishPeriodRefusal } from "@/lib/wish-period";
 import { cleanWishInput } from "@/lib/wishes";
 import type { ActionResult } from "./actions";
 import { notifyNewWishes } from "@/lib/server/wish-notify";
+import { auth } from "@/lib/auth";
+import { dutchError } from "@/lib/errors";
+import { can, invitableRoles } from "@/lib/permissions";
+import { getAccountRequest, markAccountRequest, saveAccountRequest } from "@/lib/server/account-requests";
+import { membersWho } from "@/lib/server/approval";
+import { notify } from "@/lib/server/notifications";
 
 /** De roostermaker maakt een (nieuwe) wenslink voor een leerkracht; een oude link werkt dan niet meer. */
 export async function makeWishLink(organizationId: string, teacherId: string): Promise<ActionResult & { token?: string }> {
@@ -80,5 +87,68 @@ export async function submitWishesByLink(token: string, input: unknown): Promise
   const teacherName = link.data.teachers.find((t) => t.id === link.teacherId)?.name ?? "";
   await notifyNewWishes(link.organizationId, { teacherName, byUserId: null, viaLink: true, replaced });
   revalidatePath(`/scholen/${link.organizationId}`);
+  return { ok: true };
+}
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Een leerkracht zonder account vraagt via de wenslink een account aan. Wie de gegevens bewerkt, krijgt een
+ * melding en beslist bij Team; Roostr maakt zelf geen account.
+ */
+export async function requestAccountByLink(token: string, emailInput: unknown): Promise<ActionResult> {
+  const gone = "Deze link werkt niet meer. Vraag een nieuwe aan de roostermaker.";
+  if (typeof token !== "string" || !isScreenToken(token)) return { ok: false, error: gone };
+  const link = await findWishLink(token);
+  const teacher = link?.data.teachers.find((t) => t.id === link.teacherId);
+  if (!link || !teacher) return { ok: false, error: gone };
+  const email = typeof emailInput === "string" ? emailInput.trim().toLowerCase() : "";
+  if (!emailPattern.test(email) || email.length > 200) return { ok: false, error: "Dat e-mailadres klopt niet." };
+  if ((await listTeacherLinks(link.organizationId)).some((l) => l.teacherId === teacher.id)) {
+    return { ok: false, error: "Er is al een account aan jou gekoppeld. Meld je daarmee aan." };
+  }
+  const fresh = await saveAccountRequest(link.organizationId, teacher.id, email);
+  if (fresh) {
+    const planners = await membersWho(link.organizationId, (role) => can(role, "gegevens", "bewerken") && invitableRoles(role).includes("leerkracht"));
+    await notify(
+      link.organizationId,
+      planners.map((m) => m.userId),
+      {
+        kind: "account",
+        text: `${teacher.name || "Een collega"} vraagt via de wenslink een account aan. Nodig uit of weiger bij Team.`,
+        href: `/scholen/${link.organizationId}/team#wish-links-title`,
+      },
+    );
+  }
+  revalidatePath(`/wensen/${token}`);
+  return { ok: true };
+}
+
+/** De roostermaker nodigt de collega van een aanvraag uit, als leerkracht. */
+export async function inviteFromRequest(organizationId: string, teacherId: string): Promise<ActionResult & { invitationId?: string }> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok || !invitableRoles(ok.membership.role).includes("leerkracht")) return { ok: false, error: "Je mag niemand uitnodigen." };
+  const request = await getAccountRequest(organizationId, teacherId);
+  if (!request) return { ok: false, error: "Deze aanvraag bestaat niet meer." };
+  try {
+    const invitation = await auth.api.createInvitation({
+      headers: await headers(),
+      body: { email: request.email, role: "leerkracht", organizationId, resend: true },
+    });
+    if (!invitation?.id) return { ok: false, error: "De uitnodiging kon niet gemaakt worden." };
+    await markAccountRequest(organizationId, teacherId, "uitgenodigd", invitation.id);
+    revalidatePath(`/scholen/${organizationId}/team`);
+    return { ok: true, invitationId: invitation.id };
+  } catch (e) {
+    const body = e && typeof e === "object" && "body" in e ? (e as { body?: { code?: string } }).body : undefined;
+    return { ok: false, error: dutchError(body?.code, "De uitnodiging kon niet gemaakt worden.") };
+  }
+}
+
+export async function refuseAccountRequest(organizationId: string, teacherId: string): Promise<ActionResult> {
+  const ok = await authorize(organizationId, "gegevens", "bewerken");
+  if (!ok) return { ok: false, error: "Je mag de gegevens van deze school niet bewerken." };
+  await markAccountRequest(organizationId, teacherId, "geweigerd", null);
+  revalidatePath(`/scholen/${organizationId}/team`);
   return { ok: true };
 }

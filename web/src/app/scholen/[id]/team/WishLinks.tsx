@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { makeMissingWishLinks, makeWishLink, removeWishLink } from "@/app/scholen/wish-link-actions";
+import { inviteFromRequest, makeMissingWishLinks, makeWishLink, refuseAccountRequest, removeWishLink } from "@/app/scholen/wish-link-actions";
 
 const field = "rounded-lg border border-rule bg-paper px-3 py-2 text-sm outline-none focus:border-ink";
 
@@ -10,13 +10,37 @@ type Props = {
   organizationId: string;
   teachers: { id: string; name: string; hasAccount: boolean }[];
   initial: { teacherId: string; token: string }[];
+  /** Aanvragen voor een account via de wenslink, van leerkrachten zonder account. */
+  requests?: { teacherId: string; email: string; status: "nieuw" | "uitgenodigd" | "geweigerd"; expired?: boolean }[];
 };
 
 /** Geheime links waarmee een leerkracht zonder account zelf wensen doorgeeft. */
-export function WishLinks({ organizationId, teachers, initial }: Props) {
+export function WishLinks({ organizationId, teachers, initial, requests: initialRequests = [] }: Props) {
   const [links, setLinks] = useState(() => new Map(initial.map((l) => [l.teacherId, l.token])));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [requests, setRequests] = useState(() => new Map(initialRequests.map((r) => [r.teacherId, r])));
+  const setStatus = (teacherId: string, status: "uitgenodigd" | "geweigerd") =>
+    setRequests((old) => {
+      const next = new Map(old);
+      const r = next.get(teacherId);
+      if (r) next.set(teacherId, { ...r, status, expired: false });
+      return next;
+    });
+  const invite = (teacherId: string, name: string) =>
+    startTransition(async () => {
+      const result = await inviteFromRequest(organizationId, teacherId);
+      if (!result.ok) return setMessage({ ok: false, text: result.error });
+      setStatus(teacherId, "uitgenodigd");
+      setMessage({ ok: true, text: `${name} is uitgenodigd. Op de pagina van de wenslink staat nu de knop om het account te maken.` });
+    });
+  const refuse = (teacherId: string, name: string) =>
+    startTransition(async () => {
+      const result = await refuseAccountRequest(organizationId, teacherId);
+      if (!result.ok) return setMessage({ ok: false, text: result.error });
+      setStatus(teacherId, "geweigerd");
+      setMessage({ ok: true, text: `De aanvraag van ${name} is geweigerd.` });
+    });
   const origin = useSyncExternalStore(
     () => () => {},
     () => window.location.origin,
@@ -78,6 +102,7 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
         die collega zelf aan wanneer hij of zij niet kan of liever geen les heeft, zonder aan te melden. Zodra er een gepubliceerd rooster is, ziet die collega er ook de eigen week. Wat binnenkomt, zie je bij
         Wensen van leerkrachten, en je beslist zelf of het in de gegevens komt. Dezelfde periode geldt als voor wie een account heeft.
         Wie de link heeft, kan wensen doorgeven voor die collega: trek hem in als hij bij de verkeerde persoon terechtkwam.
+        Via dezelfde link kan een collega ook een account aanvragen: de aanvraag verschijnt hieronder bij de naam.
       </p>
       {teachers.length === 0 ? (
         <p className="mt-4 text-sm">Er staan nog geen leerkrachten in de gegevens.</p>
@@ -162,6 +187,51 @@ export function WishLinks({ organizationId, teachers, initial }: Props) {
                     >
                       Maak een wenslink
                     </button>
+                  )}
+                  {!t.hasAccount && requests.get(t.id)?.status === "nieuw" && (
+                    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-marker/30 px-3 py-2 text-sm" data-account-request={t.name}>
+                      <span>
+                        Vraagt een account aan voor <span className="font-medium">{requests.get(t.id)!.email}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => invite(t.id, t.name)}
+                        disabled={pending}
+                        aria-label={`Uitnodigen: de aanvraag van ${t.name}`}
+                        className="rounded-lg bg-ink px-3 py-1 font-medium text-paper disabled:opacity-60"
+                      >
+                        Uitnodigen
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => refuse(t.id, t.name)}
+                        disabled={pending}
+                        aria-label={`Weigeren: de aanvraag van ${t.name}`}
+                        className="font-medium underline underline-offset-2"
+                      >
+                        Weigeren
+                      </button>
+                    </div>
+                  )}
+                  {!t.hasAccount && requests.get(t.id)?.status === "uitgenodigd" && (
+                    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft" data-account-invited={t.name}>
+                      {requests.get(t.id)!.expired ? (
+                        <>
+                          <span data-invitation-expired>De uitnodiging voor {requests.get(t.id)!.email} is verlopen.</span>
+                          <button
+                            type="button"
+                            onClick={() => invite(t.id, t.name)}
+                            disabled={pending}
+                            aria-label={`Nieuwe uitnodiging voor ${t.name}`}
+                            className="font-medium text-ink underline underline-offset-2 disabled:opacity-60"
+                          >
+                            Nieuwe uitnodiging
+                          </button>
+                        </>
+                      ) : (
+                        <span>Uitgenodigd als leerkracht ({requests.get(t.id)!.email}).</span>
+                      )}
+                    </div>
                   )}
                 </li>
               );

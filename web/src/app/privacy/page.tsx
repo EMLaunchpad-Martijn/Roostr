@@ -71,6 +71,11 @@ export default function PrivacyPage() {
             <li>het logo van de school, als de beheerder er een kiest;</li>
             <li>de geheime link voor het rooster voor ouders en leerlingen, en of de namen van de leerkrachten erop staan;</li>
             <li>de geheime wenslinks per leerkracht (welke leerkracht, wanneer gemaakt en door wie);</li>
+            <li>
+              een accountaanvraag via een wenslink: welke leerkracht, het e-mailadres dat die invulde, wanneer en wat de
+              roostermaker besliste. Een nieuwe aanvraag vervangt de vorige, en de aanvraag verdwijnt zodra die leerkracht
+              de uitnodiging aanvaardt (of met de school);
+            </li>
             <li>meldingen in Roostr (zoals een nieuwe vervanging of een nieuw rooster) voor wie ze krijgt, 60 dagen lang, zonder de opmerking bij een afwezigheid en zonder leerlingen te noemen (een melding over begeleiding noemt alleen de klas en de lesuren);</li>
             <li>wie op dit moment niet-bewaarde wijzigingen aan de gegevens heeft (om collega&apos;s te tonen dat iemand anders ook bezig is), tot een minuut na het laatste teken van leven;</li>
             <li>reservaties van lokalen: welk lokaal, welke dag en welk lesuur, wie reserveerde en een korte reden;</li>
@@ -192,7 +197,9 @@ export default function PrivacyPage() {
               ze niet op. Zodra er een gepubliceerd rooster is, toont ze ook de week van die leerkracht (lessen,
               vervangingen, toezichten, overleg), zoals het agenda-abonnement: zonder begeleiding, stages, leerlingen of
               de opmerking bij een afwezigheid. Dezelfde week kan die leerkracht ook als agenda-abonnement toevoegen; ook
-              dat werkt niet meer als de link vernieuwd of ingetrokken wordt. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Een nieuwe
+              dat werkt niet meer als de link vernieuwd of ingetrokken wordt. Wat via de link binnenkomt, komt pas in de gegevens als de roostermaker het overneemt. Via de link kan die
+              leerkracht ook een account aanvragen; de pagina toont dan het ingevulde e-mailadres en of de roostermaker al
+              uitnodigde. Een nieuwe
               link of intrekken maakt de oude meteen onbruikbaar.
             </li>
             <li>
