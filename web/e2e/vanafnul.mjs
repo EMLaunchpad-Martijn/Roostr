@@ -245,6 +245,32 @@ assert.equal(await page.locator('[data-assignment-teacher="Mevr. Jacobs"]').getA
 assert.match(await page.locator('[data-assignment-class="1A"]').innerText(), /Wiskunde/);
 await shot("vanafnul-5-lesverdeling");
 
+// 6. Een school die de vragen bij het aanmaken invult: 7 lesuren, ook les op woensdagnamiddag, twee klassen
+// met elk een klaslokaal, en de vakanties van het volgende schooljaar.
+await page.goto(`${base}/scholen`);
+await page.getByLabel("Naam van de school").fill("Atelierschool Op Maat");
+const choices = page.locator("[data-new-school-choices]");
+await choices.getByLabel("Lesuren per dag").selectOption("7");
+await choices.getByLabel("Geen les op woensdagnamiddag").uncheck();
+await choices.getByLabel("Klassen, als je ze al kent").fill("OV3 Bouw, OV3 Hout");
+const holidayChoice = choices.getByLabel("Vlaamse schoolvakanties");
+const nextYearLabel = await holidayChoice.locator("option").nth(1).innerText();
+await holidayChoice.selectOption({ index: 1 });
+await shot("vanafnul-6-vragen");
+await page.getByRole("button", { name: "School aanmaken" }).click();
+await page.waitForURL(/\/scholen\/[^/]+$/);
+await openData(page);
+assert.deepEqual([await count("Klassen"), await count("Lokalen")], ["2", "2"]);
+await page.getByRole("button", { name: /^Lokalen/ }).click();
+assert.equal(await page.locator('input[value="Lokaal OV3 Bouw"]').count(), 1);
+await page.getByRole("button", { name: "Dagindeling" }).click();
+await page.getByRole("button", { name: "Woensdag, lesuur 5: vrij" }).waitFor();
+assert.equal(await page.getByRole("button", { name: /^Woensdag, lesuur 8/ }).count(), 0, "zeven lesuren");
+const startYear = Number(nextYearLabel.match(/(\d{4})-/)[1]);
+const holidayRows = page.locator("[data-holidays] [data-holiday]");
+assert.ok((await holidayRows.count()) >= 9, "de Vlaamse vakanties staan erin");
+assert.match(await page.locator("[data-holidays]").innerHTML(), new RegExp(`${startYear}-1[01]-`), "van het gekozen schooljaar");
+
 await browser.close();
 console.log("Alle controles geslaagd.");
 

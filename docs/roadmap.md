@@ -574,6 +574,9 @@ pull request.
    gebruikerslijst uit het schoolplatform of een Excel-lijst met namen en e-mailadressen. Roostr slaat leerlingen en
    ouders over, zoekt bij elke naam de leerkracht in de gegevens, toont alles om na te kijken en maakt de uitnodigingen
    in één keer. Wie aanvaardt, staat meteen aan de juiste leerkracht gekoppeld.
+129. **Een nieuwe school meteen ingesteld (klaar, na de MVP).** Wie een eigen school aanmaakt, vult meteen het aantal
+   lesuren per dag, de woensdagnamiddag, de klassen (met een eigen klaslokaal) en de Vlaamse schoolvakanties in. Zo
+   begint de lessentabel meteen met de klassen erin.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

@@ -49,6 +49,8 @@ await page.getByRole("button", { name: "Account maken" }).click();
 await page.waitForURL(/\/scholen$/);
 await page.getByLabel("Naam van de school").fill("Atheneum Met Verlof");
 await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+// Zonder vakanties: deze test vult ze zelf in of rekent met de dagen die eraan komen.
+await page.getByLabel("Vlaamse schoolvakanties").selectOption("0");
 await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();

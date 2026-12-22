@@ -22,11 +22,6 @@ export async function listSchools(userId: string): Promise<SchoolSummary[]> {
   return rows.map(({ mime, base64, ...rest }) => ({ ...rest, logo: mime && base64 ? logoUrl({ mime, base64 }) : null }));
 }
 
-/** Een lege school met de standaard Vlaamse dagindeling (zie docs/aannames.md). */
-export function emptySchoolData(): Omit<School, "name"> {
-  return { grid: structuredClone(demoSchool.grid), teachers: [], classes: [], rooms: [], lessons: [] };
-}
-
 export function demoSchoolData(kind: DemoKind = "secundair"): Omit<School, "name"> {
   // Alles behalve de naam, ook de eigen gewichten van een demoschool (die van het buitengewoon secundair heeft er).
   const { name: _name, ...data } = structuredClone(kind === "buso" ? demoBuso : demoSchool);

@@ -17,7 +17,8 @@ import { authorize } from "@/lib/server/authorize";
 import { archiveVersion, getDataVersion } from "@/lib/server/data-history";
 import { getMembership, requireSession } from "@/lib/server/session";
 import { dataStatus, setEditing } from "@/lib/server/presence";
-import { demoSchoolData, emptySchoolData, getSchoolData, previousPublished } from "@/lib/server/schools";
+import { demoSchoolData, getSchoolData, previousPublished } from "@/lib/server/schools";
+import { currentSchoolYear, MAX_PERIODS, MIN_PERIODS, newSchoolData } from "@/lib/new-school";
 import { storeCarePlan } from "@/lib/server/care";
 import { storeStagePlan } from "@/lib/server/stages";
 import { demoBusoPlans } from "@/lib/demo";
@@ -61,6 +62,17 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
   if (name.length < 2) return { ok: false, error: "Geef de school een naam van minstens 2 tekens." };
   const withDemo = form.get("demo") === "on";
   const demoKind = form.get("demoKind") === "buso" ? "buso" : "secundair";
+  // Een eigen school: de antwoorden op de vragen bij het aanmaken (zonder antwoorden de standaard Vlaamse dag).
+  const thisYear = currentSchoolYear(dayOf(new Date()));
+  const periods = Number(form.get("periods") ?? 8);
+  const holidaysYear = Number(form.get("holidays") ?? 0);
+  const own = newSchoolData({
+    periods: Number.isFinite(periods) && periods >= MIN_PERIODS && periods <= MAX_PERIODS ? periods : 8,
+    wednesdayAfternoonFree: form.has("periods") ? form.get("wednesday") === "on" : true,
+    classes: String(form.get("classes") ?? "").slice(0, 4000),
+    roomPerClass: form.get("rooms") === "on",
+    holidaysYear: holidaysYear === thisYear || holidaysYear === thisYear + 1 ? holidaysYear : null,
+  });
 
   let organizationId: string;
   try {
@@ -76,7 +88,7 @@ export async function createSchool(_prev: ActionResult | null, form: FormData): 
 
   await db.insert(schoolData).values({
     organizationId,
-    data: withDemo ? demoSchoolData(demoKind) : emptySchoolData(),
+    data: withDemo ? demoSchoolData(demoKind) : own,
     updatedBy: session.user.id,
   });
   // De BuSO-demo krijgt ook een paar begeleidingen en stages, zodat die pagina's iets tonen.

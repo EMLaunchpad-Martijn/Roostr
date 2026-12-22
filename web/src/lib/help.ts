@@ -25,6 +25,7 @@ export const helpTopics: HelpTopic[] = [
     page: "Rooster",
     steps: [
       "Maak bij Mijn scholen een school aan. Laat het vinkje voor de demoschool uit als je met je eigen gegevens begint. Wil je eerst rondkijken, kies dan een demoschool: secundair (1ste graad) of buitengewoon secundair (OV3, met ateliers en stage).",
+      "Bij een eigen school vul je meteen het aantal lesuren per dag in, of er les is op woensdagnamiddag, je klassen (elk met een eigen klaslokaal, als je dat aangevinkt laat) en de Vlaamse schoolvakanties van dit of volgend schooljaar. Alles kan je later aanpassen bij Gegevens.",
       "Open het tabblad Gegevens. Een lege school opent in de Lessentabel: typ je klassen en je vakken, en vul per klas de lesuren in. Voor de vakken kan je ook beginnen met een lijst (secundair, of buitengewoon secundair OV3 of OV1 en OV2) die je daarna aanpast.",
       "Kies per vak wie het geeft. Weet je dat nog niet, laat het dan open: Roostr plant de les toch, met \"geen leerkracht\".",
       "Met \"Ook voor\" kopieer je de lesuren van een klas naar de andere klassen van hetzelfde leerjaar.",

@@ -6,6 +6,8 @@ import { TopBar } from "@/components/TopBar";
 import { roleLabels, type RoleName } from "@/lib/permissions";
 import { listSchools } from "@/lib/server/schools";
 import { requireSession } from "@/lib/server/session";
+import { currentSchoolYear } from "@/lib/new-school";
+import { dayOf } from "@/lib/wish-period";
 import { CreateSchoolForm } from "./CreateSchoolForm";
 import { RestoreSchoolForm } from "./RestoreSchoolForm";
 
@@ -56,7 +58,7 @@ async function Schools() {
         <aside className="self-start rounded-xl bg-paper p-5">
           <h2 className="text-lg font-semibold">School aanmaken</h2>
           <p className="mt-1 text-sm text-ink-soft">Jij wordt beheerder en kan daarna collega&apos;s uitnodigen.</p>
-          <CreateSchoolForm />
+          <CreateSchoolForm startYear={currentSchoolYear(dayOf(new Date()))} />
           <RestoreSchoolForm />
         </aside>
       </main>

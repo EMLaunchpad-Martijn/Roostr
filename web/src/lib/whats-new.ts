@@ -12,6 +12,12 @@ export type NewItem = {
 
 export const whatsNew: NewItem[] = [
   {
+    date: "2026-12-22",
+    title: "Een nieuwe school meteen ingesteld",
+    text: "Bij het aanmaken van een eigen school vul je de lesuren per dag, de woensdagnamiddag, je klassen met hun klaslokaal en de Vlaamse schoolvakanties meteen in.",
+    path: null,
+  },
+  {
     date: "2026-12-21",
     title: "Het hele team in één keer uitnodigen",
     text: "Plak bij Team een lijst met namen en e-mailadressen, bv. uit het schoolplatform. Roostr koppelt elke collega aan de juiste leerkracht en maakt alle uitnodigingen in één keer.",

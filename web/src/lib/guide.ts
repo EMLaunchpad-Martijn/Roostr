@@ -47,7 +47,7 @@ export function guideSteps(input: GuideInput): GuideStep[] {
             ? "Begin bij Gegevens met de lessentabel: typ je klassen en je vakken, vul per klas de lesuren in en kies wie het vak geeft. Heb je lijsten in Excel, dan kan je ze plakken of inlezen. Kijk ook de dagindeling na."
             : "Je klassen staan er. Vul nu in de lessentabel per klas de lesuren van elk vak in en kies wie het vak geeft. Een leerkracht kiezen mag ook later."
           : input.rooms === 0
-            ? "Er zijn nog geen lokalen. Voeg ze toe bij Gegevens, Lokalen: elke les heeft een lokaal nodig."
+            ? "Er zijn nog geen lokalen: elke les heeft een lokaal nodig. Voeg ze toe bij Gegevens, Lokalen, of geef daar elke klas in één keer een eigen klaslokaal."
             : "Bewaar je wijzigingen aan de gegevens. Daarna kijkt Roostr ze na.",
     },
     {
