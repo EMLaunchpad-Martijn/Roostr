@@ -1,0 +1,78 @@
+# Roostr online op Render (regio Frankfurt, EU): webapp, rekendienst en database.
+# Aanmaken: in Render "New > Blueprint", kies deze repository en deze branch.
+# Uitleg: docs/online-zetten.md
+services:
+  # De webapp: het adres waar je Roostr opent. Gratis: valt na 15 minuten zonder bezoek in slaap
+  # en heeft dan ongeveer een minuut nodig om wakker te worden.
+  - type: web
+    name: roostr
+    runtime: docker
+    region: frankfurt
+    plan: free
+    branch: claude/project-thread-9hecjn
+    rootDir: web
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: roostr-db
+          property: connectionString
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      # De naam van de rekendienst bij Render; web/start.sh maakt er https://<naam>.onrender.com van.
+      # Klopt dat adres niet, vul dan SOLVER_URL in bij Environment van de webapp: die gaat voor.
+      - key: SOLVER_RENDER_HOST
+        fromService:
+          type: web
+          name: roostr-rekendienst
+          property: host
+      - key: ROOSTR_SOLVER_TOKEN
+        fromService:
+          type: web
+          name: roostr-rekendienst
+          envVarKey: ROOSTR_SOLVER_TOKEN
+      # Optioneel: de AI-assistent. Leeg laten zet de assistent uit; vul later in bij Environment.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # De gratis database heeft geen reservekopieën: herinner een beheerder na 7 dagen zonder back-up.
+      - key: ROOSTR_BACKUP_REMINDER_DAYS
+        value: "7"
+      # Render zet zijn eigen proxy achteraan in x-forwarded-for: het adres ervoor is de bezoeker.
+      - key: ROOSTR_PROXY_HOPS
+        value: "1"
+
+  # De rekendienst (OR-Tools) die het rooster puzzelt. Gratis, dus een gewone web service met een
+  # openbaar adres: alleen wie ROOSTR_SOLVER_TOKEN kent (de webapp) mag rekenen. Gratis betekent ook:
+  # een tiende van een processor, en in slaap na 15 minuten zonder verzoek.
+  # Sneller en afgeschermd: type pserv met plan 0.5c-512mb (ongeveer 7 dollar per maand) en in de
+  # webapp SOLVER_HOSTPORT (fromService, property hostport) in plaats van SOLVER_URL.
+  - type: web
+    name: roostr-rekendienst
+    runtime: docker
+    region: frankfurt
+    plan: free
+    healthCheckPath: /health
+    branch: claude/project-thread-9hecjn
+    rootDir: solver
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: ROOSTR_SOLVER_TOKEN
+        generateValue: true
+      - key: ROOSTR_SOLVER_WORKERS
+        value: "1"
+      # Twee zoekdraden in plaats van acht: elke draad kost geheugen, en dit formaat heeft 512 MB.
+      - key: ROOSTR_SOLVER_THREADS
+        value: "2"
+
+databases:
+  # Gratis database: verloopt na 30 dagen (daarna 14 dagen om op te waarderen, anders gewist).
+  # Om te houden: in Render opwaarderen naar het kleinste betaalde formaat (ongeveer 6 dollar per maand).
+  - name: roostr-db
+    region: frankfurt
+    plan: free
+    postgresMajorVersion: "16"
+    databaseName: roostr
+    user: roostr
