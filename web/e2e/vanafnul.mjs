@@ -298,6 +298,19 @@ assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten"), awa
 assert.equal(await hours("Atelier", "OV3 Bouw").inputValue(), "12");
 assert.equal(await teacher("Nederlands", "OV3 Hout").evaluate((el) => el.selectedOptions[0].text.trim().split(" (")[0]), "Mevr. Claes");
 
+// En terug naar Excel: dezelfde vorm, zodat je de tabel daar kan aanvullen en opnieuw plakken.
+await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+await page.getByRole("button", { name: "Kopieer de tabel voor Excel" }).click();
+await status.getByText("De lessentabel staat klaar om te plakken.", { exact: false }).waitFor();
+const copied = await page.evaluate(() => navigator.clipboard.readText());
+assert.deepEqual(copied.split("\n"), [
+  "Vak\tOV3 Bouw\tOV3 Hout\tOV3 Zorg",
+  "Nederlands\t3 Mevr. Claes\t3 Mevr. Claes\t2",
+  "Atelier\t12 Dhr. Bouwmans\t12 HOU\t",
+  "LO\t\t2\t2",
+  "Totaal\t15\t17\t4",
+]);
+
 await browser.close();
 console.log("Alle controles geslaagd.");
 

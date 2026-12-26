@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyLessonTable, matchTeacher, parseLessonCell, parseLessonTable } from "./lesson-table-paste";
+import { applyLessonTable, lessonTableText, matchTeacher, parseLessonCell, parseLessonTable } from "./lesson-table-paste";
 import { tableCell } from "./lesson-table";
 import { blankClass, blankTeacher } from "./school-edit";
 import type { SchoolData } from "./school-schema";
@@ -81,4 +81,29 @@ test("overnemen: nieuwe klassen en leerkrachten, bestaande cellen aangepast", ()
   assert.equal(tableCell(again.data, "Nederlands", a.id).hours, 6);
   assert.equal(again.data.lessons.length, result.data.lessons.length);
   assert.deepEqual(tableCell(again.data, "Nederlands", a.id).own?.teacher_ids, [peeters.id], "zonder naam blijft de leerkracht");
+});
+
+test("de tabel naar Excel kopiëren en terugplakken geeft dezelfde lessen", () => {
+  const a = blankClass("1A");
+  const b = blankClass("1B");
+  const peeters = { ...blankTeacher("Mevr. Peeters"), code: "PEE" };
+  const start: SchoolData = {
+    grid,
+    rooms: [],
+    teachers: [peeters],
+    classes: [a, b],
+    lessons: [
+      { id: "l1", subject: "Nederlands", teacher_ids: [peeters.id], class_ids: [a.id], hours: 5, room_type: "klas" },
+      { id: "l2", subject: "Wiskunde", teacher_ids: [], class_ids: [b.id], hours: 4, room_type: "klas" },
+      { id: "l3", subject: "LO", teacher_ids: [peeters.id], class_ids: [a.id, b.id], hours: 2, room_type: "klas" },
+    ],
+  };
+  const text = lessonTableText(start);
+  assert.equal(text, "Vak\t1A\t1B\nNederlands\t5 Mevr. Peeters\t\nWiskunde\t\t4\nLO\t2\t2\nTotaal\t7\t6");
+  const empty: SchoolData = { ...start, lessons: [] };
+  const back = applyLessonTable(empty, parseLessonTable(text, ["1A", "1B"]));
+  assert.equal(back.teachersAdded.length, 0);
+  assert.equal(tableCell(back.data, "Nederlands", a.id).own?.teacher_ids[0], peeters.id);
+  assert.equal(tableCell(back.data, "Wiskunde", b.id).hours, 4);
+  assert.equal(tableCell(back.data, "LO", b.id).hours, 2);
 });

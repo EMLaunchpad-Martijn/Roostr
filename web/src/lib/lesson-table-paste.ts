@@ -4,7 +4,7 @@
  * Zo neemt een school die haar lessentabel al in Excel heeft, die in één keer over.
  */
 import { parseTable } from "./import";
-import { sameSubject, setCellHours, setCellTeacher, tableCell } from "./lesson-table";
+import { classHours, sameSubject, setCellHours, setCellTeacher, tableCell, tableSubjects } from "./lesson-table";
 import { blankClass, blankTeacher } from "./school-edit";
 import type { SchoolData } from "./school-schema";
 import type { Teacher } from "./types";
@@ -131,4 +131,28 @@ export function applyLessonTable(start: SchoolData, table: PastedLessonTable): A
     count++;
   }
   return { data, classesAdded, teachersAdded, cells: count, skipped };
+}
+
+const plainText = (text: string) => text.replace(/[\t\r\n]+/g, " ").trim();
+
+/**
+ * De lessentabel als tekst om in Excel te plakken: vakken onder elkaar, klassen naast elkaar, in elke cel de lesuren
+ * en wie het vak geeft, met onderaan het totaal per klas. Dezelfde vorm als parseLessonTable leest, zodat je de tabel
+ * in Excel kan aanvullen en terugplakken. Een samengestelde lesopdracht krijgt alleen haar lesuren.
+ */
+export function lessonTableText(data: Pick<SchoolData, "lessons" | "classes" | "teachers">): string {
+  const names = new Map(data.teachers.map((t) => [t.id, plainText(t.name)]));
+  const rows = [["Vak", ...data.classes.map((c) => plainText(c.name))]];
+  for (const subject of tableSubjects(data)) {
+    const row = [plainText(subject)];
+    for (const cls of data.classes) {
+      const cell = tableCell(data, subject, cls.id);
+      const teacher = cell.own?.teacher_ids[0];
+      row.push(cell.hours === 0 ? "" : teacher && names.has(teacher) ? `${cell.hours} ${names.get(teacher)}` : String(cell.hours));
+    }
+    rows.push(row);
+  }
+  const totals = classHours(data);
+  rows.push(["Totaal", ...data.classes.map((c) => String(totals.get(c.id) ?? 0))]);
+  return rows.map((r) => r.join("\t")).join("\n");
 }

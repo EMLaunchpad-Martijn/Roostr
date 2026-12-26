@@ -30,6 +30,7 @@ import type { SchoolData } from "@/lib/school-schema";
 import type { Lesson, SchoolClass, Teacher } from "@/lib/types";
 import type { Update } from "./DataEditor";
 import { LessonTablePaste } from "./LessonTablePaste";
+import { lessonTableText } from "@/lib/lesson-table-paste";
 
 const field = "rounded-md border border-rule bg-paper px-2 py-1.5 text-sm outline-none focus:border-ink";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -109,6 +110,15 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
     update((d) => assignOpenLessons(d, cls.id, teacherId).data);
   };
 
+  const copyForExcel = async () => {
+    try {
+      await navigator.clipboard.writeText(lessonTableText(data));
+      setStatus("De lessentabel staat klaar om te plakken. Klik in Excel in een lege cel en plak (Ctrl+V).");
+    } catch {
+      setStatus("Kopiëren lukte niet in deze browser. Probeer het in Chrome, Edge of Firefox.");
+    }
+  };
+
   return (
     <div data-lesson-table>
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -127,9 +137,16 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
         <p className="min-h-5 text-sm text-ink-soft" role="status" data-table-status>
           {status || "Typ meerdere namen na elkaar, met een komma ertussen."}
         </p>
-        <button type="button" onClick={() => setPasting(true)} className="text-sm font-medium underline underline-offset-2">
-          Plak je tabel uit Excel
-        </button>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {data.lessons.length > 0 && (
+            <button type="button" onClick={copyForExcel} className="text-sm font-medium underline underline-offset-2">
+              Kopieer de tabel voor Excel
+            </button>
+          )}
+          <button type="button" onClick={() => setPasting(true)} className="text-sm font-medium underline underline-offset-2">
+            Plak je tabel uit Excel
+          </button>
+        </div>
       </div>
       {pasting && (
         <LessonTablePaste

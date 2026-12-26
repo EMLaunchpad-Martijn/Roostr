@@ -13,8 +13,8 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-26",
-    title: "Je lessentabel plakken uit Excel",
-    text: "Bij Gegevens, Lessentabel: kopieer je tabel uit Excel met de lesuren (en wie het vak geeft) en plak ze in één keer. Roostr toont eerst wat er verandert.",
+    title: "Je lessentabel plakken uit en kopiëren naar Excel",
+    text: "Bij Gegevens, Lessentabel: plak je tabel uit Excel met de lesuren (en wie het vak geeft) in één keer, of kopieer ze terug naar Excel. Roostr toont eerst wat er verandert.",
     path: "",
   },
   {
