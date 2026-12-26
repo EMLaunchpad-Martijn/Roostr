@@ -577,6 +577,9 @@ pull request.
 129. **Een nieuwe school meteen ingesteld (klaar, na de MVP).** Wie een eigen school aanmaakt, vult meteen het aantal
    lesuren per dag, de woensdagnamiddag, de klassen (met een eigen klaslokaal) en de Vlaamse schoolvakanties in. Zo
    begint de lessentabel meteen met de klassen erin.
+130. **De lessentabel plakken uit Excel (klaar, na de MVP).** Wie de lessentabel al in Excel heeft (vakken onder elkaar,
+   klassen naast elkaar, in elke cel de lesuren en eventueel de leerkracht), plakt ze in één keer in de lessentabel.
+   Roostr toont eerst wat er verandert, met nieuwe klassen, nieuwe leerkrachten en de cellen die het niet begreep.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

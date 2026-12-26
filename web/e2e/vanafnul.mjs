@@ -271,6 +271,33 @@ const holidayRows = page.locator("[data-holidays] [data-holiday]");
 assert.ok((await holidayRows.count()) >= 9, "de Vlaamse vakanties staan erin");
 assert.match(await page.locator("[data-holidays]").innerHTML(), new RegExp(`${startYear}-1[01]-`), "van het gekozen schooljaar");
 
+// 7. De lessentabel staat al in Excel: plakken neemt vakken, lesuren en leerkrachten in één keer over. Een nieuwe klas
+// en nieuwe leerkrachten komen erbij, de totaalrij valt weg en een cel zonder aantal lesuren wordt gemeld.
+await page.getByRole("button", { name: /^Lesopdrachten/ }).click();
+if (await page.getByRole("button", { name: "Lessentabel", exact: true }).count()) await page.getByRole("button", { name: "Lessentabel", exact: true }).click();
+await table.waitFor();
+await page.getByRole("button", { name: "Plak je tabel uit Excel" }).click();
+const paste = page.locator("[data-lesson-paste]");
+await paste.getByLabel("Tabel uit Excel").fill(
+  [
+    "Vak\tOV3 Bouw\tOV3 Hout\tOV3 Zorg",
+    "Nederlands\t3 Mevr. Claes\t3 Mevr. Claes\t2",
+    "Atelier\t12 Dhr. Bouwmans\t12 HOU\t",
+    "LO\tveel\t2\t2",
+    "Totaal\t15\t17\t4",
+  ].join("\n"),
+);
+await paste.locator('[data-lesson-paste-preview="7"]').getByText("7 lesopdrachten in 3 vakken voor 3 klassen (OV3 Bouw, OV3 Hout, OV3 Zorg).").waitFor();
+await paste.getByText("Nieuwe klassen: OV3 Zorg.").waitFor();
+await paste.locator("[data-lesson-paste-new-teachers]").getByText(/^Nieuwe leerkrachten: Mevr\. Claes, Dhr\. Bouwmans, HOU\./).waitFor();
+await paste.locator('[data-lesson-paste-problems="1"]').getByText('LO, OV3 Bouw: "veel" begint niet met een aantal lesuren').waitFor();
+await shot("vanafnul-7-plakken");
+await paste.getByRole("button", { name: "In de tabel zetten" }).click();
+await status.getByText("7 lesopdrachten in de lessentabel gezet, 1 nieuwe klas, 3 nieuwe leerkrachten. Kijk de tabel na en bewaar.").waitFor();
+assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten"), await count("Klassen")], ["7", "3", "3"]);
+assert.equal(await hours("Atelier", "OV3 Bouw").inputValue(), "12");
+assert.equal(await teacher("Nederlands", "OV3 Hout").evaluate((el) => el.selectedOptions[0].text.trim().split(" (")[0]), "Mevr. Claes");
+
 await browser.close();
 console.log("Alle controles geslaagd.");
 

@@ -29,6 +29,7 @@ import { blankClass, blankTeacher, classOpenSlots, isSupportStaff, withoutTeache
 import type { SchoolData } from "@/lib/school-schema";
 import type { Lesson, SchoolClass, Teacher } from "@/lib/types";
 import type { Update } from "./DataEditor";
+import { LessonTablePaste } from "./LessonTablePaste";
 
 const field = "rounded-md border border-rule bg-paper px-2 py-1.5 text-sm outline-none focus:border-ink";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -42,6 +43,7 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
   // Vakken die al een rij hebben maar nog geen les.
   const [extra, setExtra] = useState<string[]>([]);
   const [status, setStatus] = useState("");
+  const [pasting, setPasting] = useState(false);
   const subjects = useMemo(() => tableSubjects(data, extra), [data, extra]);
   const perClass = useMemo(() => classHours(data), [data]);
   const loads = useMemo(() => teacherLoads(data), [data]);
@@ -121,9 +123,25 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
             ))}
         </datalist>
       </div>
-      <p className="mb-3 min-h-5 text-sm text-ink-soft" role="status" data-table-status>
-        {status || "Typ meerdere namen na elkaar, met een komma ertussen."}
-      </p>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="min-h-5 text-sm text-ink-soft" role="status" data-table-status>
+          {status || "Typ meerdere namen na elkaar, met een komma ertussen."}
+        </p>
+        <button type="button" onClick={() => setPasting(true)} className="text-sm font-medium underline underline-offset-2">
+          Plak je tabel uit Excel
+        </button>
+      </div>
+      {pasting && (
+        <LessonTablePaste
+          data={data}
+          update={update}
+          onClose={() => setPasting(false)}
+          onDone={(text) => {
+            setStatus(text);
+            setPasting(false);
+          }}
+        />
+      )}
 
       {data.classes.length === 0 || subjects.length === 0 ? (
         <ol className="flex list-decimal flex-col gap-1.5 rounded-lg bg-mist py-5 pr-5 pl-9 text-sm leading-relaxed text-ink-soft" data-table-start>

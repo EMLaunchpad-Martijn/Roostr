@@ -12,6 +12,12 @@ export type NewItem = {
 
 export const whatsNew: NewItem[] = [
   {
+    date: "2026-12-26",
+    title: "Je lessentabel plakken uit Excel",
+    text: "Bij Gegevens, Lessentabel: kopieer je tabel uit Excel met de lesuren (en wie het vak geeft) en plak ze in één keer. Roostr toont eerst wat er verandert.",
+    path: "",
+  },
+  {
     date: "2026-12-22",
     title: "Een nieuwe school meteen ingesteld",
     text: "Bij het aanmaken van een eigen school vul je de lesuren per dag, de woensdagnamiddag, je klassen met hun klaslokaal en de Vlaamse schoolvakanties meteen in.",
