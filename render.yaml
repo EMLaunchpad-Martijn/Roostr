@@ -12,7 +12,7 @@ services:
     branch: claude/project-thread-9hecjn
     rootDir: web
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /
+    healthCheckPath: /api/gezond
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -32,6 +32,15 @@ services:
           type: web
           name: roostr-rekendienst
           envVarKey: ROOSTR_SOLVER_TOKEN
+      # E-mail (uitnodigingen, wachtwoord vergeten, vervangingen). Gratis diensten op Render mogen niet via SMTP
+      # mailen, dus via de HTTPS-API van een maildienst: MAIL_PROVIDER brevo of resend, met de sleutel van die dienst
+      # en een afzender op een domein dat je bij die dienst bevestigde. Leeg laten = geen mail (links kopiëren).
+      - key: MAIL_PROVIDER
+        sync: false
+      - key: MAIL_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       # Optioneel: de AI-assistent. Leeg laten zet de assistent uit; vul later in bij Environment.
       - key: ANTHROPIC_API_KEY
         sync: false

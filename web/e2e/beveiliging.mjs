@@ -18,6 +18,13 @@ for (const path of ["/", "/login", "/scholen", "/privacy", "/api/bereikbaar", "/
   assert.equal(h.get("x-frame-options"), "DENY", path);
   assert.match(h.get("content-security-policy") ?? "", /frame-ancestors 'none'/, path);
 }
+// De gezondheidscontrole voor de hostingdienst: antwoordt pas als ook de database antwoordt, en wordt nooit bewaard.
+{
+  const response = await fetch(`${base}/api/gezond`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+}
 for (const path of ["/scherm/onbekend", "/klas/onbekend", "/rooster/onbekend"]) {
   const h = await headersOf(path);
   assert.equal(h.get("referrer-policy"), "same-origin", path);

@@ -67,6 +67,6 @@ rekendienst wakker wordt.
 
 ## Wat (nog) niet ingesteld is
 
-- Geen mailserver (`SMTP_*`): aanmelden werkt zonder e-mail te bevestigen, en uitnodigingen kopieer je als link.
+- Geen mail (`MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM`, of `SMTP_*` op een betaald formaat): aanmelden werkt zonder e-mail te bevestigen, en uitnodigingen kopieer je als link. Gratis diensten op Render mogen niet via SMTP mailen (poorten 25, 465 en 587 zijn dicht), daarom kan Roostr ook via de HTTPS-API van Brevo of Resend mailen; zie docs/lanceren.md.
 - Geen aanmelden met Microsoft of Google (`MICROSOFT_*`, `GOOGLE_*`).
 - De gratis database heeft geen reservekopieën en verloopt na 30 dagen. Geen echte leerlingen- of personeelsgegevens zolang dat zo is. Download als beheerder geregeld een back-up (Team, Back-up downloaden); bij Mijn scholen zet je die terug, ook in een nieuwe database. Met `ROOSTR_BACKUP_REMINDER_DAYS=7` (staat in render.yaml; bij een webapp die al bestaat voeg je het toe bij Environment of synchroniseer je de blueprint) herinnert Roostr een beheerder op het rooster als de laatste back-up langer dan 7 dagen geleden is.
