@@ -582,6 +582,9 @@ pull request.
    Roostr toont eerst wat er verandert, met nieuwe klassen, nieuwe leerkrachten en de cellen die het niet begreep.
 131. **De lessentabel terug naar Excel kopiëren (klaar, na de MVP).** In dezelfde vorm (lesuren en leerkracht per cel,
    totaal per klas onderaan), zodat je ze in Excel kan aanvullen of delen en daarna opnieuw plakken.
+132. **Een Excel-blad om de lessentabel in te vullen (klaar, na de MVP).** Met de klassen bovenaan en de vakken die er al
+   zijn, of een vakkenlijst die bij de klassen past (OV3, OV1-2 of de 1ste graad). Een vak dat twee keer bij dezelfde klas
+   staat, meldt Roostr bij het plakken.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

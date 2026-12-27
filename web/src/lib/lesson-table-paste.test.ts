@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyLessonTable, lessonTableText, matchTeacher, parseLessonCell, parseLessonTable } from "./lesson-table-paste";
+import { applyLessonTable, lessonTableTemplate, lessonTableText, matchTeacher, parseLessonCell, parseLessonTable, presetForClasses } from "./lesson-table-paste";
 import { tableCell } from "./lesson-table";
 import { blankClass, blankTeacher } from "./school-edit";
 import type { SchoolData } from "./school-schema";
@@ -106,4 +106,25 @@ test("de tabel naar Excel kopiëren en terugplakken geeft dezelfde lessen", () =
   assert.equal(tableCell(back.data, "Nederlands", a.id).own?.teacher_ids[0], peeters.id);
   assert.equal(tableCell(back.data, "Wiskunde", b.id).hours, 4);
   assert.equal(tableCell(back.data, "LO", b.id).hours, 2);
+});
+
+test("een vak dat twee keer bij dezelfde klas staat, wordt gemeld", () => {
+  const table = parseLessonTable("Vak\t1A\nNederlands\t5\nnederlands\t3");
+  assert.deepEqual(table.cells.map((c) => c.hours), [5]);
+  assert.deepEqual(table.problems, ["nederlands, 1A: staat twee keer in de tabel, Roostr nam de eerste"]);
+});
+
+test("een leeg Excel-blad met de klassen en een vakkenlijst die erbij past", () => {
+  assert.equal(presetForClasses(["OV3 Bouw"])[0], "Project algemene vakken");
+  assert.equal(presetForClasses(["OV1 A"])[0], "Zelfredzaamheid");
+  assert.equal(presetForClasses(["1A"])[0], "Nederlands");
+  const a = blankClass("OV3 Bouw");
+  const empty: SchoolData = { grid, rooms: [], teachers: [], classes: [a], lessons: [] };
+  const [sheet, help] = lessonTableTemplate(empty);
+  assert.equal(sheet.name, "Lessentabel");
+  assert.deepEqual(sheet.rows[0], [{ value: "Vak", style: "kop" }, { value: "OV3 Bouw", style: "kop" }]);
+  assert.deepEqual(sheet.rows[1], ["Project algemene vakken", ""]);
+  assert.equal(help.name, "Uitleg");
+  const filled: SchoolData = { ...empty, lessons: [{ id: "l", subject: "Atelier", teacher_ids: [], class_ids: [a.id], hours: 12, room_type: "klas" }] };
+  assert.deepEqual(lessonTableTemplate(filled, ["Stage"])[0].rows.slice(1), [["Atelier", "12"], ["Stage", ""]]);
 });

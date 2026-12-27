@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { applyLessonTable, parseLessonTable } from "@/lib/lesson-table-paste";
+import { downloadBlob } from "@/lib/export";
+import { applyLessonTable, lessonTableTemplate, parseLessonTable } from "@/lib/lesson-table-paste";
+import { writeWorkbook, xlsxMime } from "@/lib/xlsx-write";
 import type { SchoolData } from "@/lib/school-schema";
 import { Modal } from "./Modal";
 import type { Update } from "./DataEditor";
@@ -9,7 +11,20 @@ import type { Update } from "./DataEditor";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Een venster om een lessentabel uit Excel te plakken, met een voorbeeld van wat er verandert. */
-export function LessonTablePaste({ data, update, onDone, onClose }: { data: SchoolData; update: Update; onDone: (status: string) => void; onClose: () => void }) {
+export function LessonTablePaste({
+  data,
+  extra = [],
+  update,
+  onDone,
+  onClose,
+}: {
+  data: SchoolData;
+  /** Vakken die al een rij hebben in de lessentabel maar nog geen les. */
+  extra?: string[];
+  update: Update;
+  onDone: (status: string) => void;
+  onClose: () => void;
+}) {
   const [text, setText] = useState("");
   const table = useMemo(() => parseLessonTable(text, data.classes.map((c) => c.name)), [text, data.classes]);
   const preview = useMemo(() => (table.cells.length > 0 ? applyLessonTable(data, table) : null), [data, table]);
@@ -33,6 +48,17 @@ export function LessonTablePaste({ data, update, onDone, onClose }: { data: Scho
           Selecteer in Excel de hele tabel, met de vakken in de eerste kolom en de klassen in de eerste rij (of omgekeerd),
           kopieer en plak ze hieronder. In elke cel staat het aantal lesuren, eventueel met de naam of code van wie het vak
           geeft, bv. <span className="font-medium text-ink">4 Peeters</span>. Lege cellen laat Roostr zoals ze zijn.
+        </p>
+        <p className="text-sm text-ink-soft" data-lesson-template>
+          Nog geen tabel in Excel?{" "}
+          <button
+            type="button"
+            onClick={() => downloadBlob("roostr-lessentabel-invullen.xlsx", new Blob([writeWorkbook(lessonTableTemplate(data, extra))], { type: xlsxMime }))}
+            className="font-medium text-ink underline underline-offset-2"
+          >
+            Download een Excel-blad om in te vullen
+          </button>
+          {data.classes.length > 0 ? ", met je klassen en vakken er al in." : ", met een gangbare vakkenlijst er al in."}
         </p>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Tabel uit Excel

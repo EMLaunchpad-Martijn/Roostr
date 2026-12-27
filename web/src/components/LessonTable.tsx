@@ -151,6 +151,7 @@ export function LessonTable({ data, update, onShowList }: { data: SchoolData; up
       {pasting && (
         <LessonTablePaste
           data={data}
+          extra={extra}
           update={update}
           onClose={() => setPasting(false)}
           onDone={(text) => {

@@ -4,7 +4,9 @@
  * Zo neemt een school die haar lessentabel al in Excel heeft, die in één keer over.
  */
 import { parseTable } from "./import";
-import { classHours, sameSubject, setCellHours, setCellTeacher, tableCell, tableSubjects } from "./lesson-table";
+import { classHours, sameSubject, setCellHours, setCellTeacher, subjectPresets, tableCell, tableSubjects } from "./lesson-table";
+import { kop } from "./workbook";
+import type { SheetSpec } from "./xlsx-write";
 import { blankClass, blankTeacher } from "./school-edit";
 import type { SchoolData } from "./school-schema";
 import type { Teacher } from "./types";
@@ -48,6 +50,7 @@ export function parseLessonTable(text: string, knownClasses: string[] = []): Pas
   const problems: string[] = [];
   const classes: string[] = [];
   const subjects: string[] = [];
+  const seen = new Set<string>();
   subjectNames.forEach((subject, si) => {
     if (!subject || TOTAL.test(subject)) return;
     classNames.forEach((className, ci) => {
@@ -56,6 +59,9 @@ export function parseLessonTable(text: string, knownClasses: string[] = []): Pas
       const parsed = parseLessonCell(raw);
       if (parsed === null) return;
       if ("error" in parsed) return problems.push(`${subject}, ${className}: ${parsed.error}`);
+      const pair = `${subject.trim().toLocaleLowerCase("nl")}|${className.trim().toLocaleLowerCase("nl")}`;
+      if (seen.has(pair)) return problems.push(`${subject}, ${className}: staat twee keer in de tabel, Roostr nam de eerste`);
+      seen.add(pair);
       cells.push({ subject: subject.slice(0, 80), className: className.slice(0, 80), ...parsed });
       if (!classes.some((c) => sameSubject(c, className))) classes.push(className.slice(0, 80));
       if (!subjects.some((s) => sameSubject(s, subject))) subjects.push(subject.slice(0, 80));
@@ -135,15 +141,11 @@ export function applyLessonTable(start: SchoolData, table: PastedLessonTable): A
 
 const plainText = (text: string) => text.replace(/[\t\r\n]+/g, " ").trim();
 
-/**
- * De lessentabel als tekst om in Excel te plakken: vakken onder elkaar, klassen naast elkaar, in elke cel de lesuren
- * en wie het vak geeft, met onderaan het totaal per klas. Dezelfde vorm als parseLessonTable leest, zodat je de tabel
- * in Excel kan aanvullen en terugplakken. Een samengestelde lesopdracht krijgt alleen haar lesuren.
- */
-export function lessonTableText(data: Pick<SchoolData, "lessons" | "classes" | "teachers">): string {
+// Vakken onder elkaar, klassen naast elkaar, in elke cel de lesuren en wie het vak geeft.
+function tableRows(data: Pick<SchoolData, "lessons" | "classes" | "teachers">, subjects: string[]): string[][] {
   const names = new Map(data.teachers.map((t) => [t.id, plainText(t.name)]));
   const rows = [["Vak", ...data.classes.map((c) => plainText(c.name))]];
-  for (const subject of tableSubjects(data)) {
+  for (const subject of subjects) {
     const row = [plainText(subject)];
     for (const cls of data.classes) {
       const cell = tableCell(data, subject, cls.id);
@@ -152,7 +154,53 @@ export function lessonTableText(data: Pick<SchoolData, "lessons" | "classes" | "
     }
     rows.push(row);
   }
+  return rows;
+}
+
+/**
+ * De lessentabel als tekst om in Excel te plakken: vakken onder elkaar, klassen naast elkaar, in elke cel de lesuren
+ * en wie het vak geeft, met onderaan het totaal per klas. Dezelfde vorm als parseLessonTable leest, zodat je de tabel
+ * in Excel kan aanvullen en terugplakken. Een samengestelde lesopdracht krijgt alleen haar lesuren.
+ */
+export function lessonTableText(data: Pick<SchoolData, "lessons" | "classes" | "teachers">): string {
+  const rows = tableRows(data, tableSubjects(data));
   const totals = classHours(data);
   rows.push(["Totaal", ...data.classes.map((c) => String(totals.get(c.id) ?? 0))]);
   return rows.map((r) => r.join("\t")).join("\n");
+}
+
+/** De vakkenlijst die bij de klassen past, voor een lessentabel die nog leeg is. */
+export function presetForClasses(classNames: string[]): string[] {
+  const key = classNames.some((n) => /^ov\s?3/i.test(n)) ? "ov3" : classNames.some((n) => /^ov\s?[12]/i.test(n)) ? "ov12" : "secundair";
+  return subjectPresets.find((p) => p.key === key)!.subjects;
+}
+
+/**
+ * Een Excel-blad om de lessentabel in Excel in te vullen en daarna te plakken: de klassen staan al bovenaan, de vakken
+ * die er al zijn (of een gangbare vakkenlijst) eronder, met wat al ingevuld is. Een blad "Uitleg" zegt wat in een cel hoort.
+ */
+export function lessonTableTemplate(data: Pick<SchoolData, "lessons" | "classes" | "teachers">, extra: string[] = []): SheetSpec[] {
+  const known = tableSubjects(data, extra);
+  const rows = tableRows(data, known.length > 0 ? known : presetForClasses(data.classes.map((c) => c.name)));
+  const [head, ...body] = rows;
+  return [
+    {
+      name: "Lessentabel",
+      frozenRows: 1,
+      widths: [Math.max(14, ...body.map((r) => r[0].length + 2)), ...data.classes.map((c) => Math.max(16, c.name.length + 4))],
+      rows: [kop(head), ...body],
+    },
+    {
+      name: "Uitleg",
+      widths: [22, 90],
+      rows: [
+        kop(["Wat", "Hoe"]),
+        ["Klassen", "Staan in de eerste rij. Een klas erbij? Typ ze in een nieuwe kolom."],
+        ["Vakken", "Staan in de eerste kolom. Een vak erbij of weg? Typ of wis gewoon de rij."],
+        ["Een cel", "Het aantal lesuren per week, eventueel gevolgd door wie het vak geeft: 4 of 4 Peeters of 4 PEE. Leeg = geen les."],
+        [],
+        ["Daarna", "Selecteer de hele tabel met de kopregel erbij, kopieer ze en kies in Roostr \"Plak je tabel uit Excel\"."],
+      ],
+    },
+  ];
 }

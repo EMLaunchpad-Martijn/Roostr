@@ -6,7 +6,7 @@
 //   node e2e/vanafnul.mjs [map voor screenshots]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { openData } from "./lib.mjs";
+import { downloadWorkbook, openData } from "./lib.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -278,6 +278,11 @@ if (await page.getByRole("button", { name: "Lessentabel", exact: true }).count()
 await table.waitFor();
 await page.getByRole("button", { name: "Plak je tabel uit Excel" }).click();
 const paste = page.locator("[data-lesson-paste]");
+// Nog geen tabel in Excel: een blad met de klassen en een vakkenlijst die bij OV3 past, om in te vullen.
+const template = await downloadWorkbook(page, paste.getByRole("button", { name: "Download een Excel-blad om in te vullen" }));
+assert.equal(template.name, "roostr-lessentabel-invullen.xlsx");
+assert.deepEqual(template.sheets, ["Lessentabel", "Uitleg"]);
+assert.ok(template.text.includes("OV3 Bouw") && template.text.includes("OV3 Hout") && template.text.includes("Project algemene vakken"), "klassen en OV3-vakken");
 await paste.getByLabel("Tabel uit Excel").fill(
   [
     "Vak\tOV3 Bouw\tOV3 Hout\tOV3 Zorg",
