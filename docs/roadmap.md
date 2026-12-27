@@ -585,6 +585,8 @@ pull request.
 132. **Een Excel-blad om de lessentabel in te vullen (klaar, na de MVP).** Met de klassen bovenaan en de vakken die er al
    zijn, of een vakkenlijst die bij de klassen past (OV3, OV1-2 of de 1ste graad). Een vak dat twee keer bij dezelfde klas
    staat, meldt Roostr bij het plakken.
+133. **Zelf kiezen wie een onbekende naam of code is (klaar, na de MVP).** Bij het plakken van een lessentabel kies je per
+   naam of code die Roostr niet herkent een bestaande leerkracht, of laat je er een nieuwe leerkracht van maken.
 
 Bewust niet in de MVP: real-time samen bewerken (letter per letter), koppelingen met Smartschool en Informat,
 en een leerlingen-app.

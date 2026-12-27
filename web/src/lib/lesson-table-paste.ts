@@ -96,15 +96,22 @@ export type AppliedLessonTable = {
   data: SchoolData;
   classesAdded: string[];
   teachersAdded: string[];
+  /** Namen of codes uit de tabel die Roostr niet zelf aan een leerkracht kon koppelen (je kan ze zelf kiezen). */
+  unmatched: string[];
   cells: number;
   skipped: string[];
 };
 
 /** Neemt een geplakte lessentabel over: ontbrekende klassen en leerkrachten komen erbij, lege cellen blijven zoals ze waren. */
-export function applyLessonTable(start: SchoolData, table: PastedLessonTable): AppliedLessonTable {
+/**
+ * Zet een geplakte tabel in de gegevens. `chosen` koppelt een naam of code uit de tabel (kleine letters) aan een
+ * bestaande leerkracht, voor wie Roostr niet zelf herkende; zonder keuze komt er een nieuwe leerkracht bij.
+ */
+export function applyLessonTable(start: SchoolData, table: PastedLessonTable, chosen: Record<string, string> = {}): AppliedLessonTable {
   let data = start;
   const classesAdded: string[] = [];
   const teachersAdded: string[] = [];
+  const unmatched: string[] = [];
   const skipped: string[] = [];
   const teacherOf = new Map<string, string>();
   let count = 0;
@@ -124,6 +131,10 @@ export function applyLessonTable(start: SchoolData, table: PastedLessonTable): A
     if (cell.teacher) {
       const key = cell.teacher.toLocaleLowerCase("nl");
       teacherId = teacherOf.get(key) ?? matchTeacher(cell.teacher, data.teachers);
+      if (!teacherId && !teacherOf.has(key)) {
+        unmatched.push(cell.teacher);
+        if (start.teachers.some((t) => t.id === chosen[key])) teacherId = chosen[key];
+      }
       if (!teacherId) {
         const teacher = blankTeacher(cell.teacher);
         data = { ...data, teachers: [...data.teachers, teacher] };
@@ -136,7 +147,7 @@ export function applyLessonTable(start: SchoolData, table: PastedLessonTable): A
     if (teacherId) data = setCellTeacher(data, cell.subject, cls.id, teacherId, cell.hours);
     count++;
   }
-  return { data, classesAdded, teachersAdded, cells: count, skipped };
+  return { data, classesAdded, teachersAdded, unmatched, cells: count, skipped };
 }
 
 const plainText = (text: string) => text.replace(/[\t\r\n]+/g, " ").trim();

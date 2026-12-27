@@ -13,6 +13,12 @@ export type NewItem = {
 export const whatsNew: NewItem[] = [
   {
     date: "2026-12-27",
+    title: "Zelf kiezen wie een code in je tabel is",
+    text: "Plak je een lessentabel met een naam of code die Roostr niet kent, dan kies je zelf wie het is, in plaats van dat er een nieuwe leerkracht bijkomt.",
+    path: "",
+  },
+  {
+    date: "2026-12-27",
     title: "Een Excel-blad voor je lessentabel",
     text: "Nog geen lessentabel in Excel? Download bij \"Plak je tabel uit Excel\" een blad met je klassen en een vakkenlijst die erbij past. Vul het in en plak het terug.",
     path: "",

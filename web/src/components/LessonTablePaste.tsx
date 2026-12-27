@@ -26,12 +26,15 @@ export function LessonTablePaste({
   onClose: () => void;
 }) {
   const [text, setText] = useState("");
+  // Wie een naam of code uit de tabel is, als Roostr die niet zelf herkende (sleutel in kleine letters).
+  const [chosen, setChosen] = useState<Record<string, string>>({});
   const table = useMemo(() => parseLessonTable(text, data.classes.map((c) => c.name)), [text, data.classes]);
-  const preview = useMemo(() => (table.cells.length > 0 ? applyLessonTable(data, table) : null), [data, table]);
+  const preview = useMemo(() => (table.cells.length > 0 ? applyLessonTable(data, table, chosen) : null), [data, table, chosen]);
+  const teachers = useMemo(() => [...data.teachers].sort((a, b) => a.name.localeCompare(b.name, "nl")), [data.teachers]);
 
   const take = () => {
     if (!preview) return;
-    update((d) => applyLessonTable(d, table).data);
+    update((d) => applyLessonTable(d, table, chosen).data);
     const parts = [`${plural(preview.cells, "lesopdracht", "lesopdrachten")} in de lessentabel gezet`];
     if (preview.classesAdded.length > 0) parts.push(`${plural(preview.classesAdded.length, "nieuwe klas", "nieuwe klassen")}`);
     if (preview.teachersAdded.length > 0) parts.push(`${plural(preview.teachersAdded.length, "nieuwe leerkracht", "nieuwe leerkrachten")}`);
@@ -80,9 +83,36 @@ export function LessonTablePaste({
                 {preview.classesAdded.length > 0 && <p>Nieuwe klassen: {preview.classesAdded.join(", ")}.</p>}
                 {preview.teachersAdded.length > 0 && (
                   <p data-lesson-paste-new-teachers>
-                    Nieuwe leerkrachten: {preview.teachersAdded.join(", ")}. Heet iemand al anders in Roostr, pas de naam dan
-                    aan in de tabel uit Excel of later bij Leerkrachten.
+                    Nieuwe leerkrachten: {preview.teachersAdded.join(", ")}.{" "}
+                    {teachers.length > 0
+                      ? "Staat iemand al in Roostr onder een andere naam, kies die dan hieronder."
+                      : "Heet iemand al anders in Roostr, pas de naam dan aan in de tabel uit Excel of later bij Leerkrachten."}
                   </p>
+                )}
+                {teachers.length > 0 && preview.unmatched.length > 0 && (
+                  <div className="grid gap-2 sm:grid-cols-2" data-lesson-paste-choose={preview.unmatched.length}>
+                    {preview.unmatched.map((name) => {
+                      const key = name.toLocaleLowerCase("nl");
+                      return (
+                        <label key={key} className="flex flex-col gap-1">
+                          <span>Wie is {name}?</span>
+                          <select
+                            value={chosen[key] ?? ""}
+                            onChange={(e) => setChosen((c) => ({ ...c, [key]: e.target.value }))}
+                            className="rounded-md border border-rule bg-paper px-2 py-1.5 outline-none focus:border-ink"
+                          >
+                            <option value="">Een nieuwe leerkracht: {name}</option>
+                            {teachers.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.name}
+                                {t.code ? ` (${t.code})` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      );
+                    })}
+                  </div>
                 )}
                 {preview.skipped.length > 0 && (
                   <p>Niet aangepast, want die lesopdracht is samengesteld (cluster, twee klassen of A- en B-week): {preview.skipped.join("; ")}.</p>

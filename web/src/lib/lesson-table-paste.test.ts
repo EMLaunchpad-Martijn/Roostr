@@ -128,3 +128,18 @@ test("een leeg Excel-blad met de klassen en een vakkenlijst die erbij past", () 
   const filled: SchoolData = { ...empty, lessons: [{ id: "l", subject: "Atelier", teacher_ids: [], class_ids: [a.id], hours: 12, room_type: "klas" }] };
   assert.deepEqual(lessonTableTemplate(filled, ["Stage"])[0].rows.slice(1), [["Atelier", "12"], ["Stage", ""]]);
 });
+
+test("zelf kiezen wie een onbekende naam of code is", () => {
+  const a = blankClass("1A");
+  const houben = blankTeacher("Mevr. Houben");
+  const start: SchoolData = { grid, rooms: [], teachers: [houben], classes: [a], lessons: [] };
+  const table = parseLessonTable("Vak\t1A\nAtelier\t12 MH\nKeuken\t4 MH\nLO\t2 Dhr. Nieuw");
+  const auto = applyLessonTable(start, table);
+  assert.deepEqual(auto.unmatched, ["MH", "Dhr. Nieuw"]);
+  assert.deepEqual(auto.teachersAdded, ["MH", "Dhr. Nieuw"]);
+  const picked = applyLessonTable(start, table, { mh: houben.id });
+  assert.deepEqual(picked.unmatched, ["MH", "Dhr. Nieuw"]);
+  assert.deepEqual(picked.teachersAdded, ["Dhr. Nieuw"]);
+  assert.equal(tableCell(picked.data, "Keuken", a.id).own?.teacher_ids[0], houben.id);
+  assert.equal(applyLessonTable(start, table, { mh: "verzonnen" }).teachersAdded.length, 2);
+});

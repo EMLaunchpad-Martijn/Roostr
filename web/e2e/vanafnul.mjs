@@ -316,6 +316,17 @@ assert.deepEqual(copied.split("\n"), [
   "Totaal\t15\t17\t4",
 ]);
 
+// Een code die Roostr niet herkent: zelf kiezen wie het is, dan komt er geen nieuwe leerkracht bij.
+await page.getByRole("button", { name: "Plak je tabel uit Excel" }).click();
+await paste.getByLabel("Tabel uit Excel").fill("Vak\tOV3 Zorg\nAtelier\t10 Mr. B");
+await paste.locator("[data-lesson-paste-new-teachers]").getByText(/^Nieuwe leerkrachten: Mr\. B\./).waitFor();
+await paste.getByLabel("Wie is Mr. B?").selectOption({ label: "Dhr. Bouwmans" });
+await paste.locator("[data-lesson-paste-new-teachers]").waitFor({ state: "detached" });
+await paste.getByRole("button", { name: "In de tabel zetten" }).click();
+await status.getByText("1 lesopdracht in de lessentabel gezet. Kijk de tabel na en bewaar.").waitFor();
+assert.deepEqual([await count("Lesopdrachten"), await count("Leerkrachten")], ["8", "3"]);
+assert.equal(await teacher("Atelier", "OV3 Zorg").evaluate((el) => el.selectedOptions[0].text.trim().split(" (")[0]), "Dhr. Bouwmans");
+
 await browser.close();
 console.log("Alle controles geslaagd.");
 
