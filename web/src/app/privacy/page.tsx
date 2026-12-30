@@ -45,6 +45,7 @@ export default function PrivacyPage() {
               codes;
             </li>
             <li>bij elke aanmelding het tijdstip, het IP-adres en het soort browser. Je ziet je aanmeldingen zelf bij Mijn account en meldt er daar af.</li>
+            <li>of en wanneer je de rondleiding afrondde of oversloeg, zodat ze niet telkens terugkomt.</li>
           </ul>
           <p>Van een school, alles wat de school zelf invoert of maakt:</p>
           <ul className={list}>
