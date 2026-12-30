@@ -31,6 +31,9 @@ await page.getByRole("button", { name: "Account maken" }).click();
 await page.waitForURL(/\/scholen$/);
 await page.getByLabel("Naam van de school").fill("Atheneum Om De Week");
 await page.getByLabel(/Begin met de gegevens van de demoschool/).uncheck();
+// Zonder vakanties: anders valt de eerste les van een A- of B-week in de kerstvakantie weg en klopt de vergelijking
+// van de startdatums niet meer.
+await page.getByLabel("Vlaamse schoolvakanties").selectOption("0");
 await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 await page.getByRole("button", { name: "Gegevens", exact: true }).click();

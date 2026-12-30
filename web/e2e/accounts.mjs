@@ -39,8 +39,19 @@ async function signUp(person, next = "/scholen") {
   await page.close();
 }
 
-// 2. Ria maakt een account en een school met demogegevens.
+// 2. Ria maakt een account en een school met demogegevens. Een nieuw account krijgt eerst een rondleiding, die de
+// rest van de pagina niet blokkeert.
 const ria = await signUp(owner);
+const tour = ria.locator('[data-tutorial="nieuw"]');
+await tour.getByRole("heading", { name: "Welkom bij Roostr" }).waitFor();
+await tour.getByText("Rondleiding, stap 1 van 6").waitFor();
+await tour.getByRole("button", { name: "Volgende uitleg" }).click();
+await tour.getByRole("heading", { name: "Je school aanmaken" }).waitFor();
+// De focus gaat mee naar de nieuwe stap (na het tekenen van die stap).
+await ria.waitForFunction(() => document.activeElement?.id === "rondleiding-title");
+await shot(ria, "1b-rondleiding");
+await tour.getByRole("button", { name: "Vorige uitleg" }).click();
+await tour.getByRole("heading", { name: "Welkom bij Roostr" }).waitFor();
 await ria.getByLabel("Naam van de school").fill("Sint-Jozefscollege");
 await ria.getByLabel(/Begin met de gegevens van de demoschool/).check();
 await ria.getByRole("button", { name: "School aanmaken" }).click();
@@ -111,6 +122,17 @@ assert.equal(await tom.getByRole("button", { name: "Publiceren" }).count(), 0);
 assert.ok((await tom.locator("[data-lesson]").count()) > 10, "rooster is zichtbaar");
 assert.equal(await tom.locator("button[data-lesson]").count(), 0, "leerkracht kan lessen vastzetten");
 await shot(tom, "4-leerkracht");
+// Tom kwam via een uitnodiging binnen: hij krijgt de rondleiding voor collega's, en slaat ze over.
+const tomTour = tom.locator('[data-tutorial="collega"]');
+await tomTour.getByRole("heading", { name: "Welkom bij Roostr" }).waitFor();
+await tomTour.getByRole("button", { name: "Volgende uitleg" }).click();
+await tomTour.getByRole("heading", { name: "Je eigen dag en week" }).waitFor();
+await tomTour.getByRole("button", { name: "Rondleiding overslaan" }).click();
+await tomTour.waitFor({ state: "detached" });
+await tom.waitForLoadState("networkidle");
+await tom.reload();
+await tom.getByRole("button", { name: /^Voorstel 1/ }).waitFor();
+assert.equal(await tom.locator("[data-tutorial]").count(), 0, "overgeslagen rondleiding komt niet terug");
 await tom.goto(`${schoolUrl}/team`);
 assert.equal(await tom.getByRole("button", { name: "Uitnodiging maken" }).count(), 0);
 
@@ -140,6 +162,24 @@ assert.ok(remove.status() >= 400, `roostermaker kon de beheerder verwijderen (${
 // 9. Bo (geen lid) kan niets lezen via de API.
 const leak = await bo.request.get(`${base}/api/auth/organization/list-members?organizationId=${schoolId}`);
 assert.ok(leak.status() >= 400, `niet-lid kon de ledenlijst lezen (${leak.status()})`);
+
+// 10. Ria rondt de rondleiding af bij Mijn scholen (nu als roostermaker van haar school) en doet ze daarna opnieuw via
+// de hulp.
+await ria.goto(`${base}/scholen`);
+const riaTour = ria.locator('[data-tutorial="roostermaker"]');
+await riaTour.getByText("Rondleiding, stap 1 van 5").waitFor();
+for (let i = 0; i < 4; i++) await riaTour.getByRole("button", { name: "Volgende uitleg" }).click();
+await riaTour.getByRole("heading", { name: "Hulp als je ze nodig hebt" }).waitFor();
+assert.equal(await riaTour.getByRole("button", { name: "Volgende uitleg" }).count(), 0);
+await riaTour.getByRole("button", { name: "Rondleiding afronden" }).click();
+await riaTour.waitFor({ state: "detached" });
+await ria.waitForLoadState("networkidle");
+await ria.reload();
+await ria.getByRole("heading", { name: "Mijn scholen" }).waitFor();
+assert.equal(await ria.locator("[data-tutorial]").count(), 0, "afgeronde rondleiding komt niet terug");
+await ria.goto(`${base}/hulp`);
+await ria.getByRole("link", { name: "De rondleiding nog eens doen" }).click();
+await ria.locator('[data-tutorial="roostermaker"]').getByRole("heading", { name: "Welkom bij Roostr" }).waitFor();
 
 await browser.close();
 console.log("Alle controles geslaagd.");

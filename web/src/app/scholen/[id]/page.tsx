@@ -5,6 +5,8 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { TopBar } from "@/components/TopBar";
+import { Tutorial } from "@/components/Tutorial";
+import { tutorialDone } from "@/lib/server/tutorial";
 import { Workspace } from "@/components/Workspace";
 import { assistantEnabled } from "@/lib/assistant/run";
 import { can, isAdmin } from "@/lib/permissions";
@@ -111,6 +113,10 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
         ? { publishedId: published.id, since: previous.name, items: teacherChanges(stored.data, previous.placements, published.placements, myTeacherId).map((c) => c.text) }
         : null;
 
+  // Een collega die via een uitnodiging hier binnenkomt, krijgt de rondleiding over wat die zelf met Roostr doet.
+  // Wie het rooster maakt, krijgt ze bij Mijn scholen (daar kom je na het aanmaken van een account).
+  const showTutorial = !canGenerate && !(await tutorialDone(session.user.id));
+
   return (
     <Workspace
       school={{ name: membership.schoolName, ...stored.data }}
@@ -120,6 +126,7 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
           {isAdmin(membership.role) && backupDue(stored.backupAt, new Date(), reminderDays(process.env.ROOSTR_BACKUP_REMINDER_DAYS)) && (
             <BackupReminder organizationId={id} last={backupAgeText(stored.backupAt, new Date())} />
           )}
+          {showTutorial && <Tutorial kind="collega" className="mx-6 mt-4" />}
         </>
       }
       saved={{

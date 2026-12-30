@@ -24,6 +24,7 @@ export const helpTopics: HelpTopic[] = [
     path: "",
     page: "Rooster",
     steps: [
+      "Nieuw in Roostr? Na het aanmaken van je account krijg je bij Mijn scholen een korte rondleiding. Je kan ze overslaan met \"Rondleiding overslaan\" en later opnieuw doen via de link bovenaan deze hulppagina.",
       "Maak bij Mijn scholen een school aan. Laat het vinkje voor de demoschool uit als je met je eigen gegevens begint. Wil je eerst rondkijken, kies dan een demoschool: secundair (1ste graad) of buitengewoon secundair (OV3, met ateliers en stage).",
       "Bij een eigen school vul je meteen het aantal lesuren per dag in, of er les is op woensdagnamiddag, je klassen (elk met een eigen klaslokaal, als je dat aangevinkt laat) en de Vlaamse schoolvakanties van dit of volgend schooljaar. Alles kan je later aanpassen bij Gegevens.",
       "Open het tabblad Gegevens. Een lege school opent in de Lessentabel: typ je klassen en je vakken, en vul per klas de lesuren in. Voor de vakken kan je ook beginnen met een lijst (secundair, of buitengewoon secundair OV3 of OV1 en OV2) die je daarna aanpast.",

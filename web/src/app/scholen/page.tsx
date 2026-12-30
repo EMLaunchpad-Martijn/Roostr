@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PoweredBy, SchoolLogo } from "@/components/Brand";
 import { TopBar } from "@/components/TopBar";
+import { Tutorial } from "@/components/Tutorial";
+import { tutorialKind } from "@/lib/tutorial";
+import { tutorialDone } from "@/lib/server/tutorial";
 import { roleLabels, type RoleName } from "@/lib/permissions";
 import { listSchools } from "@/lib/server/schools";
 import { requireSession } from "@/lib/server/session";
@@ -13,22 +16,26 @@ import { RestoreSchoolForm } from "./RestoreSchoolForm";
 
 export const metadata: Metadata = { title: "Mijn scholen · Roostr" };
 
-export default function SchoolsPage() {
+export default function SchoolsPage({ searchParams }: PageProps<"/scholen">) {
   return (
     <Suspense fallback={<div className="h-14 border-b border-rule bg-paper" />}>
-      <Schools />
+      <Schools searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Schools() {
+async function Schools({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireSession("/scholen");
   const schools = await listSchools(session.user.id);
+  // Een nieuw account krijgt eerst de rondleiding; bij Hulp kan je ze opnieuw doen (?rondleiding=1).
+  const again = (await searchParams).rondleiding === "1";
+  const showTutorial = again || !(await tutorialDone(session.user.id));
 
   return (
     <>
       <TopBar userName={session.user.name} />
       <main id="inhoud" className="mx-auto grid w-full max-w-5xl gap-8 p-6 md:grid-cols-[1fr_22rem]">
+        {showTutorial && <Tutorial kind={tutorialKind(schools.map((s) => s.role))} className="md:col-span-2" />}
         <section>
           <h1 className="text-3xl font-semibold tracking-tight">Mijn scholen</h1>
           {schools.length === 0 ? (

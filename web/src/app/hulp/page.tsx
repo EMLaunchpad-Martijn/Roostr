@@ -38,6 +38,14 @@ async function Help({ searchParams }: { searchParams: Promise<Record<string, str
         <p className="mt-2 max-w-prose text-ink-soft">
           Korte uitleg bij elk onderdeel, met de woorden die op de knoppen staan. Zoek een onderwerp of blader per thema.
         </p>
+        {session && (
+          <p className="mt-2 text-sm">
+            Eerst het grote plaatje?{" "}
+            <Link href="/scholen?rondleiding=1" className="font-medium underline underline-offset-2">
+              De rondleiding nog eens doen
+            </Link>
+          </p>
+        )}
         <section className="mt-6 rounded-xl bg-paper p-5" aria-labelledby="nieuw-title" data-whats-new>
           <h2 id="nieuw-title" className="text-xl font-semibold">
             Nieuw in Roostr

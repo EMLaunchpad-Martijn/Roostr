@@ -470,6 +470,18 @@ export const appSetting = pgTable("app_setting", {
 });
 
 /**
+ * De rondleiding na het aanmaken van een account: wanneer iemand ze afrondde of oversloeg. Zonder rij krijgt
+ * die persoon de rondleiding te zien. Accounts van voor de rondleiding kregen bij de migratie een rij.
+ */
+export const userTutorial = pgTable("user_tutorial", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  skipped: boolean("skipped").notNull().default(false),
+  doneAt: timestamp("done_at").defaultNow().notNull(),
+});
+
+/**
  * Welke meldingen iemand als pushbericht wil, per school. Zonder rij: alles. `pushOff` zijn de soorten
  * zonder pushbericht (de melding zelf blijft in Roostr staan); `quiet` = geen pushberichten 's avonds en 's nachts.
  */

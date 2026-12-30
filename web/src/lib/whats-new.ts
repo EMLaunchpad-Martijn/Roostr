@@ -12,6 +12,12 @@ export type NewItem = {
 
 export const whatsNew: NewItem[] = [
   {
+    date: "2026-12-30",
+    title: "Een rondleiding voor wie nieuw is",
+    text: "Wie een account aanmaakt of als collega binnenkomt, krijgt een korte rondleiding in stappen. Overslaan kan altijd, en bovenaan de hulp doe je ze opnieuw.",
+    path: null,
+  },
+  {
     date: "2026-12-27",
     title: "Zelf kiezen wie een code in je tabel is",
     text: "Plak je een lessentabel met een naam of code die Roostr niet kent, dan kies je zelf wie het is, in plaats van dat er een nieuwe leerkracht bijkomt.",

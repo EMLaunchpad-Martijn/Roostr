@@ -111,10 +111,13 @@ async function Where({ params, searchParams }: { params: Promise<{ id: string }>
               <Link
                 href={href(date, p)}
                 aria-current={p === period ? "true" : undefined}
-                className={`block rounded-md px-3 py-1.5 text-sm tabular-nums ${p === period ? "bg-ink font-semibold text-paper" : "bg-paper hover:bg-mist"} ${schoolOpen(data, date, p) ? "" : "opacity-50"}`}
+                // Een lesuur zonder les (bv. woensdagnamiddag) schuin en met een rand, niet doorschijnend:
+                // dat bleef te bleek om te lezen.
+                className={`block rounded-md px-3 py-1.5 text-sm tabular-nums ${p === period ? "bg-ink font-semibold text-paper" : "bg-paper hover:bg-mist"} ${schoolOpen(data, date, p) ? "" : `italic ${p === period ? "" : "text-ink-soft shadow-[inset_0_0_0_1px_var(--color-rule)]"}`}`}
                 title={when(p)}
               >
                 {ord(p + 1)} lesuur
+                {!schoolOpen(data, date, p) && <span className="sr-only"> (geen les)</span>}
               </Link>
             </li>
           ))}
