@@ -78,9 +78,11 @@ await center.locator("summary", { hasText: "Als tabel" }).first().click();
 await center.locator("[data-status=Database][data-ok=ja]").waitFor();
 await center.locator("[data-status=Rekendienst][data-ok=ja]").waitFor();
 
-// Geen inhoud van de school: geen namen van leerkrachten of vakken uit de demoschool.
+// Geen inhoud van de school: geen vakken of lokalen uit de demoschool. (Namen van leerkrachten kunnen ook namen van
+// accounts zijn, zoals Tom Peeters in een andere test; die staan terecht bij de nieuwste accounts.)
 const text = await center.innerText();
-assert.doesNotMatch(text, /Peeters|Wiskunde|Nederlands/);
+assert.doesNotMatch(text, /Wiskunde|Nederlands|Aardrijkskunde|Godsdienst/);
+assert.doesNotMatch((await row.innerText()) ?? "", /Peeters|Janssens/, "geen leerkrachten bij de school");
 if (shots) await owner.screenshot({ path: `${shots}/admin-center.png`, fullPage: true });
 
 await browser.close();
