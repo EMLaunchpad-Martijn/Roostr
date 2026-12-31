@@ -44,6 +44,9 @@ services:
       # Optioneel: de AI-assistent. Leeg laten zet de assistent uit; vul later in bij Environment.
       - key: ANTHROPIC_API_KEY
         sync: false
+      # De assistent komt binnenkort (abonnement). Tot dan toont Roostr "Binnenkort"; zet op aan om hem te gebruiken.
+      - key: ROOSTR_AI_ASSISTANT
+        value: uit
       # De gratis database heeft geen reservekopieën: herinner een beheerder na 7 dagen zonder back-up.
       - key: ROOSTR_BACKUP_REMINDER_DAYS
         value: "7"

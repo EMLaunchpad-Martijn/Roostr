@@ -7,7 +7,7 @@ import cases from "../fixtures/solver-parity.json";
 import type { SchoolData } from "../school-schema";
 import type { Placement } from "../types";
 import { startClaudeStub } from "../../../e2e/claude-stub.mjs";
-import { assistantEnabled, assistantErrorMessage, runAssistant, type AssistantEvent } from "./run";
+import { assistantAvailable, assistantEnabled, assistantErrorMessage, runAssistant, type AssistantEvent } from "./run";
 import type { AssistantContext } from "./tools";
 
 type Stub = {
@@ -156,6 +156,15 @@ test("fouten van de API worden een melding in gewone taal", async () => {
   assert.equal(assistantEnabled(), false);
   process.env.ANTHROPIC_API_KEY = "test-sleutel";
   assert.equal(assistantEnabled(), true);
+  // Een sleutel alleen volstaat niet: de assistent komt binnenkort, met een abonnement.
+  delete process.env.ROOSTR_AI_ASSISTANT;
+  assert.equal(assistantAvailable(), false);
+  process.env.ROOSTR_AI_ASSISTANT = "aan";
+  assert.equal(assistantAvailable(), true);
+  process.env.ANTHROPIC_API_KEY = "";
+  assert.equal(assistantAvailable(), false, "aan zonder sleutel blijft uit");
+  process.env.ANTHROPIC_API_KEY = "test-sleutel";
+  delete process.env.ROOSTR_AI_ASSISTANT;
 
   stub.script([{ error: 401, type: "authentication_error" }]);
   await assert.rejects(runAssistant({ ctx, question: "x", history: [] }), (e) => {

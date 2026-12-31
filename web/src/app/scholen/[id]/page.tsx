@@ -8,7 +8,7 @@ import { TopBar } from "@/components/TopBar";
 import { Tutorial } from "@/components/Tutorial";
 import { tutorialDone } from "@/lib/server/tutorial";
 import { Workspace } from "@/components/Workspace";
-import { assistantEnabled } from "@/lib/assistant/run";
+import { assistantAvailable } from "@/lib/assistant/run";
 import { can, isAdmin } from "@/lib/permissions";
 import { backupAgeText, backupDue, reminderDays } from "@/lib/backup";
 import { BackupReminder } from "@/components/BackupReminder";
@@ -167,7 +167,7 @@ async function School({ params, searchParams }: { params: Promise<{ id: string }
         canPublish,
         canApprove,
         requireApproval: stored.requireApproval,
-        assistantEnabled: assistantEnabled(),
+        assistantEnabled: assistantAvailable(),
         schedules: visible.map((s) => ({
           id: s.id,
           name: s.name,

@@ -29,7 +29,7 @@ const servers = [
     url: MAIN,
     port: 3000,
     // ROOSTR_BACKUP_REMINDER_DAYS zoals op de gratis server: een beheerder wordt aan een back-up herinnerd (e2e/backup.mjs).
-    env: { BETTER_AUTH_URL: MAIN, ANTHROPIC_BASE_URL: "http://127.0.0.1:8790", ANTHROPIC_API_KEY: "test", ROOSTR_BACKUP_REMINDER_DAYS: "7" },
+    env: { BETTER_AUTH_URL: MAIN, ANTHROPIC_BASE_URL: "http://127.0.0.1:8790", ANTHROPIC_API_KEY: "test", ROOSTR_AI_ASSISTANT: "aan", ROOSTR_BACKUP_REMINDER_DAYS: "7" },
   },
   {
     name: "web-mail",
@@ -42,7 +42,7 @@ const servers = [
       SMTP_FROM: "Roostr <roostr@example.com>",
       // Pushberichten naar een nagebootste pushdienst op 127.0.0.1 (e2e/push-stub.mjs).
       ROOSTR_PUSH_ALLOW_LOCAL: "1",
-      // Deze webapp heeft geen assistent nodig.
+      // Hier staat de assistent uit, zoals online tot het abonnement er is (e2e/email.mjs kijkt naar "Binnenkort").
       ANTHROPIC_API_KEY: "",
     },
   },

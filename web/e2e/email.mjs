@@ -77,6 +77,15 @@ await page.getByRole("button", { name: "School aanmaken" }).click();
 await page.waitForURL(/\/scholen\/[^/]+$/);
 const schoolUrl = page.url();
 
+// Op deze webapp staat de assistent uit: de knop en het paneel zeggen dat hij binnenkort komt, met een abonnement.
+await page.getByRole("button", { name: "Vraag het de assistent" }).click();
+const soon = page.locator("[data-assistant] [data-assistant-off]");
+await soon.getByText("De AI-assistent komt eraan").waitFor();
+await soon.getByText(/deel van een betaald abonnement/).waitFor();
+assert.equal(await page.locator("[data-assistant]").getByLabel("Je vraag aan de assistent").count(), 0, "geen vraagveld zolang hij er niet is");
+await page.locator("[data-assistant-soon]").waitFor();
+await page.locator("[data-assistant]").getByRole("button", { name: "Sluiten" }).click();
+
 // 2. Een collega uitnodigen: de uitnodiging komt per e-mail.
 await page.goto(`${schoolUrl}/team`);
 await page.getByLabel("E-mailadres").fill(tom.email);

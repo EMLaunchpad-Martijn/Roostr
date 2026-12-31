@@ -138,7 +138,8 @@ export default function PrivacyPage() {
               een kwartier erna.
             </li>
             <li>
-              <span className="font-medium">De assistent</span> werkt met Claude, een taalmodel van Anthropic. Alleen
+              <span className="font-medium">De assistent</span> komt binnenkort, als deel van een abonnement. Hij
+              werkt met Claude, een taalmodel van Anthropic. Alleen
               als iemand van de school de assistent een vraag stelt, gaan die vraag en de gegevens van de school die
               voor het antwoord nodig zijn naar Anthropic. Daar horen de namen van leerkrachten en het rooster bij.
               Wie de assistent niet gebruikt, stuurt niets.

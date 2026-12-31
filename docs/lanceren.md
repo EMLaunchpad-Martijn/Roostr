@@ -73,7 +73,7 @@ Belgische en Europese privacyrecht kent.
 
 ## 6. Optioneel
 
-- De AI-assistent: `ANTHROPIC_API_KEY` bij Environment. Zonder sleutel staat de assistent uit.
+- De AI-assistent: tot het abonnement er is, toont Roostr bij de assistent "Binnenkort". Aanzetten: `ANTHROPIC_API_KEY` en `ROOSTR_AI_ASSISTANT=aan` bij Environment. Zonder een van beide blijft hij uit.
 - Aanmelden met Microsoft of Google: `MICROSOFT_*` of `GOOGLE_*`, zie online-zetten.md.
 - Pushberichten werken vanzelf: Roostr maakt de sleutels één keer aan en bewaart ze in de database.
 

@@ -72,7 +72,7 @@ export type SavedContext = {
   // Goedkeuring door de directie: mag deze gebruiker goedkeuren, en is het verplicht voor publiceren?
   canApprove: boolean;
   requireApproval: boolean;
-  // Is de AI-assistent ingeschakeld (staat er een sleutel voor Claude op de server)?
+  // Mag de AI-assistent gebruikt worden? Zo niet, dan toont Roostr "Binnenkort" (assistantAvailable in run.ts).
   assistantEnabled: boolean;
   schedules: SavedSchedule[];
   // De leerkracht uit de gegevens die bij deze gebruiker hoort, en wat die het laatst doorgaf.
@@ -1142,6 +1142,14 @@ export function Workspace({ school: initialSchool, saved, topBar }: Props) {
             }`}
           >
             Vraag het de assistent
+            {!saved.assistantEnabled && (
+              <span
+                className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${assistantOpen ? "bg-marker text-ink" : "bg-warn-bg text-ink"}`}
+                data-assistant-soon
+              >
+                Binnenkort
+              </span>
+            )}
           </button>
         )}
         {guideOpen && guideHidden && (

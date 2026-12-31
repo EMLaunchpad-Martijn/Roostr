@@ -6,7 +6,7 @@ import { z } from "zod";
 import { can } from "@/lib/permissions";
 import { parseSchoolData } from "@/lib/school-schema";
 import { getMembership, getSession } from "@/lib/server/session";
-import { assistantEnabled, assistantErrorMessage, runAssistant, type AssistantEvent } from "@/lib/assistant/run";
+import { assistantAvailable, assistantErrorMessage, runAssistant, type AssistantEvent } from "@/lib/assistant/run";
 import { checkWithSolver } from "@/lib/solver-client";
 import { dailySummary, resolveDate } from "@/lib/assistant/daily";
 import { getStagePlan } from "@/lib/server/stages";
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
   if (!membership || !can(membership.role, "rooster", "berekenen")) {
     return refuse("Je mag de assistent van deze school niet gebruiken.", 403);
   }
-  if (!assistantEnabled()) return refuse("De AI-assistent is nog niet ingeschakeld voor Roostr.", 503);
+  if (!assistantAvailable()) return refuse("De AI-assistent komt binnenkort, als deel van een abonnement.", 503);
   if (!allow(session.user.id)) return refuse("Je hebt veel vragen na elkaar gesteld. Wacht een paar minuten en probeer het opnieuw.", 429);
 
   const school = parseSchoolData(body.school);

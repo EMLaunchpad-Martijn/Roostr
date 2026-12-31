@@ -12,7 +12,7 @@
 
 1. Maak een account op render.com (aanmelden met GitHub is het eenvoudigst). Alles is gratis, zonder betaalkaart.
 2. Kies **New > Blueprint**, kies de repository en de branch uit `render.yaml`, en klik **Apply**.
-3. Render vraagt naar `ANTHROPIC_API_KEY`. Leeg laten mag: dan staat de AI-assistent uit.
+3. Render vraagt naar `ANTHROPIC_API_KEY`. Leeg laten mag: de AI-assistent toont dan "Binnenkort". Ook met een sleutel blijft hij uit tot `ROOSTR_AI_ASSISTANT` op `aan` staat.
 
 De webapp vindt de rekendienst via `SOLVER_RENDER_HOST` (de naam die Render de rekendienst gaf):
 `web/start.sh` maakt daar `https://<naam>.onrender.com` van. Toont Roostr toch "De rekendienst is niet

@@ -195,7 +195,11 @@ export function AssistantPanel({ open, onClose, enabled, organizationId, school,
       <header className="flex items-start gap-3 border-b border-rule px-5 py-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">Assistent</h2>
-          <p className="mt-0.5 text-sm leading-snug text-ink-soft">Vraag iets over het rooster of zeg wat er moet veranderen. De assistent stelt voor, jij beslist.</p>
+          <p className="mt-0.5 text-sm leading-snug text-ink-soft">
+            {enabled
+              ? "Vraag iets over het rooster of zeg wat er moet veranderen. De assistent stelt voor, jij beslist."
+              : "Binnenkort te gebruiken, met een abonnement."}
+          </p>
         </div>
         <button type="button" onClick={onClose} className="rounded-md border border-rule px-3 py-1.5 text-sm font-medium hover:bg-mist">
           Sluiten
@@ -204,10 +208,31 @@ export function AssistantPanel({ open, onClose, enabled, organizationId, school,
 
       <div className="flex-1 overflow-y-auto px-5 py-4" role="log" aria-live="polite" aria-label="Gesprek met de assistent">
         {!enabled ? (
-          <p className="rounded-lg bg-warn-bg px-4 py-3 text-sm leading-relaxed" data-assistant-off>
-            De assistent is nog niet ingeschakeld. Daarvoor moet de beheerder van Roostr eerst een sleutel voor Claude instellen op de server. Alles
-            wat je hier ziet, werkt ook zonder assistent.
-          </p>
+          <div className="flex flex-col gap-4" data-assistant-off>
+            <div className="rounded-xl bg-ink px-4 py-4 text-paper">
+              <p className="flex items-center gap-2">
+                <span className="rounded-full bg-marker px-2 py-0.5 text-xs font-semibold text-ink">Binnenkort</span>
+              </p>
+              <h3 className="mt-3 text-base font-semibold">De AI-assistent komt eraan</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-paper/85">
+                Straks vraag je hier in gewone taal wat je over je rooster wil weten of wat er moet veranderen. De assistent
+                zoekt het uit en stelt iets voor. Jij beslist of het doorgaat.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-paper/85">
+                De assistent wordt deel van een betaald abonnement. Alles wat je nu in Roostr ziet, werkt zonder.
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-ink-soft">Je zal hem bijvoorbeeld kunnen vragen:</p>
+              <ul className="mt-2 flex flex-col gap-2">
+                {suggestions.map((s) => (
+                  <li key={s} className="rounded-lg border border-dashed border-rule px-3.5 py-2.5 text-sm leading-snug text-ink-soft">
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-ink-soft">Bijvoorbeeld:</p>

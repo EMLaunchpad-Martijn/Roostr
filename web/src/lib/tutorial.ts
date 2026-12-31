@@ -30,7 +30,7 @@ const publish: TutorialStep = {
 };
 const help: TutorialStep = {
   title: "Hulp als je ze nodig hebt",
-  text: "De gids Aan de slag bovenaan je rooster zegt telkens wat de volgende stap is. Bij Hulp vind je uitleg over elk onderdeel. Staat de assistent aan, dan beantwoordt die ook vragen over je rooster.",
+  text: "De gids Aan de slag bovenaan je rooster zegt telkens wat de volgende stap is. Bij Hulp vind je uitleg over elk onderdeel. Binnenkort komt er ook een AI-assistent bij, met een abonnement.",
 };
 
 const steps: Record<TutorialKind, TutorialStep[]> = {

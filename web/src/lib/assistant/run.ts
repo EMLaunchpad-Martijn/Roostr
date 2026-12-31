@@ -46,6 +46,12 @@ export const assistantModel = () => process.env.ROOSTR_AI_MODEL?.trim() || "clau
 /** Is er een sleutel voor de Claude API ingesteld? Zonder sleutel blijft de assistent uit. */
 export const assistantEnabled = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
+/**
+ * Mag de assistent gebruikt worden? Hij komt binnenkort, als deel van een betaald abonnement. Tot dan toont Roostr
+ * "Binnenkort", ook als er al een sleutel staat. Aanzetten: ROOSTR_AI_ASSISTANT=aan (en een sleutel).
+ */
+export const assistantAvailable = () => process.env.ROOSTR_AI_ASSISTANT?.trim().toLowerCase() === "aan" && assistantEnabled();
+
 const MAX_HISTORY_TURNS = 16;
 const MAX_TURN_CHARS = 4000;
 const MAX_PROPOSALS = 8;
