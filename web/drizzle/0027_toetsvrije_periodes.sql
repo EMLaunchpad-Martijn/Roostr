@@ -1,0 +1,1 @@
+ALTER TABLE "class_test_limit" ADD COLUMN "free_periods" jsonb DEFAULT '[]'::jsonb NOT NULL;

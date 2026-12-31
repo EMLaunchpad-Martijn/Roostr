@@ -1,0 +1,711 @@
+{
+  "name": "BuSO De Linde",
+  "grid": {
+    "days": [
+      "Maandag",
+      "Dinsdag",
+      "Woensdag",
+      "Donderdag",
+      "Vrijdag"
+    ],
+    "periods": [
+      "8.25",
+      "9.15",
+      "10.20",
+      "11.10",
+      "12.55",
+      "13.45",
+      "14.45",
+      "15.35"
+    ],
+    "closed": [
+      {
+        "day": 2,
+        "period": 4
+      },
+      {
+        "day": 2,
+        "period": 5
+      },
+      {
+        "day": 2,
+        "period": 6
+      },
+      {
+        "day": 2,
+        "period": 7
+      }
+    ],
+    "breaks_after": [
+      1,
+      5
+    ],
+    "lunch_after": 3,
+    "holidays": []
+  },
+  "teachers": [
+    {
+      "id": "claes",
+      "name": "Mevr. Claes",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "jacobs",
+      "name": "Mevr. Jacobs",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "janssens",
+      "name": "Dhr. Janssens",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "peeters",
+      "name": "Mevr. Peeters",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "maes",
+      "name": "Mevr. Maes",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "dubois",
+      "name": "Dhr. Dubois",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "mertens",
+      "name": "Mevr. Mertens",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "willems",
+      "name": "Dhr. Willems",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "desmet",
+      "name": "Dhr. De Smet",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "wouters",
+      "name": "Mevr. Wouters",
+      "unavailable": [
+        {
+          "day": 4,
+          "period": 0
+        },
+        {
+          "day": 4,
+          "period": 1
+        },
+        {
+          "day": 4,
+          "period": 2
+        },
+        {
+          "day": 4,
+          "period": 3
+        },
+        {
+          "day": 4,
+          "period": 4
+        },
+        {
+          "day": 4,
+          "period": 5
+        },
+        {
+          "day": 4,
+          "period": 6
+        },
+        {
+          "day": 4,
+          "period": 7
+        }
+      ],
+      "wishes": [],
+      "max_days_per_week": 4
+    },
+    {
+      "id": "goossens",
+      "name": "Dhr. Goossens",
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "lambrechts",
+      "name": "Dhr. Lambrechts",
+      "unavailable": [],
+      "wishes": [],
+      "role": "begeleider"
+    },
+    {
+      "id": "kine",
+      "name": "Kine Karel",
+      "unavailable": [],
+      "wishes": [],
+      "role": "therapeut"
+    },
+    {
+      "id": "logo",
+      "name": "Logo Lies",
+      "unavailable": [],
+      "wishes": [],
+      "role": "therapeut"
+    }
+  ],
+  "classes": [
+    {
+      "id": "1a",
+      "name": "1A",
+      "size": 12,
+      "home_room_id": "klas-1a",
+      "titular_id": "claes"
+    },
+    {
+      "id": "2vz",
+      "name": "2VZ",
+      "size": 10,
+      "home_room_id": "klas-2vz",
+      "titular_id": "jacobs"
+    },
+    {
+      "id": "2gr",
+      "name": "2GR",
+      "size": 10,
+      "home_room_id": "klas-2gr",
+      "titular_id": "janssens"
+    },
+    {
+      "id": "3vz",
+      "name": "3VZ",
+      "size": 8,
+      "home_room_id": "klas-3vz",
+      "unavailable": [
+        {
+          "day": 3,
+          "period": 0
+        },
+        {
+          "day": 3,
+          "period": 1
+        },
+        {
+          "day": 3,
+          "period": 2
+        },
+        {
+          "day": 3,
+          "period": 3
+        },
+        {
+          "day": 3,
+          "period": 4
+        },
+        {
+          "day": 3,
+          "period": 5
+        },
+        {
+          "day": 3,
+          "period": 6
+        },
+        {
+          "day": 3,
+          "period": 7
+        }
+      ],
+      "titular_id": "peeters"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "klas-1a",
+      "name": "Klas 1A",
+      "type": "klas",
+      "capacity": 14
+    },
+    {
+      "id": "klas-2vz",
+      "name": "Klas 2VZ",
+      "type": "klas",
+      "capacity": 14
+    },
+    {
+      "id": "klas-2gr",
+      "name": "Klas 2GR",
+      "type": "klas",
+      "capacity": 14
+    },
+    {
+      "id": "klas-3vz",
+      "name": "Klas 3VZ",
+      "type": "klas",
+      "capacity": 14
+    },
+    {
+      "id": "sporthal",
+      "name": "Sporthal",
+      "type": "sport",
+      "capacity": 30
+    },
+    {
+      "id": "computerklas",
+      "name": "Computerklas",
+      "type": "computer",
+      "capacity": 14
+    },
+    {
+      "id": "houtatelier",
+      "name": "Houtatelier",
+      "type": "hout",
+      "capacity": 12
+    },
+    {
+      "id": "keuken",
+      "name": "Keuken",
+      "type": "keuken",
+      "capacity": 12
+    },
+    {
+      "id": "verzorging",
+      "name": "Verzorgingslokaal",
+      "type": "verzorging",
+      "capacity": 12
+    },
+    {
+      "id": "serre",
+      "name": "Serre",
+      "type": "groen",
+      "capacity": 12
+    },
+    {
+      "id": "kinelokaal",
+      "name": "Kinelokaal",
+      "type": "kine",
+      "capacity": 4
+    }
+  ],
+  "lessons": [
+    {
+      "id": "pav-1a",
+      "subject": "PAV",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 8,
+      "room_type": "klas"
+    },
+    {
+      "id": "lezen-en-schrijven-1a",
+      "subject": "Lezen en schrijven",
+      "teacher_ids": [
+        "claes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "sociale-vaardigheden-1a",
+      "subject": "Sociale vaardigheden",
+      "teacher_ids": [
+        "claes",
+        "lambrechts"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "lo-1a",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "zwemmen-1a",
+      "subject": "Zwemmen",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "sport",
+      "double_periods": 1,
+      "block_size": 2
+    },
+    {
+      "id": "godsdienst-1a",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "muzische-vorming-1a",
+      "subject": "Muzische vorming",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "ict-1a",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 2,
+      "room_type": "computer"
+    },
+    {
+      "id": "atelier-hout-1a",
+      "subject": "Atelier hout",
+      "teacher_ids": [
+        "dubois"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 4,
+      "room_type": "hout",
+      "double_periods": 1,
+      "block_size": 4
+    },
+    {
+      "id": "atelier-koken-1a",
+      "subject": "Atelier koken",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "1a"
+      ],
+      "hours": 4,
+      "room_type": "keuken",
+      "double_periods": 1,
+      "block_size": 4
+    },
+    {
+      "id": "pav-2vz",
+      "subject": "PAV",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 6,
+      "room_type": "klas"
+    },
+    {
+      "id": "sociale-vaardigheden-2vz",
+      "subject": "Sociale vaardigheden",
+      "teacher_ids": [
+        "jacobs",
+        "lambrechts"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "lo-2vz",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "godsdienst-2vz",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "verzorging-2vz",
+      "subject": "Verzorging",
+      "teacher_ids": [
+        "peeters"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 8,
+      "room_type": "verzorging",
+      "double_periods": 2,
+      "block_size": 4
+    },
+    {
+      "id": "huishoudkunde-2vz",
+      "subject": "Huishoudkunde",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 4,
+      "room_type": "keuken",
+      "double_periods": 1,
+      "block_size": 4
+    },
+    {
+      "id": "ict-2vz",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 2,
+      "room_type": "computer"
+    },
+    {
+      "id": "muzische-vorming-2vz",
+      "subject": "Muzische vorming",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "2vz"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "pav-2gr",
+      "subject": "PAV",
+      "teacher_ids": [
+        "janssens"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 6,
+      "room_type": "klas"
+    },
+    {
+      "id": "sociale-vaardigheden-2gr",
+      "subject": "Sociale vaardigheden",
+      "teacher_ids": [
+        "janssens",
+        "lambrechts"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "lo-2gr",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "godsdienst-2gr",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "groenzorg-2gr",
+      "subject": "Groenzorg",
+      "teacher_ids": [
+        "mertens"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 8,
+      "room_type": "groen",
+      "double_periods": 2,
+      "block_size": 4
+    },
+    {
+      "id": "atelier-hout-2gr",
+      "subject": "Atelier hout",
+      "teacher_ids": [
+        "dubois"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 4,
+      "room_type": "hout",
+      "double_periods": 1,
+      "block_size": 4
+    },
+    {
+      "id": "ict-2gr",
+      "subject": "ICT",
+      "teacher_ids": [
+        "goossens"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 2,
+      "room_type": "computer"
+    },
+    {
+      "id": "muzische-vorming-2gr",
+      "subject": "Muzische vorming",
+      "teacher_ids": [
+        "wouters"
+      ],
+      "class_ids": [
+        "2gr"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "pav-3vz",
+      "subject": "PAV",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "3vz"
+      ],
+      "hours": 6,
+      "room_type": "klas"
+    },
+    {
+      "id": "sollicitatietraining-3vz",
+      "subject": "Sollicitatietraining",
+      "teacher_ids": [
+        "jacobs"
+      ],
+      "class_ids": [
+        "3vz"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "lo-3vz",
+      "subject": "LO",
+      "teacher_ids": [
+        "willems"
+      ],
+      "class_ids": [
+        "3vz"
+      ],
+      "hours": 2,
+      "room_type": "sport"
+    },
+    {
+      "id": "godsdienst-3vz",
+      "subject": "Godsdienst",
+      "teacher_ids": [
+        "desmet"
+      ],
+      "class_ids": [
+        "3vz"
+      ],
+      "hours": 2,
+      "room_type": "klas"
+    },
+    {
+      "id": "verzorging-3vz",
+      "subject": "Verzorging",
+      "teacher_ids": [
+        "peeters"
+      ],
+      "class_ids": [
+        "3vz"
+      ],
+      "hours": 8,
+      "room_type": "verzorging",
+      "double_periods": 2,
+      "block_size": 4
+    },
+    {
+      "id": "huishoudkunde-3vz",
+      "subject": "Huishoudkunde",
+      "teacher_ids": [
+        "maes"
+      ],
+      "class_ids": [
+        "3vz"
+      ],
+      "hours": 4,
+      "room_type": "keuken",
+      "double_periods": 1,
+      "block_size": 4
+    }
+  ],
+  "weights": {
+    "titular_first": 3
+  }
+}

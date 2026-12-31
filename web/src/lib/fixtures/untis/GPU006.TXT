@@ -1,0 +1,7 @@
+"WI","Wiskunde",,,,,,,,,,,,,,,,,,,
+"NE","Nederlands",,,,,,,,,,,,,,,,,,,
+"NW","Natuurwetenschappen",,"LAB1",,,,,,,,,,,,,,,,,
+"LO","Lichamelijke opvoeding",,,,,,,,,,,,,,,,,,,
+"FR","Frans",,,,,,,,,,,,,,,,,,,
+"RKG","Godsdienst",,,,,,,,,,,,,,,,,,,
+"NCZ","Zedenleer",,,,,,,,,,,,,,,,,,,

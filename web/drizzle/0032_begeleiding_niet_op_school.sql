@@ -1,0 +1,1 @@
+ALTER TABLE "care_plan" ADD COLUMN "away" jsonb DEFAULT '[]'::jsonb NOT NULL;
