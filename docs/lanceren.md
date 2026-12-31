@@ -73,6 +73,7 @@ Belgische en Europese privacyrecht kent.
 
 ## 6. Optioneel
 
+- Het admin center: zet bij Environment `ROOSTR_ADMIN_EMAILS` op het e-mailadres van je eigen account. Dan zie je op Mijn scholen een link naar /admin, met de cijfers over heel Roostr. Voor iedereen anders bestaat die pagina niet. Zodra Roostr mails verstuurt, moet dat adres ook bevestigd zijn.
 - De AI-assistent: tot het abonnement er is, toont Roostr bij de assistent "Binnenkort". Aanzetten: `ANTHROPIC_API_KEY` en `ROOSTR_AI_ASSISTANT=aan` bij Environment. Zonder een van beide blijft hij uit.
 - Aanmelden met Microsoft of Google: `MICROSOFT_*` of `GOOGLE_*`, zie online-zetten.md.
 - Pushberichten werken vanzelf: Roostr maakt de sleutels één keer aan en bewaart ze in de database.

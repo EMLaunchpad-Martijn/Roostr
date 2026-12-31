@@ -11,6 +11,8 @@ import { listSchools } from "@/lib/server/schools";
 import { requireSession } from "@/lib/server/session";
 import { currentSchoolYear } from "@/lib/new-school";
 import { dayOf } from "@/lib/wish-period";
+import { isPlatformAdmin } from "@/lib/platform-admin";
+import { mailEnabled } from "@/lib/server/mail";
 import { CreateSchoolForm } from "./CreateSchoolForm";
 import { RestoreSchoolForm } from "./RestoreSchoolForm";
 
@@ -38,6 +40,13 @@ async function Schools({ searchParams }: { searchParams: Promise<Record<string, 
         {showTutorial && <Tutorial kind={tutorialKind(schools.map((s) => s.role))} className="md:col-span-2" />}
         <section>
           <h1 className="text-3xl font-semibold tracking-tight">Mijn scholen</h1>
+          {isPlatformAdmin(session.user, process.env.ROOSTR_ADMIN_EMAILS, mailEnabled()) && (
+            <p className="mt-2 text-sm">
+              <Link href="/admin" className="font-medium underline underline-offset-2">
+                Naar het admin center van Roostr
+              </Link>
+            </p>
+          )}
           {schools.length === 0 ? (
             <p className="mt-4 max-w-prose text-ink-soft">
               Je werkt nog aan geen enkele school mee. Maak hiernaast een school aan, of vraag een collega om je uit te

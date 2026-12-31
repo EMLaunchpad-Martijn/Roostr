@@ -29,7 +29,7 @@ const servers = [
     url: MAIN,
     port: 3000,
     // ROOSTR_BACKUP_REMINDER_DAYS zoals op de gratis server: een beheerder wordt aan een back-up herinnerd (e2e/backup.mjs).
-    env: { BETTER_AUTH_URL: MAIN, ANTHROPIC_BASE_URL: "http://127.0.0.1:8790", ANTHROPIC_API_KEY: "test", ROOSTR_AI_ASSISTANT: "aan", ROOSTR_BACKUP_REMINDER_DAYS: "7" },
+    env: { BETTER_AUTH_URL: MAIN, ANTHROPIC_BASE_URL: "http://127.0.0.1:8790", ANTHROPIC_API_KEY: "test", ROOSTR_AI_ASSISTANT: "aan", ROOSTR_ADMIN_EMAILS: "admin-e2e@example.com", ROOSTR_BACKUP_REMINDER_DAYS: "7" },
   },
   {
     name: "web-mail",
@@ -95,6 +95,7 @@ const tests = [
   { name: "tweestaps", base: MAIN },
   { name: "stages", base: MAIN },
   { name: "assistent", base: MAIN },
+  { name: "admin", base: MAIN },
   { name: "email", base: MAIL },
 ];
 

@@ -128,6 +128,12 @@ export default function PrivacyPage() {
             De <Link href="/demo" className="underline underline-offset-2">demoschool</Link> werkt zonder account. Wat
             je daar wijzigt, wordt niet bewaard.
           </p>
+          <p>
+            Wie Roostr zelf beheert, ziet in een overzicht hoeveel accounts en scholen er zijn, de naam, het e-mailadres
+            en de aanmaakdatum van de nieuwste accounts, en per school de naam en enkele aantallen (accounts, klassen,
+            leerkrachten, roosterversies, wanneer er het laatst iets gebeurde). Roosters, wensen, leerlingen en andere
+            inhoud van een school staan daar niet in.
+          </p>
         </Part>
 
         <Part title="Wat buiten Roostr gaat">

@@ -44,6 +44,9 @@ services:
       # Optioneel: de AI-assistent. Leeg laten zet de assistent uit; vul later in bij Environment.
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Het admin center (/admin) voor wie heel Roostr beheert: e-mailadres(sen) van een bestaand account, met komma's.
+      - key: ROOSTR_ADMIN_EMAILS
+        sync: false
       # De assistent komt binnenkort (abonnement). Tot dan toont Roostr "Binnenkort"; zet op aan om hem te gebruiken.
       - key: ROOSTR_AI_ASSISTANT
         value: uit
